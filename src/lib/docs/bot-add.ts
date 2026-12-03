@@ -10,7 +10,6 @@ import { checkNewUnit, type UnitDetailsInput } from "@/lib/docsbible/add-unit";
 import { addUnit, unitStatus, type AddUnitResult, type UnitStatus } from "@/lib/docsbible/add-unit-server";
 import { CLASSIFICATIONS, classification as classify, LEGACY_CLASS, plateKey, text } from "@/lib/docsbible/normalize";
 import { setRegisterClassification } from "@/lib/docsbible/sync";
-import { readerMode, startBotScan } from "./bot-scan";
 import { aboutChargerErrors, mergeAbout, parseAboutFields, type AboutField, type AboutPatch } from "./bot-about";
 import { type UnitDetails } from "./details";
 import { detailsFromRow, DETAIL_COLUMNS, type DetailColumns } from "./details-record";
@@ -49,7 +48,7 @@ const FIELD_MAX: Record<string, number> = {
   category: 60, classification: 40, case_type: 40, arrival_date: 20,
 };
 
-/** What DocsBot must send for a plate that is not in MAD yet. The Add Documents form instead requires color and not the transmission. */
+/** What DocsBot must send for a plate that is not in Gold Aces yet. The Add Documents form instead requires color and not the transmission. */
 export const BOT_REQUIRED: readonly { key: keyof UnitDetailsInput; label: string }[] = [
   { key: "make", label: "Brand" },
   { key: "model_variant", label: "Make" },
@@ -118,7 +117,7 @@ export function photoError(_mime: string, size: number, bytes: Uint8Array): { er
 
 export interface NewUnitPlan { details: UnitDetailsInput; classification: string | null; caseType: CaseType | null }
 
-/** The car fields for a plate that is not in MAD yet, in the same spellings the register stores. */
+/** The car fields for a plate that is not in Gold Aces yet, in the same spellings the register stores. */
 export function planNewUnit(input: UnitDetailsInput & { classification?: string; case_type?: string }, today: string): { ok: true; plan: NewUnitPlan } | { ok: false; errors: Record<string, string> } {
   const checked = checkNewUnit(input, today, BOT_REQUIRED);
   const errors: Record<string, string> = checked.ok ? {} : { ...checked.errors };
@@ -154,7 +153,7 @@ export interface BotAddDeps {
   reportDrive: (message: string) => void;
   /** The photo as the JPEG the page would have sent (HEIC decoded, upright, at most 2400 px). */
   toJpeg: (bytes: Uint8Array, kind: ImageKind) => Promise<Uint8Array>;
-  /** The car's Electric car? answer, or "" when the plate is not in MAD yet. Read only. */
+  /** The car's Electric car? answer, or "" when the plate is not in Gold Aces yet. Read only. */
   evTypeOf: (plate: string) => Promise<"ev" | "phev" | "">;
   /** The About the car answers already saved, so a box the bot did not send is not cleared. */
   loadAbout: (plate: string) => Promise<UnitDetails>;
@@ -168,8 +167,7 @@ async function uploadStaffPhoto(plate: string, photo: BotPhoto, label: string): 
   const deps = photoDeps();
   let folder = await ensureCarFolder(plate, deps, unitForFolder);
   const send = (f: typeof folder) => uploadPhoto({
-    area: "in", plate: f.plate, actor: DOCSBOT_ACTOR_ID, bytes: photo.bytes, mime: photo.mime, label,
-    deferRead: readerMode() === "grokbot",
+    area: "in", plate: f.plate, actor: DOCSBOT_ACTOR_ID, bytes: photo.bytes, mime: photo.mime, label, // no type: it waits on the car page for someone to say what it is
   }, deps);
   let result;
   try { result = await send(folder); } catch (err) {
@@ -206,8 +204,9 @@ function defaultBotAddDeps(): BotAddDeps {
     finishBatch: async (plate) => {
       const key = normalizePlate(plate);
       await createAdminClient().from("unit_workflow").update({ scan_notified_at: null }).eq("plate_no", key);
-      if (readerMode() !== "grokbot") { await afterReading(key).catch(() => undefined); return null; }
-      return (await startBotScan(key)).jobId;
+      await afterReading(key).catch(() => undefined); // nothing is scanned any more: the photos wait for someone to say what they are
+      await import("./ocr/queue").then((m) => m.tellUntyped(createAdminClient(), key, undefined, manilaToday())).catch(() => undefined); // imported here: the queue imports this file
+      return null;
     },
     notifyNewCar: (plate, name) => { after(() => carAdded(plate, name, DOCSBOT_ACTOR_ID)); },
     revalidate: (plate) => {
@@ -243,7 +242,7 @@ function isUpload(v: FormDataEntryValue): v is File {
 }
 
 /**
- * Files the photos on the plate. A plate already in MAD is not created again and its core car fields are left as they are.
+ * Files the photos on the plate. A plate already in Gold Aces is not created again and its core car fields are left as they are.
  * About the car answers that were sent are saved either way, through saveDetails. A new plate is added first (never as a second arrival).
  * The scan is the same one the page starts when the batch ends.
  */
@@ -286,7 +285,7 @@ export async function addDocumentsForBot(input: { plate: string; fields: UnitDet
   try {
     const prepared = await deps.prepareFolder(input.plate);
     folderUrl = prepared.folderUrl;
-    // The case lives on the folder row, which exists only after the folder is found or made. A plate that was already in MAD is not reclassified.
+    // The case lives on the folder row, which exists only after the folder is found or made. A plate that was already in Gold Aces is not reclassified.
     if (pendingCase) {
       await deps.setCase(key, pendingCase.caseType);
       if (!pendingCase.classification) await deps.setCaseClassification(key, pendingCase.caseType);

@@ -1,4 +1,4 @@
-// The papers that go to the NEW OWNER when the transfer is done (Sir Jep gives the originals back, MAD gives them to the buyer). Each one is kept as a digital
+// The papers that go to the NEW OWNER when the transfer is done (Sir Jep gives the originals back, Gold Aces gives them to the buyer). Each one is kept as a digital
 // copy in the car's Drive folder and listed here. They are not the IN papers (the old owner's OR and CR the car came with): they are tagged as an archive
 // ("transfer") so they never count towards the IN checklist. The scanner does not read them: the staff say what each is, with a default worked out for them. Pure.
 
@@ -49,3 +49,16 @@ export function transferProgress(tags: Iterable<string | null | undefined>): { h
   const missing = TRANSFER_PAPERS.filter((p) => !got.has(p.key)).map((p) => p.label);
   return { have: TRANSFER_PAPERS.length - missing.length, total: TRANSFER_PAPERS.length, missing };
 }
+
+/**
+ * What is still open on the papers back from the transfer: a new OR/CR waiting or being read, one that failed, and one waiting for a person to
+ * check its details (or checked with a warning, such as a new owner who is not the buyer). The stage is not approved while any of these is open.
+ */
+export function transferCounts(files: { read_status: string; flags?: string[] | null }[]): { pending: number; failed: number; flagged: number } {
+  return {
+    pending: files.filter((f) => f.read_status === "pending" || f.read_status === "reading").length,
+    failed: files.filter((f) => f.read_status === "failed").length,
+    flagged: files.filter((f) => f.read_status === "to_check" || (f.flags?.length ?? 0) > 0).length,
+  };
+}
+

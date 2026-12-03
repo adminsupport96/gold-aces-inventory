@@ -1,6 +1,7 @@
 "use server";
 
 import { revalidatePath } from "next/cache";
+import { featureOn } from "@/lib/features";
 import { requireModule, requireModuleFor } from "@/lib/auth";
 import { editsTransfer, isAdmin } from "@/lib/roles";
 import { normalizePlate } from "@/lib/rules/plate";
@@ -12,7 +13,7 @@ import { followSheetSteps } from "@/lib/soldinfo/steps-sync";
 // A guard so that pressing the button over and over cannot hammer Google (this server process only).
 let running = false;
 
-/** "Copy from the sheet now" on Sold information: reads the SOLD - FOR TRANSFER tab into MAD. No car or sale record is changed. */
+/** "Copy from the sheet now" on Sold information: reads the SOLD - FOR TRANSFER tab into Gold Aces. No car or sale record is changed. */
 export async function copySoldInfoAction(): Promise<({ ok: true } & SoldInfoCopy) | { ok: false; message: string }> {
   const user = await requireModule("soldinfo");
   if (!isAdmin(user.role)) return { ok: false, message: "Only the Super Admin and the Admins copy the sheet." };
@@ -20,7 +21,7 @@ export async function copySoldInfoAction(): Promise<({ ok: true } & SoldInfoCopy
   running = true;
   try {
     const r = await copySoldInfo();
-    await followSheetSteps({ apply: true }).catch(() => []); // the yellow and green rows move MAD's transfer steps forward
+    await followSheetSteps({ apply: true }).catch(() => []); // the yellow and green rows move Gold Aces' transfer steps forward
     revalidatePath("/sold-info"); revalidatePath("/documents", "layout");
     return { ok: true, ...r };
   } catch (e) {
@@ -36,6 +37,7 @@ const done = (plate: string) => { revalidatePath(`/documents/${normalizePlate(pl
 
 /** A message to the sheet grokbot in the person's own words. */
 export async function sendSheetMessageAction(plate: string, text: string): Promise<Sent> {
+  if (!featureOn("SOLD_SHEET_BOT")) return { ok: false, message: "The sheet bot is switched off: keep the SOLD INFORMATION sheet by hand." };
   const user = await transferPerson();
   if (!plateOk(plate) || typeof text !== "string" || text.trim().length < 3) return { ok: false, message: "Write what the grokbot should do." };
   const r = await sendSheetMessage(plate, text, { id: user.id, name: user.fullName });
@@ -43,8 +45,9 @@ export async function sendSheetMessageAction(plate: string, text: string): Promi
   return r;
 }
 
-/** The sales agent of the sale: saved in MAD and written in the sheet. */
+/** The sales agent of the sale: saved in Gold Aces and written in the sheet. */
 export async function setSalesAgentAction(plate: string, agent: string): Promise<Sent> {
+  if (!featureOn("SOLD_SHEET_BOT")) return { ok: false, message: "The sheet bot is switched off: keep the SOLD INFORMATION sheet by hand." };
   const user = await transferPerson();
   if (!plateOk(plate) || typeof agent !== "string") return { ok: false, message: "Bad request." };
   const r = await setSalesAgent(plate, agent, { id: user.id, name: user.fullName });
@@ -52,8 +55,9 @@ export async function setSalesAgentAction(plate: string, agent: string): Promise
   return r;
 }
 
-/** A difference between the sheet and MAD, settled one way or the other: the grokbot writes MAD's value, or MAD takes the sheet's. */
+/** A difference between the sheet and Gold Aces, settled one way or the other: the grokbot writes Gold Aces' value, or Gold Aces takes the sheet's. */
 export async function settleDifferenceAction(plate: string, field: string, side: "sheet" | "mad"): Promise<Sent> {
+  if (!featureOn("SOLD_SHEET_BOT")) return { ok: false, message: "The sheet bot is switched off: keep the SOLD INFORMATION sheet by hand." };
   const user = await transferPerson();
   if (!plateOk(plate) || !(CORRECTABLE as readonly string[]).includes(field) || (side !== "sheet" && side !== "mad")) return { ok: false, message: "Bad request." };
   const actor = { id: user.id, name: user.fullName }, f = field as Correctable;
@@ -61,7 +65,7 @@ export async function settleDifferenceAction(plate: string, field: string, side:
   if (side === "sheet") r = await takeSheetValue(plate, f, actor);
   else {
     const d = (await sheetVsMad(plate)).find((x) => x.field === f);
-    r = d && d.mad ? await sendCorrection(plate, { [f]: f === "agreed_price" ? Number(d.mad) : d.mad }, actor) : { ok: false, message: "MAD has no value for it." };
+    r = d && d.mad ? await sendCorrection(plate, { [f]: f === "agreed_price" ? Number(d.mad) : d.mad }, actor) : { ok: false, message: "Gold Aces has no value for it." };
   }
   done(plate);
   return r;

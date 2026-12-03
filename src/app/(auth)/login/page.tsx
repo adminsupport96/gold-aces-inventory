@@ -4,9 +4,9 @@ import { useState } from "react";
 import { useForm } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { useRouter } from "next/navigation";
-import { Camera, FileText, Wrench } from "lucide-react";
+import { Bell, FileText, ShieldCheck } from "lucide-react";
 import { FormField } from "@/components/shared/form-field";
-import { Brand, PoweredBy } from "@/components/layout/brand";
+import { Brand } from "@/components/layout/brand";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { loginSchema } from "@/lib/forms";
@@ -20,9 +20,9 @@ function friendlyError(message: string): string {
 }
 
 const HIGHLIGHTS = [
-  { icon: Camera, text: "Photograph the paper receipt and the form fills itself in." },
   { icon: FileText, text: "Every car's papers in one place, from the first photo to the handoff." },
-  { icon: Wrench, text: "Repairs and reminders reach the right people on Telegram." },
+  { icon: ShieldCheck, text: "The OR and CR details are read for you, and checked by a person." },
+  { icon: Bell, text: "Reminders reach the right people on Telegram." },
 ];
 
 export default function LoginPage() {
@@ -58,11 +58,8 @@ export default function LoginPage() {
       <section className="relative hidden overflow-hidden bg-primary p-12 text-primary-foreground lg:flex lg:flex-col lg:justify-between xl:p-16">
         <div aria-hidden className="pointer-events-none absolute -top-24 -right-24 size-[28rem] rounded-full bg-primary-foreground/10 blur-3xl" />
         <div className="relative">
-          {/* this panel is the page's "primary" colour, which is dark in the light theme and light in the dark one: the logo is drawn the other way round */}
-          {/* eslint-disable-next-line @next/next/no-img-element */}
-          <img src="/brand/mad-logo-light.png" alt="MAD App, Manila Auto Display" className="h-24 w-auto dark:hidden" />
-          {/* eslint-disable-next-line @next/next/no-img-element */}
-          <img src="/brand/mad-logo-dark.png" alt="" aria-hidden className="hidden h-24 w-auto dark:block" />
+          {/* the company's name where its logo goes, in the panel's own colour (the page's "primary", the other way round from the page) */}
+          <p className="text-5xl font-semibold tracking-tight">Gold Aces</p>
         </div>
 
         <div className="relative max-w-md space-y-8">
@@ -77,7 +74,6 @@ export default function LoginPage() {
           </ul>
         </div>
 
-        <p className="relative text-sm text-primary-foreground/60">Manila Auto Display</p>
       </section>
 
       <section className="flex min-h-svh items-center justify-center px-4 py-10 sm:px-8 lg:min-h-0">
@@ -104,7 +100,6 @@ export default function LoginPage() {
               {pending ? "Logging in…" : "Log in"}
             </Button>
           </form>
-          <PoweredBy className="justify-center" />
         </div>
       </section>
     </main>

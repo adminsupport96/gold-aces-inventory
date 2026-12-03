@@ -16,12 +16,12 @@ import type { UnitStatus } from "@/lib/docsbible/add-unit-server";
 import { NativeSelect } from "@/components/ui/native-select";
 import { addUnitAction, finishAddAction, previewAddAction, unitStatusAction } from "../actions";
 import { IMAGE_ACCEPT, PAPER_ACCEPT, prepareImage } from "../upload-photos";
-import { UploadDropzone, useUploadQueue } from "../[plate]/bulk-upload";
+import { photoNoteOf, UploadDropzone, useUploadQueue } from "../[plate]/bulk-upload";
 
 let photoNo = 0;
 
 /** The new car: its plate and details in one form, then the documents. Each photo is filed and read; when the batch ends the team is told once. */
-export function AddFlow({ suggestions, initialPlate = "", botScans = false }: { suggestions: { makes: string[]; colors: string[]; models: string[] }; initialPlate?: string; botScans?: boolean }) {
+export function AddFlow({ suggestions, initialPlate = "" }: { suggestions: { makes: string[]; colors: string[]; models: string[] }; initialPlate?: string }) {
   const [plate, setPlate] = useState(initialPlate);
   const [preview, setPreview] = useState<FolderPreview | null>(null);
   const [looking, setLooking] = useState(false);
@@ -38,7 +38,7 @@ export function AddFlow({ suggestions, initialPlate = "", botScans = false }: { 
   const scanInput = useRef<HTMLInputElement>(null);
   const [scan, setScan] = useState<{ busy: boolean; filled: ScanKey[]; unread: ScanKey[]; error: string | null; undo: (() => void) | null }>({ busy: false, filled: [], unread: [], error: null, undo: null });
 
-  /** One photo of the LTO record is read to fill the empty boxes. Nothing is saved: the photo is not kept anywhere. */
+  /** One photo of the CR or OR is read (OCR, no AI) to fill the empty boxes. Nothing is saved: the photo is not kept anywhere. */
   async function scanPhoto(original: File) {
     setScan({ busy: true, filled: [], unread: [], error: null, undo: null });
     try {
@@ -73,13 +73,16 @@ export function AddFlow({ suggestions, initialPlate = "", botScans = false }: { 
   const batchPlate = useRef(plate);
   /** The photos go into the car's Drive folder (made if needed), two at a time, and the scan starts when the last one is in. */
   const queue = useUploadQueue({
-    concurrency: 2,
-    process: async (original) => {
-      const file = await prepareImage(original);
+    concurrency: 2, screen: "in",
+    process: async (file, item) => {
       const body = new FormData();
       body.set("plate", batchPlate.current);
       body.set("file", file, "photo.jpg");
       body.set("label", `doc${++photoNo}`);
+      body.set("type", item.pick!);
+      if (item.copy) body.set("copy", item.copy);
+      const note = photoNoteOf(item);
+      if (note) body.set("photo_note", note);
       const res = await fetch("/api/docs/add", { method: "POST", body });
       const json = (await res.json().catch(() => ({}))) as { result?: { types: string[]; flags: string[]; readStatus: string }; error?: string };
       if (!res.ok || !json.result) throw new Error(json.error ?? `The upload failed (error ${res.status}). Try again.`);
@@ -94,7 +97,7 @@ export function AddFlow({ suggestions, initialPlate = "", botScans = false }: { 
     setFinished(null); queue.add(files);
     return true;
   }
-  // the plate is looked up by itself as it is typed (the folder, and whether the car is already in MAD): there is no Check button
+  // the plate is looked up by itself as it is typed (the folder, and whether the car is already in Gold Aces): there is no Check button
   useEffect(() => {
     if (plate.replace(/[^A-Za-z0-9]/g, "").length < 5) { setPreview(null); setUnit(null); return; }
     const t = setTimeout(() => void check(plate), 500);
@@ -159,18 +162,18 @@ export function AddFlow({ suggestions, initialPlate = "", botScans = false }: { 
             <p className="flex flex-wrap items-center gap-2 text-sm text-muted-foreground"><FolderPlus className="size-4" aria-hidden /> There is no folder for this plate yet: {preview.folderName} is made in Available units when you add the first photo.{!preview.inInventory && <span className="text-amber-800 dark:text-amber-300"> The plate is not in the inventory sheet, so the folder is named with the plate only.</span>}</p>
           )}
           {saved ? (
-            <p className="flex items-center gap-2 rounded-lg bg-emerald-50 p-3 text-sm text-emerald-900 dark:bg-emerald-500/10 dark:text-emerald-200"><Check className="size-4" aria-hidden /> {details.year_model.slice(-2)} {details.make} {details.model_variant} ({saved}) is in MAD.{staged.length === 0 && queue.items.length === 0 ? " Now add its documents." : ""}</p>
+            <p className="flex items-center gap-2 rounded-lg bg-emerald-50 p-3 text-sm text-emerald-900 dark:bg-emerald-500/10 dark:text-emerald-200"><Check className="size-4" aria-hidden /> {details.year_model.slice(-2)} {details.make} {details.model_variant} ({saved}) is in Gold Aces.{staged.length === 0 && queue.items.length === 0 ? " Now add its documents." : ""}</p>
           ) : unit?.exists && !again ? (
             <div className="space-y-2 text-sm">
-              <p className="flex items-center gap-2 rounded-lg bg-emerald-50 p-3 text-emerald-900 dark:bg-emerald-500/10 dark:text-emerald-200"><Check className="size-4" aria-hidden /> This car is already in MAD: {unit.name}.</p>
+              <p className="flex items-center gap-2 rounded-lg bg-emerald-50 p-3 text-emerald-900 dark:bg-emerald-500/10 dark:text-emerald-200"><Check className="size-4" aria-hidden /> This car is already in Gold Aces: {unit.name}.</p>
               <p className="text-muted-foreground">Add its documents below, or <button type="button" className="underline underline-offset-2" onClick={() => setAgain(true)}>this car arrived again: add it as a new arrival</button>.</p>
             </div>
           ) : (
             <form className="space-y-4" onSubmit={(e) => { e.preventDefault(); void saveUnit(); }}>
-              <p className="text-sm text-muted-foreground">{again ? "A second arrival of this plate: the earlier one is kept." : unit ? "This plate is not in MAD yet." : "Type the plate, then the car's details."} Only the plate, brand, make, model (year) and color are needed (*). The rest can be filled in later.</p>
+              <p className="text-sm text-muted-foreground">{again ? "A second arrival of this plate: the earlier one is kept." : unit ? "This plate is not in Gold Aces yet." : "Type the plate, then the car's details."} Only the plate, brand, make, model (year) and color are needed (*). The rest can be filled in later.</p>
               <div className="space-y-2 rounded-lg border border-dashed p-3 text-sm">
                 <p className="font-medium">Quick scan (optional)</p>
-                <p className="text-xs text-muted-foreground">Take or choose one photo of the LTO record (MV Inquiry screen, CR or OR) and the empty boxes below are filled in. The photo is only read to fill the boxes: it is not saved anywhere.</p>
+                <p className="text-xs text-muted-foreground">Take or choose one photo of the CR or the OR and the empty boxes below are filled in. The photo is only read to fill the boxes: it is not saved anywhere.</p>
                 <input ref={scanInput} type="file" accept={IMAGE_ACCEPT} className="sr-only" id="scan-photo" onChange={(e) => { const f = e.target.files?.[0]; e.target.value = ""; if (f) void scanPhoto(f); }} />
                 <div className="flex flex-wrap items-center gap-2">
                   <Button type="button" variant="outline" size="sm" disabled={scan.busy} onClick={() => scanInput.current?.click()}>{scan.busy ? <Loader2 className="animate-spin" /> : <ScanLine />} {scan.busy ? "Reading the photo..." : "Scan a photo"}</Button>
@@ -214,14 +217,14 @@ export function AddFlow({ suggestions, initialPlate = "", botScans = false }: { 
           <CardHeader><CardTitle>2. The documents</CardTitle></CardHeader>
           <CardContent className="space-y-4">
             <UploadDropzone queue={queue} label="photos of the documents" inputId="add-photos" lines={(i) => (
-              <p className="text-muted-foreground">{i.types?.some((t) => t !== "other") ? `Read as: ${i.types.filter((t) => t !== "other").map((t) => DOC_LABELS[t as DocType] ?? t).join(", ")}` : "Not recognised. It is in the folder; you can say what it is on the car's page."}</p>
+              <p className="text-muted-foreground">Saved as: {i.pick ? (DOC_LABELS[i.pick as DocType] ?? i.pick) : "?"}{i.pick === "official_receipt" || i.pick === "certificate_of_registration" ? ". Its details are read next; you will be asked to check them on the car's page." : "."}</p>
             )} />
             <div className="space-y-1 rounded-lg bg-muted p-3 text-xs text-muted-foreground">
               <p className="font-medium text-foreground">Add every paper you have, so the car is ready to scan:</p>
               <p>Every car: the official receipt (OR), the certificate of registration (CR), the seller&apos;s ID, the deed of sale from the owner, and the stencil. A bank or financed car: also the chattel mortgage cancellation or the promissory note. A company: also the secretary&apos;s certificate and the IDs.</p>
-              <p>One photo for each paper, or the OR and CR together. Keep each page whole, flat and well lit. You can add more later.</p>
+              <p>One photo for each paper, and say what each one is. Keep each page whole, flat and well lit. You can add more later.</p>
             </div>
-            {finished && <p className="flex flex-wrap items-center gap-3 text-sm">{botScans ? "The bot is scanning these documents now; open the car to follow it." : "The team has been told that these photos were scanned."} <Button size="sm" nativeButton={false} render={<Link href={`/documents/${finished}`} />}>Open this car</Button></p>}
+            {finished && <p className="flex flex-wrap items-center gap-3 text-sm">Saved. Open the car to check the OR and CR details when they have been read. <Button size="sm" nativeButton={false} render={<Link href={`/documents/${finished}`} />}>Open this car</Button></p>}
           </CardContent>
         </Card>
       )}

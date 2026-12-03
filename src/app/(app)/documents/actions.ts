@@ -5,11 +5,13 @@ import { after } from "next/server";
 import { autoSoldSheetQuietly } from "@/lib/soldinfo/auto";
 import { z } from "zod";
 import { requireModule, requireModuleFor, requireAdmin, requireAnyModule } from "@/lib/auth";
-import { approvesOut, isAdmin, movesToSold, type Role } from "@/lib/roles";
+import { approvesOut, editsPapers, editsTransfer, isAdmin, movesToSold, type Role } from "@/lib/roles";
 import { deleteArchiveFile } from "@/lib/docs/archive";
-import { removeFile, resetFile, editReading, reviewFlag, chooseFolder, defaultDocsDeps, docsErrorText, linkFolder, previewCarFolder, type FolderPreview, moveToSold, readPending, refreshFolders, scanFolder, setCase, setFileTypes, type MoveResult, type ReadProgress } from "@/lib/docs/service";
+import { setTransferTag, removeFile, resetFile, editReading, reviewFlag, chooseFolder, defaultDocsDeps, docsErrorText, linkFolder, previewCarFolder, type FolderPreview, moveToSold, readPending, refreshFolders, scanFolder, setCase, setFileTypes, type MoveResult, type ReadProgress } from "@/lib/docs/service";
 import { CASES, CHOOSABLE, type CaseType, type DocType } from "@/lib/docs/types";
-import { readerMode, scheduleScan, startBotScan } from "@/lib/docs/bot-scan";
+import { runOcrQueue, tellUntyped } from "@/lib/docs/ocr/queue";
+import { confirmOrcr, applyPaperValue } from "@/lib/docs/ocr/confirm";
+import { CR_FIELDS, OR_FIELDS, type OrcrField } from "@/lib/docs/ocr/fields";
 import { approveStage, loadStageApprovals, withdrawStage } from "@/lib/docs/stage-approval";
 import { isTransferTag } from "@/lib/docs/transfer-papers";
 import { outCheck, transferCheck } from "@/lib/docs/stage-checks";
@@ -26,6 +28,7 @@ import { handoffOf, isSoldCar } from "@/lib/transfers/handoff";
 import type { Rule } from "@/lib/docs/stage";
 import { adminFix, afterReading, approveUnit, handoffUnit, returnUnit, saveDetails, setHandoffChecked, type StepResult } from "@/lib/docs/workflow";
 import { normalizePlate } from "@/lib/rules/plate";
+import { manilaToday } from "@/lib/dates";
 import { createAdminClient } from "@/lib/supabase/admin";
 
 export type Done = { ok: true; message: string } | { ok: false; message: string };
@@ -92,7 +95,7 @@ export async function syncFolderAction(plate: string): Promise<{ changed: boolea
     const { data: last } = await createAdminClient().from("unit_folders").select("scanned_at").eq("plate_no", normalizePlate(p.data)).maybeSingle();
     if (last?.scanned_at && Date.now() - new Date(last.scanned_at as string).getTime() < 120_000) return { changed: false };
     const { added, removed } = await scanFolder(p.data);
-    if (added > 0 && readerMode() === "grokbot") scheduleScan(normalizePlate(p.data), 20_000);
+    if (added > 0) after(() => tellUntyped(createAdminClient(), normalizePlate(p.data), undefined, manilaToday())); // new photos in Drive wait for someone to say what they are
     if (added || removed) revalidatePath(`/documents/${normalizePlate(p.data)}`);
     return { changed: added + removed > 0 };
   } catch { return { changed: false }; }
@@ -106,7 +109,8 @@ export async function readNextAction(plate: string, retryFailed = false): Promis
   return guard<ReadProgress>(async () => {
     const rule = (await rulesFor(p.data)).scan;
     if (!rule.allowed) return { read: 0, remaining: 0, waitSeconds: null, error: rule.reason };
-    const r = await readPending(p.data, 3, defaultDocsDeps(), { retryFailed });
+    const r = await readPending(p.data, { retryFailed });
+    if (r.remaining) after(() => runOcrQueue());
     revalidatePath(`/documents/${normalizePlate(p.data)}`);
     return r;
   }, (error) => ({ read: 0, remaining: 0, waitSeconds: null, error }));
@@ -138,6 +142,9 @@ export async function setFileTypesAction(fileId: string, types: string[] | null)
   if (types && chosen && chosen.length === 0) return { ok: false, message: "Choose at least one type." };
   return guard<Done>(async () => {
     await setFileTypes(id.data, chosen, user.id);
+    after(() => runOcrQueue()); // an OR or CR just picked is read now
+    const { data: f } = await createAdminClient().from("folder_files").select("plate_no").eq("id", id.data).maybeSingle();
+    if (f) after(() => afterReading(f.plate_no).catch(() => undefined)); // a paper named: the team is told when the car's papers are all in
     revalidatePath("/documents", "layout");
     return { ok: true as const, message: chosen ? "Saved." : "Back to what was read." };
   }, (message) => ({ ok: false as const, message }));
@@ -171,8 +178,9 @@ export async function rescanFileAction(fileId: string): Promise<Done> {
   if (!id.success) return { ok: false, message: "Bad file." };
   return guard<Done>(async () => {
     const plate = await resetFile(id.data, user.id);
+    after(() => runOcrQueue());
     revalidatePath("/documents", "layout");
-    return { ok: true as const, message: `This photo is waiting to be scanned again (${plate}). Press Scan.` };
+    return { ok: true as const, message: `This photo is read again in a moment (${plate}); you are then asked to check it.` };
   }, (message) => ({ ok: false as const, message }));
 }
 
@@ -199,6 +207,46 @@ export async function reviewFlagAction(fileId: string, flag: string, accept: boo
     await reviewFlag(id.data, flag, !!accept, user.id);
     revalidatePath("/documents", "layout");
     return { ok: true as const, message: accept ? "Marked as checked." : "The warning is back." };
+  }, (message) => ({ ok: false as const, message }));
+}
+
+const ORCR_FIELDS = [...new Set([...CR_FIELDS, ...OR_FIELDS])] as [OrcrField, ...OrcrField[]];
+const confirmSchema = z.object({
+  values: z.partialRecord(z.enum(ORCR_FIELDS), z.string().max(120)),
+  asPrinted: z.array(z.enum(ORCR_FIELDS)).max(ORCR_FIELDS.length),
+  copy: z.enum(["original", "photocopy"]),
+});
+
+/** A person checked the details read from an OR or CR against the paper and confirms them (Buying, Documentation; the transfer's: Documentation). */
+export async function confirmOrcrAction(fileId: string, input: unknown): Promise<Done & { fields?: Partial<Record<OrcrField, string>> }> {
+  const user = await requireFileModule(fileId);
+  const id = z.uuid().safeParse(fileId);
+  const body = confirmSchema.safeParse(input);
+  if (!id.success || !body.success) return { ok: false, message: "Bad request." };
+  const { data: file } = await createAdminClient().from("folder_files").select("plate_no, stage").eq("id", id.data).maybeSingle();
+  if (!file) return { ok: false, message: "That paper was not found." };
+  if (!(file.stage === "transfer" ? editsTransfer(user.role) : editsPapers(user.role))) return { ok: false, message: "Buying and Documentation check the OR and CR." };
+  return guard<Done & { fields?: Partial<Record<OrcrField, string>> }>(async () => {
+    const r = await confirmOrcr(id.data, body.data, user.id);
+    if (!r.ok) return { ok: false as const, message: r.error ?? "Some boxes need a look.", fields: r.fields };
+    revalidatePath(`/documents/${file.plate_no}`);
+    revalidatePath("/cars");
+    return { ok: true as const, message: "Checked. Thank you." };
+  }, (message) => ({ ok: false as const, message }));
+}
+
+/** "Use the paper's value": Car Inventory takes the value a person confirmed on this OR/CR, for one box (Buying, Documentation). */
+export async function applyPaperValueAction(fileId: string, field: string): Promise<Done> {
+  const user = await requireModule("documents");
+  const id = z.uuid().safeParse(fileId);
+  const f = z.enum(ORCR_FIELDS).safeParse(field);
+  if (!id.success || !f.success) return { ok: false, message: "Bad request." };
+  if (!editsPapers(user.role)) return { ok: false, message: "Buying and Documentation settle the differences." };
+  return guard<Done>(async () => {
+    const plate = await applyPaperValue(id.data, f.data, user.id);
+    revalidatePath(`/documents/${plate}`);
+    revalidatePath("/cars");
+    return { ok: true as const, message: "Car Inventory now has the paper's value." };
   }, (message) => ({ ok: false as const, message }));
 }
 
@@ -338,7 +386,7 @@ export async function previewAddAction(plate: string): Promise<FolderPreview> {
   catch (err) { return { state: "invalid", message: docsErrorText(err) }; }
 }
 
-/** Is this plate already in MAD? (Asked when the plate is checked on the Add a car page.) */
+/** Is this plate already in Gold Aces? (Asked when the plate is checked on the Add a car page.) */
 export async function unitStatusAction(plate: string): Promise<UnitStatus> {
   await requireModule("documents");
   const p = z.string().min(1).max(20).safeParse(plate);
@@ -370,8 +418,7 @@ export async function finishAddAction(plate: string): Promise<Done> {
   return guard<Done>(async () => {
     const key = normalizePlate(p.data);
     await createAdminClient().from("unit_workflow").update({ scan_notified_at: null }).eq("plate_no", key); // a new batch is announced again
-    if (readerMode() === "grokbot") scheduleScan(key, 0); // the bot scans the batch now; the team is told when it has read it
-    else await afterReading(key).catch(() => undefined);
+    await afterReading(key).catch(() => undefined);
     revalidatePath(`/documents/${key}`);
     revalidatePath("/documents");
     return { ok: true as const, message: "Done." };
@@ -408,7 +455,7 @@ export async function fileDealReceiptsAction(dealId: string): Promise<Done> {
 
 // ---------------- the Docs Bible register ----------------
 
-/** Fills the car's row in MAD from its scan and checklist, now. Documentation and Admin. Needs the case chosen by a person. */
+/** Fills the car's row in Gold Aces from its scan and checklist, now. Documentation and Admin. Needs the case chosen by a person. */
 export async function updateRegisterAction(plate: string): Promise<Done> {
   const user = await requireModule("documents");
   const p = plateSchema.safeParse(plate);
@@ -420,7 +467,7 @@ export async function updateRegisterAction(plate: string): Promise<Done> {
   }, (message) => ({ ok: false as const, message }));
 }
 
-/** Admin only: take a car out of MAD (entered by mistake). Archived, not destroyed; refused while the car has an AR. */
+/** Admin only: take a car out of Gold Aces (entered by mistake). Archived, not destroyed; refused while the car has an AR. */
 export async function removeUnitAction(plate: string): Promise<Done> {
   const user = await requireAdmin();
   const p = plateSchema.safeParse(plate);
@@ -532,12 +579,12 @@ export async function approveTransferAction(plate: string, confirmIncomplete: bo
     }
     const r = await approveStage(p.data, "transfer", { id: user.id, name: user.fullName ?? "Someone" });
     if (!r.ok) return { ok: false as const, message: r.error };
-    // the papers are back and checked: the transfer moves to "Back at MAD" by itself (and "Handed off" first, when it was never recorded: Documentation may be setting an older car in place)
+    // the papers are back and checked: the transfer moves to "Back at Gold Aces" by itself (and "Handed off" first, when it was never recorded: Documentation may be setting an older car in place)
     const before = await handoffOf(p.data).catch(() => null);
     if (before && !before.handedOffAt) await handoffUnit(p.data, "Recorded when the papers back from the transfer were approved.", user.id, true).catch(() => undefined);
     await returnUnit(p.data, user.id).catch(() => undefined);
     revalidatePath("/documents", "layout");
-    return { ok: true as const, message: "The papers are approved and back at MAD. The car is ready to be released to the buyer." };
+    return { ok: true as const, message: "The papers are approved and back at Gold Aces. The car is ready to be released to the buyer." };
   }, (message) => ({ ok: false as const, message }));
 }
 
@@ -552,16 +599,17 @@ export async function withdrawStageAction(plate: string, stage: "out" | "transfe
   return { ok: true, message: "The approval was taken back." };
 }
 
-/** Scans the waiting photos of the OUT documents (the OUT scanner) or of the transfer (the transfer scanner). */
+/** Reads again the new OR and CR of the transfer that could not be read (OUT papers are never read). */
 export async function scanStageAction(plate: string, stage: "out" | "transfer"): Promise<{ ok: boolean; message: string }> {
   if (stage === "out") await requireModule("upload"); else await requireModule("transfer");
   const p = plateSchema.safeParse(plate);
   if (!p.success) return { ok: false, message: "Bad plate." };
   const key = normalizePlate(p.data);
-  await createAdminClient().from("folder_files").update({ read_status: "pending", read_error: null }).eq("plate_no", key).eq("stage", stage).eq("read_status", "failed");
-  const r = await startBotScan(key, undefined, undefined, stage);
+  // only a new OR or CR is read (by OCR, then checked by a person): the ones that failed go back in the queue
+  await createAdminClient().from("folder_files").update({ read_status: "pending", read_error: null }).eq("plate_no", key).eq("stage", stage).eq("read_status", "failed").in("archive_tag", ["OR", "CR"]);
   revalidatePath(`/documents/${key}`);
-  return r.started ? { ok: true, message: "The scanner is reading the photos. The result appears here by itself." } : { ok: !!r.message ? false : true, message: r.message ?? "There is nothing waiting to be read." };
+  after(() => runOcrQueue());
+  return { ok: true, message: "The OR and CR waiting are read in a moment; you are then asked to check them." };
 }
 
 
@@ -579,7 +627,8 @@ export async function setStageFileTypeAction(fileId: string, stage: "out" | "tra
       await setFileTypes(fileId, [value as DocType], user.id);
     } else {
       if (!isTransferTag(value)) return { ok: false as const, message: "Choose one of the papers." };
-      await admin.from("folder_files").update({ archive_tag: value }).eq("id", fileId);
+      const { read } = await setTransferTag(fileId, value);
+      if (read) after(() => runOcrQueue());
     }
     revalidatePath(`/documents/${file.plate_no}`);
     return { ok: true as const, message: "Saved." };

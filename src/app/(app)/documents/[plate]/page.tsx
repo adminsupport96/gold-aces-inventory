@@ -17,7 +17,7 @@ import { loadStageApprovals } from "@/lib/docs/stage-approval";
 import { hasWarning, stageApprovalRule } from "@/lib/docs/stage";
 import { getSettings } from "@/lib/data";
 import { normalizePlate } from "@/lib/rules/plate";
-import { isScanning, readerMode } from "@/lib/docs/bot-scan";
+import { isScanning } from "@/lib/docs/bot-scan";
 import { deedTag } from "@/lib/docs/notarized";
 import { readingNotes, reviewedOf, rotationOf, detectionsOf, wasEdited } from "@/lib/docs/car";
 import { getCarDetail } from "@/lib/docs/data";
@@ -56,11 +56,12 @@ import { RegisterCard } from "./register-card";
 import { TransferPapersCard } from "./transfer-papers-card";
 import { StagePanel, type StageItem } from "./stage-panel";
 import { OutUploader, TransferUploader } from "./stage-uploaders";
-import { TRANSFER_PAPERS, transferProgress } from "@/lib/docs/transfer-papers";
+import { TRANSFER_PAPERS, transferCounts, transferProgress } from "@/lib/docs/transfer-papers";
 import { RemoveCarCard } from "./remove-car-card";
 import { SoldCard } from "./sold-card";
 import { StageCard } from "./stage-card";
 import type { CarViewData, FileView } from "./types";
+import { kindOfFile } from "@/lib/docs/ocr/fields";
 
 export default function CarPage({ params, searchParams }: PageProps<"/documents/[plate]">) {
   return <Suspense fallback={<PageSkeleton />}><Content params={params} searchParams={searchParams} /></Suspense>;
@@ -106,12 +107,19 @@ async function Content({ params, searchParams }: { params: PageProps<"/documents
   const inActivity = activity.filter((a) => a.area === "in" || a.area === null), outActivity = activity.filter((a) => a.area === "out"), transferActivity = activity.filter((a) => a.area === "transfer");
   const recipient = settings.print.transmittalReceiver || "the receiver";
   // who uploaded each photo: the names of the people of the app (a photo that was already in the Drive folder has no uploader)
-  const uploaderIds = [...new Set([...car.files, ...car.archive].map((f) => f.uploaded_by).filter((x): x is string => !!x))];
+  const uploaderIds = [...new Set([...car.files, ...car.archive].flatMap((f) => [f.uploaded_by, f.checked_by]).filter((x): x is string => !!x))];
   const { data: uploaders } = uploaderIds.length ? await admin.from("profiles").select("id, full_name").in("id", uploaderIds) : { data: [] };
   const uploaderName = new Map((uploaders ?? []).map((p) => [p.id as string, (p.full_name as string | null) ?? "Someone"]));
   const seesPrivate = seesPrivateDocs(user.role); // the notarized closed deed is kept from Sales and Online Marketing: not on the checklist, no photo, no download
   const isPrivate = (types: string[]) => types.some((t) => (PRIVATE_DOCS as string[]).includes(t));
   const items = car.checklist.items.filter((i) => seesPrivate || !(PRIVATE_DOCS as string[]).includes(i.type)).map((i) => ({ key: i.key, label: i.label, stage: i.stage, present: i.present, fileIds: i.fileIds, optional: !!i.optional }));
+  /** An OR or CR waiting to be checked: what OCR read (details.ocr), for the check form. */
+  const checkOf = (f: (typeof car.files)[number]): FileView["check"] => {
+    const kind = kindOfFile(f);
+    if (!kind || f.read_status !== "to_check") return null;
+    const d = (f.details && typeof f.details === "object" && !Array.isArray(f.details) ? f.details : {}) as { ocr?: { values?: Record<string, string>; unsure?: string[]; unavailable?: boolean } };
+    return { kind, values: (d.ocr?.values ?? {}) as NonNullable<FileView["check"]>["values"], unsure: (d.ocr?.unsure ?? []) as NonNullable<FileView["check"]>["unsure"], unavailable: !!d.ocr?.unavailable, copy: (f.copy_chosen as "original" | "photocopy" | null) ?? null };
+  };
   /** One photo as the viewer shows it: the picture, what the bot saw, and what a person changed (the same for the IN, OUT and transfer papers). */
   const fileView = (f: (typeof car.files)[number]): FileView => {
     const r = car.analysis.files.find((x) => x.id === f.id);
@@ -119,6 +127,8 @@ async function Content({ params, searchParams }: { params: PageProps<"/documents
       id: f.id, uploadedBy: f.uploaded_by ? uploaderName.get(f.uploaded_by) ?? "Someone" : null, addedAt: f.created_at, rotation: rotationOf(f.details), name: f.filename, url: f.drive_url, source: f.source, readStatus: f.read_status, readError: f.read_error, types: f.doc_types, manual: f.doc_types_source === "manual", edited: wasEdited(f.details), reviewed: reviewedOf(f.details),
       flags: f.flags, duplicateOf: r?.duplicateOf ? car.files.find((x) => x.id === r.duplicateOf)?.filename ?? null : null, confidence: f.confidence,
       seen: { detections: detectionsOf(f.details) ?? [], notes: readingNotes(f.details).notes },
+      check: checkOf(f), checkedBy: f.read_by === "person" && f.checked_by ? uploaderName.get(f.checked_by) ?? "Someone" : null, checkedAt: f.checked_at,
+      differences: r?.differences ?? [], photoNote: f.photo_note,
     };
   };
   const data: CarViewData = {
@@ -128,7 +138,7 @@ async function Content({ params, searchParams }: { params: PageProps<"/documents
     deal: deal ? { id: deal.id, dealNo: deal.dealNo, buyerName: deal.buyerName, hasReceipt: deal.hasReceipt } : null,
     items,
     files: car.files.filter((f) => seesPrivate || !isPrivate(f.doc_types)).map(fileView),
-    botMode: readerMode() === "grokbot", scanning, orExpiry: orDate, orState: orStatus(orDate, manilaToday()),
+    botMode: false /* nothing is scanned by a bot any more: the OR and CR are read by OCR and checked by a person */, scanning, orExpiry: orDate, orState: orStatus(orDate, manilaToday()),
     lastScan: lastScanRow ? { at: lastScanRow.completed_at ?? lastScanRow.created_at, seconds: lastScanRow.completed_at ? Math.round((Date.parse(lastScanRow.completed_at) - Date.parse(lastScanRow.created_at)) / 1000) : null, photos: Array.isArray((lastScanRow.request as { files?: unknown[] } | null)?.files) ? ((lastScanRow.request as { files: unknown[] }).files.length) : 0, ok: lastScanRow.status === "done", error: lastScanRow.error } : null,
     botWork: botWork.map((w) => ({ label: workLabel(w.action, w.status, w.position), waiting: w.status === "queued" })),
     scanned: !!car.folder.scanned_at, pending: car.pending, failed: car.files.filter((f) => f.read_status === "failed").length, statusLabel: car.status.label, statusKey: car.status.key,
@@ -167,7 +177,7 @@ async function Content({ params, searchParams }: { params: PageProps<"/documents
   const transferFiles = car.archive.filter((f) => f.archive === "transfer");
   const transferStageItems: StageItem[] = TRANSFER_PAPERS.map((p) => { const mine = transferFiles.filter((f) => f.archive_tag === p.key && f.read_status !== "pending"); return { key: p.key, label: p.long, present: mine.length > 0, files: mine.map(fileView) }; });
   const transferLoose = transferFiles.filter((f) => f.read_status === "pending" || !TRANSFER_PAPERS.some((p) => p.key === f.archive_tag)).map(fileView);
-  const transferCheck = { missing: transferStageItems.filter((i) => !i.present).map((i) => i.key), pending: transferFiles.filter((f) => f.read_status === "pending").length, failed: transferFiles.filter((f) => f.read_status === "failed").length, flagged: 0, scanning: scanningTransfer };
+  const transferCheck = { missing: transferStageItems.filter((i) => !i.present).map((i) => i.key), ...transferCounts(transferFiles), scanning: scanningTransfer };
   // what each person does next on this car
   const inNext = linked ? { anchor: stage.next.anchor, title: stage.next.title } : { anchor: "folder", title: "Add the car's documents" };
   // from the OUT checklist itself (the buyer's ID, the deed, the AR): the sale record comes later from the passbook, and is shown as a note, not as a step
@@ -285,7 +295,7 @@ function RepairsCard({ repairs }: { repairs: CarFacts["repairs"] }) {
   );
 }
 
-/** A car that is in MAD's register but has no folder in Car documents yet: the same page, with what MAD knows (its record, its sale, its repairs) and the way to find its folder. */
+/** A car that is in Gold Aces' register but has no folder in Car documents yet: the same page, with what Gold Aces knows (its record, its sale, its repairs) and the way to find its folder. */
 async function RegisterOnly({ plate, role, modules, canAct, canUpload, wanted }: { plate: string; role: Role; modules: string[]; canAct: boolean; canUpload: boolean; wanted: string | string[] | undefined }) {
   const key = normalizePlate(plate);
   const register = await loadRegisterRow(key).catch(() => null);

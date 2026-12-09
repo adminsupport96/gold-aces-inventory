@@ -63,24 +63,24 @@ async function SyncContent({ searchParams }: { searchParams: PageProps<"/admin/s
     }${job.status !== "done" && job.attempts >= MAX_ATTEMPTS ? (job.last_error?.startsWith("CONFLICT:") ? " · waiting for your decision" : " · gave up, retry it to try again") : ""}`;
 
   const isConflict = (job: (typeof jobs)[number]) => job.status !== "done" && !!job.last_error?.startsWith("CONFLICT:");
-  // A conflict: the shared sheet disagrees with the app. Nothing was written. The person decides; overwriting asks twice.
+  // A conflict: Car Inventory's status disagrees with the deal. Nothing was written. The person decides; overwriting asks twice.
   const conflict = (job: (typeof jobs)[number]) =>
     isConflict(job) ? (
       <span className="block space-y-2 rounded-lg bg-amber-50 p-3 text-sm text-amber-950 dark:bg-amber-500/10 dark:text-amber-100">
-        <b className="block font-medium">Needs a decision: the sheet disagrees with the app, so nothing was written.</b>
+        <b className="block font-medium">Needs a decision: Car Inventory disagrees with this deal, so nothing was written.</b>
         <span className="block break-words">{job.last_error!.slice("CONFLICT:".length).trim()}</span>
         <span className="flex flex-wrap items-start gap-2">
           <form action={resolveConflict}>
             <input type="hidden" name="id" value={job.id} /><input type="hidden" name="choice" value="keep" />
-            <Button type="submit" size="sm" variant="outline">{job.target === "inventory" ? "Keep the sheet's note" : "Close this job"}</Button>
+            <Button type="submit" size="sm" variant="outline">{job.target === "inventory" ? "Keep Car Inventory's status" : "Close this job"}</Button>
           </form>
           {job.target === "inventory" && (
             <details className="rounded-lg border bg-background px-2 py-1">
               <summary className="cursor-pointer text-sm">Write the app&apos;s note instead…</summary>
               <form action={resolveConflict} className="mt-2 space-y-1">
                 <input type="hidden" name="id" value={job.id} /><input type="hidden" name="choice" value="overwrite" />
-                <p className="text-xs">This replaces what the sheet says for that car. Be sure the app is right.</p>
-                <Button type="submit" size="sm" variant="destructive">Yes, overwrite the sheet&apos;s note</Button>
+                <p className="text-xs">This replaces what Car Inventory says for that car. Be sure the app is right.</p>
+                <Button type="submit" size="sm" variant="destructive">Yes, overwrite Car Inventory&apos;s status</Button>
               </form>
             </details>
           )}

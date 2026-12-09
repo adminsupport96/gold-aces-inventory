@@ -1,7 +1,8 @@
 import type { OcrLine } from "./client";
 
 // Finding a value by its label on a printed form (the rule tried on 2026-12-02): the rest of the label's own line, else the nearest line on the
-// same row to its right, else the nearest line just below it. A line that is itself a label is never a value.
+// same row to its right, else the nearest line just below it. A line that is itself a label is never a value, and a line belongs to the label
+// nearest above or left of it: on a tilted CR the chassis value sat "on the row" of ENGINE NO (2026-12-03), but CHASSIS NO is nearer to it.
 
 const escape = (w: string) => w.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
 const hasWord = (text: string, w: string) => new RegExp(`(^|[^A-Z0-9])${escape(w)}($|[^A-Z0-9])`).test(text.toUpperCase());
@@ -10,20 +11,49 @@ const NOISE = 0.6;
 
 export const isLabel = (text: string, labelWords: string[]) => labelWords.some((w) => hasWord(text, w));
 
+/** The label a value line belongs to: the nearest label that starts above or left of it (a line's height of slack: the CR owner's name starts left
+ * of its label), measured from the label's end, where its value starts. A row counts three times a column, and a label starting below the value
+ * six times: "Plate No:" on the value's own row wins over the "PAYMENT DETAILS" heading above it and the right-aligned "File No:" just below it,
+ * and "RECEIVED FROM" wins over the "ADDRESS" label just under the owner's name (the LTMS OR). */
+function ownerOf(b: OcrLine, labelLines: OcrLine[]): OcrLine | null {
+  const tol = b.y1 - b.y0;
+  let best: OcrLine | null = null, bestD = Infinity;
+  for (const l of labelLines) {
+    if (l.x0 > b.x0 + tol || l.y0 > b.y0 + tol) continue;
+    const dy = b.y0 - l.y0;
+    const d = Math.max(0, b.x0 - l.x1) ** 2 + ((dy < 0 ? 6 : 3) * dy) ** 2;
+    if (d < bestD) { best = l; bestD = d; }
+  }
+  return best;
+}
+
+/** The rest of a label's line, up to the next label on it ("CR 274434580. DATE: 06/20/2017" → "274434580."). */
+function restOf(text: string, from: number, labelWords: string[]): string {
+  let rest = text.slice(from);
+  const up = rest.toUpperCase();
+  for (const w of labelWords) {
+    const m = new RegExp(`(^|[^A-Z0-9])${escape(w)}($|[^A-Z0-9])`).exec(up);
+    if (m && m.index + m[1].length > 0) rest = rest.slice(0, Math.min(rest.length, m.index + m[1].length));
+  }
+  return rest.replace(/^[\s:.\-/]+/, "").trim(); // "MAKE/BRAND": what follows MAKE starts with the slash
+}
+
 export function valueNear(lines: OcrLine[], labels: string[], fits: (v: string) => boolean, labelWords: string[]): { value: string; score: number } | null {
+  const labelLines = lines.filter((l) => isLabel(l.text, labelWords));
   for (const lab of lines) {
     const up = lab.text.toUpperCase();
     const hit = labels.find((l) => hasWord(up, l));
     if (!hit) continue;
-    const rest = lab.text.slice(up.indexOf(hit) + hit.length).replace(/^[\s:.\-]+/, "").trim();
+    const rest = restOf(lab.text, up.indexOf(hit) + hit.length, labelWords);
     if (rest && !isLabel(rest, labelWords) && fits(rest)) return { value: rest, score: lab.score };
     const h = lab.y1 - lab.y0, cy = (lab.y0 + lab.y1) / 2;
-    const others = lines.filter((b) => b !== lab && b.score >= NOISE && !isLabel(b.text, labelWords));
+    const owners = labelLines.includes(lab) ? labelLines : [...labelLines, lab];
+    const others = lines.filter((b) => b !== lab && b.score >= NOISE && !isLabel(b.text, labelWords) && ownerOf(b, owners) === lab);
     const dist = (b: OcrLine) => (b.x0 - lab.x0) ** 2 + (b.y0 - lab.y0) ** 2;
     const right = others.filter((b) => Math.abs((b.y0 + b.y1) / 2 - cy) < h && b.x0 > lab.x0).sort((a, b) => dist(a) - dist(b));
     const below = others.filter((b) => {
       const by = (b.y0 + b.y1) / 2; // by its middle: the boxes are drawn wider than the text and overlap the label
-      return by > lab.y1 - h * 0.5 && by < lab.y1 + h * 3 && b.x1 > lab.x0 - h * 2 && b.x0 < lab.x1 + h * 8;
+      return by > lab.y1 - h * 0.5 && by < lab.y1 + h * 3 && b.x1 > lab.x0 - h * 2 && b.x0 < lab.x1 + h * 12;
     }).sort((a, b) => dist(a) - dist(b));
     for (const b of [...right, ...below]) if (fits(b.text.trim())) return { value: b.text.trim(), score: b.score };
   }

@@ -7,7 +7,7 @@ import { docsErrorText } from "@/lib/docs/service";
 import { driveProblem } from "@/lib/notify/events";
 import { seesSales } from "@/lib/roles";
 
-const MAX_BYTES = 8 * 1024 * 1024;
+const MAX_BYTES = 4 * 1024 * 1024; // the browser keeps files under this (src/app/(app)/documents/upload-photos.ts)
 const ALLOWED = /^(image\/(jpeg|png|webp)|application\/pdf)$/;
 const fail = (error: string, status: number) => Response.json({ error }, { status });
 
@@ -23,7 +23,7 @@ export async function POST(request: Request) {
   const file = form?.get("file");
   if (!form || !plate || !(file instanceof File) || file.size === 0) return fail("Choose a car and a file.", 400);
   if (!ALLOWED.test(file.type)) return fail("Send a photo (JPEG, PNG, WebP) or a PDF.", 415);
-  if (file.size > MAX_BYTES) return fail("That file is too large (8 MB at most).", 413);
+  if (file.size > MAX_BYTES) return fail("That file is too large (4 MB at most).", 413);
   if (transfer && !isPick("transfer", form.get("tag"))) return fail("Say what this paper is.", 400);
   const copy = form.get("copy") === "original" || form.get("copy") === "photocopy" ? (form.get("copy") as "original" | "photocopy") : null;
   const photoNote = String(form.get("photo_note") ?? "").trim().slice(0, 200) || null;

@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
-import { OcrUnavailable, readLines } from "@/lib/docs/ocr/client";
+import sharp from "sharp";
+import { forOcrSpace, OcrUnavailable, readLines } from "@/lib/docs/ocr/client";
 
 const image = { base64: Buffer.from("fake-jpeg").toString("base64"), mime: "image/jpeg" };
 const answer = (status: number, body: unknown) => async () => new Response(JSON.stringify(body), { status, headers: { "content-type": "application/json" } });
@@ -35,5 +36,54 @@ describe("the OCR client", () => {
   it("drops malformed lines", async () => {
     const fetchImpl = answer(200, { lines: [{ text: "", score: 1, box: [1, 2, 3, 4] }, { text: "X", score: 1, box: ["a", 2, 3, 4] }, { text: "OK", score: 0.5, box: [0, 0, 5, 5] }] }) as unknown as typeof fetch;
     expect(await readLines(image, { url: "http://ocr:8000", fetchImpl })).toEqual([{ text: "OK", score: 0.5, x0: 0, y0: 0, x1: 5, y1: 5 }]);
+  });
+});
+
+describe("OCR.space (OCR_SPACE_KEY)", () => {
+  const spaceAnswer = {
+    IsErroredOnProcessing: false,
+    ParsedResults: [{ TextOverlay: { Lines: [
+      { LineText: "PLATE NO.", Words: [{ WordText: "PLATE", Left: 10, Top: 20, Width: 40, Height: 12 }, { WordText: "NO.", Left: 55, Top: 21, Width: 20, Height: 12 }] },
+      { LineText: "  ", Words: [{ Left: 0, Top: 0, Width: 1, Height: 1 }] },
+      { LineText: "ABC1234", Words: [{ Left: "x", Top: 0, Width: 1, Height: 1 }] },
+    ] } }],
+  };
+
+  it("wins over OCR_URL and turns each line's words into one box", async () => {
+    const calls: { url: string; init: RequestInit }[] = [];
+    const fetchImpl = (async (url: string, init: RequestInit) => { calls.push({ url, init }); return answer(200, spaceAnswer)(); }) as unknown as typeof fetch;
+    const lines = await readLines(image, { url: "http://ocr:8000", spaceKey: "k-123", fetchImpl });
+    expect(lines).toEqual([{ text: "PLATE NO.", score: 1, x0: 10, y0: 20, x1: 75, y1: 33 }]);
+    expect(calls[0].url).toBe("https://api.ocr.space/parse/image");
+    expect(new Headers(calls[0].init.headers).get("apikey")).toBe("k-123");
+    const form = calls[0].init.body as FormData;
+    expect(form.get("OCREngine")).toBe("2");
+    expect(form.get("isOverlayRequired")).toBe("true");
+    expect(Buffer.from(await (form.get("file") as Blob).arrayBuffer()).toString()).toBe("fake-jpeg");
+  });
+
+  it("is unavailable when OCR.space reports an error (it answers 200)", async () => {
+    const fetchImpl = answer(200, { IsErroredOnProcessing: true, ErrorMessage: ["You may only perform this action upto maximum 500 number of times within 1 day(s)"] }) as unknown as typeof fetch;
+    await expect(readLines(image, { spaceKey: "k", fetchImpl })).rejects.toThrow(/500 number of times/);
+  });
+
+  it("is unavailable on a refused key or when unreachable", async () => {
+    await expect(readLines(image, { spaceKey: "k", fetchImpl: answer(403, {}) as unknown as typeof fetch })).rejects.toBeInstanceOf(OcrUnavailable);
+    const down = (async () => { throw new TypeError("fetch failed"); }) as unknown as typeof fetch;
+    await expect(readLines(image, { spaceKey: "k", fetchImpl: down })).rejects.toBeInstanceOf(OcrUnavailable);
+  });
+
+  it("shrinks a photo over 1 MB into a JPEG under it, and keeps a small JPEG as it is", async () => {
+    const big = await sharp({ create: { width: 1200, height: 1200, channels: 3, background: "#888", noise: { type: "gaussian", mean: 128, sigma: 40 } } }).png().toBuffer();
+    expect(big.length).toBeGreaterThan(1_000_000);
+    const out = await forOcrSpace(big, "image/png");
+    expect(out.mime).toBe("image/jpeg");
+    expect(out.bytes.length).toBeLessThanOrEqual(1_000_000);
+    const small = Buffer.from("fake-jpeg");
+    expect((await forOcrSpace(small, "image/jpeg")).bytes).toBe(small);
+  }, 20_000);
+
+  it("is unavailable for a file that is not a picture", async () => {
+    await expect(forOcrSpace(Buffer.from("not an image"), "application/pdf")).rejects.toBeInstanceOf(OcrUnavailable);
   });
 });

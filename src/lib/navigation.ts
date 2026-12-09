@@ -5,7 +5,6 @@ import {
   Car,
   Tag,
   CarFront,
-  FileSpreadsheet,
   FolderCheck,
   History,
   House,
@@ -22,7 +21,7 @@ import {
 import type { Role } from "@/lib/roles";
 export { ROLE_LABELS, type Role } from "@/lib/roles";
 
-export type ModuleId = "home" | "dashboard" | "dash_buy" | "dash_sell" | "dash_payments" | "cars" | "register" | "new" | "deals" | "reminders" | "documents" | "repairs" | "upload" | "activity" | "settings" | "users" | "sync" | "add" | "pricing" | "transfer" | "soldinfo";
+export type ModuleId = "home" | "dashboard" | "dash_buy" | "cars" | "register" | "new" | "deals" | "reminders" | "documents" | "repairs" | "upload" | "activity" | "settings" | "users" | "sync" | "add" | "pricing" | "transfer";
 
 export interface NavItem {
   id: ModuleId;
@@ -50,11 +49,9 @@ const SUPER: Role[] = ["super_admin"];
 // Menus are data, not markup: the sidebar, the phone tab bar and its "More" sheet all read this.
 export const NAV_ITEMS: NavItem[] = [
   { id: "home", href: "/home", label: "Home", icon: House, group: "Overview", roles: ALL }, // each person's own home: what they are working on and what needs them
-  { id: "dashboard", href: "/dashboard", label: "Dashboard", icon: LayoutDashboard, group: "Overview", roles: [], anyOf: ["dash_buy", "dash_sell", "dash_payments"] }, // opens on the first tab the person has
-  // the Dashboard's three tabs: each given or hidden on its own (the Users page)
+  { id: "dashboard", href: "/dashboard", label: "Dashboard", icon: LayoutDashboard, group: "Overview", roles: [], anyOf: ["dash_buy"] }, // opens on its Buy tab
+  // the Dashboard's tab, given or hidden on the Users page (Sell and Payments read Google Sheets and were removed, 7 Dec 2026)
   { id: "dash_buy", href: "/dashboard/buy", label: "Dashboard: Buy", icon: LayoutDashboard, group: "Overview", roles: SUPER, menu: false },
-  { id: "dash_sell", href: "/dashboard/sell", label: "Dashboard: Sell / Online marketing", icon: LayoutDashboard, group: "Overview", roles: SUPER, menu: false },
-  { id: "dash_payments", href: "/dashboard/payments", label: "Dashboard: Payments", icon: LayoutDashboard, group: "Overview", roles: SUPER, menu: false }, // bank balances and account numbers
   { id: "activity", href: "/activity", label: "Activity log", icon: History, group: "Overview", roles: ADMINS },
   { id: "new", href: "/new", label: "New receipt", icon: Receipt, group: "Receipts", roles: SUPER },
   { id: "deals", href: "/deals", label: "Transactions", icon: Car, group: "Receipts", roles: SUPER },
@@ -65,9 +62,8 @@ export const NAV_ITEMS: NavItem[] = [
   { id: "register", href: "/documents", label: "Car documents", icon: BookOpenCheck, group: "Cars", roles: ALL },
   { id: "add", href: "/documents/add", label: "Add a car", icon: CirclePlus, group: "Cars", roles: [], via: "documents" }, // Buying and the Admins: the way in to add a car and its IN documents
   { id: "repairs", href: "/repairs", label: "Repairs", icon: Wrench, group: "Cars", roles: ALL },
-  { id: "soldinfo", href: "/sold-info", label: "Sold information", icon: FileSpreadsheet, group: "Cars", roles: ["super_admin", "admin", "documentation", "sales"] }, // the SOLD INFORMATION sheet's SOLD - FOR TRANSFER tab, copied into Gold Aces; each row opens the car's Sale and transfer tab
   { id: "upload", href: "/upload-documents", label: "Sold papers (add)", icon: Upload, group: "Cars", roles: ["super_admin", "admin", "documentation", "sales", "marketing"], menu: false }, // the OUT documents: the module that lets someone add the sold papers on a car page of Car documents
-  { id: "transfer", href: "/sold-info", label: "Sale and transfer (act)", icon: FolderCheck, group: "Cars", roles: ["super_admin", "admin", "documentation"], menu: false }, // hand the originals to Sir Jep, take them back, release them to the buyer
+  { id: "transfer", href: "/documents", label: "Sale and transfer (act)", icon: FolderCheck, group: "Cars", roles: ["super_admin", "admin", "documentation"], menu: false }, // hand the originals to Sir Jep, take them back, release them to the buyer
   { id: "settings", href: "/settings", label: "Settings", icon: Settings, group: "Administration", roles: SUPER },
   { id: "users", href: "/admin/users", label: "Users", icon: Users, group: "Administration", roles: SUPER },
   { id: "sync", href: "/admin/sync", label: "Sync jobs", icon: RefreshCw, group: "Administration", roles: SUPER },
@@ -82,9 +78,9 @@ export const SENSITIVE: ModuleId[] = ["settings", "users", "sync"];
 export const ADMIN_FLOOR: ModuleId[] = ["users", "settings"];
 
 export const ALL_MODULE_IDS = NAV_ITEMS.filter((i) => !i.via && !i.anyOf).map((i) => i.id);
-/** The Dashboard's tabs, in their order. */
-export const DASHBOARD_TABS = ["dash_buy", "dash_sell", "dash_payments"] as const satisfies readonly ModuleId[];
-/** Before 30 Nov 2026 the whole Dashboard was one module: an old "dashboard" grant or hide is the three tabs. */
+/** The Dashboard's tabs. */
+export const DASHBOARD_TABS = ["dash_buy"] as const satisfies readonly ModuleId[];
+/** Before 30 Nov 2026 the whole Dashboard was one module: an old "dashboard" grant or hide is its tab. */
 const expand = (list: readonly string[]) => list.flatMap((m) => (m === "dashboard" ? [...DASHBOARD_TABS] : [m]));
 export const GRANTABLE: ModuleId[] = ALL_MODULE_IDS;
 export const isModuleId = (v: unknown): v is ModuleId => typeof v === "string" && (ALL_MODULE_IDS as string[]).includes(v);

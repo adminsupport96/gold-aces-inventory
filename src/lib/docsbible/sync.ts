@@ -1,7 +1,5 @@
 import "server-only";
-import { getSettings } from "@/lib/data";
-import { manilaToday } from "@/lib/dates";
-import { noteAlreadyThere, planChanges, receivedText, scanNote, SHEET_CLASS, submittedText, type DocsField } from "@/lib/docs/bible";
+import { noteAlreadyThere, planChanges, scanNote, SHEET_CLASS, type DocsField } from "@/lib/docs/bible";
 import { loadCar } from "@/lib/docs/service";
 import type { CaseType } from "@/lib/docs/types";
 import { loadWorkflow } from "@/lib/docs/workflow";
@@ -77,17 +75,5 @@ export async function syncRegister(plate: string, actor: string, now = new Date(
   const r = await db.from("docs_units").update({ ...patch, updated_by: actor, last_change_source: "app" }).eq("id", unit.id as string);
   if (r.error) return { ok: false, message: `Could not save: ${r.error.message}` };
   return { ok: true, changed: Object.keys(patch), created };
-}
-
-/** The handoff steps are kept in the register's own list (they used to be typed into the monthly sheet tabs). */
-export async function recordHandoff(plate: string, event: "submitted" | "received", actor: string): Promise<void> {
-  const key = normalizePlate(plate);
-  const db = docsDb();
-  const receiver = (await getSettings()).print.sheetReceiverName;
-  const date = manilaToday();
-  const text = event === "submitted" ? submittedText(receiver, date) : receivedText(receiver, date);
-  const { data: unit } = await db.from("docs_units_current").select("id").eq("plate_no", key).maybeSingle();
-  const r = await db.from("docs_handoff_events").insert({ unit_id: unit?.id ?? null, plate_no: key, event, event_date: date, person: receiver.toUpperCase(), original_text: text, source: "app", created_by: actor });
-  if (r.error) throw new Error(`Could not record the handoff: ${r.error.message}`);
 }
 

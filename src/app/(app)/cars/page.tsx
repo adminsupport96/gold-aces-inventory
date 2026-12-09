@@ -1,6 +1,6 @@
 import { Suspense } from "react";
 import Link from "next/link";
-import { Download, ExternalLink, TriangleAlert } from "lucide-react";
+import { Download, TriangleAlert } from "lucide-react";
 import { PageHeader } from "@/components/layout/page-header";
 import { PageSkeleton } from "@/components/shared/page-skeleton";
 import { Button } from "@/components/ui/button";
@@ -9,13 +9,11 @@ import { pageNote } from "@/lib/page-notes";
 import { editsCars, editsPapers, isAdmin } from "@/lib/roles";
 import { docsDb } from "@/lib/docsbible/review-server";
 import { countOpenSyncItems } from "@/lib/pricelist/sync-server";
-import { priceListCopyStatus } from "@/lib/pricelist/copy-server";
 import { forRole } from "@/lib/cars/model";
-import { countAwaitingPrice, loadCars, orcrSheetUrl, type CarsData } from "@/lib/cars/read";
+import { countAwaitingPrice, loadCars, type CarsData } from "@/lib/cars/read";
 import { loadTidy } from "@/lib/cars/tidy-server";
 import { loadDocsSummaries } from "@/lib/docs/summary";
 import { CarsBoard } from "./cars-board";
-import { CopyPriceListButton } from "./copy-pricelist";
 
 export default function CarsPage() {
   return (
@@ -31,7 +29,7 @@ async function Content() {
   const canOpenSheet = editsCars(user.role); // the roles that edit the price list
   const canCheck = editsPapers(user.role) || editsCars(user.role);
   // everything the page needs is asked at the same time (it used to be one after the other)
-  const [loaded, docsMap, inApp, openChecks, tidyCount, waiting, copied] = await Promise.all([
+  const [loaded, docsMap, inApp, openChecks, tidyCount, waiting] = await Promise.all([
     loadCars().then((d) => ({ ok: true as const, d }), (e: unknown) => ({ ok: false as const, e })),
     loadDocsSummaries().catch(() => new Map()),
     // the Excel copy in the price list's layout, once the price list is in the database (for the roles that edit it)
@@ -39,7 +37,6 @@ async function Content() {
     canCheck ? countOpenSyncItems() : 0,
     isAdmin(user.role) ? loadTidy().then((t) => t.length, () => 0) : 0, // details written in different ways, for the Admins to tidy
     user.modules.includes("pricing") ? countAwaitingPrice() : 0, // new cars with no price yet are not in this list
-    canCheck ? priceListCopyStatus().catch(() => null) : null, // when the MAD PRICE LIST was last copied
   ]);
   if (!loaded.ok) {
     return (
@@ -51,15 +48,9 @@ async function Content() {
   }
   const data: CarsData = loaded.d;
   const docs = Object.fromEntries(docsMap);
-  const orcr = orcrSheetUrl();
   return (
     <>
       <p className="rounded-lg bg-muted px-3 py-2 text-sm text-muted-foreground">{pageNote("cars", user.role)}</p>
-      <div className="flex flex-wrap items-center gap-2 rounded-lg bg-muted p-3 text-sm">
-        <p className="min-w-0 flex-1">Sold cars and their OR/CR transfers are in Sold information (the SOLD INFORMATION sheet); each car&apos;s Sale and transfer tab has its own.</p>
-        {user.modules.includes("soldinfo") && <Button size="sm" variant="outline" nativeButton={false} render={<Link href="/sold-info" />}>Open Sold information</Button>}
-        {orcr && <Button size="sm" variant="ghost" nativeButton={false} render={<a href={orcr} target="_blank" rel="noreferrer" />}><ExternalLink /> Old sheet</Button>}
-      </div>
       {waiting > 0 && (
         <div className="flex flex-wrap items-center gap-2 rounded-lg bg-amber-50 p-3 text-sm text-amber-950 dark:bg-amber-500/10 dark:text-amber-100">
           <p className="min-w-0 flex-1">{waiting} new {waiting === 1 ? "car is" : "cars are"} waiting for a price. {waiting === 1 ? "It goes" : "They go"} into this list once priced.</p>
@@ -72,15 +63,9 @@ async function Content() {
           <Button size="sm" variant="outline" nativeButton={false} render={<Link href="/cars/tidy" />}>Tidy up</Button>
         </div>
       )}
-      {isAdmin(user.role) && (
-        <div className="flex flex-wrap items-center gap-2 rounded-lg bg-muted p-3 text-sm">
-          <p className="min-w-0 flex-1">MAD PRICE LIST (INVENTORY 2026): {copied?.at ? `copied ${new Date(copied.at).toLocaleString("en-PH", { month: "short", day: "numeric", hour: "numeric", minute: "2-digit", timeZone: "Asia/Manila" })}, ${copied.rows} cars.` : "not copied yet."} Copying changes no car: what differs goes to the Data check.</p>
-          <CopyPriceListButton />
-        </div>
-      )}
-      {(openChecks > 0 || (canCheck && inApp > 0)) && (
+      {openChecks > 0 && (
         <div className="flex flex-wrap items-center gap-2 rounded-lg bg-amber-50 p-3 text-sm text-amber-950 dark:bg-amber-500/10 dark:text-amber-100">
-          <p className="min-w-0 flex-1">{openChecks > 0 ? `${openChecks} ${openChecks === 1 ? "thing" : "things"} to check: the price list and Gold Aces do not say the same thing, a plate is only on one of them, or a value could not be read.` : "The price list and Gold Aces agree."}</p>
+          <p className="min-w-0 flex-1">{openChecks} {openChecks === 1 ? "thing" : "things"} to check: Car Inventory and Car documents do not say the same thing, or a value could not be read.</p>
           <Button size="sm" variant="outline" nativeButton={false} render={<Link href="/data-check?tab=differences" />}>Open the data check</Button>
         </div>
       )}

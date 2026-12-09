@@ -61,7 +61,7 @@ export function EditStock({ car, locations, onClose }: { car: CarRow; locations:
           ))}
         </div>
         {(state === "Reserved" || state === "Sold") && (
-          <div className="space-y-1"><Label htmlFor="e-person">For whom? (the salesperson, as in the sheet: DAVID)</Label><Input id="e-person" value={f.person} onChange={(e) => set("person", e.target.value.toUpperCase())} aria-invalid={needsPerson} /></div>
+          <div className="space-y-1"><Label htmlFor="e-person">For whom? (the salesperson, e.g. DAVID)</Label><Input id="e-person" value={f.person} onChange={(e) => set("person", e.target.value.toUpperCase())} aria-invalid={needsPerson} /></div>
         )}
         {(state === "Reserved" || state === "Sold" || f.agreedPrice.trim() !== "") && (
           <div className="space-y-1"><Label htmlFor="e-agreed">Agreed price</Label><Input id="e-agreed" value={f.agreedPrice} maxLength={60} onChange={(e) => set("agreedPrice", e.target.value)} placeholder="₱ 471,000" /><p className="text-xs text-muted-foreground">The price agreed with the buyer. Type it the way you know it (an amount, or a few words).</p></div>

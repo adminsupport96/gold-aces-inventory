@@ -40,7 +40,9 @@ export async function addUnit(plateTyped: string, details: UnitDetailsInput, act
   if (!checked.ok) return { ok: false, message: "Some details are missing or wrong.", errors: checked.errors };
   const status = await unitStatus(key);
   if (status.exists && !secondArrival) return { ok: false, message: `${key} is already in Gold Aces (${status.name}).`, exists: { id: status.id, name: status.name } };
-  const row = { plate_no: key, plate_display: formatPlate(plateTyped), ...checked.fields, arrival_raw: checked.fields.arrival_date, source: "app", last_change_source: "add", created_by: actor, updated_by: actor };
+  // only the prices someone typed: a car without them saves even before migration 99 adds the columns
+  const typedPrices = Object.fromEntries(Object.entries(checked.prices).filter(([, v]) => v !== null));
+  const row = { plate_no: key, plate_display: formatPlate(plateTyped), ...checked.fields, ...typedPrices, arrival_raw: checked.fields.arrival_date, source: "app", last_change_source: "add", created_by: actor, updated_by: actor };
   const r = await docsDb().from("docs_units").insert({ ...row, stock_state: "Onhand" }).select("id").single(); // the one status
   if (r.error) return { ok: false, message: `Could not add the car: ${r.error.message}` };
   // a second arrival is put on the data check, so the staff can decide later whether it is a real second arrival or a double entry

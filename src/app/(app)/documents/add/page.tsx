@@ -3,6 +3,8 @@ import { PageHeader } from "@/components/layout/page-header";
 import { PageSkeleton } from "@/components/shared/page-skeleton";
 import { requireModule } from "@/lib/auth";
 import { loadSuggestions } from "@/lib/docsbible/add-unit-server";
+import { featureOn } from "@/lib/features";
+import { seesBuyingPrice } from "@/lib/roles";
 import { AddFlow } from "./add-flow";
 
 export default function AddDocumentsPage({ searchParams }: PageProps<"/documents/add">) {
@@ -15,8 +17,8 @@ export default function AddDocumentsPage({ searchParams }: PageProps<"/documents
 }
 
 async function Content({ searchParams }: { searchParams: PageProps<"/documents/add">["searchParams"] }) {
-  await requireModule("documents");
+  const user = await requireModule("documents");
   const q = await searchParams;
   const initialPlate = typeof q.plate === "string" ? q.plate.toUpperCase().replace(/[^A-Z0-9 ]/g, "").slice(0, 12) : "";
-  return <AddFlow initialPlate={initialPlate} suggestions={await loadSuggestions().catch(() => ({ makes: [], colors: [], models: [] }))} />;
+  return <AddFlow initialPlate={initialPlate} buyingPrices={seesBuyingPrice(user.role)} repairsOn={featureOn("REPAIRS")} suggestions={await loadSuggestions().catch(() => ({ makes: [], colors: [], models: [] }))} />;
 }

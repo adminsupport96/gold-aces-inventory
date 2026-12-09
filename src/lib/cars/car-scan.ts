@@ -1,7 +1,7 @@
 import { OcrUnavailable, readLines, type OcrLine } from "@/lib/docs/ocr/client";
 import { readOrcr } from "@/lib/docs/ocr/orcr";
 import { type ScanKey } from "@/lib/cars/scan-keys";
-import { checkBody, checkFuel, checkMileage, checkWords, checkYear, formatPlate, isStandardPlate } from "@/lib/cars/standards";
+import { checkBody, checkFuel, checkMileage, checkTrans, checkWords, checkYear, formatPlate, isStandardPlate } from "@/lib/cars/standards";
 
 /** Boxes the staff are told about when the photo did not give them. The others are only filled when the paper has them. */
 const EXPECTED: ScanKey[] = ["plate", "make", "model_variant", "year_model", "color"];
@@ -16,6 +16,15 @@ export interface CarScan { values: Partial<Record<ScanKey, string>>; unread: Sca
 
 const caps = (s: string) => s.trim().replace(/\s+/g, " ").toUpperCase();
 
+/** The transmission written in the series, as the CR has no box for it ("CX-9 2.5 AWD AT", "VIOS 1.3 E M/T", "CITY 1.5 E CVT"). Null when it does not say. */
+export function transOf(series: string | null | undefined): string | null {
+  const s = ` ${String(series ?? "").toUpperCase()} `;
+  if (/[^A-Z0-9]CVT[^A-Z0-9]/.test(s)) return "CVT";
+  if (/[^A-Z0-9](AT|A\/T|AUTO|AUTOMATIC)[^A-Z0-9]/.test(s)) return "AT";
+  if (/[^A-Z0-9](MT|M\/T|MANUAL)[^A-Z0-9]/.test(s)) return "MT";
+  return null;
+}
+
 /** A reading turned into the values for the form's boxes, each one through the same standard as typing it (a value that does not fit is left out). */
 export function scanToForm(r: ScanReply): CarScan {
   const values: Partial<Record<ScanKey, string>> = {};
@@ -29,13 +38,15 @@ export function scanToForm(r: ScanReply): CarScan {
   put("color", r.color, checkWords("color", 40)(r.color ?? "").ok, caps(r.color ?? ""));
   const body = checkBody(r.body_type ?? "");
   if (body.ok && body.value) values.body_type = body.value;
+  const trans = checkTrans(transOf(r.series) ?? "");
+  if (trans.ok && trans.value) values.trans = trans.value;
   const fuel = checkFuel(r.fuel ?? "");
   if (fuel.ok && fuel.value) values.fuel = fuel.value;
   const km = String(r.odometer ?? "").replace(/[^\d]/g, "");
   if (Number(km) >= 1000 && checkMileage(km).ok) values.mileage = km;
   if (r.owner_name?.trim()) values.reg_owner_name = caps(r.owner_name);
   const bank = r.encumbered_to?.trim();
-  if (bank && !/^(none|n\/a|-+)$/i.test(bank)) values.encumbrance = caps(bank);
+  if (bank && !/^(none|n\s*[/|1il]?\s*a|-+)$/i.test(bank)) values.encumbrance = caps(bank); // N/A is often read "NIA" or "N1A"
   return { values, unread: EXPECTED.filter((k) => !values[k]) };
 }
 

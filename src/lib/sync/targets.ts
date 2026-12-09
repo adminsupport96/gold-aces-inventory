@@ -8,7 +8,7 @@ import { centsOf, dealStatusKey, type DealStatusKey } from "@/lib/deal/status";
 import type { Tables } from "@/lib/supabase/database.types";
 import type { TelegramClient } from "@/lib/telegram";
 
-/** The shared sheet says something that disagrees with the app. Nothing is written; a person decides (the Sync jobs page offers the choices). */
+/** Car Inventory says something that disagrees with the deal. Nothing is written; a person decides (the Sync jobs page offers the choices). */
 export class SyncConflict extends Error {}
 
 export type SyncTarget = "drive" | "sheets" | "telegram" | "inventory" | "docs";
@@ -30,7 +30,7 @@ export interface SyncContext {
   payments: Tables<"receipt_payments">[];
   settings: AppSettings;
   filledInBy: string;
-  /** Who opened the deal: written in the inventory sheet. */
+  /** Who opened the deal: written in Car Inventory. */
   salesperson: string;
   lastReceiptNo: string;
   lastReceiptAt: string;
@@ -60,7 +60,7 @@ export function dealStatusOf(deal: Tables<"deal_summaries">, today: string): Dea
   return dealStatusKey({ status: deal.status, balance: centsOf(deal.balance), due_date: deal.due_date, sale_type: deal.sale_type, loan_status: deal.loan_status }, today);
 }
 
-/** What the inventory sheet should say: Sold only when everything is settled, Reserved while open, Available when cancelled. */
+/** What Car Inventory should say: Sold only when everything is settled, Reserved while open, Available when cancelled. */
 export function unitStatusFor(status: DealStatusKey): "Available" | "Reserved" | "Sold" {
   return status === "settled" ? "Sold" : status === "cancelled" ? "Available" : "Reserved";
 }
@@ -113,7 +113,7 @@ export const syncTargets: Record<SyncTarget, (ctx: SyncContext, deps: SyncDeps) 
     const status = unitStatusFor(dealStatusOf(ctx.deal, ctx.today));
     const ref = { receiptNo: ctx.lastReceiptNo, people: [{ name: ctx.salesperson, percent: null }], date: sheetDate(ctx.lastReceiptAt) };
     for (const u of ctx.units) {
-      // The sheet is shared with staff: look at what it says now before writing, and stop if it disagrees with this deal.
+      // Staff change Car Inventory too: look at what it says now before writing, and stop if it disagrees with this deal.
       const now = await deps.inventory.getUnit(u.plate_no);
       const d = decide(status, now ? (now.remarks ?? "") : null, ref, ctx.deal.deal_no);
       if (d.action === "conflict") throw new SyncConflict(`${u.plate}: ${d.why} ${d.fix}`);

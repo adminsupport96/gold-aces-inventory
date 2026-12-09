@@ -1,12 +1,15 @@
 // A new car enters the Docs Bible through the "Add a car" form: its details, then its document photos. Pure rules: what the form asks for
 // and how what was typed becomes the register row. The same words and formats the old sheet used (2-digit year, AT/MT, DO/BANK...).
 import { checkBody, checkBuyingSource, checkFuel, checkMileage, checkSpareKey, checkTrans } from "@/lib/cars/standards";
+import { parseMoney } from "@/lib/cars/model";
 import { dateOf, text } from "./normalize";
 
 export interface UnitDetailsInput {
   make: string; model_variant: string; year_model: string; color: string;
   body_type?: string; trans?: string; fuel?: string; mileage?: string; category?: string; reg_owner_name?: string; buying_source?: string;
   spare_key?: string; cs_no?: string; mo_file?: string; awarded_to?: string; encumbrance?: string; arrival_date?: string;
+  /** the buying side's prices, whole pesos: never the selling prices (the caller drops them for a role that may not see them) */
+  buying_price?: string; buying_below_price?: string;
 }
 
 export const REQUIRED_DETAILS: { key: keyof UnitDetailsInput; label: string }[] = [
@@ -24,7 +27,7 @@ export function yearModel(raw: string): string | null {
   return null;
 }
 
-export type CheckedUnit = { ok: true; fields: Record<string, string | null> } | { ok: false; errors: Record<string, string> };
+export type CheckedUnit = { ok: true; fields: Record<string, string | null>; prices: { buying_price: number | null; buying_below_price: number | null } } | { ok: false; errors: Record<string, string> };
 
 /**
  * What the form typed becomes the register row's columns, or the list of what is missing or wrong. Today is the arrival date unless one is typed.
@@ -39,6 +42,12 @@ export function checkNewUnit(input: UnitDetailsInput, today: string, required: r
   if (!arrival.value) errors.arrival_date = "Type a real date, like 2026-11-18.";
   const body = checkBody(input.body_type), trans = checkTrans(input.trans), fuel = checkFuel(input.fuel), mileage = checkMileage(input.mileage), source = checkBuyingSource(input.buying_source), spare = checkSpareKey(input.spare_key);
   for (const [k, c] of [["body_type", body], ["trans", trans], ["fuel", fuel], ["mileage", mileage], ["buying_source", source], ["spare_key", spare]] as const) if (!c.ok) errors[k] = c.error;
+  const pesos: Record<string, number | null> = {};
+  for (const k of ["buying_price", "buying_below_price"] as const) {
+    const typed = text(input[k]);
+    pesos[k] = typed === null ? null : parseMoney(typed.replace(/^PHP/i, ""));
+    if (typed !== null && (pesos[k] === null || pesos[k]! > 99_999_999)) errors[k] = "Type the amount in whole pesos, like 450,000.";
+  }
   if (Object.keys(errors).length) return { ok: false, errors };
   return {
     ok: true,
@@ -48,5 +57,6 @@ export function checkNewUnit(input: UnitDetailsInput, today: string, required: r
       spare_key: spare.ok ? spare.value : null, cs_no: upper(input.cs_no, 40), mo_file: upper(input.mo_file), awarded_to: upper(input.awarded_to), encumbrance: upper(input.encumbrance),
       arrival_date: arrival.value,
     },
+    prices: { buying_price: pesos.buying_price, buying_below_price: pesos.buying_below_price },
   };
 }

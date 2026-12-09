@@ -57,6 +57,14 @@ export function checkOrcrValue(field: OrcrField, raw: string): Check {
   }
 }
 
+/** A reading cut off (a restart, a timeout) is noticed after this long: the queue puts it back, and the page offers "Read again". */
+export const STUCK_MS = 10 * 60_000;
+
+/** An OR or CR still waiting or being read 10 minutes after it was last started (or uploaded): its reading was cut off. */
+export function isStuckRead(f: Parameters<typeof kindOfFile>[0] & { read_status: string; read_at: string | null; created_at: string }, now = Date.now()): boolean {
+  return (f.read_status === "pending" || f.read_status === "reading") && !!kindOfFile(f) && now - Date.parse(f.read_at ?? f.created_at) > STUCK_MS;
+}
+
 /** The OR or CR a photo is (from what the uploader said, or the transfer paper's tag), or null: only those are read and checked. */
 export function kindOfFile(f: { archive: string | null; archive_tag: string | null; doc_types: string[]; doc_types_source: string }): OrcrKind | null {
   if (f.archive === "transfer") return f.archive_tag === "OR" ? "or" : f.archive_tag === "CR" ? "cr" : null;

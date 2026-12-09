@@ -14,16 +14,4 @@ describe("the on/off switches", () => {
     expect(switchedOffModules({})).toEqual(["repairs"]);
     expect(switchedOffModules({ REPAIRS: "on" })).toEqual([]);
   });
-  it("keep the sold-sheet bot off unless switched on", () => {
-    expect(featureOn("SOLD_SHEET_BOT", {})).toBe(false);
-    expect(featureOn("SOLD_SHEET_BOT", { SOLD_SHEET_BOT: "on" })).toBe(true);
-  });
 });
-
-describe("the sold-sheet bot while it is off", () => {
-  it("is sent nothing", async () => {
-    const { autoSoldSheet } = await import("@/lib/soldinfo/auto");
-    expect(await autoSoldSheet("ZZT4821", "new_sale", null)).toEqual({ sent: false, reason: "the sheet bot is switched off (SOLD_SHEET_BOT=on brings it back)" });
-  });
-});
-

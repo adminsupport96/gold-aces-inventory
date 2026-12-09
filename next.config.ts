@@ -4,6 +4,8 @@ const nextConfig: NextConfig = {
   distDir: process.env.NEXT_DIST_DIR || ".next", // the browser tests use their own folder so they can run beside `npm run dev`
   /* config options here */
   poweredByHeader: false,
+  allowedDevOrigins: ["*.ngrok-free.dev", "*.ngrok-free.app", "192.168.*.*"], // dev only: a page opened through ngrok or from a phone on the same Wi-Fi must reach the dev server's live connection, or its scripts never start
+
   serverExternalPackages: ["heic-decode", "libheif-js"], // DocsBot's HEIC photos: loaded by Node at run time (with its WebAssembly), not bundled
   output: "standalone", // a small self-contained server for the Docker image
   cacheComponents: true,

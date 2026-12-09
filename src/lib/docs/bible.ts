@@ -116,11 +116,3 @@ export function noteAlreadyThere(existing: string | undefined, note: string): bo
   const body = noteBody(note);
   return !body || (existing ?? "").replace(/\r/g, "").includes(body);
 }
-
-// ---------------- handoff sentences (the monthly tabs' UPDATES cells) ----------------
-
-const mdy = (iso: string) => { const [y, m, d] = iso.split("-").map(Number); return { y, m, d }; };
-/** `SUBMITTED TO JEP 9/28` */
-export function submittedText(receiver: string, isoDate: string): string { const { m, d } = mdy(isoDate); return `SUBMITTED TO ${receiver.trim().toUpperCase()} ${m}/${d}`; }
-/** `ORIG DOCS RECEIVED FROM JEP 11/07/2026` */
-export function receivedText(receiver: string, isoDate: string): string { const { y, m, d } = mdy(isoDate); return `ORIG DOCS RECEIVED FROM ${receiver.trim().toUpperCase()} ${String(m).padStart(2, "0")}/${String(d).padStart(2, "0")}/${y}`; }

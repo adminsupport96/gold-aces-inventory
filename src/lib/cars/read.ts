@@ -1,4 +1,6 @@
 import "server-only";
+import { cache } from "react";
+import { cacheLife } from "next/cache";
 import { manilaToday } from "@/lib/dates";
 import { docsDb } from "@/lib/docsbible/review-server";
 import { awaitsPrice } from "./awaiting";
@@ -9,9 +11,6 @@ import { isOpen } from "@/lib/repairs/model";
 
 // Car Inventory reads the app's own database: the price list (stock rows) joined with each car's record. No Google sheet is involved.
 
-/** Where the ORCR WITH Gold Aces tab can still be opened (it stays in the old workbook for now). Optional: set ORCR_SHEET_URL to the tab's full address. */
-export const orcrSheetUrl = () => process.env.ORCR_SHEET_URL?.trim() || null;
-
 export interface CarsData { cars: CarRow[]; at: number }
 
 /** The tag of an available car with an open repair it can be shown with (it stays for sale; marketing may post it). */
@@ -21,7 +20,31 @@ export const REPAIR_ON_DISPLAY = "Repair · on display";
 export const STOCK_COLS = "body_group, stock_order, agreed_price, list_price, target_price, reprice, retarget, tools, location, stock_note";
 const CAR_COLS = "id, in_stock, plate_no, plate_display, arrival_date, year_model, make, model_variant, color, mileage, trans, fuel, encumbrance, spare_key, body_type, buying_source, or_expiry, papers_with, stock_state, state_for, state_on";
 
+/**
+ * Where all car data stands: the sum of the per-car change counts the database keeps (migration 90: a trigger on the car record, its sale, repairs,
+ * folder, photos and approvals). Any change, from the app, a bot, a script or by hand, makes it go up. Null when it cannot be read: then nothing is
+ * cached. Asked once per request.
+ */
+export const carDataVersion = cache(async (): Promise<string | null> => {
+  // shortcut: sums one small row per car in the app; past a few thousand cars, move the sum into an SQL function (one row back instead of pages)
+  const { data, error } = await allRows<{ version: number }>((from, to) => docsDb().from("car_versions").select("version").order("plate_no").range(from, to));
+  if (error || !data) return null;
+  return `${data.length}:${data.reduce((sum, r) => sum + Number(r.version), 0)}`;
+});
+
+/** The cars, read again only when car data changed (or the day changed: days in stock count from today). */
 export async function loadCars(): Promise<CarsData> {
+  const version = await carDataVersion();
+  return version ? carsAt(version, manilaToday()) : readCars();
+}
+async function carsAt(version: string, today: string): Promise<CarsData> {
+  "use cache";
+  cacheLife("max"); // the key changes whenever the data does
+  void version; void today; // the cache key
+  return readCars();
+}
+
+async function readCars(): Promise<CarsData> {
   const db = docsDb();
   const read = (stock: string) => allRows((from, to) => db.from("docs_units_current").select(`${CAR_COLS}, ${stock}`).order("in_stock", { ascending: false }).order("stock_order").order("id").range(from, to));
   // every car of the register (the latest arrival of each plate), the ones on the sale list first; cars that were sold stay for reference

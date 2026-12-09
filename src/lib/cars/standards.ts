@@ -7,7 +7,8 @@ import { fullYear } from "@/lib/inventory/year";
 export const BODY_TYPES = ["SUV", "SEDAN", "MPV", "HATCHBACK", "PICK-UP", "VAN"] as const;
 export const TRANSMISSIONS = ["AT", "MT", "CVT"] as const;
 export const FUELS = ["GAS", "DIESEL", "GAS - HYBRID", "ELECTRIC", "PH EV"] as const;
-export const BUYING_SOURCES = ["DO", "BANK"] as const;
+// where the buying team got the car (Gold Aces, 5 Dec 2026): the general sources, then the Mandaue and SRP branches' own, merged in one list
+export const BUYING_SOURCES = ["CCC", "WBCC", "AGENT", "MARKETPLACE", "GA PAGE MANDAUE", "GA WALK IN MANDAUE", "GA PAGE SRP", "GA WALK IN SRP", "GA REFERRAL", "REPEAT CLIENT", "BIDDING", "OTHERS"] as const;
 export const SPARE_KEYS = ["W/SPAREKEY", "W/O SPAREKEY", "N/A"] as const;
 
 export type Checked = { ok: true; value: string | null } | { ok: false; error: string };
@@ -27,7 +28,7 @@ function fromList(raw: unknown, list: readonly string[], synonyms: Record<string
 
 export function checkBody(raw: unknown): Checked {
   if (blank(raw)) return { ok: true, value: null };
-  const v = fromList(raw, BODY_TYPES, { PICKUP: "PICK-UP", HATCH: "HATCHBACK", HB: "HATCHBACK", CROSSOVER: "SUV", UV: "SUV", AUV: "MPV", MINIVAN: "VAN" });
+  const v = fromList(raw, BODY_TYPES, { PICKUP: "PICK-UP", HATCH: "HATCHBACK", HB: "HATCHBACK", CROSSOVER: "SUV", UV: "SUV", AUV: "MPV", MINIVAN: "VAN", SPORTSUTILITYVEHICLE: "SUV", MULTIPURPOSEVEHICLE: "MPV" });
   return v ? { ok: true, value: v } : { ok: false, error: `Choose one: ${BODY_TYPES.join(", ")}.` };
 }
 
@@ -45,7 +46,7 @@ export function checkFuel(raw: unknown): Checked {
 
 export function checkBuyingSource(raw: unknown): Checked {
   if (blank(raw)) return { ok: true, value: null };
-  const v = fromList(raw, BUYING_SOURCES, { DIRECTOWNER: "DO" });
+  const v = fromList(raw, BUYING_SOURCES, { OTHER: "OTHERS", FBMARKETPLACE: "MARKETPLACE", REFERRAL: "GA REFERRAL", REPEAT: "REPEAT CLIENT" });
   return v ? { ok: true, value: v } : { ok: false, error: `Choose one: ${BUYING_SOURCES.join(", ")}.` };
 }
 
@@ -116,7 +117,7 @@ export const FIELDS: FieldStandard[] = [
   { key: "fuel", label: "Fuel", options: FUELS, hint: "GAS", check: checkFuel, show: plain },
   { key: "mileage", label: "Mileage", hint: "45000", check: checkMileage, show: plain },
   { key: "spare_key", label: "Spare key", options: SPARE_KEYS, hint: "W/SPAREKEY", check: checkSpareKey, show: (v) => (v === "W/SPAREKEY" ? "With spare key" : v === "W/O SPAREKEY" ? "Without spare key" : plain(v)) },
-  { key: "buying_source", label: "Buying source", options: BUYING_SOURCES, hint: "DO", check: checkBuyingSource, show: plain },
+  { key: "buying_source", label: "Buying source", options: BUYING_SOURCES, hint: "GA WALK IN MANDAUE", check: checkBuyingSource, show: plain },
 ];
 export const FIELD_BY_KEY = new Map(FIELDS.map((f) => [f.key, f]));
 export type DetailKey = Exclude<FieldKey, "buying_source">;

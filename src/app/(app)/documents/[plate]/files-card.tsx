@@ -54,7 +54,7 @@ export function PapersCard({ approved = false, data, rules, readOnly = false, lo
   const others = data.files.filter((f) => !used.has(f.id));
   const inFolder = data.items.filter((i) => i.stage === "available" && !i.optional && i.present).length, needed = data.items.filter((i) => i.stage === "available" && !i.optional).length;
   const unchecked = !data.scanned || data.pending > 0 || data.scanning;
-  const label = reading ?? `Read ${data.failed} again`;
+  const label = reading ?? `Read ${data.failed + data.stuck} again`;
   // the OR and CR waiting for a person to check what was read, and the photos nobody has said anything about yet
   const toCheck = data.files.filter((f) => f.readStatus === "to_check");
   const unnamed = data.files.filter((f) => f.readStatus === "pending" && !f.manual);
@@ -99,7 +99,7 @@ export function PapersCard({ approved = false, data, rules, readOnly = false, lo
           {!readOnly && <>
             <UploadButton plate={data.plate} />
             <Button size="sm" variant="outline" disabled={busy || !!reading || data.scanning} onClick={() => run(() => rescanAction(data.plate))}><RefreshCw /> Look for new files</Button>
-            {data.failed > 0 && <Button size="sm" disabled={busy || !!reading || !rules.scan.allowed} onClick={() => scan(true)}>{reading ? <Loader2 className="animate-spin" /> : <ScanText />}{label}</Button>}
+            {data.failed + data.stuck > 0 && <Button size="sm" disabled={busy || !!reading || !rules.scan.allowed} onClick={() => scan(true)}>{reading ? <Loader2 className="animate-spin" /> : <ScanText />}{label}</Button>}
           </>}
           </span>
         </CardTitle>

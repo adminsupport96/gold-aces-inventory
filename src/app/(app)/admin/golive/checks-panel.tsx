@@ -25,7 +25,7 @@ export function ChecksPanel() {
     <div className="space-y-5">
       <div className="flex flex-wrap items-center gap-3">
         <Button onClick={run} disabled={busy}>{busy ? <Loader2 className="animate-spin" /> : <PlayCircle />} Run the checks</Button>
-        {busy && <span className="text-sm text-muted-foreground">Looking at the sheets, the database and Drive… this takes up to half a minute.</span>}
+        {busy && <span className="text-sm text-muted-foreground">Looking at the settings, the database and Drive… this takes up to half a minute.</span>}
         {checks && !busy && <span className="text-sm text-muted-foreground">{count("fail")} problem{count("fail") === 1 ? "" : "s"}, {count("warn")} to look at, {count("pass")} fine · {at ? new Date(at).toLocaleTimeString("en-PH", { hour: "numeric", minute: "2-digit", timeZone: "Asia/Manila" }) : ""}</span>}
       </div>
       {problem && <p role="alert" className="text-sm text-destructive">{problem}</p>}

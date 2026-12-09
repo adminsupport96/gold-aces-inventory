@@ -2,10 +2,9 @@
 
 import { revalidatePath } from "next/cache";
 import { after } from "next/server";
-import { autoSoldSheetQuietly } from "@/lib/soldinfo/auto";
 import { z } from "zod";
 import { requireModule, requireModuleFor, requireAdmin, requireAnyModule } from "@/lib/auth";
-import { approvesOut, editsPapers, editsTransfer, isAdmin, movesToSold, type Role } from "@/lib/roles";
+import { approvesOut, editsPapers, editsTransfer, isAdmin, movesToSold, seesBuyingPrice, type Role } from "@/lib/roles";
 import { deleteArchiveFile } from "@/lib/docs/archive";
 import { setTransferTag, removeFile, resetFile, editReading, reviewFlag, chooseFolder, defaultDocsDeps, docsErrorText, linkFolder, previewCarFolder, type FolderPreview, moveToSold, readPending, refreshFolders, scanFolder, setCase, setFileTypes, type MoveResult, type ReadProgress } from "@/lib/docs/service";
 import { CASES, CHOOSABLE, type CaseType, type DocType } from "@/lib/docs/types";
@@ -22,7 +21,7 @@ import { carAdded } from "@/lib/notify/events";
 import { unitForFolder } from "@/lib/docsbible/unit-lookup";
 import { removeUnit } from "@/lib/docsbible/remove-unit-server";
 import { addUnit, unitStatus, type AddUnitResult, type UnitStatus } from "@/lib/docsbible/add-unit-server";
-import { markRegisterSold, recordHandoff, setRegisterClassification, syncRegister } from "@/lib/docsbible/sync";
+import { markRegisterSold, setRegisterClassification, syncRegister } from "@/lib/docsbible/sync";
 import { releaseTransfer, deliverTransfer } from "@/lib/transfers/steps-server";
 import { handoffOf, isSoldCar } from "@/lib/transfers/handoff";
 import type { Rule } from "@/lib/docs/stage";
@@ -30,6 +29,9 @@ import { adminFix, afterReading, approveUnit, handoffUnit, returnUnit, saveDetai
 import { normalizePlate } from "@/lib/rules/plate";
 import { manilaToday } from "@/lib/dates";
 import { createAdminClient } from "@/lib/supabase/admin";
+import { isRepairKey, OTHER_MAX, repairProblems } from "@/lib/repairs/checklist";
+import { reportRepairs } from "@/lib/repairs/server";
+import { featureOn } from "@/lib/features";
 
 export type Done = { ok: true; message: string } | { ok: false; message: string };
 const plateSchema = z.string().min(5).max(20);
@@ -355,7 +357,7 @@ export async function handoffAction(plate: string, note: string, confirmIncomple
     const rule = (await handoffRules(p.data)).handoff;
     if (!rule.allowed) return { ok: false as const, message: rule.reason ?? "This cannot be handed off yet." };
     const r = await handoffUnit(p.data, String(note ?? ""), user.id, confirmIncomplete, undefined, Array.isArray(checked) ? checked.map(String) : undefined);
-    if (r.ok) { revalidatePath("/documents", "layout"); after(() => recordHandoff(p.data, "submitted", user.id).catch((e) => console.warn(`[docs] handoff record failed: ${e instanceof Error ? e.message : "unknown"}`))); }
+    if (r.ok) { revalidatePath("/documents", "layout");}
     return outcome(r, "Handed off. You will be reminded every 3 days until it is marked as done.");
   }, (message) => ({ ok: false as const, message }));
 }
@@ -370,7 +372,6 @@ export async function returnUnitAction(plate: string): Promise<Done> {
     const r = await returnUnit(p.data, user.id);
     if (!r.ok) return { ok: false as const, message: "error" in r ? r.error : "Could not do that." };
     revalidatePath("/documents", "layout");
-    after(() => recordHandoff(p.data, "received", user.id).catch((e) => console.warn(`[docs] handoff record failed: ${e instanceof Error ? e.message : "unknown"}`)));
     return { ok: true as const, message: "Marked as done. No more reminders for this car." };
   }, (message) => ({ ok: false as const, message }));
 }
@@ -398,16 +399,29 @@ const detailsSchema = z.object({
   body_type: z.string().max(60).optional(), trans: z.string().max(10).optional(), fuel: z.string().max(40).optional(), mileage: z.string().max(40).optional(), category: z.string().max(60).optional(),
   reg_owner_name: z.string().max(160).optional(), buying_source: z.string().max(40).optional(), spare_key: z.string().max(40).optional(), cs_no: z.string().max(40).optional(),
   mo_file: z.string().max(120).optional(), awarded_to: z.string().max(120).optional(), encumbrance: z.string().max(120).optional(), arrival_date: z.string().max(20).optional(),
+  buying_price: z.string().max(30).optional(), buying_below_price: z.string().max(30).optional(),
 }).strict();
 
-/** The car's details are saved: a new car of the Docs Bible. Documentation and Admin. */
-export async function addUnitAction(plate: string, details: unknown, secondArrival: boolean): Promise<AddUnitResult> {
+const repairsSchema = z.object({ keys: z.array(z.string().refine(isRepairKey)).max(200), other: z.record(z.string(), z.string().max(OTHER_MAX)) }).strict();
+
+/** The car's details are saved: a new car of the Docs Bible. Documentation and Admin. The repairs ticked go to the Repairs page as one report waiting for approval. */
+export async function addUnitAction(plate: string, details: unknown, secondArrival: boolean, repairs?: unknown): Promise<AddUnitResult & { repairNote?: string }> {
   const user = await requireModule("documents");
-  const p = z.string().min(1).max(20).safeParse(plate), d = detailsSchema.safeParse(details);
+  const p = z.string().min(1).max(20).safeParse(plate), d = detailsSchema.safeParse(details), rp = repairsSchema.safeParse(repairs ?? { keys: [], other: {} });
   if (!p.success || !d.success) return { ok: false, message: "Some details are too long or missing." };
-  const r = await addUnit(p.data, d.data, user.id, !!secondArrival);
-  if (r.ok) { revalidatePath("/documents", "layout"); after(() => carAdded(r.plate, [d.data.year_model, d.data.make, d.data.model_variant].filter(Boolean).join(" "), user.id)); }
-  return r;
+  if (!rp.success) return { ok: false, message: "The repairs list has something it does not know. Reload the page and tick them again." };
+  // the buying prices are kept only from the roles that may see them (the form shows their boxes to those roles only)
+  const typed = seesBuyingPrice(user.role) ? d.data : { ...d.data, buying_price: undefined, buying_below_price: undefined };
+  const r = await addUnit(p.data, typed, user.id, !!secondArrival);
+  if (!r.ok) return r;
+  revalidatePath("/documents", "layout");
+  after(() => carAdded(r.plate, [d.data.year_model, d.data.make, d.data.model_variant].filter(Boolean).join(" "), user.id));
+  const items = repairProblems(rp.data).map((problem) => ({ problem }));
+  if (!items.length || !featureOn("REPAIRS")) return r; // with Repairs switched off nobody could approve them
+  // the car is saved either way: a report that fails is said, and can be sent from the Repairs page
+  const rep = await reportRepairs({ plate: r.plate, ym: d.data.year_model, items, source: "app", reportedBy: user.fullName ?? undefined }, { name: user.fullName ?? "Buying", userId: user.id }).catch((e) => ({ ok: false as const, error: e instanceof Error ? e.message : "unknown" }));
+  revalidatePath("/repairs");
+  return { ...r, repairNote: rep.ok ? `${items.length} repair ${items.length === 1 ? "line was" : "lines were"} sent to Repairs, waiting for approval.` : `The car is saved, but the repairs were not sent (${rep.error}). Report them on the Repairs page.` };
 }
 
 /** The batch is in: the staff get one message that the scan is finished. */
@@ -507,7 +521,6 @@ export async function releaseTransferAction(plate: string, to: string, on: strin
   return guard<Done>(async () => {
     await releaseTransfer(p.data, who.data, d.data, user.id);
     revalidatePath("/documents", "layout");
-    after(() => autoSoldSheetQuietly(p.data, "release", { id: user.id, name: user.fullName }, { on: d.data, to: who.data })); // the SOLD INFORMATION sheet: released, the row turns green
     return { ok: true as const, message: "Marked as released." };
   }, (message) => ({ ok: false as const, message }));
 }
@@ -553,7 +566,6 @@ export async function approveOutAction(plate: string, confirmIncomplete: boolean
     }
     const r = await approveStage(p.data, "out", { id: user.id, name: user.fullName ?? "Someone" });
     if (!r.ok) return { ok: false as const, message: r.error };
-    after(() => autoSoldSheetQuietly(p.data, "new_sale", { id: user.id, name: user.fullName })); // the SOLD INFORMATION sheet: the grokbot adds the car's row
     let message = "The OUT documents are approved.";
     const soldRule = moveToSoldToo ? (await rulesFor(p.data)).moveToSold : null;
     if (soldRule && !soldRule.allowed && !isAdmin(user.role)) message = `Approved. The car is not moved to Sold yet: ${soldRule.reason ?? "it is not ready"}`;

@@ -4,7 +4,7 @@ import { GroqError } from "@/lib/voice/groq";
 import { readVoiceNote, VoiceError } from "@/lib/voice";
 import { createClient } from "@/lib/supabase/server";
 
-const MAX_AUDIO_BYTES = 5 * 1024 * 1024; // about two minutes of phone audio
+const MAX_AUDIO_BYTES = 4 * 1024 * 1024; // every upload is 4 MB at most: about a minute and a half of phone audio
 const MAX_TEXT_CHARS = 2000;
 const MAX_PER_HOUR = 30;
 const AUDIO_TYPES = /^audio\/(webm|mp4|m4a|x-m4a|aac|ogg|wav|x-wav|mpeg|mp3)$/;

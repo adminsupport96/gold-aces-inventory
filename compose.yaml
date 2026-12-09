@@ -46,7 +46,9 @@ services:
 
   # PaddleOCR for the OR and CR photos (ocr/server.py). Only the app reaches it, on this project's own network: not on the proxy network,
   # no published port. Capped to one CPU and 1.5 GB so the other projects on the server keep the rest; it reads one photo at a time.
+  # Off by default: OCR_SPACE_KEY in .env reads the photos with OCR.space instead. COMPOSE_PROFILES=paddle in .env builds and runs it again.
   ocr:
+    profiles: [paddle]
     build: ./ocr
     image: mad-receipts/ocr:latest
     container_name: mad-receipts-ocr

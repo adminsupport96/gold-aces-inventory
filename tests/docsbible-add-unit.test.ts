@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { checkNewUnit, yearModel } from "../src/lib/docsbible/add-unit";
+import { ROLES, seesBuyingPrice } from "../src/lib/roles";
 
 const base = { make: "toyota", model_variant: "vios 1.3 e", year_model: "2019", color: "white" };
 
@@ -31,4 +32,26 @@ describe("the Add a car form", () => {
     expect(checkNewUnit({ ...base, trans: "CVTX" }, "2026-11-18").ok).toBe(false);
     expect(checkNewUnit({ ...base, fuel: "steam", mileage: "lots" }, "2026-11-18")).toMatchObject({ ok: false, errors: { fuel: expect.any(String), mileage: expect.any(String) } });
   });
+  it("keeps the buying prices apart from the selling prices, in whole pesos", () => {
+    const r = checkNewUnit({ ...base, buying_price: "₱450,000", buying_below_price: "PHP 430000" }, "2026-12-05");
+    expect(r.ok && r.prices).toEqual({ buying_price: 450_000, buying_below_price: 430_000 });
+    expect(r.ok && Object.keys(r.fields)).not.toContain("list_price"); // the selling price is set in New cars to price, never here
+    expect(checkNewUnit(base, "2026-12-05")).toMatchObject({ ok: true, prices: { buying_price: null, buying_below_price: null } });
+    expect(checkNewUnit({ ...base, buying_price: "about 450k", buying_below_price: "0" }, "2026-12-05")).toMatchObject({ ok: false, errors: { buying_price: expect.any(String), buying_below_price: expect.any(String) } });
+  });
+});
+
+describe("who sees the buying prices", () => {
+  it("is the Admins and Buying only: never Sales, Online Marketing or Documentation", () => {
+    expect(ROLES.filter(seesBuyingPrice)).toEqual(["super_admin", "admin", "buying"]);
+  });
+});
+
+it("takes Gold Aces' buying sources, written any way", async () => {
+  const { checkBuyingSource } = await import("@/lib/cars/standards");
+  expect(checkBuyingSource("ga walk-in mandaue")).toEqual({ ok: true, value: "GA WALK IN MANDAUE" });
+  expect(checkBuyingSource("FB Marketplace")).toEqual({ ok: true, value: "MARKETPLACE" });
+  expect(checkBuyingSource("wbcc")).toEqual({ ok: true, value: "WBCC" });
+  expect(checkBuyingSource("")).toEqual({ ok: true, value: null });
+  expect(checkBuyingSource("DO").ok).toBe(false);
 });

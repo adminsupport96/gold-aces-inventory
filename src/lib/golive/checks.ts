@@ -1,23 +1,17 @@
 import "server-only";
-import { parseCsv } from "@/lib/dashboard/parse";
 import { docsBridge } from "@/lib/docs/bridge";
 import { appsScriptConfigured } from "@/lib/google/apps-script";
 import { grokbotMissing } from "@/lib/grokbot/client";
 import { plateOfFolderName } from "@/lib/docs/bridge";
-import { normalizePlate } from "@/lib/rules/plate";
 import { createAdminClient } from "@/lib/supabase/admin";
-import { sheetChangesSinceMove, type MovedRow } from "./cutover";
-import { allRows } from "@/lib/supabase/select-all";
 
-const docsTab = () => process.env.DOCS_BIBLE_DOCS_TAB?.trim() || "DOCS 2026";
 
 // "Go-live check": everything the workflow depends on, looked at in one place and compared with what it expects, so that when the copies
-// (the sheets, the Drive folders) are replaced by the real ones, whatever is different shows up before anyone relies on it. Read only.
+// (the Drive folders) are replaced by the real ones, whatever is different shows up before anyone relies on it. Read only.
 
 export type CheckStatus = "pass" | "warn" | "fail" | "info";
 export interface Check { area: string; title: string; status: CheckStatus; detail: string; hint?: string }
 
-const tail = (id: string | undefined) => (id ? `…${id.slice(-6)}` : "not set");
 const ok = (area: string, title: string, detail: string): Check => ({ area, title, status: "pass", detail });
 const info = (area: string, title: string, detail: string): Check => ({ area, title, status: "info", detail });
 const warn = (area: string, title: string, detail: string, hint?: string): Check => ({ area, title, status: "warn", detail, hint });
@@ -31,7 +25,6 @@ function settings(): Check[] {
   const missing = grokbotMissing();
   out.push(missing.length ? fail(A, "Scanner bot connection", `Missing: ${missing.join(", ")}`) : ok(A, "Scanner bot connection", "address, key, callback secret and app address are set"));
   out.push(e.CRON_SECRET ? ok(A, "Scheduled jobs key", "set") : fail(A, "Scheduled jobs key", "CRON_SECRET is not set"));
-  out.push(e.DOCS_BIBLE_SHEET_ID ? info(A, "Old Docs Bible sheet (watched for changes)", `ends ${tail(e.DOCS_BIBLE_SHEET_ID)}`) : warn(A, "Old Docs Bible sheet", "DOCS_BIBLE_SHEET_ID is not set: the cut-over check cannot look for changes made in the old sheet", "Set it to the live sheet's id (shared \"Anyone with the link can view\")."));
   out.push(info(A, "Who reads the photos", (e.DOCS_READER ?? "").toLowerCase() === "grokbot" ? "the grokbot scanner" : "a picture API (Groq or Grok)"));
   out.push(info(A, "Receipt audit copies in Drive", "saved by the app when a receipt is saved (the Apps Script needs the RECEIPTS_FOLDER_ID property). Google Sheets are not written any more."));
   out.push(e.TELEGRAM_BOT_TOKEN && (e.TELEGRAM_DOCS_CHAT_ID || e.TELEGRAM_CHAT_ID) ? ok(A, "Telegram", e.TELEGRAM_DOCS_CHAT_ID ? "a separate chat for the documents team" : "the main chat") : warn(A, "Telegram", "not configured: no scan, approval or handoff messages will be sent"));
@@ -100,43 +93,6 @@ async function docsBibleDatabase(): Promise<Check[]> {
   return out;
 }
 
-/** Reads a Google page without any caching, and says plainly when Google asks for a sign-in (the sheet is no longer shared by link). */
-async function plainGet(url: string): Promise<{ ok: true; text: string } | { ok: false; locked: boolean; why: string }> {
-  const res = await fetch(url, { redirect: "follow", cache: "no-store", signal: AbortSignal.timeout(25_000) }).catch(() => null);
-  if (!res) return { ok: false, locked: false, why: "Google could not be reached." };
-  if (res.status === 401 || res.status === 403 || res.status === 404) return { ok: false, locked: true, why: `Google answered ${res.status}.` };
-  const text = await res.text();
-  if (!res.ok) return { ok: false, locked: false, why: `Google answered ${res.status}.` };
-  if (/^\s*<(!doctype|html)/i.test(text) && /accounts\.google\.com|ServiceLogin|Sign in/i.test(text.slice(0, 4000))) return { ok: false, locked: true, why: "Google asks for a sign-in." };
-  return { ok: true, text };
-}
-
-/** Has anyone typed in the old Google Sheet since the move? (Read only.) */
-async function oldSheetChanges(): Promise<Check[]> {
-  const A = "Cut-over", id = process.env.DOCS_BIBLE_SHEET_ID?.trim();
-  if (!id) return [info(A, "Old sheet", "not checked: DOCS_BIBLE_SHEET_ID is not set")];
-  const base = `https://docs.google.com/spreadsheets/d/${id}`;
-  let gid = process.env.DOCS_BIBLE_DOCS_GID?.trim();
-  if (!gid) {
-    const page = await plainGet(`${base}/htmlview`);
-    if (!page.ok) return [page.locked ? info(A, "Old sheet is not readable by link any more", "It was locked (shared with named people only), so nobody can read it without signing in. That is what the cut-over wants. The last check before locking is the one that counts.") : warn(A, "Old sheet could not be read", page.why, "Try again in a minute.")];
-    const tabName = docsTab().toUpperCase();
-    gid = [...page.text.matchAll(/items\.push\(\{name:\s*"((?:[^"\\]|\\.)*)"[^}]*?gid:\s*"(\d+)"/g)].map((m) => ({ name: m[1], gid: m[2] })).find((t) => t.name.trim().toUpperCase() === tabName)?.gid;
-    if (!gid) return [warn(A, "Old sheet", `the tab "${docsTab()}" was not found in the sheet`, "Check DOCS_BIBLE_DOCS_TAB, or set DOCS_BIBLE_DOCS_GID (the tab's number in its address).")];
-  }
-  const csv = await plainGet(`${base}/export?format=csv&gid=${encodeURIComponent(gid)}`);
-  if (!csv.ok) return [csv.locked ? info(A, "Old sheet is not readable by link any more", "It was locked, which is what the cut-over wants.") : warn(A, "Old sheet could not be read", csv.why, "Try again in a minute.")];
-  const rows = parseCsv(csv.text);
-  const db = createAdminClient() as unknown as { from: (t: string) => any }; // eslint-disable-line @typescript-eslint/no-explicit-any
-  const { data } = await allRows<{ plate_no: string; source_row: number; raw: Record<string, string> | null }>((from, to) => db.from("docs_units").select("plate_no, source_row, raw").eq("source", "import").not("source_row", "is", null).order("id").range(from, to));
-  const moved: MovedRow[] = (data ?? []).map((u: { plate_no: string; source_row: number; raw: Record<string, string> | null }) => ({ plate: u.plate_no, sourceRow: u.source_row, raw: u.raw ?? {} }));
-  const r = sheetChangesSinceMove(rows, moved, (v) => normalizePlate(v));
-  const out: Check[] = [];
-  out.push(r.changed.length === 0 ? ok(A, "Old sheet unchanged", `${r.checkedRows} moved rows still say what they said at the move`) : warn(A, "Old sheet was changed after the move", `${r.changed.length} cell${r.changed.length === 1 ? "" : "s"} on ${r.carsChanged} car${r.carsChanged === 1 ? "" : "s"}; for example ${r.changed.slice(0, 3).map((c) => `${c.plate} ${c.column}: "${c.was}" became "${c.now}"`).join("; ")}`, "These changes are not in the app. Copy them into the app, then check again."));
-  out.push(r.newPlates.length === 0 ? ok(A, "No new rows in the old sheet", "every plate in the sheet was moved") : warn(A, "Rows added to the old sheet after the move", `${r.newPlates.length}: ${r.newPlates.slice(0, 8).join(", ")}`, "Add these cars in the app (Add a car)."));
-  return out;
-}
-
 async function drive(): Promise<Check[]> {
   const A = "Drive folders";
   if (!appsScriptConfigured()) return [info(A, "Drive", "not checked: the Drive connection is not configured on this server")];
@@ -156,7 +112,7 @@ async function drive(): Promise<Check[]> {
 export async function runGoLiveChecks(): Promise<Check[]> {
   const parts = await Promise.all([
     Promise.resolve(settings()), safe("Database", "Database", database), safe("Car Inventory (database)", "Car Inventory", priceListDatabase), safe("Repairs bot", "Repairs bot", repairsBot),
-    safe("Car documents (database)", "Car documents", docsBibleDatabase), safe("Cut-over", "Old sheet", oldSheetChanges), safe("Drive folders", "Drive", drive),
+    safe("Car documents (database)", "Car documents", docsBibleDatabase), safe("Drive folders", "Drive", drive),
   ]);
   return parts.flat();
 }

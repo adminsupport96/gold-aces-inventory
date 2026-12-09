@@ -36,7 +36,9 @@ export interface CarViewData {
   botWork: { label: string; waiting: boolean }[];
   /** the last scan the bot finished for this car: when, how long, how many photos, and how it ended */
   lastScan: { at: string; seconds: number | null; photos: number; ok: boolean; error: string | null } | null;
-  scanned: boolean; pending: number; failed: number; statusLabel: string; statusKey: string;
+  scanned: boolean; pending: number; failed: number;
+  /** OR and CR photos whose reading was cut off (a restart, a timeout): "Read again" puts them back in line */
+  stuck: number; statusLabel: string; statusKey: string;
   isAdmin: boolean;
   /** this person has the Transactions pages, so the deal can be opened */
   dealLinks: boolean;

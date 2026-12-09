@@ -1,6 +1,5 @@
 import "server-only";
-import { assertSheetsWritable } from "./freeze";
-import type { CellValue, SheetsClient } from "./sheets";
+import { directCall, directConfigured } from "./direct";
 
 // Google access through an Apps Script web app that runs as a normal Google account
 // (apps-script/Code.gs). Used when a service account key can't be created.
@@ -11,8 +10,9 @@ const TIMEOUT_MS = 25_000;
 const bridgeUrl = () => process.env.APPS_SCRIPT_URL;
 const bridgeSecret = () => process.env.APPS_SCRIPT_SECRET;
 
+/** Google is connected: directly with the OAuth credentials (google/direct.ts), or through the Apps Script. */
 export const appsScriptConfigured = () =>
-  Boolean(bridgeUrl() && bridgeSecret());
+  directConfigured() || Boolean(bridgeUrl() && bridgeSecret());
 
 type Reply<T> = { ok: true; data: T } | { ok: false; code?: number; message?: string };
 
@@ -22,7 +22,7 @@ export function scriptError(message: string, code?: number): Error {
 }
 
 export async function appsScriptCall<T>(action: string, params: Record<string, unknown> = {}): Promise<T> {
-  if (action === "sheets.update" || action === "sheets.append") assertSheetsWritable(); // the freeze: no write to any sheet
+  if (directConfigured()) return directCall<T>(action, params); // the OAuth credentials win over the Apps Script
   const url = bridgeUrl();
   const secret = bridgeSecret();
   if (!url || !secret) {
@@ -53,19 +53,6 @@ export async function appsScriptCall<T>(action: string, params: Record<string, u
   }
   if (!reply.ok) throw scriptError(reply.message ?? "The Google Apps Script bridge failed", reply.code);
   return reply.data;
-}
-
-export function createAppsScriptSheetsClient(): SheetsClient {
-  return {
-    getValues: (spreadsheetId, range) =>
-      appsScriptCall<string[][]>("sheets.get", { spreadsheetId, range }),
-    async updateValues(spreadsheetId, range, values: CellValue[][]) {
-      await appsScriptCall("sheets.update", { spreadsheetId, range, values });
-    },
-    async appendValues(spreadsheetId, range, values: CellValue[][]) {
-      await appsScriptCall("sheets.append", { spreadsheetId, range, values });
-    },
-  };
 }
 
 /** Round trip to the script, to check the URL and secret. */

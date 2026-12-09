@@ -7,7 +7,7 @@ import { after } from "next/server";
 import { getCurrentUser } from "@/lib/auth";
 import { driveProblem, soldPapersAdded } from "@/lib/notify/events";
 
-const MAX_BYTES = 6 * 1024 * 1024;
+const MAX_BYTES = 4 * 1024 * 1024; // the browser keeps files under this (src/app/(app)/documents/upload-photos.ts)
 const ALLOWED = /^(image\/(jpeg|png|webp)|application\/pdf)$/; // a PDF scan is kept as it is and read from Drive's picture of it
 const fail = (error: string, status: number) => Response.json({ error }, { status });
 const SCREEN = "out" as const;
@@ -23,7 +23,7 @@ export async function POST(request: Request) {
   const file = form?.get("file");
   if (!form || !plate || !(file instanceof File) || file.size === 0) return fail("Choose a car and a photo.", 400);
   if (!ALLOWED.test(file.type)) return fail("Send a photo (JPEG, PNG or WebP) or a PDF scan.", 415);
-  if (file.size > MAX_BYTES) return fail("That photo is too large.", 413);
+  if (file.size > MAX_BYTES) return fail("That file is too large (4 MB at most).", 413);
   const type = form.get("type");
   if (!isPick(SCREEN, type)) return fail("Say what this paper is.", 400);
   const photoNote = String(form.get("photo_note") ?? "").trim().slice(0, 200) || null;

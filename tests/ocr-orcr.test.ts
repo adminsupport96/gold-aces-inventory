@@ -1,8 +1,10 @@
 import { describe, expect, it } from "vitest";
 import crOld from "./fixtures/ocr/cr-old.json";
 import orLtms from "./fixtures/ocr/or-ltms.json";
+import crLtms from "./fixtures/ocr/cr-ltms.json";
+import { replyOfLines, scanToForm, transOf } from "@/lib/cars/car-scan";
 import type { OcrLine } from "@/lib/docs/ocr/client";
-import { REQUIRED } from "@/lib/docs/ocr/fields";
+import { isStuckRead, REQUIRED } from "@/lib/docs/ocr/fields";
 import { valueNear } from "@/lib/docs/ocr/labels";
 import { readOrcr } from "@/lib/docs/ocr/orcr";
 import { checkChassis } from "@/lib/cars/standards";
@@ -13,6 +15,22 @@ const or = orLtms as OcrLine[];
 const edit = (lines: OcrLine[], text: string, patch: Partial<OcrLine>) => lines.map((l) => (l.text === text ? { ...l, ...patch } : l));
 
 describe("reading the CR", () => {
+  // the LTMS CR (computer-printed, labels over values: MAKE/BRAND, COLOR, TYPE OF FUEL, CLASSIFICATION...), a real scan of 5 Dec 2026, names and numbers replaced
+  it("reads the LTMS CR, color included", () => {
+    const r = readOrcr("cr", crLtms as OcrLine[]);
+    expect(r.values).toMatchObject({
+      plate: "ABC1234", make: "MAZDA", series: "CX-9 2.5 AWD AT", yearModel: "2018", color: "SNOW FLAKE WHITE PEARL", bodyType: "SUV",
+      fuel: "GAS", chassisNo: "JM7TC4WLAJ0000001", motorNo: "PY00000001", ownerName: "JUAN P DELA CRUZ",
+    });
+  });
+
+  it("fills Add a car from the LTMS CR: SUV from SPORTS UTILITY VEHICLE, and N/A read as NIA is no bank", () => {
+    expect(scanToForm(replyOfLines(crLtms as OcrLine[])!)).toEqual({
+      values: { plate: "ABC1234", make: "MAZDA", model_variant: "CX-9 2.5 AWD AT", year_model: "2018", color: "SNOW FLAKE WHITE PEARL", body_type: "SUV", fuel: "GAS", trans: "AT", reg_owner_name: "JUAN P DELA CRUZ" },
+      unread: [],
+    });
+  });
+
   it("reads the old CR", () => {
     const r = readOrcr("cr", cr);
     expect(r.layout).toBe("cr_old");
@@ -81,5 +99,68 @@ describe("the chassis number", () => {
     expect(checkChassis("mncumff80hw 000001")).toEqual({ ok: true, value: "MNCUMFF80HW000001" });
     expect(checkChassis("JMYXTGA2WPTCO0950").ok).toBe(false);
     expect(checkChassis("MNCUMFF80HW00001").ok).toBe(false);
+  });
+});
+
+describe("which label a value belongs to (fake values, the positions of real photos of 2026-12-03)", () => {
+  const box = (text: string, x0: number, y0: number, x1: number, y1: number): OcrLine => ({ text, score: 1, x0, y0, x1, y1 });
+  const any = () => true;
+
+  it("gives the engine its own value on a tilted CR, where the chassis value sits on ENGINE NO's row", () => {
+    const lines = [box("ENGINE NO", 587, 637, 670, 651), box("CHASSIS NO", 828, 634, 926, 646), box("P4AT0000002", 635, 652, 799, 670), box("MNCUMFF80HW000002", 901, 650, 1044, 662)];
+    const words = ["ENGINE NO", "CHASSIS NO"];
+    expect(valueNear(lines, ["ENGINE NO"], any, words)?.value).toBe("P4AT0000002");
+    expect(valueNear(lines, ["CHASSIS NO"], any, words)?.value).toBe("MNCUMFF80HW000002");
+  });
+
+  it("takes a value from the label on its row, not a heading above or a right-aligned label just below (the LTMS OR)", () => {
+    const lines = [
+      box("PAYMENT DETAILS", 302, 664, 496, 696), box("Transaction No:", 216, 705, 351, 732), box("Plate No:", 218, 741, 357, 779), box("ZZT0002", 356, 737, 498, 775),
+      box("File No:", 284, 771, 353, 796), box("070100000000002", 362, 765, 519, 794),
+      box("RECEIVED FROM (Last Name, First Name Middle Name)", 180, 448, 659, 486), box("DELA CRUZ, JUAN Q", 184, 483, 417, 516), box("ADDRESS (No. Street)", 189, 514, 735, 557),
+    ];
+    const words = ["PAYMENT DETAILS", "TRANSACTION NO", "PLATE NO", "FILE NO", "RECEIVED FROM", "ADDRESS"];
+    expect(valueNear(lines, ["PLATE NO"], any, words)?.value).toBe("ZZT0002");
+    expect(valueNear(lines, ["FILE NO"], any, words)?.value).toBe("070100000000002");
+    expect(valueNear(lines, ["RECEIVED FROM"], (v) => !v.includes("("), words)?.value).toBe("DELA CRUZ, JUAN Q"); // a name, not the "(Last Name, ...)" hint
+  });
+
+  it("cuts the rest of a label's line at the next label", () => {
+    const lines = [box("CR 100000002. DATE: 01/02/2020", 400, 560, 960, 600)];
+    expect(valueNear(lines, ["CR"], any, ["CR", "DATE"])?.value).toBe("100000002.");
+  });
+
+  it("marks both details unsure when one value was given to two", () => {
+    const r = readOrcr("cr", edit(cr, "P4AT0000001", { text: "MNCUMFF80HW000001" }));
+    expect(r.values.motorNo).toBe("MNCUMFF80HW000001");
+    expect(r.unsure).toEqual(expect.arrayContaining(["motorNo", "chassisNo"]));
+  });
+});
+
+// the CR has no transmission box: the series often ends with it ("CX-9 2.5 AWD AT", "VIOS 1.3 E M/T", "CITY 1.5 E CVT")
+it("reads the transmission from the series", () => {
+  expect(transOf("CX-9 2.5 AWD AT")).toBe("AT");
+  expect(transOf("VIOS 1.3 E M/T")).toBe("MT");
+  expect(transOf("HILUX 2.4 G 4X2 MT")).toBe("MT");
+  expect(transOf("CITY 1.5 E CVT")).toBe("CVT");
+  expect(transOf("INNOVA 2.8 E A/T")).toBe("AT");
+  expect(transOf("MONTERO SPORT GLS AUTOMATIC")).toBe("AT");
+  expect(transOf("TERRA 2.5L VL 4X2")).toBeNull();
+  expect(transOf("MATIC LX")).toBeNull(); // a word that only contains the letters
+  expect(transOf(null)).toBeNull();
+});
+
+describe("isStuckRead (the Read again button for a reading cut off)", () => {
+  const now = Date.parse("2026-12-09T10:00:00Z");
+  const cr = { archive: null, archive_tag: null, doc_types: ["certificate_of_registration"], doc_types_source: "manual", read_at: null as string | null, created_at: "2026-12-09T09:00:00Z" };
+  it("an OR or CR waiting or being read for over 10 minutes is stuck", () => {
+    expect(isStuckRead({ ...cr, read_status: "pending" }, now)).toBe(true);
+    expect(isStuckRead({ ...cr, read_status: "reading", read_at: "2026-12-09T09:45:00Z" }, now)).toBe(true);
+  });
+  it("a reading started in the last 10 minutes, a finished one, or another paper is not", () => {
+    expect(isStuckRead({ ...cr, read_status: "reading", read_at: "2026-12-09T09:55:00Z" }, now)).toBe(false);
+    expect(isStuckRead({ ...cr, read_status: "to_check" }, now)).toBe(false);
+    expect(isStuckRead({ ...cr, doc_types: ["deed_of_sale"], read_status: "pending" }, now)).toBe(false);
+    expect(isStuckRead({ ...cr, archive: "transfer", archive_tag: "OR", read_status: "pending" }, now)).toBe(true);
   });
 });

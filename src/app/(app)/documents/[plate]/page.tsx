@@ -12,7 +12,7 @@ import { archiveTotal, type ArchiveFile } from "@/lib/docs/payments";
 import { ActivityList } from "./activity-list";
 import { loadCarActivity } from "@/lib/docs/activity";
 import type { ActivityEntry } from "@/lib/docs/activity-text";
-import { approvesOut, editsTransfer, isAdmin, isSuper, movesToSold, seesPrivateDocs, seesSales, type Role } from "@/lib/roles";
+import { approvesOut, editsTransfer, isAdmin, movesToSold, seesPrivateDocs, seesSales, type Role } from "@/lib/roles";
 import { loadStageApprovals } from "@/lib/docs/stage-approval";
 import { hasWarning, stageApprovalRule } from "@/lib/docs/stage";
 import { getSettings } from "@/lib/data";
@@ -32,8 +32,6 @@ import { createAdminClient } from "@/lib/supabase/admin";
 import { loadRegisterRow } from "@/lib/docsbible/grid-server";
 import { registerDiff } from "@/lib/docsbible/sync";
 import { AboutCard } from "./about-card";
-import { SheetPaymentsCard } from "./sheet-payments-card";
-import { SoldInfoCard } from "./sold-info-card";
 import { ApprovalCard } from "./approval-card";
 import { CarLive } from "./car-live";
 import { CarTop, FolderBox } from "./car-top";
@@ -61,7 +59,7 @@ import { RemoveCarCard } from "./remove-car-card";
 import { SoldCard } from "./sold-card";
 import { StageCard } from "./stage-card";
 import type { CarViewData, FileView } from "./types";
-import { kindOfFile } from "@/lib/docs/ocr/fields";
+import { isStuckRead, kindOfFile } from "@/lib/docs/ocr/fields";
 
 export default function CarPage({ params, searchParams }: PageProps<"/documents/[plate]">) {
   return <Suspense fallback={<PageSkeleton />}><Content params={params} searchParams={searchParams} /></Suspense>;
@@ -141,7 +139,7 @@ async function Content({ params, searchParams }: { params: PageProps<"/documents
     botMode: false /* nothing is scanned by a bot any more: the OR and CR are read by OCR and checked by a person */, scanning, orExpiry: orDate, orState: orStatus(orDate, manilaToday()),
     lastScan: lastScanRow ? { at: lastScanRow.completed_at ?? lastScanRow.created_at, seconds: lastScanRow.completed_at ? Math.round((Date.parse(lastScanRow.completed_at) - Date.parse(lastScanRow.created_at)) / 1000) : null, photos: Array.isArray((lastScanRow.request as { files?: unknown[] } | null)?.files) ? ((lastScanRow.request as { files: unknown[] }).files.length) : 0, ok: lastScanRow.status === "done", error: lastScanRow.error } : null,
     botWork: botWork.map((w) => ({ label: workLabel(w.action, w.status, w.position), waiting: w.status === "queued" })),
-    scanned: !!car.folder.scanned_at, pending: car.pending, failed: car.files.filter((f) => f.read_status === "failed").length, statusLabel: car.status.label, statusKey: car.status.key,
+    scanned: !!car.folder.scanned_at, pending: car.pending, failed: car.files.filter((f) => f.read_status === "failed").length, stuck: car.files.filter((f) => isStuckRead(f)).length, statusLabel: car.status.label, statusKey: car.status.key,
     isAdmin: isAdmin(user.role),
     dealLinks: user.modules.includes("deals"),
   };
@@ -173,11 +171,11 @@ async function Content({ params, searchParams }: { params: PageProps<"/documents
   const placedOut = new Set(outStageItems.flatMap((i) => i.files.map((f) => f.id)));
   const outLoose = car.files.filter((f) => f.stage === "out" && !placedOut.has(f.id)).map(fileView);
   const outFiles = car.files.filter((f) => f.stage === "out");
-  const outCheck = { missing: outStageItems.filter((i) => !i.present && !i.optional).map((i) => i.label), pending: outFiles.filter((f) => f.read_status === "pending").length, failed: outFiles.filter((f) => f.read_status === "failed").length, flagged: outFiles.filter((f) => warned.has(f.id)).length, scanning: scanningOut };
+  const outCheck = { missing: outStageItems.filter((i) => !i.present && !i.optional).map((i) => i.label), pending: outFiles.filter((f) => f.read_status === "pending").length, failed: outFiles.filter((f) => f.read_status === "failed").length, stuck: outFiles.filter((f) => isStuckRead(f)).length, flagged: outFiles.filter((f) => warned.has(f.id)).length, scanning: scanningOut };
   const transferFiles = car.archive.filter((f) => f.archive === "transfer");
   const transferStageItems: StageItem[] = TRANSFER_PAPERS.map((p) => { const mine = transferFiles.filter((f) => f.archive_tag === p.key && f.read_status !== "pending"); return { key: p.key, label: p.long, present: mine.length > 0, files: mine.map(fileView) }; });
   const transferLoose = transferFiles.filter((f) => f.read_status === "pending" || !TRANSFER_PAPERS.some((p) => p.key === f.archive_tag)).map(fileView);
-  const transferCheck = { missing: transferStageItems.filter((i) => !i.present).map((i) => i.key), ...transferCounts(transferFiles), scanning: scanningTransfer };
+  const transferCheck = { missing: transferStageItems.filter((i) => !i.present).map((i) => i.key), ...transferCounts(transferFiles), stuck: transferFiles.filter((f) => isStuckRead(f)).length, scanning: scanningTransfer };
   // what each person does next on this car
   const inNext = linked ? { anchor: stage.next.anchor, title: stage.next.title } : { anchor: "folder", title: "Add the car's documents" };
   // from the OUT checklist itself (the buyer's ID, the deed, the AR): the sale record comes later from the passbook, and is shown as a note, not as a step
@@ -206,7 +204,7 @@ async function Content({ params, searchParams }: { params: PageProps<"/documents
         {buyerName && transfers && <p className="text-sm text-muted-foreground">Buyer <b className="text-foreground">{buyerName}</b>.</p>}
         {transfers && !sale && <p className="text-sm text-muted-foreground">The sale is not in the passbook yet. Its record (buyer, price, payments) shows here once the passbook has it: there is nothing to upload for it.</p>}
         <StagePanel stage="out" title="OUT documents" intro="After the sale: upload the three papers (the buyer's ID, the deed of sale signed with the buyer and the physical AR). The OUT scanner puts each in its place; Sales reviews and approves." plate={key} items={outStageItems} loose={outLoose}
-          pending={outCheck.pending} failed={outCheck.failed} scanning={scanningOut} botName="The OUT scanner" approval={approvals.out} rule={stageApprovalRule(outCheck)} canEdit={canUpload} canApprove={approvesOut(user.role)} isAdmin={data.isAdmin}
+          pending={outCheck.pending} failed={outCheck.failed} stuck={outCheck.stuck} scanning={scanningOut} botName="The OUT scanner" approval={approvals.out} rule={stageApprovalRule(outCheck)} canEdit={canUpload} canApprove={approvesOut(user.role)} isAdmin={data.isAdmin}
           canMoveToSold={!soldCar && stage.rules.moveToSold.allowed && approvesOut(user.role)} uploadTitle="Upload the OUT documents" uploadDescription="After the sale: the buyer's ID, the deed of sale signed with the buyer and the physical AR. One photo for each paper, in any order: the OUT scanner puts each in its place." uploader={<OutUploader plate={key} />} />
         {movesToSold(user.role) && <SoldCard plate={key} location={data.location} items={soldItems} rule={stage.rules.moveToSold} isAdmin={data.isAdmin} openItems={openItems} />}
         <Card id="out-activity"><CardHeader><CardTitle>Activity on the OUT documents</CardTitle></CardHeader><CardContent><ActivityList entries={outActivity} /></CardContent></Card>
@@ -214,11 +212,9 @@ async function Content({ params, searchParams }: { params: PageProps<"/documents
     ...(transfers ? [{ key: "sale" as CarTab, label: "Sale and transfer", badge: sale ? STAGE_LABEL[sale.stage].split(" (")[0].split(",")[0].replace("In process at LTO", "In process") : null, tone: (sale?.flags.length ? "amber" : "zinc") as Tone2, node: (
       <div className="space-y-6">
         <HandoffCard isAdmin={data.isAdmin} canEdit={canTransfer} rules={stage.rules} data={handData} />
-        {isSuper(user.role) && <Suspense fallback={null}><SheetPaymentsCard plate={key} /></Suspense>}
-        {user.modules.includes("soldinfo") && <Suspense fallback={null}><SoldInfoCard plate={key} canEdit={canTransfer && editsTransfer(user.role)} /></Suspense>}
         {data.botMode && linked ? (
           <StagePanel stage="transfer" title="Papers back from the transfer" intro="When Sir Jep gives the originals back: upload the new OR, the new CR, the PNP clearance and the macro-etching. The transfer scanner puts each in its place; Documentation reviews and approves, and the car is ready to release to the buyer." plate={key} items={transferStageItems} loose={transferLoose}
-            pending={transferCheck.pending} failed={transferCheck.failed} scanning={scanningTransfer} botName="The transfer scanner" approval={approvals.transfer} rule={stageApprovalRule(transferCheck)} canEdit={canTransfer} canApprove={canTransfer} isAdmin={data.isAdmin} uploadTitle="Upload the papers back from the transfer" uploadDescription="The new OR, the new CR, the PNP clearance and the macro-etching: photos or PDFs, in any order. The transfer scanner puts each in its place." uploader={<TransferUploader plate={key} />} />
+            pending={transferCheck.pending} failed={transferCheck.failed} stuck={transferCheck.stuck} scanning={scanningTransfer} botName="The transfer scanner" approval={approvals.transfer} rule={stageApprovalRule(transferCheck)} canEdit={canTransfer} canApprove={canTransfer} isAdmin={data.isAdmin} uploadTitle="Upload the papers back from the transfer" uploadDescription="The new OR, the new CR, the PNP clearance and the macro-etching: photos or PDFs, in any order. The transfer scanner puts each in its place." uploader={<TransferUploader plate={key} />} />
         ) : (
           <TransferPapersCard plate={key} files={newOwnerFiles} canEdit={canTransfer} isAdmin={data.isAdmin} folderLinked={linked} backAtMad={!!flow.workflow.handoffReturnedAt} />
         )}
@@ -304,7 +300,7 @@ async function RegisterOnly({ plate, role, modules, canAct, canUpload, wanted }:
   const recipient = settings.print.transmittalReceiver || "the receiver";
   const data: CarViewData = {
     plate: key, plateDisplay: register.values.plate_display ?? key, name: [register.values.year_model, register.values.make, register.values.model_variant].filter(Boolean).join(" ") || key, location: "available", match: "none", folderUrl: null, candidates: [],
-    caseType: "clean", suggestedCase: "clean", caseReason: "", caseSource: "auto", deal: null, items: [], files: [], botMode: false, scanning: false, lastScan: null, botWork: [], orExpiry: null, orState: { state: "unknown", days: null }, scanned: false, pending: 0, failed: 0, statusLabel: "No folder", statusKey: "unlinked", isAdmin: isAdmin(role), dealLinks: modules.includes("deals"),
+    caseType: "clean", suggestedCase: "clean", caseReason: "", caseSource: "auto", deal: null, items: [], files: [], botMode: false, scanning: false, lastScan: null, botWork: [], orExpiry: null, orState: { state: "unknown", days: null }, scanned: false, pending: 0, failed: 0, stuck: 0, statusLabel: "No folder", statusKey: "unlinked", isAdmin: isAdmin(role), dealLinks: modules.includes("deals"),
   };
   const sale = transfers ? saleOf(transfers.transfers) : null;
   const archive: ArchiveFile[] = [];
@@ -318,8 +314,6 @@ async function RegisterOnly({ plate, role, modules, canAct, canUpload, wanted }:
     ...(transfers ? [{ key: "sale" as CarTab, label: "Sale and transfer", badge: sale ? STAGE_LABEL[sale.stage].split(" (")[0].split(",")[0].replace("In process at LTO", "In process") : null, tone: (sale?.flags.length ? "amber" : "zinc") as Tone2, node: (
       <div className="space-y-6">
         <HandoffCard isAdmin={isAdmin(role)} canEdit={modules.includes("transfer")} rules={rules} data={handData} />
-        {isSuper(role) && <Suspense fallback={null}><SheetPaymentsCard plate={key} /></Suspense>}
-        {modules.includes("soldinfo") && <Suspense fallback={null}><SoldInfoCard plate={key} /></Suspense>}
       </div>) }] : []),
     { key: "details", label: "Details", node: (
       <div className="space-y-6">

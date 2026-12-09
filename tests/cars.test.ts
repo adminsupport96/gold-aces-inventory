@@ -1,20 +1,14 @@
 import { describe, expect, it } from "vitest";
-import { parseCsv } from "@/lib/dashboard/parse";
-import { availabilityOf, EMPTY_FILTER, filterCars, forRole, parseInventoryRows, parseMoney, parseSheetDate, sortCars, spareKeyState, summarize } from "@/lib/cars/model";
+import { availabilityOf, EMPTY_FILTER, filterCars, forRole, parseMoney, parseSheetDate, sortCars, spareKeyState, summarize, type CarRow } from "@/lib/cars/model";
 
-// the inventory tab as the sheet exports it: a title row, the header row, body-type headings (rows with no plate), then the cars
-const TAB = `F,1,, ,,,,,,,,,,,,,,,,,,,,,CURRENT DATE
-DOCS,OR EXP,SPAREKEY,,NO. OF DAYS IN THE INVENTORY,YM,BRAND,MAKE,COLOR,MILEAGE,TRANS,FUEL,PLATE NUMBER,PRICE,TARGET,DATE ARRIVED,REPRICE,RE-TARGET,REMARKS,ENCUMBRANCE,TOOLS,LOCATION,REPAIR STATUS,,11/14/2026
-,,,0,HATCHBACK,,,,,,,,,,,,,,,,,,,,
-,1/1/29,W/SPAREKEY,0,70,26,SUZUKI,SPRESSO 1.0 AGS,GRAY,14T KMS,AT,GAS,NKU8411,"₱578,000","₱565,000",9/5/26,"₱519,000","₱510,000",RESERVED - ELLA 11/10,,,,,,
-,05/2027,,1,63,17,TOYOTA,WIGO E,RED,108T KMS,MT,GAS,NBU4875,"₱238,000","₱225,000",9/12/26,,,,,,,,,
-,,,0,SEDAN,,,,,,,,,,,,,,,,,,,,
-C,,N/A,1,35,15,KIA,PICANTO EX,BLACK,68T KMS,MT,GAS,ASA9497,"₱259,000","₱250,000",10/10/26,,,,JACCS FINANCE - RELEASED,,CLEMENTE,FOR REPAIR,,
-,,,1,21,19,HONDA,CITY 1.5E,WHITE,40T KMS,AT,GAS,NBM7701,"₱400,000","₱390,000",10/24/26,,,SOLD - DAVID 3% 11/2,,,,,,
-,,,0,MANILA UNIT TO CEBU,,,,,,,,,,,,,,,,,,,,
-,,,1,10,22,MG,MG5,BLUE,20T KMS,AT,GAS,IAE5345,,,not a date,,,,,,,SELL AS IS,,
-,,,58,,,,,,,,,,,,,,,, ,,,,,
-`;
+// five cars as Car Inventory shows them (once read from MAD's inventory tab; the sheet reader was removed on 7 Dec 2026)
+const CARS: CarRow[] = [
+  {"plate": "NKU8411", "plateDisplay": "NKU8411", "year": "2026", "brand": "SUZUKI", "make": "SPRESSO 1.0 AGS", "color": "GRAY", "mileage": "14T KMS", "trans": "AT", "fuel": "GAS", "bodyType": "HATCHBACK", "price": 519000, "originalPrice": 578000, "repriced": true, "target": 510000, "arrived": "2026-09-05", "daysInStock": 70, "remarks": "RESERVED - ELLA 11/10", "reservedFor": ["ELLA"], "reservedOn": "11/10", "encumbrance": "", "location": "", "repairStatus": "", "spareKey": "W/SPAREKEY", "orExp": "2029-01-01", "docsCode": "", "availability": "reserved", "sellable": false, "toCebu": false},
+  {"plate": "NBU4875", "plateDisplay": "NBU4875", "year": "2017", "brand": "TOYOTA", "make": "WIGO E", "color": "RED", "mileage": "108T KMS", "trans": "MT", "fuel": "GAS", "bodyType": "HATCHBACK", "price": 238000, "originalPrice": 238000, "repriced": false, "target": 225000, "arrived": "2026-09-12", "daysInStock": 63, "remarks": "", "reservedFor": [], "reservedOn": null, "encumbrance": "", "location": "", "repairStatus": "", "spareKey": "", "orExp": "2027-05-01", "docsCode": "", "availability": "available", "sellable": true, "toCebu": false},
+  {"plate": "ASA9497", "plateDisplay": "ASA9497", "year": "2015", "brand": "KIA", "make": "PICANTO EX", "color": "BLACK", "mileage": "68T KMS", "trans": "MT", "fuel": "GAS", "bodyType": "SEDAN", "price": 259000, "originalPrice": 259000, "repriced": false, "target": 250000, "arrived": "2026-10-10", "daysInStock": 35, "remarks": "", "reservedFor": [], "reservedOn": null, "encumbrance": "JACCS FINANCE - RELEASED", "location": "CLEMENTE", "repairStatus": "FOR REPAIR", "spareKey": "N/A", "orExp": null, "docsCode": "C", "availability": "repair", "sellable": false, "toCebu": false},
+  {"plate": "NBM7701", "plateDisplay": "NBM7701", "year": "2019", "brand": "HONDA", "make": "CITY 1.5E", "color": "WHITE", "mileage": "40T KMS", "trans": "AT", "fuel": "GAS", "bodyType": "SEDAN", "price": 400000, "originalPrice": 400000, "repriced": false, "target": 390000, "arrived": "2026-10-24", "daysInStock": 21, "remarks": "SOLD - DAVID 3% 11/2", "reservedFor": ["DAVID"], "reservedOn": "11/2", "encumbrance": "", "location": "", "repairStatus": "", "spareKey": "", "orExp": null, "docsCode": "", "availability": "sold", "sellable": false, "toCebu": false},
+  {"plate": "IAE5345", "plateDisplay": "IAE5345", "year": "2022", "brand": "MG", "make": "MG5", "color": "BLUE", "mileage": "20T KMS", "trans": "AT", "fuel": "GAS", "bodyType": "MANILA UNIT TO CEBU", "price": null, "originalPrice": null, "repriced": false, "target": null, "arrived": null, "daysInStock": null, "remarks": "", "reservedFor": [], "reservedOn": null, "encumbrance": "", "location": "", "repairStatus": "SELL AS IS", "spareKey": "", "orExp": null, "docsCode": "", "availability": "asis", "sellable": true, "toCebu": true},
+];
 
 describe("tidying the sheet's text", () => {
   it("reads money, however the sheet shows it", () => {
@@ -49,31 +43,9 @@ describe("what makes a car sellable", () => {
   });
 });
 
-describe("reading the tab", () => {
-  const cars = parseInventoryRows(parseCsv(TAB), "2026-11-14");
+describe("the car list", () => {
+  const cars = CARS;
   const by = (p: string) => cars.find((c) => c.plate === p)!;
-  it("finds every car and skips headings and totals", () => { expect(cars.map((c) => c.plate)).toEqual(["NKU8411", "NBU4875", "ASA9497", "NBM7701", "IAE5345"]); });
-  it("puts each car under its body-type heading", () => {
-    expect([by("NKU8411").bodyType, by("ASA9497").bodyType, by("IAE5345").bodyType]).toEqual(["HATCHBACK", "SEDAN", "MANILA UNIT TO CEBU"]);
-    expect(by("IAE5345").toCebu).toBe(true);
-    expect(by("NBU4875").toCebu).toBe(false);
-  });
-  it("quotes the repriced price and keeps the old one", () => {
-    expect(by("NKU8411")).toMatchObject({ price: 519000, originalPrice: 578000, repriced: true, target: 510000 });
-    expect(by("NBU4875")).toMatchObject({ price: 238000, repriced: false, target: 225000 });
-  });
-  it("counts the days from the arrival date and gives the full year", () => {
-    expect(by("NKU8411")).toMatchObject({ arrived: "2026-09-05", daysInStock: 70, year: "2026" });
-    expect(by("IAE5345")).toMatchObject({ arrived: null, daysInStock: null, price: null });
-  });
-  it("works out availability and who reserved it", () => {
-    expect(by("NKU8411")).toMatchObject({ availability: "reserved", reservedFor: ["ELLA"], reservedOn: "11/10", sellable: false });
-    expect(by("ASA9497")).toMatchObject({ availability: "repair", sellable: false, encumbrance: "JACCS FINANCE - RELEASED", docsCode: "C" });
-    expect(by("NBM7701").availability).toBe("sold");
-    expect(by("IAE5345")).toMatchObject({ availability: "asis", sellable: true });
-  });
-  it("fails clearly when the header is not there", () => { expect(() => parseInventoryRows([["a", "b"]], "2026-11-14")).toThrow(/PLATE NUMBER/); });
-
   it("counts for the tiles", () => {
     expect(summarize(cars)).toMatchObject({ total: 4, sellable: 2, available: 1, asis: 1, reserved: 1, sold: 1, repair: 1 });
   });

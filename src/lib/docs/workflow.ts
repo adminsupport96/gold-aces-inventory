@@ -164,7 +164,7 @@ export async function returnUnit(plate: string, actor: string, deps: Pick<Workfl
 /**
  * Admin only (the action checks): change a step that was already taken. "approval" is withdrawn so it can be approved again (marketing is told again then);
  * "handoff-edit" changes the note and the ticks of a handoff; "handoff-reopen" says the papers are not back after all; "handoff-undo" takes the handoff back.
- * Nothing is deleted: the handoff history of the register keeps what was recorded, and every change is logged with who made it.
+ * Nothing is deleted: every change is logged with who made it.
  */
 export type AdminFix = { kind: "approval" } | { kind: "handoff-edit"; note: string; checked: string[] } | { kind: "handoff-reopen" } | { kind: "handoff-undo" } | { kind: "step-back" };
 export async function adminFix(plate: string, fix: AdminFix, actor: string, deps: Pick<WorkflowDeps, "admin"> = { admin: createAdminClient() }): Promise<StepResult> {

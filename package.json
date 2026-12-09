@@ -12,7 +12,9 @@
     "test:hosted": "vitest run --config vitest.hosted.config.mts",
     "test:e2e": "playwright test",
     "test:smoke": "node scripts/smoke.mjs",
-    "test:live": "vitest run --config vitest.live.config.mts"
+    "test:live": "vitest run --config vitest.live.config.mts",
+    "up": "bash scripts/up.sh",
+    "google:token": "node scripts/google-token.mjs"
   },
   "dependencies": {
     "@base-ui/react": "^1.9.0",

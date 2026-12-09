@@ -30,6 +30,8 @@ export interface StagePanelProps {
   /** photos that are on no line of the list yet (waiting for the bot, or it could not tell what they are) */
   loose: FileView[];
   pending: number; failed: number; scanning: boolean; botName: string;
+  /** OR and CR photos whose reading was cut off: "Read again" puts them back in line */
+  stuck: number;
   approval: { at: string; byName: string | null } | null;
   rule: Rule;
   /** the person adds, scans and corrects photos */
@@ -56,7 +58,7 @@ export function StagePanel(p: StagePanelProps) {
   const [uploadOpen, setUploadOpen] = useState(false);
   const have = p.items.filter((i) => i.present && !i.optional).length, needed = p.items.filter((i) => !i.optional).length;
   const unchecked = p.scanning || p.pending > 0;
-  const label = `Read ${p.failed} again`; // only a new OR or CR is read (by OCR, then checked by a person)
+  const label = `Read ${p.failed + p.stuck} again`; // only a new OR or CR is read (by OCR, then checked by a person)
   const total = p.items.reduce((n, i) => n + i.files.length, 0) + p.loose.length;
   const locked = !!p.approval && !p.isAdmin; // an approved stage is changed by an Admin only
   const readOnly = !p.canEdit || locked;
@@ -104,7 +106,7 @@ export function StagePanel(p: StagePanelProps) {
           {p.approval ? <Pill tone="emerald">Approved</Pill> : <Pill tone="zinc">Not approved yet</Pill>}
           <span className="ml-auto flex flex-wrap gap-2">
             {p.canEdit && !locked && <Button size="sm" onClick={() => setUploadOpen(true)}><Camera /> Upload documents</Button>}
-            {p.canEdit && !locked && p.failed > 0 && <Button size="sm" disabled={busy} onClick={scan}>{busy ? <Loader2 className="animate-spin" /> : <ScanText />}{label}</Button>}
+            {p.canEdit && !locked && p.failed + p.stuck > 0 && <Button size="sm" disabled={busy} onClick={scan}>{busy ? <Loader2 className="animate-spin" /> : <ScanText />}{label}</Button>}
           </span>
         </CardTitle>
         <p className="text-sm text-muted-foreground">{p.intro}</p>

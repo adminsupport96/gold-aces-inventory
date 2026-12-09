@@ -105,9 +105,9 @@
   "Reject"
  ],
  "btn.retry_write": [
-  "Try writing to the sheet again",
-  "Subukang isulat ulit sa sheet",
-  "Subukang i-save ulit sa sheet"
+  "Try saving again",
+  "Subukang isulat ulit",
+  "I-try ulit i-save"
  ],
  "btn.submit": [
   "Submit",
@@ -880,9 +880,9 @@
   "Hindi nagbago ang inventory status. Naka-save ang reason sa Solution column."
  ],
  "sum.rejected_saved": [
-  "REJECTED REPORT SAVED TO THE SHEET",
-  "TINANGGIHANG ULAT, NAISULAT SA SHEET",
-  "REJECTED REPORT, NA-SAVE SA SHEET"
+  "REJECTED REPORT SAVED IN THE APP",
+  "TINANGGIHANG ULAT, NAISULAT SA APP",
+  "REJECTED REPORT, NA-SAVE SA APP"
  ],
  "sum.row": [
   "row {n}",
@@ -895,9 +895,9 @@
   "Rows"
  ],
  "sum.saved": [
-  "SAVED TO THE SHEET",
-  "NAISULAT SA SHEET",
-  "NA-SAVE SA SHEET"
+  "SAVED IN THE APP",
+  "NAISULAT SA APP",
+  "NA-SAVE SA APP"
  ],
  "sum.status_written": [
   "Status written",
@@ -965,9 +965,9 @@
   "hindi na-save"
  ],
  "upd.saved": [
-  "UPDATES SAVED TO THE SHEET",
-  "NAISULAT SA SHEET ANG MGA UPDATE",
-  "NA-SAVE SA SHEET ANG MGA UPDATE"
+  "UPDATES SAVED IN THE APP",
+  "NAISULAT SA APP ANG MGA UPDATE",
+  "NA-SAVE SA APP ANG MGA UPDATE"
  ],
  "upd.type_open": [
   "Type /open and the plate number to see the open jobs.",
@@ -1025,9 +1025,9 @@
   "Ang Telegram ID mo: {uid}\nID ng chat na ito: {cid}\nRole: {role}"
  ],
  "write.failed_report": [
-  "<b>The report for {label} could not be saved to the sheet.</b>\nReason: {why}\nThe report is still here. Tap the button to try again.",
-  "<b>Hindi naisulat sa sheet ang ulat para sa {label}.</b>\nDahilan: {why}\nNandito pa ang ulat. Pindutin ang button para subukan ulit.",
-  "<b>Hindi na-save sa sheet ang report para sa {label}.</b>\nReason: {why}\nNandito pa ang report. I-tap ang button para mag-try ulit."
+  "<b>The report for {label} could not be saved in the app.</b>\nReason: {why}\nThe report is still here. Tap the button to try again.",
+  "<b>Hindi naisulat sa app ang ulat para sa {label}.</b>\nDahilan: {why}\nNandito pa ang ulat. Pindutin ang button para subukan ulit.",
+  "<b>Hindi na-save sa app ang report para sa {label}.</b>\nReason: {why}\nNandito pa ang report. I-tap ang button para mag-try ulit."
  ],
  "write.failed_update": [
   "<b>The update could not be fully saved.</b>\nReason: {why}\nTap the button to try again.",
@@ -1035,14 +1035,14 @@
   "<b>Hindi buong na-save ang update.</b>\nReason: {why}\nI-tap ang button para mag-try ulit."
  ],
  "write.mismatch": [
-  "the sheet answer did not match what was sent, please check the sheet",
-  "hindi tumugma ang sagot ng sheet sa ipinadala, pakisuri ang sheet",
-  "hindi tumugma ang sagot ng sheet sa na-send, paki-check ang sheet"
+  "what was saved did not match what was sent, please check Repairs in the app",
+  "hindi tumugma ang naisulat sa ipinadala, pakisuri ang Repairs sa app",
+  "hindi tumugma ang na-save sa na-send, paki-check ang Repairs sa app"
  ],
  "write.some_rows": [
-  "some rows were not saved, please check the sheet",
-  "may ilang hilerang hindi naisulat, pakisuri ang sheet",
-  "may ilang rows na hindi na-save, paki-check ang sheet"
+  "some rows were not saved, please check Repairs in the app",
+  "may ilang hilerang hindi naisulat, pakisuri ang Repairs sa app",
+  "may ilang rows na hindi na-save, paki-check ang Repairs sa app"
  ],
  "msg.who_heard": [
   "I heard:\n<i>{heard}</i>",

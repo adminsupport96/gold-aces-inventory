@@ -37,3 +37,5 @@ export const seesPrivateDocs = (r: Role): boolean => r === "super_admin" || r ==
 export const marketsCars = (r: Role): boolean => r === "marketing" || isAdmin(r);
 /** Sees the sale and transfer records of cars (buyer names, agreed prices). */
 export const seesSales = (r: Role): boolean => r !== "marketing";
+/** What Gold Aces paid for a car and the buying below price (not the selling prices): typed in Add a car, seen by the Admins and Buying only. */
+export const seesBuyingPrice = (r: Role): boolean => r === "super_admin" || r === "admin" || r === "buying";

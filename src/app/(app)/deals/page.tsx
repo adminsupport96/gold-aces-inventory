@@ -14,7 +14,7 @@ export default function DealsPage() {
     <div className="space-y-6">
       <PageHeader
         title="Transactions"
-        description="Every sale and its payments, as the Sales Passbook sheet has them. Check here what is still to be collected."
+        description="Every sale and its payments. Check here what is still to be collected."
       />
       <Suspense fallback={<PageSkeleton />}><Content /></Suspense>
     </div>

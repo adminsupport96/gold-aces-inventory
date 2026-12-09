@@ -23,6 +23,7 @@ export function describeActivity(action: string, afterRaw: unknown): string {
     case "docs.move_to_sold": return list(a.missing).length ? `Moved the folder to Sold with ${list(a.missing).length} still open` : "Moved the folder to Sold";
     case "docs.handoff": return "Handed the originals off";
     case "docs.handoff_returned": return "The originals came back";
+    case "docs.handoff_sheet": return `From the old sheet: ${str(a.text) || "a handoff"}`;
     case "docs.transfer_released": return `Marked the originals released${str(a.to) ? ` to ${str(a.to)}` : ""}`;
     case "docs.transfer_delivered": return "Marked the originals delivered to the buyer";
     case "docs.set_case": return str(a.case) === "auto" || !str(a.case) ? "Let the bot suggest the seller type" : `Chose the seller type: ${CASE_LABELS[str(a.case) as CaseType] ?? str(a.case)}`;
@@ -52,7 +53,7 @@ export type ActivityArea = "in" | "out" | "transfer";
 export interface ActivityEntry { id: string; at: string; who: string; text: string; area: ActivityArea | null }
 
 const OUT_ACTIONS = new Set(["docs.archive_add", "docs.archive_remove", "docs.sale_add", "docs.sale_from_ar", "docs.payment_status", "docs.move_to_sold", "docs.out_approved", "docs.out_approval_withdrawn"]);
-const TRANSFER_ACTIONS = new Set(["docs.transfer_paper_add", "docs.transfer_paper_remove", "docs.transfer_released", "docs.transfer_delivered", "docs.handoff", "docs.handoff_returned", "docs.transmittal", "docs.transfer_approved", "docs.transfer_approval_withdrawn", "docs.admin_handoff_reopen", "docs.admin_handoff_undo", "docs.admin_handoff_edit", "docs.admin_step_back"]);
+const TRANSFER_ACTIONS = new Set(["docs.transfer_paper_add", "docs.transfer_paper_remove", "docs.transfer_released", "docs.transfer_delivered", "docs.handoff", "docs.handoff_sheet", "docs.handoff_returned", "docs.transmittal", "docs.transfer_approved", "docs.transfer_approval_withdrawn", "docs.admin_handoff_reopen", "docs.admin_handoff_undo", "docs.admin_handoff_edit", "docs.admin_step_back"]);
 /** Which part of the car's documents an entry belongs to, so each tab shows its own history. */
 export function areaOf(action: string, afterRaw: unknown): ActivityArea | null {
   if (OUT_ACTIONS.has(action)) return "out";

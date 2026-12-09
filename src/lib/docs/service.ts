@@ -12,7 +12,7 @@ import type { InventoryUnit } from "@/lib/inventory/types";
 import { fakeReading, readDocument, ReaderError, type Reading } from "./reader";
 import { DOC_TYPES, type CaseType, type DocType } from "./types";
 import { carRecordOf } from "./ocr/car-record";
-import { kindOfFile } from "./ocr/fields";
+import { kindOfFile, STUCK_MS } from "./ocr/fields";
 import { hasWarning } from "./stage";
 
 type Admin = ReturnType<typeof createAdminClient>;
@@ -281,7 +281,9 @@ export async function readPending(plate: string, opts: { retryFailed?: boolean }
     // only an OR or CR is read: any other paper that failed under the old reader stays as it is until someone names it
     const { data: failed } = await deps.admin.from("folder_files").select("id, archive, archive_tag, doc_types, doc_types_source").eq("plate_no", key).eq("read_status", "failed");
     const ids = (failed ?? []).filter((f) => kindOfFile(f)).map((f) => f.id);
-    if (ids.length) await deps.admin.from("folder_files").update({ read_status: "pending", read_error: null }).in("id", ids);
+    if (ids.length) await deps.admin.from("folder_files").update({ read_status: "pending", read_error: null, read_at: new Date().toISOString() }).in("id", ids);
+    // a reading cut off (a restart, a timeout) goes back in line too
+    await deps.admin.from("folder_files").update({ read_status: "pending", read_at: new Date().toISOString() }).eq("plate_no", key).eq("read_status", "reading").lt("read_at", new Date(Date.now() - STUCK_MS).toISOString());
   }
   const { count } = await deps.admin.from("folder_files").select("id", { count: "exact", head: true }).eq("plate_no", key).eq("read_status", "pending");
   return { read: 0, remaining: count ?? 0, waitSeconds: null, error: null };

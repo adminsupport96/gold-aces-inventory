@@ -1,10 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import {
-  appsScriptConfigured,
-  createAppsScriptSheetsClient,
-  pingAppsScript,
-} from "@/lib/google/apps-script";
-import { createSheetsClient } from "@/lib/google/sheets";
+import { appsScriptCall, appsScriptConfigured, pingAppsScript } from "@/lib/google/apps-script";
 
 const URL_ = "https://script.google.com/macros/s/AKfycb-test/exec";
 
@@ -42,33 +37,23 @@ describe("apps script clients", () => {
   });
 
   it("posts the secret and action as JSON, following redirects", async () => {
-    fetchMock.mockResolvedValue(reply({ ok: true, data: [["PLATE NUMBER"]] }));
-    const rows = await createAppsScriptSheetsClient().getValues("sheet-1", "'Inventory'");
-    expect(rows).toEqual([["PLATE NUMBER"]]);
+    fetchMock.mockResolvedValue(reply({ ok: true, data: [{ id: "f1" }] }));
+    const found = await appsScriptCall("docs.findFolder", { plate: "NKF4771" });
+    expect(found).toEqual([{ id: "f1" }]);
 
     const [url, init] = fetchMock.mock.calls[0];
     expect(url).toBe(URL_);
     expect(init).toMatchObject({ method: "POST", redirect: "follow" });
     expect(JSON.parse(init.body)).toEqual({
       secret: "s3cret",
-      action: "sheets.get",
-      spreadsheetId: "sheet-1",
-      range: "'Inventory'",
+      action: "docs.findFolder",
+      plate: "NKF4771",
     });
-  });
-
-  it("sends update and append writes", async () => {
-    fetchMock.mockImplementation(async () => reply({ ok: true, data: null })); // fresh body per call
-    const sheets = createAppsScriptSheetsClient();
-    await sheets.updateValues("sheet-1", "'Inventory'!B3", [["SOLD"]]);
-    await sheets.appendValues("sheet-1", "'Receipts'", [["2556", 50000]]);
-    expect(fetchMock.mock.calls.map(([, init]) => JSON.parse(init.body).action)).toEqual(["sheets.update", "sheets.append"]);
-    expect(JSON.parse(fetchMock.mock.calls[1][1].body).values).toEqual([["2556", 50000]]);
   });
 
   it("turns script errors into errors with a code, never leaking the URL or secret", async () => {
     fetchMock.mockResolvedValue(reply({ ok: false, code: 403, message: "That file is not allowed." }));
-    await expect(createAppsScriptSheetsClient().getValues("x", "'T'")).rejects.toMatchObject({
+    await expect(appsScriptCall("docs.findFolder", { plate: "NKF4771" })).rejects.toMatchObject({
       message: "That file is not allowed.",
       code: 403,
     });
@@ -81,11 +66,5 @@ describe("apps script clients", () => {
   it("explains a login or error page instead of JSON", async () => {
     fetchMock.mockResolvedValue(reply("<html>Sign in to Google</html>", { status: 200 }));
     await expect(pingAppsScript()).rejects.toThrow(/access set to Anyone/);
-  });
-
-  it("is picked automatically by the Google clients", () => {
-    expect(() => createSheetsClient()).not.toThrow();
-    delete process.env.APPS_SCRIPT_URL;
-    expect(() => createSheetsClient()).toThrow(/Google is not connected/);
   });
 });

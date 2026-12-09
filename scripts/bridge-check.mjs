@@ -34,11 +34,5 @@ for (const root of ["available", "sold"]) {
     if (first) { const p = await call("docs.preview", { fileId: first.id, size: 800 }); check("docs.preview returns a picture", p?.ok && typeof p.data?.base64 === "string" && /^image\//.test(p.data.mimeType), p?.ok ? p.data.via : p?.message); }
   }
 }
-if (env.INVENTORY_SHEET_ID) {
-  const rows = await call("sheets.get", { spreadsheetId: env.INVENTORY_SHEET_ID, range: `'${env.INVENTORY_SHEET_TAB || "INVENTORY 2026"}'` });
-  check("sheets.get reads the inventory tab", rows?.ok && Array.isArray(rows.data) && rows.data.every(Array.isArray), `${rows?.data?.length ?? 0} rows`);
-  const outside = await call("sheets.get", { spreadsheetId: "1" + "x".repeat(43), range: "'Sheet1'" });
-  check("a sheet outside the allow-list is refused", outside?.ok === false, `code=${outside?.code}`);
-}
 console.log(bad ? `\n${bad} check(s) failed.` : "\nAll checks passed. This gateway matches the contract.");
 process.exit(bad ? 1 : 0);

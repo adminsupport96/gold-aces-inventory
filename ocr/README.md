@@ -2,6 +2,8 @@
 
 PaddleOCR behind a small HTTP server (`server.py`), for the OR and CR photos. The design is `Docs/OCR_READER_DESIGN.md`.
 
+**Off by default since 3 Dec 2026:** the app reads the photos with OCR.space (`OCR_SPACE_KEY`, `src/lib/docs/ocr/client.ts`). This container comes back with `COMPOSE_PROFILES=paddle` in `/opt/mad-receipts/.env` (and no `OCR_SPACE_KEY`, which wins).
+
 - **On the server** it is the `ocr` service in `compose.yaml` (container `mad-receipts-ocr`), built by `deploy/update.sh` with the app. Only the app reaches it (`OCR_URL`, default `http://ocr:8000`). It is capped to 1 CPU and 1.5 GB and reads one photo at a time (35–60 s each).
 - **The first build** downloads PaddlePaddle and the models (about 2–3 GB of disk, a few minutes of CPU). Check the server's free disk first and deploy at a quiet hour. Later deploys reuse Docker's cache unless this folder changes.
 - **Turning it off:** `OCR_URL=` (empty) in `/opt/mad-receipts/.env`. The OR/CR check form then opens empty and staff type the details.

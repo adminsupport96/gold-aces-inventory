@@ -4,7 +4,7 @@ import { appUrl, notify, type NotifyInput } from "@/lib/notify";
 import { docsBridge, type DocsBridge } from "../bridge";
 import { DOCSBOT_ACTOR_ID } from "../bot-add";
 import { OcrUnavailable, readLines, type OcrLine } from "./client";
-import { kindOfFile, REQUIRED } from "./fields";
+import { kindOfFile, REQUIRED, STUCK_MS } from "./fields";
 import { readOrcr, type OrcrReading } from "./orcr";
 
 // The OCR queue (Docs/OCR_READER_DESIGN.md): one OR or CR at a time goes to the OCR container; what it read waits for a person to check
@@ -21,7 +21,6 @@ export interface OcrDeps {
 
 export const defaultOcrDeps = (): OcrDeps => ({ admin: createAdminClient(), bridge: docsBridge(), lines: (image) => readLines(image), tell: notify });
 
-const STUCK_MS = 10 * 60_000;
 const PREVIEW = 1600;
 
 interface Waiting { id: string; plate_no: string; drive_file_id: string; doc_types: string[]; doc_types_source: string; archive: string | null; archive_tag: string | null; uploaded_by: string | null }

@@ -23,12 +23,11 @@ The app reads and files photos through the Apps Script, which only works inside 
 ## After going live
 - A copy of the whole Docs Bible is saved every day (Car documents → Saved copies, Admin) and can be downloaded as CSV in the old sheet's layout at any time.
 - The old Google Sheet is kept as a read-only archive. Nobody types in it any more.
-- `SHEETS_WRITES` still controls the receipts log and the inventory status (frozen by default); it has nothing to do with the Docs Bible any more.
+- No Google Sheet is read or written (7 Dec 2026): `deploy/trim-env.sh` drops every `*SHEET*` setting from the server's `.env`.
 
 ## The cut-over: the old sheet becomes read only
 The Docs Bible in the database is the one place to work. The old Google Sheet is kept as an archive that nobody types in.
-1. **Check nobody typed in the old sheet since the move.** Admin → Sync jobs → Go-live check → "Cut-over" (needs `DOCS_BIBLE_SHEET_ID` set to the live sheet, shared by link). Or from your terminal (read only):
-   `npx jiti scripts/docs-bible-sheet-check.ts <sheet id>`. It compares the typed columns with what was moved and lists any change and any row added. Copy those into the app first (Car documents, Add a car).
+1. **Check nobody typed in the old sheet since the move**, by eye (the app's cut-over check was removed with the sheets code on 7 Dec 2026). Copy any change into the app first (Car documents, Add a car).
 2. **Lock the old sheet** in Google, as the owner (the app cannot and never writes to it): open the sheet → **Data → Protect sheets and ranges** → for each tab (DOCS 2026, CHANGELOG, AUG, SEPT, OCT, NOV, 2026 NEW UNITS) choose **Sheet**, **Set permissions**, **Restrict who can edit this range: Only you**. Optionally put a note in cell A1 of DOCS 2026 first: "MOVED TO THE MAD APP: do not type here".
 3. **Tell the staff** the date, and that Car documents (List and Table) replaces the sheet. The table has the sheet's columns and order; Download as CSV gives the sheet layout any time.
 4. **Run the check again** a few days later: it should still say nothing changed.
@@ -67,12 +66,11 @@ Nothing about the price list is read from or written to Google any more: `CARS_S
 ## No AI, and three modules switched off (2 Dec 2026)
 
 Nothing in MAD calls an AI service any more: the car papers are read by OCR (above) and Add a car's photo scan uses the same OCR reader.
-The voice receipt, Repairs (with its Telegram bot) and the sold-sheet bot are switched off; each comes back with one setting (`.env.example`, end).
+The voice receipt and Repairs (with its Telegram bot) are switched off; each comes back with one setting (`.env.example`, end).
 
 1. After the deploy, on the server: `bash /opt/mad-receipts/deploy/trim-env.sh --dry-run` lists the settings it would drop (names only, never values).
 2. `bash /opt/mad-receipts/deploy/trim-env.sh` saves `.env.backup-<date-time>` (only root can read it), then removes the AI and switched-off settings
-   (GROQ_, XAI_, DOCS_READER, GROKBOT_, ANTHROPIC_API_KEY, REPAIRS_, ELEVENLABS_). Every other line stays as it was.
+   (GROQ_, XAI_, DOCS_READER, GROKBOT_, ANTHROPIC_API_KEY, REPAIRS_, ELEVENLABS_) and every Google Sheet setting (any name with SHEET in it). Every other line stays as it was.
 3. Restart this project: `cd /opt/mad-receipts && docker compose up -d`.
 4. Keep the backup: it holds the keys to bring a module back. To undo everything: `cp .env.backup-<date-time> .env` and restart.
-5. Staff keep the SOLD INFORMATION sheet by hand again; MAD still copies it every few minutes and shows each car's row.
 

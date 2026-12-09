@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { inLieuOf, notifyDealOf, saleMoney, saleStatus, type SaleInput } from "@/lib/sales/money";
+import { notifyDealOf, saleMoney, saleStatus, type SaleInput } from "@/lib/sales/money";
 import { buildNotifications } from "@/lib/deal/status";
 import { DEFAULT_SETTINGS } from "@/lib/deal/settings";
 
@@ -55,16 +55,6 @@ describe("in lieu of docs (the passbook's IN LIEU OF DOCS tab)", () => {
   });
   it("a sale without it still owes what is left", () => {
     expect(saleMoney(sale({}), 30).balance).toBe(1_000_000);
-  });
-  it("belongs to the same plate and the same buyer (WOB609 was sold twice)", () => {
-    const rows = [{ plate_no: "WOB609", buyer: "PAOLO BENEDICT YLARDE", amount: 6000, paid: 0, status: "Not Yet Paid" }, { plate_no: "WOB609", buyer: "KEVIN DARWIN C. BALAYAN", amount: "10000", paid: "0", status: "Not Yet Paid" }];
-    expect(inLieuOf({ plate: "WOB609", buyer: "KEVIN BALAYAN" }, rows, 2)?.amount).toBe(10000);
-    expect(inLieuOf({ plate: "WOB609", buyer: "PAOLO YLARDE" }, rows, 2)?.amount).toBe(6000);
-    expect(inLieuOf({ plate: "WOB609", buyer: "SOMEONE ELSE" }, rows, 2)).toBeNull();
-    const cua = [{ plate_no: "NBM7701", buyer: "RODRIGO CUA JR. (AR: PAOLO CUA)", amount: 10000, paid: 0, status: "Not Yet Paid" }];
-    expect(inLieuOf({ plate: "NBM7701", buyer: "RODRIGO CUA JR." }, cua, 1)?.amount).toBe(10000);
-    expect(inLieuOf({ plate: "NBM7701", buyer: "PAOLO CUA" }, cua, 1)?.amount).toBe(10000);
-    expect(inLieuOf({ plate: "DBO7181", buyer: "JUAN" }, [{ plate_no: "DBO7181", buyer: "", amount: 10000, paid: 10000, status: "Paid" }], 1)?.paid).toBe(10000);
   });
 });
 

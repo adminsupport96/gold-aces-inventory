@@ -44,7 +44,7 @@ export async function runSyncNow(): Promise<void> {
   revalidatePath("/admin/sync");
 }
 
-/** A conflict was looked at: keep the sheet's note (nothing is written, the job is closed) or write the app's note anyway. */
+/** A conflict was looked at: keep Car Inventory's status (nothing is written, the job is closed) or write the app's note anyway. */
 export async function resolveConflict(form: FormData): Promise<void> {
   const actor = await requireModule("sync");
   const id = z.uuid().safeParse(form.get("id"));

@@ -14,12 +14,11 @@ export { kindOfFile };
 type Admin = ReturnType<typeof createAdminClient>;
 export interface ConfirmInput { values: Partial<Record<OrcrField, string>>; asPrinted: OrcrField[]; copy: "original" | "photocopy" }
 export type ConfirmResult = { ok: true } | { ok: false; error?: string; fields?: Partial<Record<OrcrField, string>> };
-/** `after`: the team is told the papers are read (the scan message, the register's paper boxes, "move to Sold"); `soldSheet`: the SOLD INFORMATION sheet hears the new OR/CR are back. */
-export interface ConfirmDeps { admin: Admin; after?: (plate: string) => Promise<unknown>; soldSheet?: (plate: string, actor: string) => Promise<unknown> }
+/** `after`: the team is told the papers are read (the scan message, the register's paper boxes, "move to Sold"). */
+export interface ConfirmDeps { admin: Admin; after?: (plate: string) => Promise<unknown> }
 const defaultConfirmDeps = (): ConfirmDeps => ({
   admin: createAdminClient(),
   after: (plate) => import("../workflow").then((m) => m.afterReading(plate)),
-  soldSheet: (plate, actor) => import("@/lib/soldinfo/auto").then((m) => m.autoSoldSheetQuietly(plate, "transfer", actor ? { id: actor, name: null } : null)),
 });
 
 interface FileForCheck { id: string; plate_no: string; filename: string; read_status: string; doc_types: string[]; doc_types_source: string; archive: string | null; archive_tag: string | null; details: Json }
@@ -79,9 +78,6 @@ export async function confirmOrcr(fileId: string, input: ConfirmInput, actor: st
     const buyer = await buyerOf(admin, file.plate_no);
     const flags = values.ownerName && buyer && !sameName(values.ownerName, buyer) ? [`The new owner on the ${kind.toUpperCase()} is ${values.ownerName}, but the buyer is ${buyer}.`] : [];
     await admin.from("folder_files").update({ flags }).eq("id", fileId);
-    // the new OR and CR are all checked: the SOLD INFORMATION sheet follows (it never sends the same photos twice)
-    const { data: open } = await admin.from("folder_files").select("id, archive_tag").eq("plate_no", file.plate_no).eq("archive", "transfer").in("read_status", ["pending", "reading", "to_check"]);
-    if (!(open ?? []).some((f) => f.archive_tag === "OR" || f.archive_tag === "CR")) await deps.soldSheet?.(file.plate_no, actor)?.catch(() => undefined);
     return { ok: true };
   }
   const fill = Object.fromEntries(Object.entries(values).filter(([f]) => !asPrinted.includes(f as OrcrField))) as Partial<Record<OrcrField, string>>;

@@ -7,7 +7,7 @@ One fact lives in one place. A **car** is one row (everything that is one fact p
 |---|---|
 | Who the car is | `plate_no` (key), `plate_display`, `category`, `year_model`, `make` (Brand), `model_variant` (Make), `color`, `body_type`, `trans`, `fuel`, `mileage`, `spare_key` |
 | Registration | `reg_owner_name`, `mo_file`, `cs_no`, `chassis_no`, `engine_no`, `or_expiry` (a real date) |
-| Buying and case | `arrival_date`, `buying_source`, `awarded_to`, `classification` (Case), `bank_source`, `encumbrance` |
+| Buying and case | `arrival_date`, `buying_source`, `awarded_to`, `classification` (Case), `bank_source`, `encumbrance`, `buying_price` and `buying_below_price` (migration 99: what Gold Aces paid and the buying below price, typed in Add a car; seen by the Admins and Buying only, never the selling prices) |
 | Papers | the marks `cr`, `or_receipt`, `deed`, `sellers_id`, `sec_cert`, `sec_ids`, `boards_reso`, `encumbered`, `chattel`, `promissory`, `stencil` (never empty: see `docsbible/marks.ts`), `papers_with`, `registry_of_deeds`, `paper_status`; "complete" is worked out |
 | Status and price | `stock_state` (the ONE status), `state_for`, `state_on`, `list_price`, `target_price`, `reprice`, `retarget`, `location`, `tools`, `stock_note`, `in_stock`, `stock_order`, `body_group` |
 | About the car | `owner_no`, `casa_maintained`, `casa_when`, `casa_where`, `battery_when`, `bought_from`, `ev_type`, `wall_charger`, `portable_charger`, `key_card`, `charging_card`, `condition_note` |
@@ -24,12 +24,11 @@ Sale (`buyer`, `address`, `contact`, `sold_on`, `agreed_price`, `sales` = Salesp
 | `unit_folders` | the car's Drive folder (case chosen by the staff) |
 | `unit_workflow` | the car's approval and notification stamps |
 | `car_repairs` | repair job |
-| `car_price_history`, `docs_unit_history` | change of a price, change of a box of the car record |
+| `docs_unit_history` | change of a box of the car record, prices included (the only car change history since migration 98) |
 | `or_renewals` | OR renewal step |
 | `docs_review_items`, `car_sync_items` | decision waiting in the Data check |
-| `docs_handoff_events` | old handoff events from the sheet (history) |
 | `deals`, `deal_units`, `receipts`, `receipt_payments`, `attachments` | receipts side (hidden for now) |
-| `audit_logs` | everything anybody did (feeds the activity history of a car) |
+| `audit_logs` | everything anybody did (feeds the activity history of a car; the old sheet handoffs are here as `docs.handoff_sheet` since migration 98) |
 | `car_dropped_values` | every value the clean-up removed, kept read-only (see below) |
 
 ## The clean-up of 24 Nov 2026 (what was removed, and where the old values are)

@@ -29,7 +29,7 @@ export function ResetPanel() {
     <div className="space-y-5">
       <div role="note" className="flex gap-3 rounded-xl bg-red-50 p-4 text-sm text-red-900 dark:bg-red-500/10 dark:text-red-200">
         <TriangleAlert className="mt-0.5 size-5 shrink-0" aria-hidden />
-        <p><b className="font-medium">Deleted data cannot be brought back.</b> These buttons are for testing, or a clean start. Each one asks you to type its words first. Users, roles and settings are never deleted here, and nothing in Google Sheets or Drive is touched.</p>
+        <p><b className="font-medium">Deleted data cannot be brought back.</b> These buttons are for testing, or a clean start. Each one asks you to type its words first. Users, roles and settings are never deleted here, and nothing in Google Drive is touched.</p>
       </div>
       <div className="grid gap-4 xl:grid-cols-2">
         {RESETS.map((r) => (

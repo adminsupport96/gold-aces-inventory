@@ -58,8 +58,11 @@ export default function LoginPage() {
       <section className="relative hidden overflow-hidden bg-primary p-12 text-primary-foreground lg:flex lg:flex-col lg:justify-between xl:p-16">
         <div aria-hidden className="pointer-events-none absolute -top-24 -right-24 size-[28rem] rounded-full bg-primary-foreground/10 blur-3xl" />
         <div className="relative">
-          {/* the company's name where its logo goes, in the panel's own colour (the page's "primary", the other way round from the page) */}
-          <p className="text-5xl font-semibold tracking-tight">Gold Aces</p>
+          {/* the panel is the page's "primary", the other way round from the page: the bright logo on a light page's dark panel, and back */}
+          {/* eslint-disable-next-line @next/next/no-img-element */}
+          <img src="/brand/gold-aces-logo-light.png" alt="Gold Aces" className="h-20 w-auto dark:hidden" />
+          {/* eslint-disable-next-line @next/next/no-img-element */}
+          <img src="/brand/gold-aces-logo-dark.png" alt="" aria-hidden className="hidden h-20 w-auto dark:block" />
         </div>
 
         <div className="relative max-w-md space-y-8">
@@ -84,7 +87,8 @@ export default function LoginPage() {
             <p className="text-sm text-muted-foreground">Use the account your admin gave you.</p>
           </div>
 
-          <form onSubmit={onSubmit} noValidate className="space-y-4">
+          {/* post: pressed before the page's script has loaded, the browser sends the form itself, and a get would put the password in the address */}
+          <form onSubmit={onSubmit} method="post" noValidate className="space-y-4">
             <FormField id="email" label="Email" error={errors.email?.message}>
               <Input id="email" type="email" autoComplete="email" inputMode="email" aria-invalid={!!errors.email} {...register("email")} />
             </FormField>

@@ -4,7 +4,7 @@ import { valueNear } from "./labels";
 
 // The car details of an OR or CR, found in the OCR lines by their printed labels. One description per known layout; a layout this does not
 // know gives no values, and the person types them (Docs/OCR_READER_DESIGN.md). A person checks every value before it counts, so this fills
-// what it can and marks what it is unsure of: a value read with confidence below 0.90, or one that does not fit its format.
+// what it can and marks what it is unsure of: a value read with confidence below 0.90, one that does not fit its format, or one given to two details.
 
 export type OrcrLayout = "cr_old" | "or_ltms" | "unknown";
 export interface OrcrReading { layout: OrcrLayout; values: Partial<Record<OrcrField, string>>; unsure: OrcrField[] }
@@ -23,7 +23,8 @@ interface Spec { labels: string[]; fits: (v: string) => boolean }
 interface Layout { kind: OrcrKind; is: (text: string) => boolean; fields: Partial<Record<OrcrField, Spec>>; labelWords: string[] }
 
 const LAYOUTS: Record<Exclude<OrcrLayout, "unknown">, Layout> = {
-  // the CR on LTO Form No. 3, the boxes in a grid (MV FILE NO., PLATE NO., ENGINE NO., CHASSIS NO., ...)
+  // the CR on LTO Form No. 3, the boxes in a grid (MV FILE NO., PLATE NO., ENGINE NO., CHASSIS NO., ...), and the LTMS CR that replaced it, labels over
+  // values (MAKE/BRAND, COLOR, TYPE OF FUEL, CLASSIFICATION...: tests/fixtures/ocr/cr-ltms.json, 5 Dec 2026)
   cr_old: {
     kind: "cr",
     is: (t) => t.includes("CERTIFICATE OF REGISTRATION") && t.includes("CHASSIS"),
@@ -33,17 +34,21 @@ const LAYOUTS: Record<Exclude<OrcrLayout, "unknown">, Layout> = {
       plate: { labels: ["PLATE NO"], fits: plateish },
       motorNo: { labels: ["ENGINE NO", "MOTOR NO"], fits: codeish },
       chassisNo: { labels: ["CHASSIS NO"], fits: codeish },
-      make: { labels: ["MAKE"], fits: wordish },
+      make: { labels: ["MAKE/BRAND", "MAKE"], fits: wordish },
+      color: { labels: ["COLOR", "COLOUR"], fits: wordish },
       series: { labels: ["SERIES"], fits: wordish },
       yearModel: { labels: ["YEAR MODEL"], fits: yearish },
       bodyType: { labels: ["BODY TYPE", "BODYTYPE"], fits: wordish },
       fuel: { labels: ["FUEL"], fits: wordish },
-      ownerName: { labels: ["COMPLETE OWNERS NAME", "COMPLETE OWNER'S NAME", "OWNERS NAME"], fits: nameish },
+      ownerName: { labels: ["COMPLETE OWNERS NAME", "COMPLETE OWNER'S NAME", "OWNERS NAME", "OWNER'S NAME"], fits: nameish },
       lender: { labels: ["ENCUMBERED TO"], fits: nameish },
     },
     labelWords: ["MV FILE NO", "PLATE NO", "ENGINE NO", "MOTOR NO", "CHASSIS NO", "PISTON DISPLACEMENT", "CYLINDERS", "FUEL", "DENOMINATION", "BODY TYPE", "BODYTYPE", "BODY NO",
       "YEAR MODEL", "MAKE", "SERIES", "GROSS WT", "NET WT", "SHIPPING WT", "NET CAPACITY", "OWNERS NAME", "OWNER'S NAME", "ENCUMBERED TO", "DETAILS", "O.R", "DATE", "AMT",
-      "CR", "SIGNATURE", "CERTIFICATE", "REGISTRATION", "FIELD OFFICE"],
+      "CR", "SIGNATURE", "CERTIFICATE", "REGISTRATION", "FIELD OFFICE",
+      // the LTMS CR's own labels: a label is never taken as a value (TYPE OF FUEL once read "CLASSIFICATION", its neighbour)
+      "MAKE/BRAND", "BRAND", "COLOR", "COLOUR", "TYPE OF FUEL", "CLASSIFICATION", "VEHICLE TYPE", "VEHICLE CATEGORY", "PASSENGER CAPACITY", "FILE NO", "GROSS WEIGHT", "NET WEIGHT",
+      "MAX POWER", "OWNER'S ADDRESS", "REMARKS", "AMOUNT", "O.R. NO", "O.R. DATE"],
   },
   // the LTMS Official Receipt: "OFFICIAL RECEIPT 0760-...", "RECEIVED FROM", then "PAYMENT DETAILS" with Plate No:, File No:, Color:, ...
   or_ltms: {
@@ -97,5 +102,8 @@ export function readOrcr(kind: OrcrKind, lines: OcrLine[]): OrcrReading {
   };
   for (const [field, spec] of Object.entries(layout.fields) as [OrcrField, Spec][]) put(field, valueNear(lines, spec.labels, spec.fits, layout.labelWords));
   if (kind === "or") put("validUntil", validUntil(lines));
+  // one line given to two details (the chassis number also as the engine number, 2026-12-03): at least one is wrong, so both are marked
+  const fields = Object.keys(values) as OrcrField[];
+  for (const f of fields) if (!unsure.includes(f) && fields.some((g) => g !== f && values[g] === values[f])) unsure.push(f);
   return { layout: name, values, unsure };
 }

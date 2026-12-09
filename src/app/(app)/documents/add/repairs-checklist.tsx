@@ -1,0 +1,70 @@
+"use client";
+import { useState } from "react";
+import { Input } from "@/components/ui/input";
+import { OTHER_MAX, REPAIR_GROUPS, searchRepairs, type RepairItem, type RepairTicks } from "@/lib/repairs/checklist";
+
+const Tick = ({ item, ticks, toggle, children }: { item: RepairItem; ticks: RepairTicks; toggle: (k: string) => void; children?: React.ReactNode }) => (
+  <label className="flex cursor-pointer items-center gap-2"><input type="checkbox" className="size-4 accent-primary" checked={ticks.keys.includes(item.key)} onChange={() => toggle(item.key)} />{children ?? item.label}</label>
+);
+
+/** What the car needs fixed, ticked while adding it. Saving the car sends them to Repairs as one report (see src/lib/repairs/checklist.ts). */
+export function RepairsChecklist({ ticks, onChange }: { ticks: RepairTicks; onChange: (t: RepairTicks) => void }) {
+  const [query, setQuery] = useState("");
+  const [revealed, setRevealed] = useState<string[]>([]); // search-only items found or ticked: they stay in view
+  const toggle = (k: string) => onChange({ ...ticks, keys: ticks.keys.includes(k) ? ticks.keys.filter((x) => x !== k) : [...ticks.keys, k] });
+  const count = ticks.keys.length + Object.values(ticks.other).filter((v) => v.trim()).length;
+
+  return (
+    <details className="rounded-lg border p-3 text-sm">
+      <summary className="cursor-pointer font-medium">Repairs needed (optional){count ? `: ${count}` : ""}</summary>
+      <p className="mt-2 text-xs text-muted-foreground">Tick what the car needs. When you save the car, they go to Repairs as one report waiting for approval; once approved, the car is For repair. Left is the driver&apos;s side.</p>
+      <div className="mt-3 space-y-4">
+        {REPAIR_GROUPS.map((g) => {
+          const found = g.searchable ? searchRepairs(query, g) : [];
+          const shown = g.items.filter((i) => !i.section || revealed.includes(i.key) || ticks.keys.includes(i.key));
+          const extra = found.filter((i) => !shown.includes(i));
+          const rows: (RepairItem | [RepairItem, RepairItem])[] = [];
+          for (const i of shown) {
+            if (i.key.startsWith("right-") && shown.some((l) => l.key === `left-${i.key.slice(6)}`)) continue;
+            const right = i.key.startsWith("left-") ? shown.find((r) => r.key === `right-${i.key.slice(5)}`) : undefined;
+            rows.push(right ? [i, right] : i);
+          }
+          return (
+            <fieldset key={g.key} className="space-y-2">
+              <legend className="mb-1 text-xs font-medium tracking-wide text-muted-foreground uppercase">{g.label}</legend>
+              {g.searchable && (
+                <div className="max-w-sm space-y-1.5">
+                  <Input value={query} placeholder="Search: brake pads, kambyo, battery…" aria-label={`Search ${g.label}`} autoComplete="off" onChange={(e) => setQuery(e.target.value)}
+                    onKeyDown={(e) => {
+                      if (e.key !== "Enter") return;
+                      e.preventDefault(); // Enter ticks the top match, it never saves the car
+                      const top = found[0];
+                      if (top) { if (!ticks.keys.includes(top.key)) toggle(top.key); setRevealed((r) => [...r, top.key]); }
+                      else if (query.trim()) onChange({ ...ticks, other: { ...ticks.other, [g.key]: [ticks.other[g.key], query.trim()].filter(Boolean).join(", ").slice(0, OTHER_MAX) } });
+                      setQuery("");
+                    }} />
+                  {extra.length > 0 && (
+                    <div className="flex flex-wrap gap-2">{extra.map((i) => (
+                      <button key={i.key} type="button" className="rounded-full border px-2.5 py-1 text-xs hover:bg-muted" onClick={() => { toggle(i.key); setRevealed((r) => [...r, i.key]); setQuery(""); }}>+ {i.label}{i.section ? <span className="text-muted-foreground"> · {i.section}</span> : null}</button>
+                    ))}</div>
+                  )}
+                  {query.trim() && !found.length && <p className="text-xs text-muted-foreground">Not in the list: press Enter to put it in Other.</p>}
+                </div>
+              )}
+              <div className="grid gap-x-4 gap-y-2 sm:grid-cols-2">
+                {rows.map((r) => Array.isArray(r) ? (
+                  <div key={r[0].key} className="flex items-center gap-4">
+                    <span className="min-w-28">{r[0].label.replace(/^Left /, "").replace(/^./, (c) => c.toUpperCase())}</span>
+                    <Tick item={r[0]} ticks={ticks} toggle={toggle}>Left</Tick><Tick item={r[1]} ticks={ticks} toggle={toggle}>Right</Tick>
+                  </div>
+                ) : <Tick key={r.key} item={r} ticks={ticks} toggle={toggle} />)}
+              </div>
+              <Input value={ticks.other[g.key] ?? ""} maxLength={OTHER_MAX} placeholder="Other (optional)" aria-label={`Other ${g.label}`} className="max-w-sm"
+                onChange={(e) => onChange({ ...ticks, other: { ...ticks.other, [g.key]: e.target.value } })} />
+            </fieldset>
+          );
+        })}
+      </div>
+    </details>
+  );
+}

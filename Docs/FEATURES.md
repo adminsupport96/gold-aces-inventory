@@ -9,56 +9,41 @@ The details of every feature, moved out of the README so the README stays short.
 - [How a receipt works](#how-a-receipt-works)
 - [Background sync](#background-sync)
 - [The grokbot scanner](#the-grokbot-scanner)
-- [Google Sheets freeze (on by default)](#google-sheets-freeze-on-by-default)
 - [The documents workflow: scan, check, approve, hand off](#the-documents-workflow-scan-check-approve-hand-off)
 - [Transmittal receipt (handing papers over with a car)](#transmittal-receipt-handing-papers-over-with-a-car)
 - [Choosing a car](#choosing-a-car)
 - [The printed receipt](#the-printed-receipt)
-- [Moving from the test sheets to the live sheets](#moving-from-the-test-sheets-to-the-live-sheets)
-- [Conflicts with the shared sheets (checked before every write)](#conflicts-with-the-shared-sheets-checked-before-every-write)
+- [Conflicts with Car Inventory (checked before every write)](#conflicts-with-car-inventory-checked-before-every-write)
 - [Staying up to date, and the receipt form's feedback](#staying-up-to-date-and-the-receipt-forms-feedback)
 - [Delete data (testing and clean starts)](#delete-data-testing-and-clean-starts)
 
 ## Inventory
 
-The app reads the existing inventory Google Sheet (tab `INVENTORY 2026`) and changes **only the status
-text in the `REMARKS` cell of the car's row**. It never adds, removes, reorders or reformats anything,
-and other notes in that cell (`BIG BIG DROP`, `FOR REPAIR - ...`) are kept. The text follows what staff
-already write:
+A car's status lives in the database (`docs_units.stock_state`, shown in Car Inventory). A saved receipt sets it, in the words staff
+already used in the old inventory sheet's REMARKS cell (no Google Sheet is read or written since 7 Dec 2026):
 
-| When | REMARKS cell |
+| When | Status |
 |---|---|
 | Deal open (earnest / partial) | `RESERVED - DAVID 11/2 10%` |
 | Fully paid | `SOLD - DAVID 11/2 100%` |
 | Deal cancelled | status removed, other notes stay |
-| Car already has a note | `RESERVED - DAVID 11/2 10% \| BIG BIG DROP` |
 
 `DAVID` is the staff member who opened the deal (their **Full name** in the app, in capitals), `11/2` is the
 date of the latest receipt (Manila time) and the percentage is the share of the agreed price paid so far.
-The format lives in `src/lib/inventory/remarks.ts`.
+The format lives in `src/lib/inventory/remarks.ts`, the reading and writing in `src/lib/inventory/db.ts`.
 
-Settings: `INVENTORY_SHEET_ID`, `INVENTORY_SHEET_TAB=INVENTORY 2026`, `INVENTORY_PLATE_COLUMN=PLATE NUMBER`,
-`INVENTORY_STATUS_COLUMN=REMARKS`. Confirming a receipt requires its plate to exist in that tab.
-
-**Test against a copy, not the real sheet:** with `INVENTORY_SHEET_ID` set, confirming a receipt writes to
-that sheet. While testing, point it (and the Apps Script's `ALLOWED_SHEET_IDS`) at a copy made with
-File → Make a copy. When `INVENTORY_SHEET_ID` is empty, local development uses a stand-in with three
-test plates (`NKF4771`, `ABC1234`, `XYZ5678`, see `src/lib/inventory/index.ts`); in production, nothing
-can be confirmed until the sheet is configured.
-
-### Connecting Google (inventory, Drive, receipts log)
+### Connecting Google (Drive)
 
 Pick one way. The app uses whichever is configured (Apps Script wins if both are).
 
 **A. Apps Script bridge** (works with a normal company Google account: no Google Cloud project, no
-service account key, no Shared drive needed). The script runs as you, so the sheets and the Drive
-folder only need to be ones *you* can edit.
+service account key, no Shared drive needed). The script runs as you, so the Drive
+folder only needs to be one *you* can edit.
 
 1. Go to script.google.com → **New project**. Delete the sample code and paste all of
    [`apps-script/Code.gs`](apps-script/Code.gs).
 2. **Project Settings (gear) → Script properties → Add**:
    - `SECRET`: the value of `APPS_SCRIPT_SECRET` in your `.env.local`
-   - `ALLOWED_SHEET_IDS`: the inventory sheet id and the receipts log sheet id, comma separated
    - `ALLOWED_FOLDER_IDS`: the Drive folder id for receipt proofs and records
    - `DOC_AVAILABLE_ID` and `DOC_SOLD_ID`: the ids of the **Available Units** and **Sold Units** folders
      (the car-documents module; the id is the long text at the end of the folder's web address)
@@ -73,23 +58,22 @@ folder only need to be ones *you* can edit.
    version asks for one more permission (it fetches Google's preview of HEIC photos and scanned PDFs): approve it
    once (Advanced → Go to project → Allow). The web app URL stays the same.
 
-The script only reaches the sheet and folder ids you list, and refuses any request without the secret.
+The script only reaches the folder ids you list, and refuses any request without the secret.
 If *Anyone* isn't offered in step 3, the Workspace admin has restricted it; ask them to allow it.
 
-**B. Service account** (needs Google Cloud access and permission to create keys)
-
-1. In a Google Cloud project, enable the **Google Sheets API** and **Google Drive API**, create a service account and a JSON key.
-2. Put `client_email` in `GOOGLE_SERVICE_ACCOUNT_EMAIL` and `private_key` in `GOOGLE_PRIVATE_KEY` (one line, keep the `\n`s).
-3. Share the inventory sheet, the receipts log sheet and the Drive folder with that email as **Editor**.
-   The Drive folder must be in a Shared drive (service accounts have no storage of their own).
+**B. Directly as your Google account** (`src/lib/google/direct.ts`): set `GOOGLE_CLIENT_ID`, `GOOGLE_CLIENT_SECRET` and
+`GOOGLE_REFRESH_TOKEN` (made by `npm run google:token`, Drive scope only), plus `DOC_AVAILABLE_ID`, `DOC_SOLD_ID` and `RECEIPTS_FOLDER_ID`.
+When these are set the Apps Script is not used.
 
 ## Car documents (the Documentation role, now Buying)
 
 **No AI, three modules switched off (2 Dec 2026, `src/lib/features.ts`).** Add a car's **Scan a photo** reads the CR or OR with the same OCR reader (an MV Inquiry screen is typed). Switched off, each back with one setting in `.env`: the **voice receipt** (`VOICE_RECEIPT=on`), **Repairs** with its Telegram bot and reminders (`REPAIRS=on`: nobody has the module while it is off, its bot routes do nothing), and the **sold-sheet bot** (`SOLD_SHEET_BOT=on`: while it is off MAD sends it nothing and hides its panel; staff keep the SOLD INFORMATION sheet by hand and MAD still copies it). `deploy/trim-env.sh` backs up the server's `.env` and drops the settings no longer needed.
 
-**The OR/CR check, no AI (3 Dec 2026, migration 97; `Docs/OCR_READER_DESIGN.md`).** Nothing reads car documents with AI any more. Every upload screen (IN, Add a car, OUT, transfer) asks, **per photo, exactly what paper it is** before it can be sent (`src/lib/docs/picks.ts`), and a **photo check** in the browser warns about a blurry, dark, faint, glaring or small photo (`src/lib/docs/photo-check.ts`): **Retake**, or **Upload as it is** when the paper itself is faded (the note stays with the photo). Only the **OR and the CR** are read: by **PaddleOCR on the server** (the `ocr` container, `ocr/server.py`, one photo at a time), then the labels are found in the text (`src/lib/docs/ocr/orcr.ts`: the old LTO Form 3 CR and the LTMS OR for now). The person who uploaded it gets a Telegram message and the car shows **N papers waiting to be checked**: **Check now** opens the photo beside a form with every detail read (CR: number, MV file number, plate, make, series, year model, body type, fuel, chassis, engine, owner, encumbered to; OR: number, date, plate, file number, colour, year model, fuel, vehicle type, owner, valid until). Boxes the reader was unsure of are marked; a value that does not fit MAD's format (an older chassis that is not 17 characters) can be kept with **This is how it is printed**; Original or Photocopy is ticked; **Confirm** saves it with who checked it (`read_by = 'person'`, `checked_by`, `checked_at`; the audit log keeps what the person changed). Nothing counts until confirmed. A confirmed IN OR/CR **fills the empty Car Inventory boxes** (never overwrites one) and is compared with Car Inventory and with the other paper: a difference is a warning with **Use the paper's value** or **Keep Car Inventory's** (Buying, Documentation). A new OR/CR from the transfer is checked the same way and its owner compared with the buyer. Every other paper is filed as picked, never read. Photos from DocsBot or put straight into Drive come with no type: they wait as **Say what this is** (Buying and Documentation get one message a day). With `OCR_URL` empty the form opens empty and the details are typed. The old AI reader code stays unused for a month, then goes.
+**The OR/CR check, no AI (3 Dec 2026, migration 97; `Docs/OCR_READER_DESIGN.md`).** Nothing reads car documents with AI any more. Every upload screen (IN, Add a car, OUT, transfer) asks, **per photo, exactly what paper it is** before it can be sent (`src/lib/docs/picks.ts`), and a **photo check** in the browser warns about a blurry, dark, faint, glaring or small photo (`src/lib/docs/photo-check.ts`): **Retake**, or **Upload as it is** when the paper itself is faded (the note stays with the photo). Only the **OR and the CR** are read: by **OCR.space** (`OCR_SPACE_KEY`, its free key; the photo is shrunk under 1 MB and sent to it; it gives no confidence, so only format checks mark a box unsure) or, with `COMPOSE_PROFILES=paddle`, by **PaddleOCR on the server** (the `ocr` container, `ocr/server.py`, one photo at a time), then the labels are found in the text (`src/lib/docs/ocr/orcr.ts`: the old LTO Form 3 CR and the LTMS OR for now). The person who uploaded it gets a Telegram message and the car shows **N papers waiting to be checked**: **Check now** opens the photo beside a form with every detail read (CR: number, MV file number, plate, make, series, year model, body type, fuel, chassis, engine, owner, encumbered to; OR: number, date, plate, file number, colour, year model, fuel, vehicle type, owner, valid until). Boxes the reader was unsure of are marked; a value that does not fit MAD's format (an older chassis that is not 17 characters) can be kept with **This is how it is printed**; Original or Photocopy is ticked; **Confirm** saves it with who checked it (`read_by = 'person'`, `checked_by`, `checked_at`; the audit log keeps what the person changed). Nothing counts until confirmed. A confirmed IN OR/CR **fills the empty Car Inventory boxes** (never overwrites one) and is compared with Car Inventory and with the other paper: a difference is a warning with **Use the paper's value** or **Keep Car Inventory's** (Buying, Documentation). A new OR/CR from the transfer is checked the same way and its owner compared with the buyer. Every other paper is filed as picked, never read. Photos from DocsBot or put straight into Drive come with no type: they wait as **Say what this is** (Buying and Documentation get one message a day). With no `OCR_SPACE_KEY` and `OCR_URL` empty the form opens empty and the details are typed. The old AI reader code stays unused for a month, then goes.
 
 **Bulk upload and the OUT history (24 Nov 2026).** Every place that takes documents (IN documents, OUT documents, payment papers, Add a car) uses one uploader (`bulk-upload.tsx`): drop or choose any number of photos (60 at a time), a queue sends two at a time with a preview, size and status for each, a bar for the batch, and Try again for a file that failed. "Choose files" names the photo types instead of `image/*`, so a phone opens its gallery and files; the camera is its own "Take a photo" button on touch screens. The OUT documents tab has its own **Activity** list (uploads marked IN or OUT and what they were read as, the sale, payment papers, payment status).
+
+**Repairs needed in Add a car (5 Dec 2026, `src/lib/repairs/checklist.ts`, from `Docs/repairs-checklist.md`).** While Repairs is switched on, Add a car has a **Repairs needed** checklist: Paint (each panel, Left and Right on one row, left is the driver's side), Whole body, Glass and lights, and Mechanical and interior with a search box (labels, Bisaya words like preno or kambyo, and about 80 more parts by section; Enter ticks the top match, or puts the typed words in Other). Each group has an Other box (150 characters). Nothing is kept on the car: saving the car sends the ticks to **Repairs** as one report, one line per group ("Paint: Front bumper, Left fender"), waiting for approval like any other report; once approved the car is For repair by itself. If the report fails the car is still saved and the message says so.
 
 **Car Inventory (was Car status), 24 Nov 2026.** Clicking a car opens its record in a window about half the screen wide (the whole screen on a phone): Who the car is, Status and price, Where it is, Papers, the same sections and names for every car (and on the car's page and the Car documents table: `src/lib/cars/sections.ts`). Every detail has one standard format (`src/lib/cars/standards.ts`): the company's words (the **Brand** is TOYOTA, the **Make** is VIOS 1.3 E, the **Model** is the year model, typed 2019 and kept as two digits), brand, make and color in capitals, body type, transmission (AT, MT, CVT), fuel (GAS, DIESEL, GAS - HYBRID, ELECTRIC, PH EV) and spare key from pick lists, mileage as whole kilometres written 45,000 KM. The Admins edit the details; Sales and the Admins edit status, price and location. There is one value per detail on every screen (the old price list copies were removed on 24 Nov 2026). **Tidy up** (`/cars/tidy`, Admins) lists every value that does not follow its standard with the fix suggested; nothing changes until an Admin applies it. The Car documents table follows the same standards, and Buying no longer edits make, model, color, mileage, transmission, fuel or body type there. Each document also shows who uploaded it and when. **Add a car** is in the side menu for Buying and the Admins (a menu entry that follows the Car documents module, `via` in `navigation.ts`); its form uses the same standards and shows what each value will be saved as; plates are written NKF 4771.
 
@@ -121,7 +105,7 @@ If *Anyone* isn't offered in step 3, the Workspace admin has restricted it; ask 
 - When a scan finishes, the empty paper boxes of the car's register row say **Yes** for the papers found (typed values are never changed).
 
 A fourth role, **Documentation**, watches each car's papers. Every car has a Drive folder named like
-`14 Toyota Vios (AAX-3622)` in **Available units**; when the car is sold the folder moves to **Sold units**.
+`14 Toyota Vios (AAX-3622)` in **Available units**, inside a folder for the year it was made (`Available units/2026/…`); when the car is sold the folder moves to **Sold units**, into that year's folder (`Sold units/2026/…`). Folders made before 5 Dec 2026 sit straight in Available or Sold and are still found (`src/lib/google/direct.ts`; the old Apps Script does not make year folders).
 
 - **Link by plate:** when an AR is created, the plate is searched in the folder names (dashes, spaces and case ignored).
   One match links it; none or several are flagged for Documentation to fix. "Refresh from Drive" also lists every folder.
@@ -143,63 +127,19 @@ A fourth role, **Documentation**, watches each car's papers. Every car has a Dri
 
 ## Vehicle details and layout
 
-- **Make, type, plate and color** come from the inventory sheet when a unit is picked. The receipt has no motor or chassis number (they were removed); the Car documents module still reads them from the papers to check the documents agree.
+- **Make, type, plate and color** come from Car Inventory when a unit is picked. The receipt has no motor or chassis number (they were removed); the Car documents module still reads them from the papers to check the documents agree.
 - **Colors:** each car shows its brand's own colors first, then the colors cars are most often sold in (Pearl White, Jet Black Mica, Silver Metallic, Graphite Gray, Red Mica...). The Admin edits both lists in Settings.
 - **Phones and tablets:** every page is checked at 375, 768 and 1280 px by `e2e/responsive.spec.ts` (nothing may push the page sideways; wide tables scroll inside their box).
 
 ## Dashboard (Super Admin, and the people given it)
 
-Two dashboards, **Buy** and **Sell / Online marketing**, read live from the team's two Google Sheets every time the page opens (kept for 30 seconds;
-"Refresh now" reads again). Nothing is typed in the app. The sheets must stay shared as "anyone with the link can view": the app reads them as plain CSV
-(`src/lib/dashboard/sheets.ts`), no key needed. Their ids are in that file as defaults and can be overridden with `DASHBOARD_BUY_SHEET_ID` / `DASHBOARD_SELL_SHEET_ID`.
+**Buy reads the database, no Google Sheet (7 Dec 2026, `src/lib/dashboard/stock.ts`, `stock-server.ts`).** Gold Aces keeps no buying or sales sheet, so the **Buy** tab is built from the cars in the app (Add a car, Car Inventory): cars bought this month against the buy target (by arrival date), in stock by state, stock value at the asking price, average days in stock and the cars over 60 days; a list of this month's cars (arrived, car, plate, bought from, asking price, state, and the **buying price** for Super Admin, Admin and Buying once migration 99 is applied); cars bought per month for 12 months with how many are still here (and what was paid, where typed); this year's cars by **buying source**; stock by body type and state; and the ten cars longest in stock. It is read again only when car data changes (the same `car_versions` key as Car Inventory), so it is always current and there is no Refresh button.
 
-- **Buy** (buying sheet): purchases today, holds (HOLD tab; rows marked X are settled), payables (balance to the seller plus bank payoff on held units),
-  purchases paid from MAD Bank (the sheet has no bank balance), the purchaser scoreboard, sources, and the monthly history next to the team's own BUYING SUMMARY.
-- **Sell** (sales sheet, the `MonYYYY_Sold` and `_Entries` tabs, found by name so a new month's tab is picked up by itself): released today, **reserves** (only a reservation paid so far) and **pending sales** (paid in part or in full, not released), each its own list, with plain-English money: selling price, paid at reservation, the lender's loan, what the buyer still owes), a deadline alert (the cleaning date when written,
-  otherwise the reservation plus the allowed days), every released sale by month, the salesperson scoreboard, leads by status, and sales history.
-  **How a car's state is decided:** the sheet is a ledger. When a reserved car is paid and released, staff add a NEW row and the old RESERVATION row stays behind (the consolidated
-  Jan-Sept tab holds later releases too). So the state is the furthest the car got (released or cancelled, then paid, then reserved), rows are matched by plate and buyer, and a reservation
-  is dead when the car was later released to a different buyer. Only still-open sales count as pending or overdue.
-- **Who sees it:** the Super Admin, and anyone given a Dashboard tab on the Users page: **Dashboard: Buy**, **Dashboard: Sell / Online marketing** and **Dashboard: Payments** are three modules, given or hidden one by one (migration 87; an old grant of the whole Dashboard is the three). The menu shows Dashboard to whoever has any tab, and it opens on the first one they have. Transactions and Reminders are given the same way, and whoever has Reminders also gets the morning message "Every deal that is due or overdue" (`overdue_digest`, 8:00, all deals; each person can mute it in Telegram settings).
-- **The car's status follows the sheet's sales:** when a sales tab is copied, a RECENT sale (last payment within 45 days) paid in full makes its car Sold, and money in with a balance left makes an Onhand car Reserved. It only moves forward and never touches Sold, Not for sale, For repair, Sell as is or Shipped to Cebu cars (`carStateFor`, `sales-plan.ts`). The refresh button lists the cars it changed.
-- **Transactions and Reminders read the sheet's sales** (`src/lib/sales/money.ts`, `read.ts`): one row for each sale that has payments from the sheet. Balance = sale price minus what came in (never below zero); it is due the allowed days after the FIRST payment (Settings → Reminders, "A balance is due after the first payment by", 30 by default, because the sheet has no due date). A financed sale waits for the lender until its financing payout is on the sheet. A row or a reminder opens the car's Sale and transfer tab. The old deal pages (`/deals/[id]`, New receipt) are no longer linked from here.
-- **Payments** (`/dashboard/payments`): banks and ways of payment from the "2026 SALES PASSBOOK MONITORING" sheet, with charts (money in by bank per month, by type, by way of payment, the running net per day, sale payments by stage and bank) and a table view. The sheet is private: it is read through the Google Apps Script bridge (`sheets.tabs`, `sheets.get`; the sheet id must be in the script's `ALLOWED_SHEET_IDS`). MAD keeps a read-only copy (`sheet_bank_lines`, `sheet_sale_payments`, `sheet_sync_tabs`, migration 78) filled a few tabs at a time at first, then only the CURRENT month once a day (`src/lib/payments/sync.ts`; a quiet scheduler asks Apps Script nothing in between); "Copy from the sheet now" copies every tab. Nothing is ever written to the sheet. The real consolidated sheet is read the same way for Sell once `DASHBOARD_SELL_SHEET_ID` is set.
-- **Sales from the sheet:** the monthly SALES MONITORING tabs are the source of truth for sales. Each time a sales tab is copied, every car on it gets ONE sale record (`car_sales`, source `sheet`): buyer, price, date, financing company and payment status follow the sheet; transfer fields are never touched. Its payments (reservation, additional, full, financing, split) are in `car_sale_payments` (migration 79). A record a hand-typed deal made for the plate is taken over; when the sheet has another buyer than the record, the sheet wins. `scripts/november-sales.ts` reports the sheet against the hand-typed ARs and, with `--delete`, removes the deals the sheet covers (receipts and proof photos; the car's status and the Drive files stay).
-- **Targets and big numbers:** numbers like 2/60 compare with targets the Admin sets in Settings → Fields and rules → Dashboard targets. The usual target is 60 units to buy and 60 to release
-  each month; any month can have its own (for example December at 40), and the history table shows each month against its own target.
-- **Search, filters and details** on the pending, released, hold and purchases lists; on a phone each row becomes a card. Click a row for every field, the full row history
-  and a link to that row in the sheet. The number cards jump to their list.
-- **Copy into MAD (Buy, Sell and Payments):** each tab has a "Copy from the sheet now" button that moves the sheet into MAD's own tables, one clean row per sheet row:
-  `sheet_purchases`, `sheet_holds` (Buy), `sheet_sold_rows`, `sheet_sale_entries` (Sell), `sheet_bank_lines`, `sheet_sale_payments` (Payments), with `sheet_copy_tabs` / `sheet_sync_tabs`
-  saying when each tab was copied (migrations 78 and 80; `src/lib/dashboard/copy.ts`, `src/lib/payments/sync.ts`). The sheets stay the master; nothing is written to them.
-  **No row is dropped for being typed another way:** every row keeps its cells as typed (`raw`, under the column headers) and `problems` says what could not be read for sure
-  ("no plate", "price is a range", "reservation amount read as 20000 from "20k + 5k GCash"", "date not understood: "3/5/0226""); the button says how many rows have something to check.
-  Columns are found by their header, because the tabs changed during the year (Entries got a SOURCE 3 column in June; the payments sales tabs have three layouts: March–July,
-  August–September, October on; the bank tabs three: January–February, March, April on).
-  **Fast and safe:** the tabs of a step are read in one call to the bridge (`sheets.getMany`, Code.gs of 30 Nov 2026; an older bridge is read tab by tab), a tab whose cells have not
-  changed since the last copy is not written again (`cells_hash`; change `PARSER_VERSION` in `fast-copy.ts` when a parser changes), and each tab's rows are replaced in one step by
-  `replace_sheet_rows` (all or nothing), so a failure leaves the last good copy. `npm run test:live -- sheet-copy` reads the real sheets and prints what would be copied (read only).
-- **MAD PRICE LIST → Car Inventory:** "Copy from the price list now" on Car Inventory (Admins, Sales, Buying, Documentation) copies the INVENTORY 2026 tab into
-  `sheet_inventory_rows` (migration 81; `src/lib/pricelist/copy-server.ts`, `copy-plan.ts`) and compares it with the car records. **It changes no car.** Every price, target,
-  reprice, re-target, location, tools, remarks, OR expiry or car detail that differs, every plate on the sheet that MAD does not have, every car still for sale in MAD that the
-  sheet does not list, and every value that cannot be read becomes an item of the Data check (`car_sync_items`, source `pricelist_copy`), shown at the top of Car Inventory.
-  A person uses the price list's value, keeps MAD's, or notes it. A finding already settled is not raised again; the button closes its own items once both sides agree.
-  The same value written another way is not a difference ("108T KMS" and "108,000 KM", "GAS-HYBRID", a loan's state in brackets). The comparison runs on every press;
-  the copy table is rewritten only when the sheet changed. `npm run test:live -- pricelist-copy` (with `PRICELIST_CELLS`, a JSON of the tab's cells) is a read-only dry run.
+- **Who sees it:** the Super Admin, and anyone given **Dashboard: Buy** on the Users page (an old grant of the whole Dashboard is that tab; old grants of the removed Sell and Payments tabs are ignored). Transactions and Reminders are given the same way, and whoever has Reminders also gets the morning message "Every deal that is due or overdue" (`overdue_digest`, 8:00, all deals; each person can mute it in Telegram settings).
+- **Targets:** 14/60 compares with the buy target the Admin sets in Settings → Fields and rules → Dashboard targets (60 by default); any month can have its own.
+- **The Sell and Payments tabs, Sold information and the sheet copies were removed on 7 Dec 2026:** they read MAD's Google Sheets. Their old tables (`sheet_*`, `sold_sheet_requests`, `unit_sheet_sync`, `dashboard_snapshots`) are dropped by migration 100 (they were empty).
 - **Car Inventory opens as a list** (the cards are one click away): price and, for Sales and the Admins only, the target price, side by side. Buying,
   Documentation and Online Marketing never receive the target (`hiddenFields` in `src/lib/cars/model.ts`).
-- **Sold information** (`/sold-info`, module `soldinfo`: Admins, Documentation, Sales): the SOLD INFORMATION sheet's SOLD - FOR TRANSFER tab, copied by
-  "Copy from the sheet now" into `sheet_sold_info_rows` (migration 83; `src/lib/soldinfo/`). Read by column letter (A–AI, the sheet grokbot's own map), with the
-  row colour as the transfer's state (yellow: transferred CR back; green: released; read through `sheets.getMany` with `colors`, Code.gs of 30 Nov "b").
-  Each row opens the car's Sale and transfer tab, where the "From the SOLD INFORMATION sheet" card shows it. MAD never writes this sheet: the sheet
-  grokbot does, and MAD sends it what it needs by itself, with nothing to type (`src/lib/soldinfo/auto.ts`): approving a car's OUT documents sends a new
-  sale (the car's OR/CR, the buyer's ID and deed, and the date, price and agent from the passbook sale), the transfer scanner reading the new OR/CR sends
-  them, and marking the originals released sends the release. The job and the answer follow `Docs/SOLD_SHEET_GROKBOT.md`; the car's Sale and transfer tab
-  shows what was sent and the answer. Red rows are Needs attention (in the Status). The old Sales and transfers list (`/documents/transfers`) was
-  removed on 30 Nov 2026: Sold information is the list, and the old address opens it.
-- Staff type these sheets by hand, so reading is forgiving: "₱458,000", "Php20,000", "400K", "290+20k", "October 14", "11/03/2026" all work, and a car price typed
-  without its K ("460") or with a typo ("1,030M") is read as thousands.
-- Only the Super Admin, and the people given a tab on the Users page, see it. `npm run test:live` reads the real sheets and prints counts.
 
 ## How a receipt works
 
@@ -252,10 +192,10 @@ Removed from the first version: photo reading and the salespeople/commission pag
 
 ## Background sync
 
-After a receipt is confirmed, four jobs (Drive, Sheets, Telegram, inventory) run right away and are
+After a receipt is confirmed, three jobs (Drive, Telegram, the car's status) run right away and are
 retried by `POST /api/sync/run` (send `Authorization: Bearer $CRON_SECRET`; schedule it every 5 minutes).
 A failed job retries after 1 min, 5 min, 15 min, then 1 h, and stops after 5 attempts. The receipt
-itself is never affected. A test receipt (`ZZT-…`, made by the browser tests on the shared database) is skipped by the live server: only the test server (`E2E_SERVER=1`) runs its jobs. The same run keeps the Buy and Sell dashboards' sheet data warm in memory (so nobody waits for Google after a deploy), copies the SOLD INFORMATION sheet (nothing is written when its cells did not change), and sends the new-sale rows that were waiting for the passbook. The audit copies go to one Drive folder: set the Apps Script property `RECEIPTS_FOLDER_ID` to its id (each receipt gets its own folder inside a folder for its month).
+itself is never affected. A test receipt (`ZZT-…`, made by the browser tests on the shared database) is skipped by the live server: only the test server (`E2E_SERVER=1`) runs its jobs. The audit copies go to one Drive folder: set the Apps Script property `RECEIPTS_FOLDER_ID` to its id (each receipt gets its own folder inside a folder for its month).
 
 ## The grokbot scanner
 
@@ -269,13 +209,13 @@ The buttons follow the workflow, and the server enforces the same rules (`src/li
 
 ### Go-live check and the pricelist updates
 
-**Admin → Sync jobs → Go-live check** (also `/admin/golive`) compares everything the workflow depends on with what it expects, read only: the settings (without showing any secret), the database tables and their updates, the pricelist's inventory tab and the columns the bot writes, the Docs Bible's units tab, CHANGELOG tab and monthly tabs (and `#REF!` errors from lost imports), and the Drive folders (folders with no plate in their name, plates with several folders). It is for the day the test copies are replaced by the real files; `Docs/GO_LIVE.md` lists what to change and what the app does when something differs. Tab names that change with the year are settings (`DOCS_BIBLE_DOCS_TAB`, `DOCS_BIBLE_CHANGELOG_TAB`, `PRICELIST_TAB`) and travel with every bot job.
+**Admin → Sync jobs → Go-live check** (also `/admin/golive`) compares everything the workflow depends on with what it expects, read only: the settings (without showing any secret), the database tables and their updates, and the Drive folders (folders with no plate in their name, plates with several folders). `Docs/GO_LIVE.md` lists what to change and what the app does when something differs.
 
 ### Car Inventory (the app's own price list)
 
 **New cars to price** (`/new-cars`, module `pricing`, Super Admin and Admin only, with the number of waiting cars beside the menu entry and a note on Car Inventory): a car that is on the sale list, Available, with no price (no Price and no Reprice) is not in Car Inventory yet; it waits here until an Admin types its price (and, optionally, the lowest price). Then it goes into Car Inventory. Cars that are reserved, sold, for repair, sell as is or not for sale are never held back.
 
-**Car Inventory** (`/cars`, for every role) shows the cars of the price list, which lives in the app's own database (no Google sheet is read or written): as cards or a table, with tiles (can be sold, available, reserved, for repair, sell as is, days in stock), a search box, status chips, filters (brand, body type, fuel, price, year, spare key), sorting, and a details window. A car can be sold when it is Available or Sell as is; Reserved and Sold come from the status note, For repair from the repair state. **Admin and Approver change a car** from its details window ("Change price or state"): the state (Available, Reserved, Sold, For repair, Sell as is, with who it is for), the four prices, the location, tools, papers-with and a note; the price history and who changed it are kept. A car can also be taken off the price list (its row and history stay). A new car added with Add a car is on the price list straight away (priced later); an approved receipt writes Reserved or Sold into the status note by itself. The car's make, model, color, spare key and OR date are changed in Car documents, so they are the same everywhere. Admin and Approver can also download the whole list as Excel in the layout of the old price list. The ORCR transfers still live in the old workbook: Car Inventory says so, with a button when `ORCR_SHEET_URL` is set.
+**Car Inventory** (`/cars`, for every role) shows the cars of the price list, which lives in the app's own database (no Google sheet is read or written): as cards or a table, with tiles (can be sold, available, reserved, for repair, sell as is, days in stock), a search box, status chips, filters (brand, body type, fuel, price, year, spare key), sorting, and a details window. A car can be sold when it is Available or Sell as is; Reserved and Sold come from the status note, For repair from the repair state. **Admin and Approver change a car** from its details window ("Change price or state"): the state (Available, Reserved, Sold, For repair, Sell as is, with who it is for), the four prices, the location, tools, papers-with and a note; the price history and who changed it are kept. A car can also be taken off the price list (its row and history stay). A new car added with Add a car is on the price list straight away (priced later); an approved receipt writes Reserved or Sold into the status note by itself. The car's make, model, color, spare key and OR date are changed in Car documents, so they are the same everywhere. Admin and Approver can also download the whole list as Excel in the layout of the old price list.
 
 ### The grokbot queue
 
@@ -283,15 +223,11 @@ Every job for a bot goes through one queue (`grokbot_jobs`): it waits for a free
 
 ### The Docs Bible (in the database)
 
-The Docs Bible is a table in the database (`docs_units`, one row per car arrival; migrations 30 to 32) and is the source of truth. It was moved from the Google Sheet once, with scripts now removed (the plan and the findings are in `Docs/archive/docs-bible-migration-plan.md`). The page **Car documents** shows the same cars as a **List** (stage, case, papers, warnings) or as a **Table** that looks like the sheet (same columns and order, click a cell to change it, history per car, undo). Documentation edits the paper columns and Admin everything; Sales and Approver only look. **Approve** fills the car's row (classification from the case a person chose, each paper from what is in the folder, a dated scan note); handoffs are kept in `docs_handoff_events`. Things the move could not decide (duplicate plates, differing statuses...) are on **Car documents → Review list**. **Download as CSV** gives the whole table in the old sheet's layout, and one copy a day is saved for 30 days (Admin sees them; needs migration 32).
-
-## Google Sheets freeze (on by default)
-
-The app **writes to no Google Sheet** unless `SHEETS_WRITES` is set on the server: `docs` allows only the Docs Bible edits through the grokbot (the receipts log and the inventory status stay frozen), `on` allows everything. While frozen: the receipts log, the inventory status (REMARKS) and the Replay are all stopped at the single place every write goes through; the sheet jobs wait as pending (no attempt counted, nothing lost) and are sent once the freeze is lifted; reading (the inventory list, the dashboards) is unaffected. The Sync jobs page shows a banner while it is on. To lift it, set `SHEETS_WRITES=on` in `/opt/mad-receipts/.env` and recreate the container.
+The Docs Bible is a table in the database (`docs_units`, one row per car arrival; migrations 30 to 32) and is the source of truth. It was moved from the Google Sheet once, with scripts now removed (the plan and the findings are in `Docs/archive/docs-bible-migration-plan.md`). The page **Car documents** shows the same cars as a **List** (stage, case, papers, warnings) or as a **Table** that looks like the sheet (same columns and order, click a cell to change it, history per car, undo). Documentation edits the paper columns and Admin everything; Sales and Approver only look. **Approve** fills the car's row (classification from the case a person chose, each paper from what is in the folder, a dated scan note); handoffs are kept in `docs_handoff_events`. Things the move could not decide (duplicate plates, differing statuses...) are on **Car documents → Review list**. **Download as CSV** gives the whole table in the old sheet's layout. (A copy a day used to be saved; that stopped on 9 Dec 2026, and the copies already saved are still listed for Admin.)
 
 ## The documents workflow: scan, check, approve, hand off
 
-- **Add a car** (Car documents → Add a car; Documentation and Admin): this is where every car starts. The staff type the plate and press Check, then the car's details (make, model, year, color needed; body type, transmission, fuel, mileage, owner, bought from, spare key, arrival date optional; the year is kept as two digits like the sheet), which makes the car's row in the Docs Bible (a plate already there is not added twice unless it arrived again), and then the photos. Photos can still be added later to a car already in the Docs Bible. For the photos: the staff choose photos. The folder is found, or created in Available units and named from the inventory (`21 Toyota Vios (ABC1234)`; just `(ABC1234)` if the plate is not in the inventory). Each photo is filed and read as it arrives; when the batch ends the team gets one Telegram message. Making a folder needs the new `docs.createFolder` action: paste the updated `apps-script/Code.gs` into the Apps Script and deploy a new version.
+- **Add a car** (Car documents → Add a car; Buying, Documentation and the Admins): this is where every car starts. Buying and the Admins also see a **Buying price** box group (Buying price, Below price): what Gold Aces paid, kept apart from the selling prices that Sales and the Admins set in New cars to price, and seen only by the Admins and Buying (`seesBuyingPrice`, migration 99). The staff type the plate and press Check, then the car's details (make, model, year, color needed; body type, transmission, fuel, mileage, owner, bought from, spare key, arrival date optional; the year is kept as two digits like the sheet), which makes the car's row in the Docs Bible (a plate already there is not added twice unless it arrived again), and then the photos. Photos can still be added later to a car already in the Docs Bible. For the photos: the staff choose photos. The folder is found, or created in Available units and named from the inventory (`21 Toyota Vios (ABC1234)`; just `(ABC1234)` if the plate is not in the inventory). Each photo is filed and read as it arrives; when the batch ends the team gets one Telegram message. Making a folder needs the new `docs.createFolder` action: paste the updated `apps-script/Code.gs` into the Apps Script and deploy a new version.
 - **Reading with the grokbot** (`DOCS_READER=grokbot`): photos are not read by a picture API. They are saved as "waiting"; when a batch ends (Add documents) or 25 seconds after the last photo (Sales), or when someone presses **Scan**, ONE job goes to the bot with short-lived signed links (`/api/docs/scan-file/<token>`, valid 90 minutes, one photo each). The bot answers with the same readings (type, orientation, original or photocopy, defects, details) and the card updates by itself. No timer reads photos in this mode. Needs the routine version 2 (`docs_scan`).
 - **Reading:** each photo is read when it is uploaded (and by the background reader for older ones). Set `XAI_API_KEY` to have **Grok (xAI)** read the pictures instead of Groq (`XAI_VISION_MODEL`, default `grok-4`); without it Groq is used. The reader also says how far the photo must be turned, whether a paper is an **original or a photocopy** and any **defects** it can see (torn, cut off, missing signature...). A photocopy of the OR, CR, a deed or a certificate, and any defect, become flags for the staff.
 - **Upright photos:** each file shows a picture on its car page, turned to read upright. Only the view is turned; Drive is never changed. Click it to see it larger.
@@ -314,7 +250,7 @@ module to); Sales do not have it by default.
 
 ## Choosing a car
 
-The cars come from the inventory sheet. The year model (the **YM** column, two digits such as 26) is shown first: "2026 SUZUKI SPRESSO 1.0 AGS", and goes into the receipt's make / type that way.
+The cars come from Car Inventory. The year model (the **YM** column, two digits such as 26) is shown first: "2026 SUZUKI SPRESSO 1.0 AGS", and goes into the receipt's make / type that way.
 
 ## The printed receipt
 
@@ -330,23 +266,12 @@ documents, other payment methods, earlier payments, several units, remarks and n
 - **Print layout editor** (Settings → Print and company, Admin): business name, the lines under it, the title, the logo (resized to a small picture when added), the remarks, the note at the bottom, the two signature labels,
   the color of the receipt number, and what Print starts with (paper, copies). A live preview shows the real paper with a sample receipt.
 
-## Moving from the test sheets to the live sheets
+## Conflicts with Car Inventory (checked before every write)
 
-All the Google connections can be pointed at copies first and switched to the live sheets later by changing the Apps Script settings (no code change). Transactions entered meanwhile are replayed with
-**Sync jobs → Replay to the live sheets** (Admin only). It shows which sheets are connected (last characters of each id, to tell live from test), then for every car what the live inventory sheet says now and what
-would be written. Only clear changes are ticked; a car whose live note differs (staff may have updated it) is flagged and left for you to tick. Log rows and Drive files are queued as ordinary sync jobs (matched by receipt
-number and file name, so running it twice adds nothing twice); Telegram is never replayed. REPLAY must be typed. The inventory note is dated with the receipt's own date, not the day it was typed in.
-The app only ever edits the one REMARKS cell of a car, keeps any other note, never adds or removes rows, and re-reads the live row at write time.
-
-## Conflicts with the shared sheets (checked before every write)
-
-- **Inventory sheet** (shared with staff): before writing a car's note the app reads what the sheet says now. It writes when the status is empty, or when the note is the same salesperson's own (a reservation becoming a sale,
-  a new date, a cancelled deal clearing its note). If the note names someone else, or is not in the usual format, **nothing is written**: the job stops (no retries) and **Sync jobs** shows what the sheet says, why it disagrees and
-  what to do, with **Keep the sheet's note** or **Write the app's note instead…** (asks twice). The replay shows the same for every car before anything is sent.
-- **Log sheet:** the first row of the Receipts and Deals tabs must be empty or the app's own headers; anything else means the wrong file or tab, and nothing is written (the replay preview says so before sending).
-  Receipts are only ever added (matched by receipt number); a deal's row is rewritten with the deal's current figures.
+- **The car's status:** staff change it too, so before writing it the app reads what Car Inventory says now. It writes when the status is empty, or when it is the same salesperson's own (a reservation becoming a sale,
+  a new date, a cancelled deal clearing it). If it names someone else, or is not in the usual format, **nothing is written**: the job stops (no retries) and **Sync jobs** shows what Car Inventory says, why it disagrees and
+  what to do, with **Keep Car Inventory's status** or **Write the app's note instead…** (asks twice).
 - **Drive:** a file that is already there under the same name is skipped, never replaced.
-- Not checked: a deal's log row that someone edited by hand is rewritten with the app's figures; the car-documents folder move.
 
 ## Staying up to date, and the receipt form's feedback
 
@@ -360,7 +285,7 @@ The app only ever edits the one REMARKS cell of a car, keeps any other note, nev
 
 Settings → **Delete data** (Admin only) has buttons that wipe data, each only after typing its exact words (checked again on the server): **Delete all transactions** (deals, receipts, payments, proof photos,
 their sync jobs; deal numbers start again at D1001 once migration 20 is applied), **Delete sync jobs**, **Delete the activity log**, **Delete the car documents list** (the app's list only; Drive is untouched) and **Delete everything above**.
-Users, roles and settings are never deleted here, and nothing in Google Sheets or Drive is touched (the inventory sheet's statuses are not changed back). Each reset leaves one activity line saying who did it. Deleted data cannot be restored.
+Users, roles and settings are never deleted here, and nothing in Google Drive is touched (the cars' statuses are not changed back). Each reset leaves one activity line saying who did it. Deleted data cannot be restored.
 
 
 **One car, one record (24 Nov 2026).** The car is one row and the sale (with its transfer) is one row, shown in the same sections with the same names everywhere; the tables are in `Docs/DATABASE.md`. The Car documents **table** has section bands (Who the car is, Registration, Buying and case, Papers, Status and price, Notes) and one name per column; hovering a header shows the old sheet's name, and the CSV export keeps the old sheet's headers. **Paper marks** (CR, OR, deed...) are never empty: what a person chose always stays (Yes, No, To follow, N/A); a box nobody has chosen starts as Yes when that paper is in the folder, otherwise No (N/A when the car's case does not need it). **Add a car** has a **Quick scan**: one photo of the LTO record (MV Inquiry screen, CR or OR) fills the empty boxes; the photo is only read, nothing is saved. The **About the car** answers are columns of the car record. The Car documents list has one search, a **Filters** panel and removable filter chips.
@@ -371,12 +296,7 @@ Users, roles and settings are never deleted here, and nothing in Google Sheets o
 ## Small changes, 1 Dec 2026
 - **OUT documents:** the next step comes from the OUT checklist itself (the buyer's ID, the deed, the physical AR), then "Approve the OUT documents" for Sales and the Admins. A car whose sale is not in the passbook yet says so in a note; it is not a step. The page and the server count the warnings the same way (`hasWarning` in `src/lib/docs/stage.ts`). Home shows Sales and the Admins **OUT documents waiting for your approval**.
 - **Handoff:** ticking a paper never makes a sale record; the ticks are saved with **Handed off**. "Papers are back at MAD", **Released** and **Delivered** are refused by the server out of order or on a car with no sale record. The 3-day reminder links each car to its handoff. Approving transfer papers with something missing is for the Admins only.
-- **SOLD INFORMATION:** the row of a new sale waits for the passbook's sale (agent, date, price), at most 3 days, then goes without them. The copy into MAD runs every 5 minutes.
 - **Thumbnails:** the small pictures of a car's photos are made once (240 px) and kept in the `doc-thumbs` bucket (migration 89); at most 5 pictures are fetched from Google at once.
 - **Long lists** are read in pages (`allRows` in `src/lib/supabase/select-all.ts`): the database answers at most 1000 rows per request.
-- **Talking to the sheet grokbot** (car page → Sale and transfer, Documentation and the Admins, migration 91): the conversation with the SOLD INFORMATION grokbot (what MAD sent by itself and what people asked, each with its answer); a box to tell it something in plain words; the **sales agent** of the sale, saved in MAD and written in the sheet; and **where the sheet and MAD differ** (sales agent, date sold, agreed price, buyer) with "The sheet is right" or "MAD is right: fix the sheet". The grokbot's instructions for the new `message` and `correction` jobs are in `Docs/SOLD_SHEET_GROKBOT.md`.
-- **The sheet's colours move MAD's steps:** after every copy of SOLD INFORMATION (every 5 minutes), a yellow row that names Sir Jep is "with Sir Jep", a yellow row with "DOCS ON HAND" (or without Jep) is "back at MAD", and a green row is "released", with the days written in the remarks ("SUBMITTED TO JEP ON 10/23/26", "11/23 DOCS ON HAND", "11/28/2026 RELEASE TO CLIENT", "RECEIVED BY GDFI STEF"). Only forward, never a made-up day, never for a car with no sale record (`src/lib/soldinfo/steps-sync.ts`).
 - **The car page's live check** reads one number per car (`car_versions`, migration 90, raised by triggers) instead of six tables; without the migration it reads the tables as before.
 - **Approved IN papers** are locked like the OUT ones: only an Admin changes them (or takes the approval back); a missing paper can still be added.
-- **How the passbook's sales tabs are read** (`src/lib/payments/parse.ts`, `sales-plan.ts`, `sales-import.ts`; studied 2 Dec 2026): the columns are found by their header, and the columns before the plate (SPLIT or STATUS: OK / NOT YET, TYPE, FINANCING (APPROVED?), the buyer) describe the sale, never a payment. Each row's fill means: **red** the sale did not happen (also any remark CANCELLED, BACK ON SALE, CHANGE UNIT), **yellow** not finished that month (the sale goes on in a later month's tab, which writes its earlier payments again), **orange** paid with something to check (not yet in the deposit tab, in lieu, split pending), **green** done, **no fill** still going. So a sale is its **latest row** in any month (rows of the same car chained by buyer; March to September have no buyer column, so a carried row joins the later row with the same price). What came in is that row's payments plus its **trade-in** value; the **split** is money passed on to KMA and never counts. The row's own **BALANCE** wins over MAD's sum in Transactions and Reminders (less any IN LIEU OF DOCS amount), a green row is paid, a red row cancels MAD's record of that buyer's sale while its papers have not moved, and a financed sale waiting for the lender's payout is not overdue. A tab whose rows have plates but give no sale is refused (its columns changed): the last good copy stays and the Super Admin gets a Telegram alert. The row fills come from the Apps Script bridge (`sheets.getMany` with `colors: "row"`, version 2026-12-02); an older bridge gives column E's fill only, and the remarks still mark the cancelled sales.
-- **The Sold tabs move the cars** (`src/lib/sales/sold-follow*.ts`): the AR bot in Telegram writes new sales into the Sell sheet (MAD Consolidated, "Dec2026_Sold") and the price list, not the passbook. Every 5 minutes MAD copies this month's and last month's Sold tabs (and after the Copy button on the Sell dashboard) and follows each car's latest row, like the passbook import does: Car Inventory turns Reserved (reservation) or Sold (fully paid) for a sale of the last 45 days, with the sales agent and the day; never a car that is not for sale, for repair or shipped, and never back. The car's sale record is made when MAD has none for that buyer, or its payment status, agent and price filled when it has one. A record for a buyer whose sale the sheet marks CANCELLED (papers never handed off) is cancelled and the real sale recorded. When MAD has another buyer the sheet never names (a spelling, or another sale), nothing changes: an item goes to the Data check.

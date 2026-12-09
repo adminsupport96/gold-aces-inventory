@@ -1,5 +1,4 @@
 import { daysBetween } from "@/lib/dates";
-import { sameBuyerLoose, typoSameBuyer } from "./sold-follow";
 import { dealStatusKey, type DealStatusKey, type NotifyDeal } from "@/lib/deal/status";
 
 // A sale of the sheet (car_sales and its car_sale_payments) told as what Transactions and Reminders show: the price, what came in, the balance,
@@ -63,15 +62,3 @@ export function notifyDealOf(m: SaleMoney): NotifyDeal {
 }
 
 export const daysLate = (m: SaleMoney, today: string): number => (m.dueDate ? Math.max(0, daysBetween(m.dueDate, today)) : 0);
-
-export type LieuRow = { plate_no: string; buyer: string; amount: number | string; paid: number | string; status: string };
-
-/** The IN LIEU OF DOCS row of a sale: same plate and same buyer (WOB609 was sold twice, each with its own); a row without a buyer only when the plate has one sale. */
-export function inLieuOf(sale: { plate: string; buyer: string | null }, rows: LieuRow[], salesOfPlate: number): SaleInput["inLieu"] {
-  const same = rows.filter((r) => r.plate_no === sale.plate);
-  // "RODRIGO CUA JR. (AR: PAOLO CUA)": either name is the buyer
-  const names = (b: string) => [b.replace(/\(.*?\)/g, " ").trim(), ...[...b.matchAll(/\((?:AR:)?\s*([^)]+)\)/gi)].map((m) => m[1].trim())].filter(Boolean);
-  const hit = same.find((r) => r.buyer && sale.buyer && names(r.buyer).some((n) => sameBuyerLoose(n, sale.buyer) || typoSameBuyer(n, sale.buyer)))
-    ?? (salesOfPlate === 1 && same.length === 1 && (!same[0].buyer || !sale.buyer) ? same[0] : undefined);
-  return hit ? { amount: Number(hit.amount), paid: Number(hit.paid), status: hit.status } : null;
-}

@@ -1,8 +1,8 @@
 import { describe, expect, it } from "vitest";
 import { inventory } from "@/lib/inventory";
 
-// A read-only look at the REAL inventory sheet: that it can be read and that each unit has what the form needs.
-describe("the real inventory sheet", () => {
+// A read-only look at the REAL stock list (the database): that it can be read and that each unit has what the form needs.
+describe("the real stock list", () => {
   it("lists units with make/type and plate", async () => {
     const units = await inventory.listUnits();
     const withMake = units.filter((u) => u.makeType);

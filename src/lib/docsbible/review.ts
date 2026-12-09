@@ -14,8 +14,7 @@ export type ReviewAction =
   | { type: "add_plate"; plate: string }                      // no plate: add the plate, the row becomes a car
   | { type: "classify"; value: string }                       // legacy classification
   | { type: "set_date"; date: string }                        // odd date
-  | { type: "set_plate"; plate: string }                      // odd plate
-  | { type: "add_sale_plate"; plate: string };                // sold list row without a usable plate: the plate is typed, the row becomes a sale
+  | { type: "set_plate"; plate: string };                     // odd plate
 
 export interface UnitLite { id: string; plate_no: string; plate_display: string; arrival_date: string | null; stock_state: string | null; classification: string }
 export interface Resolution {
@@ -23,8 +22,6 @@ export interface Resolution {
   patch?: { unitId: string; fields: Record<string, string | null> };
   archive?: string;
   createFromRow?: { plate: string };
-  /** a sold list row gets its plate and becomes a sale record */
-  createSale?: { plate: string };
   /** nothing is saved except the review item itself */
   recordOnly?: boolean;
 }
@@ -44,11 +41,6 @@ export function planResolution(kind: ReviewKind, unit: UnitLite | null, action: 
     case "set_date": {
       const d = dateOf(action.date);
       return unit && kind === "odd_date" && d.value ? { decision: `Arrival date set to ${d.value}`, patch: { unitId: unit.id, fields: { arrival_date: d.value } } } : { error: "Type a real date, like 2026-07-10." };
-    }
-    case "add_sale_plate": {
-      if (kind !== "sold_no_plate") return { error: "This item is not a sold list row." };
-      const plate = plateKey(action.plate);
-      return plate.length >= 3 ? { decision: `Plate ${plate} added: the sale was recorded`, createSale: { plate } } : { error: "Type the plate number." };
     }
     case "set_plate": {
       const plate = plateKey(action.plate);

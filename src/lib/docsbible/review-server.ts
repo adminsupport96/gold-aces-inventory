@@ -2,7 +2,6 @@ import "server-only";
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { colLetter, planImport, type Cell, type Snapshot } from "./import";
-import { createSaleFromRow, type SoldRowPayload } from "@/lib/sold/server";
 import { planResolution, type ReviewAction, type ReviewKind, type UnitLite } from "./review";
 import { allRows } from "@/lib/supabase/select-all";
 
@@ -62,11 +61,6 @@ export async function resolveReview(itemId: string, action: ReviewAction, actor:
 
   const stamp = { updated_by: actor, last_change_source: "review" };
   if (plan.patch) { const r = await admin.from("docs_units").update({ ...plan.patch.fields, ...stamp }).eq("id", plan.patch.unitId); if (r.error) return { ok: false, message: `Could not save: ${r.error.message}` }; }
-  if (plan.createSale) {
-    if (!item.payload) return { ok: false, message: "This row's details were not kept." };
-    const sale = await createSaleFromRow(item.payload as SoldRowPayload, plan.createSale.plate, actor);
-    if (!sale.ok) return { ok: false, message: sale.message };
-  }
   if (plan.archive) { const r = await admin.from("docs_units").update({ archived_at: new Date().toISOString(), archived_by: actor, ...stamp }).eq("id", plan.archive); if (r.error) return { ok: false, message: `Could not save: ${r.error.message}` }; }
   if (plan.createFromRow) {
     if (!item.source_row || !item.import_run_id) return { ok: false, message: "This row's source was not kept." };

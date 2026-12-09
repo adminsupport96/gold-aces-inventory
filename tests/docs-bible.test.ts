@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { EMPTY_DETAILS } from "@/lib/docs/details";
-import { noteAlreadyThere, desiredValues, phtStamp, planChanges, receivedText, scanNote, submittedText } from "@/lib/docs/bible";
+import { noteAlreadyThere, desiredValues, phtStamp, planChanges, scanNote } from "@/lib/docs/bible";
 
 const present = (...t: string[]) => new Set(t);
 const CLEAN_PAPERS = ["official_receipt", "certificate_of_registration", "owner_id", "deed_owner_to_dealer"];
@@ -89,10 +89,6 @@ describe("the dated notes", () => {
     expect(note).not.toContain("Buyer's ID");
     expect(note).toContain("⚠ The plate on the deed reads UHK173");
     expect(note).toContain("Spare key: yes | Battery: June 2026");
-  });
-  it("writes the handoff sentences as the sheet already has them", () => {
-    expect(submittedText("jep", "2026-09-28")).toBe("SUBMITTED TO JEP 9/28");
-    expect(receivedText("Jep", "2026-11-07")).toBe("ORIG DOCS RECEIVED FROM JEP 11/07/2026");
   });
 });
 

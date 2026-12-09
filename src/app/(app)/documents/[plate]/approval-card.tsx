@@ -23,7 +23,7 @@ export function ApprovalCard({ plate, approvedAt, approvedBy, marketingNotifiedA
       <CardContent className="space-y-3 text-sm">
         {approvedAt && <p className="font-medium">Approved by {approvedBy ?? "someone (name not recorded)"} on {stamp(approvedAt)} (Manila time).</p>}
         {approvedAt ? <p className="text-muted-foreground">{marketingNotifiedAt ? "Marketing was told on Telegram that this car is ready to market." : "Marketing could not be reached on Telegram. Tell them this car is ready."}</p>
-          : <p className="text-muted-foreground">When you have checked the photos and the details, approve. Marketing is told that the car is ready for photos, videos and posting, and the sheets are updated.</p>}
+          : <p className="text-muted-foreground">When you have checked the photos and the details, approve. Marketing is told that the car is ready for photos, videos and posting, and the register is updated.</p>}
         {approvedAt && isAdmin && <AdminFixButton plate={plate} fix={{ kind: "approval" }} label="Withdraw the approval (Admin)" title="Withdraw the approval?" warning="The documents go back to Not approved, so a mistake can be corrected and the car approved again. Marketing is told again when you approve it again." confirmLabel="Yes, withdraw it" />}
         {!approvedAt && (
           <>

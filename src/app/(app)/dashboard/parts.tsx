@@ -1,12 +1,10 @@
 import type { ReactNode } from "react";
-import type { DataNotes } from "@/lib/dashboard/parse";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { cn } from "@/lib/utils";
 import { pesoAmount } from "@/lib/rules/money";
 
 export const peso = (n: number | null | undefined) => (n === null || n === undefined ? "—" : pesoAmount(n));
-export const names = (list: string[]) => (list.length ? list.map((n) => n.charAt(0) + n.slice(1).toLowerCase()).join(" / ") : "—");
 
 /** A number card. With `href` it jumps to the section that lists what is behind the number. */
 export function Stat({ label, value, sub, tone, href }: { label: string; value: string; sub?: string; tone?: string; href?: string }) {
@@ -52,33 +50,4 @@ export function Grid({ head, rows, right = [] }: { head: string[]; rows: ReactNo
       </Table>
     </div>
   );
-}
-
-/** Says so when some numbers are missing or old, so a gap is never mistaken for a zero. Shows nothing when all is well. */
-export function DataBanner({ notes, url }: { notes: DataNotes; url: string }) {
-  if (!notes.failed.length && !notes.staleSince) return null;
-  const at = notes.staleSince ? new Date(notes.staleSince).toLocaleTimeString("en-PH", { hour: "numeric", minute: "2-digit", timeZone: "Asia/Manila" }) : "";
-  return (
-    <div role="alert" className="space-y-1 rounded-xl bg-amber-50 p-4 text-sm text-amber-900 dark:bg-amber-500/10 dark:text-amber-200">
-      {notes.failed.length > 0 && <p><b className="font-medium">Some of the sheet could not be read</b> ({notes.failed.join(", ")}), so the numbers below may be too low. Press Refresh now, or <a href={url} target="_blank" rel="noreferrer" className="underline">check the sheet</a>.</p>}
-      {notes.staleSince && <p><b className="font-medium">Google Sheets could not be reached.</b> Part of this page is the last good copy, read at {at}. It may be out of date.</p>}
-    </div>
-  );
-}
-
-export function SheetProblem({ message, url }: { message: string; url: string }) {
-  return (
-    <div className="space-y-2 rounded-xl border border-destructive/30 bg-destructive/5 p-4 text-sm">
-      <p className="font-medium text-destructive">The sheet could not be read</p>
-      <p>{message}</p>
-      <a href={url} target="_blank" rel="noreferrer" className="underline">Open the sheet</a>
-    </div>
-  );
-}
-
-/** When the dashboard shown is a saved copy more than 10 minutes old (at night, or before the next run), say so: "Refresh now" reads the sheets again. */
-export function SavedAt({ at, minutes }: { at: string; minutes: number }) {
-  if (!(minutes > 10)) return null;
-  const when = new Date(at).toLocaleString("en-PH", { month: "short", day: "numeric", hour: "numeric", minute: "2-digit", timeZone: "Asia/Manila" });
-  return <p className="text-xs text-muted-foreground">As the sheets were at {when}. Press Refresh now for the latest.</p>;
 }

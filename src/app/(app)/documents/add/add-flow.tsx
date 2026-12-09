@@ -2,7 +2,7 @@
 
 import { useEffect, useRef, useState } from "react";
 import Link from "next/link";
-import { Camera, CircleAlert, FolderPlus, FolderOpen, Loader2, CarFront, Check, ScanLine } from "lucide-react";
+import { Camera, CircleAlert, FolderPlus, FolderOpen, ImageUp, Loader2, CarFront, Check } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
@@ -14,6 +14,9 @@ import { FIELD_BY_KEY, formatPlate, type FieldKey } from "@/lib/cars/standards";
 import { REQUIRED_DETAILS, type UnitDetailsInput } from "@/lib/docsbible/add-unit";
 import type { UnitStatus } from "@/lib/docsbible/add-unit-server";
 import { NativeSelect } from "@/components/ui/native-select";
+import { CameraCapture } from "@/components/shared/camera-capture";
+import { RepairsChecklist } from "./repairs-checklist";
+import type { RepairTicks } from "@/lib/repairs/checklist";
 import { addUnitAction, finishAddAction, previewAddAction, unitStatusAction } from "../actions";
 import { IMAGE_ACCEPT, PAPER_ACCEPT, prepareImage } from "../upload-photos";
 import { photoNoteOf, UploadDropzone, useUploadQueue } from "../[plate]/bulk-upload";
@@ -21,7 +24,7 @@ import { photoNoteOf, UploadDropzone, useUploadQueue } from "../[plate]/bulk-upl
 let photoNo = 0;
 
 /** The new car: its plate and details in one form, then the documents. Each photo is filed and read; when the batch ends the team is told once. */
-export function AddFlow({ suggestions, initialPlate = "" }: { suggestions: { makes: string[]; colors: string[]; models: string[] }; initialPlate?: string }) {
+export function AddFlow({ suggestions, initialPlate = "", buyingPrices = false, repairsOn = false }: { suggestions: { makes: string[]; colors: string[]; models: string[] }; initialPlate?: string; /** the Repairs module is switched on: ticked repairs have somewhere to go */ repairsOn?: boolean; /** the roles that may see what Gold Aces paid */ buyingPrices?: boolean }) {
   const [plate, setPlate] = useState(initialPlate);
   const [preview, setPreview] = useState<FolderPreview | null>(null);
   const [looking, setLooking] = useState(false);
@@ -33,9 +36,12 @@ export function AddFlow({ suggestions, initialPlate = "" }: { suggestions: { mak
   const [errors, setErrors] = useState<Record<string, string>>({});
   const [saving, setSaving] = useState(false);
   const [formError, setFormError] = useState<string | null>(null);
+  const [repairs, setRepairs] = useState<RepairTicks>({ keys: [], other: {} });
+  const [repairNote, setRepairNote] = useState<string | null>(null);
   const [staged, setStaged] = useState<File[]>([]); // documents chosen in the form: they go to Drive right after the car is saved
   const stagedInput = useRef<HTMLInputElement>(null);
   const scanInput = useRef<HTMLInputElement>(null);
+  const [camera, setCamera] = useState<"scan" | "papers" | null>(null);
   const [scan, setScan] = useState<{ busy: boolean; filled: ScanKey[]; unread: ScanKey[]; error: string | null; undo: (() => void) | null }>({ busy: false, filled: [], unread: [], error: null, undo: null });
 
   /** One photo of the CR or OR is read (OCR, no AI) to fill the empty boxes. Nothing is saved: the photo is not kept anywhere. */
@@ -111,14 +117,15 @@ export function AddFlow({ suggestions, initialPlate = "" }: { suggestions: { mak
 
   async function saveUnit() {
     setSaving(true); setFormError(null);
-    const r = await addUnitAction(plate, details, again);
+    const r = await addUnitAction(plate, details, again, repairs);
     setSaving(false);
-    if (r.ok) { setSaved(r.plate); if (staged.length && send(staged)) setStaged([]); return; } // photos that cannot go yet (the folder is not settled) stay chosen, and go once it is
+    if (r.ok) { setRepairNote(r.repairNote ?? null); setRepairs({ keys: [], other: {} }); setSaved(r.plate); if (staged.length && send(staged)) setStaged([]); return; } // photos that cannot go yet (the folder is not settled) stay chosen, and go once it is
     setErrors(r.errors ?? {}); setFormError(r.message);
   }
   // every detail follows its standard format: the pick lists, the capitals, and what will be saved is shown while typing
-  const PLAIN: Record<string, string> = { reg_owner_name: "Registered owner (on the CR)", arrival_date: "Date it arrived", cs_no: "CS no", mo_file: "MO file", awarded_to: "Awarded to", encumbrance: "Encumbrance (bank)", category: "Category" };
+  const PLAIN: Record<string, string> = { reg_owner_name: "Registered owner (on the CR)", arrival_date: "Date it arrived", cs_no: "CS no", mo_file: "MO file", awarded_to: "Awarded to", encumbrance: "Encumbrance (bank)", category: "Category", buying_price: "Buying price", buying_below_price: "Below price" };
   const LISTS: Record<string, { id: string; items: string[] }> = { make: { id: "dl-make", items: suggestions.makes }, model_variant: { id: "dl-model", items: suggestions.models }, color: { id: "dl-color", items: suggestions.colors } };
+  const MONEY = new Set<string>(["buying_price", "buying_below_price"]);
   const field = (k: keyof UnitDetailsInput) => {
     const std = FIELD_BY_KEY.get(k as FieldKey);
     const required = REQUIRED_DETAILS.some((r) => r.key === k);
@@ -133,7 +140,7 @@ export function AddFlow({ suggestions, initialPlate = "" }: { suggestions: { mak
         {std?.options ? (
           <NativeSelect id={`u-${k}`} value={value} onChange={(e) => set(k, e.target.value)}><option value="">Choose…</option>{std.options.map((o) => <option key={o} value={o}>{k === "spare_key" ? std.show(o) : o}</option>)}</NativeSelect>
         ) : (
-          <Input id={`u-${k}`} value={value} list={list && list.items.length ? list.id : undefined} placeholder={std ? `e.g. ${std.hint}` : k === "arrival_date" ? "today if empty" : undefined} autoComplete="off" inputMode={k === "year_model" || k === "mileage" ? "numeric" : undefined} onChange={(e) => set(k, e.target.value)} aria-invalid={!!error} />
+          <Input id={`u-${k}`} value={value} list={list && list.items.length ? list.id : undefined} placeholder={std ? `e.g. ${std.hint}` : k === "arrival_date" ? "today if empty" : MONEY.has(k) ? "e.g. 450,000" : undefined} autoComplete="off" inputMode={k === "year_model" || k === "mileage" || MONEY.has(k) ? "numeric" : undefined} onChange={(e) => set(k, e.target.value)} aria-invalid={!!error} />
         )}
         {list && list.items.length > 0 && <datalist id={list.id}>{list.items.map((o) => <option key={o} value={o} />)}</datalist>}
         {error ? <p className="text-xs text-destructive">{error}</p> : saveAs ? <p className="text-xs text-muted-foreground">Will be saved as <b className="text-foreground">{std?.show(saveAs)}</b></p> : null}
@@ -142,6 +149,10 @@ export function AddFlow({ suggestions, initialPlate = "" }: { suggestions: { mak
   };
   return (
     <div className="space-y-5">
+      <CameraCapture open={camera !== null} onOpenChange={(o) => { if (!o) setCamera(null); }} multiple={camera === "papers"}
+        title={camera === "papers" ? "Photos of the papers" : "Photo of the CR or OR"}
+        hint={camera === "papers" ? "One paper per photo: fit it inside the frame, flat and well lit." : "Fit the whole CR or OR inside the frame, flat and well lit."}
+        onPhoto={(f) => { if (camera === "papers") setStaged((s) => [...s, f]); else void scanPhoto(f); }} />
       <Card>
         <CardHeader><CardTitle className="flex items-center gap-2"><CarFront className="size-5" aria-hidden /> 1. The new car</CardTitle></CardHeader>
         <CardContent className="space-y-4">
@@ -159,10 +170,10 @@ export function AddFlow({ suggestions, initialPlate = "" }: { suggestions: { mak
             <p className="flex flex-wrap items-center gap-2 text-sm text-muted-foreground"><FolderOpen className="size-4" aria-hidden /> A folder already exists for this plate ({preview.folderName}) in {preview.location === "sold" ? "Sold units" : "Available units"}{preview.files ? `, with ${preview.files} file${preview.files === 1 ? "" : "s"}` : ""}. The documents are added to it.{preview.location === "sold" && <span className="text-amber-800 dark:text-amber-300"> This car is already in Sold units.</span>}</p>
           )}
           {preview?.state === "new" && (
-            <p className="flex flex-wrap items-center gap-2 text-sm text-muted-foreground"><FolderPlus className="size-4" aria-hidden /> There is no folder for this plate yet: {preview.folderName} is made in Available units when you add the first photo.{!preview.inInventory && <span className="text-amber-800 dark:text-amber-300"> The plate is not in the inventory sheet, so the folder is named with the plate only.</span>}</p>
+            <p className="flex flex-wrap items-center gap-2 text-sm text-muted-foreground"><FolderPlus className="size-4" aria-hidden /> There is no folder for this plate yet: {preview.inInventory ? preview.folderName : "one named with the car's year, make and plate"} is made in Available units when you add the first photo.</p>
           )}
           {saved ? (
-            <p className="flex items-center gap-2 rounded-lg bg-emerald-50 p-3 text-sm text-emerald-900 dark:bg-emerald-500/10 dark:text-emerald-200"><Check className="size-4" aria-hidden /> {details.year_model.slice(-2)} {details.make} {details.model_variant} ({saved}) is in Gold Aces.{staged.length === 0 && queue.items.length === 0 ? " Now add its documents." : ""}</p>
+            <p className="flex items-center gap-2 rounded-lg bg-emerald-50 p-3 text-sm text-emerald-900 dark:bg-emerald-500/10 dark:text-emerald-200"><Check className="size-4" aria-hidden /> {details.year_model.slice(-2)} {details.make} {details.model_variant} ({saved}) is in Gold Aces.{staged.length === 0 && queue.items.length === 0 ? " Now add its documents." : ""}{repairNote ? ` ${repairNote}` : ""}</p>
           ) : unit?.exists && !again ? (
             <div className="space-y-2 text-sm">
               <p className="flex items-center gap-2 rounded-lg bg-emerald-50 p-3 text-emerald-900 dark:bg-emerald-500/10 dark:text-emerald-200"><Check className="size-4" aria-hidden /> This car is already in Gold Aces: {unit.name}.</p>
@@ -176,7 +187,8 @@ export function AddFlow({ suggestions, initialPlate = "" }: { suggestions: { mak
                 <p className="text-xs text-muted-foreground">Take or choose one photo of the CR or the OR and the empty boxes below are filled in. The photo is only read to fill the boxes: it is not saved anywhere.</p>
                 <input ref={scanInput} type="file" accept={IMAGE_ACCEPT} className="sr-only" id="scan-photo" onChange={(e) => { const f = e.target.files?.[0]; e.target.value = ""; if (f) void scanPhoto(f); }} />
                 <div className="flex flex-wrap items-center gap-2">
-                  <Button type="button" variant="outline" size="sm" disabled={scan.busy} onClick={() => scanInput.current?.click()}>{scan.busy ? <Loader2 className="animate-spin" /> : <ScanLine />} {scan.busy ? "Reading the photo..." : "Scan a photo"}</Button>
+                  <Button type="button" size="sm" disabled={scan.busy} onClick={() => setCamera("scan")}>{scan.busy ? <Loader2 className="animate-spin" /> : <Camera />} {scan.busy ? "Reading the photo..." : "Take a photo"}</Button>
+                  <Button type="button" variant="outline" size="sm" disabled={scan.busy} onClick={() => scanInput.current?.click()}><ImageUp /> Choose a photo</Button>
                   {scan.undo && <button type="button" className="text-xs underline underline-offset-2" onClick={scan.undo}>Undo</button>}
                 </div>
                 {scan.error && <p className="text-amber-800 dark:text-amber-200" role="alert">{scan.error}</p>}
@@ -197,11 +209,20 @@ export function AddFlow({ suggestions, initialPlate = "" }: { suggestions: { mak
                 <p className="text-xs text-muted-foreground">Choose them now and they go into the car&apos;s Google Drive folder, and are scanned, as soon as you save the car. Or add them after saving.</p>
                 <input ref={stagedInput} type="file" accept={PAPER_ACCEPT} multiple className="sr-only" id="staged-photos" onChange={(e) => { const chosen = Array.from(e.target.files ?? []); setStaged((s) => [...s, ...chosen]); e.target.value = ""; }} />
                 <div className="flex flex-wrap items-center gap-2">
-                  <Button type="button" variant="outline" size="sm" onClick={() => stagedInput.current?.click()}><Camera /> Choose photos</Button>
+                  <Button type="button" variant="outline" size="sm" onClick={() => setCamera("papers")}><Camera /> Take photos</Button>
+                  <Button type="button" variant="outline" size="sm" onClick={() => stagedInput.current?.click()}><ImageUp /> Choose photos</Button>
                   {staged.length > 0 && <span className="text-muted-foreground">{staged.length} {staged.length === 1 ? "photo" : "photos"} chosen</span>}
                   {staged.length > 0 && <button type="button" className="text-xs underline underline-offset-2" onClick={() => setStaged([])}>Clear</button>}
                 </div>
               </div>
+              {repairsOn && <RepairsChecklist ticks={repairs} onChange={setRepairs} />}
+              {buyingPrices && (
+                <fieldset className="rounded-lg border p-3 text-sm">
+                  <legend className="px-1 font-medium">Buying price</legend>
+                  <p className="mb-3 text-xs text-muted-foreground">What Gold Aces paid, for the buying team. Not the selling price: Sales sets that in New cars to price. Only Buying and the Admins see these.</p>
+                  <div className="grid gap-4 sm:grid-cols-2">{field("buying_price")}{field("buying_below_price")}</div>
+                </fieldset>
+              )}
               <details className="rounded-lg border p-3 text-sm"><summary className="cursor-pointer font-medium">Buying and papers (optional, can be filled in later)</summary>
                 <div className="mt-3 grid gap-4 sm:grid-cols-2">{field("reg_owner_name")}{field("buying_source")}{field("arrival_date")}{field("cs_no")}{field("mo_file")}{field("awarded_to")}{field("encumbrance")}{field("category")}</div></details>
               {formError && <p className="flex gap-2 rounded-lg bg-amber-50 p-3 text-sm text-amber-900 dark:bg-amber-500/10 dark:text-amber-200" role="alert"><CircleAlert className="mt-0.5 size-4 shrink-0" aria-hidden />{formError}</p>}

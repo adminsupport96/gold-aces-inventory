@@ -105,7 +105,7 @@ export function SettingsEditor({ initial, canDelete = false, today }: { initial:
 
       {tab === "colors" && (
         <div className="space-y-5">
-          <p className="text-sm text-muted-foreground">Colors appear as choices on every vehicle card. Brand colors show up when the car&apos;s make matches the brand name. Make and type come from the inventory sheet, so they are not edited here.</p>
+          <p className="text-sm text-muted-foreground">Colors appear as choices on every vehicle card. Brand colors show up when the car&apos;s make matches the brand name. Make and type come from Car Inventory, so they are not edited here.</p>
           <div className="grid gap-5 xl:grid-cols-2">
             <ColorList title="Common car colors" hint="The colors cars are most often sold in. Shown for every car, after its brand's own colors" items={cfg.colors.common} onChange={(common) => setColors({ ...cfg.colors, common })} />
             {Object.entries(cfg.colors.brands).map(([brand, list]) => (
@@ -169,13 +169,13 @@ export function SettingsEditor({ initial, canDelete = false, today }: { initial:
                 <Switch checked={cfg.sections.lieu} onChange={(v) => set("sections", { ...cfg.sections, lieu: v })} label="In lieu of documents" />
                 <Switch checked={cfg.sections.remarks} onChange={(v) => set("sections", { ...cfg.sections, remarks: v })} label="Remarks" />
               </CardContent></Card>
-            <Card><CardHeader><CardTitle>Dashboard targets</CardTitle><p className="text-sm text-muted-foreground">The number after the slash on the Approver&apos;s dashboards, like 2/60</p></CardHeader>
+            <Card><CardHeader><CardTitle>Dashboard targets</CardTitle><p className="text-sm text-muted-foreground">The number after the slash on the Dashboard, like 14/60</p></CardHeader>
               <CardContent className="space-y-5">
                 <div className="grid gap-4 sm:grid-cols-3">
-                  {([["buyGoal", "Units to buy each month", "units"], ["sellGoal", "Units to release each month", "units"], ["pendingDays", "Days before a reservation is late", "days"]] as const).map(([k, label, unit]) => (
+                  {([["buyGoal", "Units to buy each month", "units"]] as const).map(([k, label, unit]) => (
                     <div key={k} className="space-y-1.5"><Label htmlFor={`dash-${k}`}>{label}</Label><div className="flex"><Input id={`dash-${k}`} defaultValue={cfg.dashboard[k]} inputMode="numeric" className="rounded-r-none text-right" onBlur={(e) => { const v = parseInt(e.target.value, 10); if (v > 0) set("dashboard", { ...cfg.dashboard, [k]: v }); else e.target.value = String(cfg.dashboard[k]); }} /><span className="grid place-items-center rounded-r-lg border border-l-0 bg-muted px-2.5 text-xs text-muted-foreground">{unit}</span></div></div>
                   ))}
-                  <p className="text-xs text-muted-foreground sm:col-span-3">The first two apply to every month unless you set a different target below. When a reservation has no cleaning date in the sheet, it counts as late this many days after it was made.</p>
+                  <p className="text-xs text-muted-foreground sm:col-span-3">It applies to every month unless you set a different target below.</p>
                 </div>
                 <div className="space-y-2">
                   <h4 className="text-sm font-medium">A different target for one month</h4>
@@ -189,7 +189,7 @@ export function SettingsEditor({ initial, canDelete = false, today }: { initial:
                     return (
                       <div key={m} className="flex flex-wrap items-end gap-3 rounded-lg border p-2.5">
                         <p className="min-w-32 flex-1 self-center font-medium">{new Date(`${m}-01T00:00:00Z`).toLocaleDateString("en-US", { month: "long", year: "numeric", timeZone: "UTC" })}</p>
-                        {num("buy", "Buy")}{num("sell", "Release")}
+                        {num("buy", "Buy")}
                         <Button variant="ghost" size="icon" aria-label={`Remove the target for ${m}`} onClick={() => { set("dashboard", { ...cfg.dashboard, months: Object.fromEntries(Object.entries(cfg.dashboard.months).filter(([k]) => k !== m)) }); }}><Trash2 /></Button>
                       </div>
                     );

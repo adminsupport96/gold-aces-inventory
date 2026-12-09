@@ -40,7 +40,9 @@
     ".next-build-check/types/**/*.ts",
     ".next-build-check/dev/types/**/*.ts",
     ".next-pcf/types/**/*.ts",
-    ".next-pcf/dev/types/**/*.ts"
+    ".next-pcf/dev/types/**/*.ts",
+    ".next-vercel-check/types/**/*.ts",
+    ".next-vercel-check/dev/types/**/*.ts"
   ],
   "exclude": [
     "node_modules"

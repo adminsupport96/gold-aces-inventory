@@ -1,9 +1,7 @@
 import { editsCars, seesSales, type Role } from "@/lib/roles";
 import { parseStatus } from "@/lib/inventory/remarks";
-import { fullYear } from "@/lib/inventory/year";
-import { normalizePlate } from "@/lib/rules/plate";
 
-// The Car Inventory dashboard's data: one row per unit of the INVENTORY 2026 tab, tidied up, with what staff want to see at a glance
+// The Car Inventory dashboard's data: one row per car, tidied up, with what staff want to see at a glance
 // (can it be sold? is it being repaired? how long has it been here?). Pure code: no sheet access here.
 
 export type Availability = "available" | "asis" | "reserved" | "sold" | "repair" | "notforsale";
@@ -92,54 +90,6 @@ export function availabilityOf(remarks: string, repairStatus: string): Availabil
   return "available";
 }
 
-// ---------------- reading the tab ----------------
-
-const key = (s: string) => s.toLowerCase().replace(/[^a-z0-9]/g, "");
-const COLS: Record<string, string[]> = {
-  docs: ["docs"], orExp: ["orexp"], spareKey: ["sparekey"], ym: ["ym"], brand: ["brand"], make: ["make"], color: ["color"], mileage: ["mileage"], trans: ["trans"], fuel: ["fuel"],
-  plate: ["platenumber", "plateno", "plate"], price: ["price"], target: ["target"], arrived: ["datearrived"], reprice: ["reprice"], retarget: ["retarget"],
-  remarks: ["remarks"], encumbrance: ["encumbrance"], location: ["location"], repair: ["repairstatus"],
-};
-
-/** Turns the displayed rows of the inventory tab into cars. Body-type headings ("SEDAN", "SUV/MPV"...) are rows with no plate; the cars below belong to them. */
-export function parseInventoryRows(rows: string[][], today: string): CarRow[] {
-  const headerAt = rows.slice(0, 10).findIndex((r) => r.some((c) => key(c) === "platenumber"));
-  if (headerAt === -1) throw new Error('The "PLATE NUMBER" column was not found in the inventory tab.');
-  const headers = rows[headerAt].map(key);
-  const at = (name: string, from = 0) => { const list = COLS[name]; return headers.findIndex((h, i) => i >= from && list.includes(h)); };
-  const idx = Object.fromEntries(Object.keys(COLS).map((k) => [k, at(k)])) as Record<string, number>;
-  const daysCol = headers.findIndex((h) => h.startsWith("noofdays"));
-  const get = (r: string[], k: string) => (idx[k] >= 0 ? clean(r[idx[k]]) : "");
-
-  const out: CarRow[] = [];
-  let bodyType = "";
-  for (const r of rows.slice(headerAt + 1)) {
-    const plate = normalizePlate(get(r, "plate"));
-    if (!plate) {
-      // a heading row: only one text cell, in the days column (where "SEDAN" is typed); a total or blank row is skipped
-      const text = clean(r[daysCol >= 0 ? daysCol : 4]);
-      if (text && /[A-Za-z]/.test(text) && r.filter((c) => clean(c) && !/^[\d.\s]+$/.test(clean(c))).length === 1) bodyType = text;
-      continue;
-    }
-    const remarks = get(r, "remarks"), repairStatus = get(r, "repair").toUpperCase();
-    const arrived = parseSheetDate(get(r, "arrived"));
-    const original = parseMoney(get(r, "price")), reprice = parseMoney(get(r, "reprice"));
-    const availability = availabilityOf(remarks, repairStatus);
-    const st = parseStatus(remarks);
-    const location = get(r, "location");
-    out.push({
-      plate, plateDisplay: get(r, "plate").toUpperCase(),
-      year: fullYear(get(r, "ym")) || get(r, "ym"), brand: get(r, "brand"), make: get(r, "make"), color: get(r, "color"), mileage: get(r, "mileage"), trans: get(r, "trans"), fuel: get(r, "fuel"), bodyType,
-      price: reprice ?? original, originalPrice: original, repriced: reprice !== null && original !== null && reprice < original, target: parseMoney(get(r, "retarget")) ?? parseMoney(get(r, "target")),
-      arrived, daysInStock: arrived ? Math.max(0, daysBetween(arrived, today)) : null,
-      remarks, reservedFor: st?.names ?? [], reservedOn: st?.date ?? null,
-      encumbrance: get(r, "encumbrance"), location, repairStatus, spareKey: get(r, "spareKey"), orExp: parseSheetDate(get(r, "orExp")), docsCode: get(r, "docs"),
-      availability, sellable: availability === "available" || availability === "asis",
-      toCebu: /CEBU/i.test(bodyType) || /CEBU/i.test(location),
-    });
-  }
-  return out;
-}
 
 // ---------------- who sees what ----------------
 

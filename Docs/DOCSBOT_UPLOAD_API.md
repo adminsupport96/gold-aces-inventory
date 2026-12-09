@@ -197,7 +197,7 @@ If two requests race and the second `addUnit` reports that the plate now exists,
 
 **Photos are turned into the page's JPEG on the server** (`src/lib/docs/photo-convert.ts`): the type is read from the bytes (a bot often sends a photo as `application/octet-stream`); HEIC is decoded with `heic-decode` (libheif); every photo is turned upright, brought down to at most 2400 px on its longest side and saved as a JPEG at quality 82, which is what the page's browser step makes (about 1 MB each). All photos of a request are checked and converted before anything is saved, so a photo that cannot be opened stops the request with nothing written (415).
 
-**Sizes.** At most **20** photos in one request, each at most **30 MB** as sent (a full-size phone photo or HEIC), and at most **95 MB** for the whole request (Cloudflare refuses bodies over 100 MB). The route is left out of the session proxy (`src/proxy.ts`, the matcher skips `api/bot/`), because Next's proxy cuts any request body over 10 MB; the route checks its own token. At most **2** requests are handled at the same time; a third gets **429** with `Retry-After: 30`. Send big batches as a few requests for the same plate: the doc numbers continue.
+**Sizes.** At most **20** photos in one request, each at most **4 MB** as sent, and at most **4 MB** for the whole request (every upload to the app is 4 MB at most since 9 Dec 2026: some hosts refuse a request over 4.5 MB). Shrink a full-size phone photo before sending it, and send one or a few photos per request. The route is left out of the session proxy (`src/proxy.ts`, the matcher skips `api/bot/`), because Next's proxy cuts any request body over 10 MB; the route checks its own token. At most **2** requests are handled at the same time; a third gets **429** with `Retry-After: 30`. Send big batches as a few requests for the same plate: the doc numbers continue.
 
 New car:
 
@@ -310,7 +310,7 @@ Failures after the request is accepted are **422**, not 5xx. The staff upload do
 | 503 | `DOCSBOT_API_TOKEN` is not set. Nothing is written. |
 | 401 | Bearer token missing or wrong. Nothing is written. |
 | 400 | Not multipart; plate missing or not 5–8 letters/digits; a field over its length cap; no photo; more than 20 photos; empty photo; new plate missing brand, model, year, or transmission; bad fuel, body, mileage, date, classification, or case. `fields` is set when a named detail is wrong. Nothing is written. |
-| 413 | A photo is over 30 MB, or the request (or its photos together) is over 95 MB. Nothing is written. |
+| 413 | A photo is over 4 MB, or the request (or its photos together) is over 4 MB. Nothing is written. |
 | 415 | The bytes are not a JPEG, PNG, WebP or HEIC photo, or the photo could not be opened. Nothing is written. |
 | 429 | Two DocsBot requests are already running on this server. Try again after `Retry-After` seconds. Nothing is written. |
 | 422 | Drive, the database, or `addUnit` failed. If the car was created or some photos were filed, the body says so. Send the remaining photos in a new request for the same plate. Do not send the car fields again; they will be ignored. |
@@ -381,7 +381,7 @@ The Add Documents page was not exercised in a browser. Its files were not change
 - **Reader.** With `DOCS_READER` not `grokbot`, each photo is read during upload by the picture API and `scan_job_id` is null. Production uses the grokbot.
 - **Filename clock.** The stamp is UTC, because `uploadPhoto` uses `toISOString()`. Staff uploads are the same. It is not Manila local time.
 - **`.jpg` suffix.** PNG and WebP are stored under a `.jpg` name, with the real `mime_type`. Same as the page.
-- **Size and time.** Up to 95 MB per request is held in memory while it is converted (two requests at once at most, in a 1 GB container), and a long Drive sequence may hit Cloudflare's time limit. Send 5–10 photos per request; the doc numbers continue on the next request.
+- **Size and time.** Up to 4 MB per request is held in memory while it is converted (two requests at once at most, in a 1 GB container), and a long Drive sequence may hit Cloudflare's time limit. Send one or a few photos per request (4 MB in all); the doc numbers continue on the next request.
 - **No second arrival.** The page can record "this car arrived again". This route will not. Say if DocsBot needs that, and it should be an explicit flag, not the default.
 - **Overlapping requests** for a new plate can both pick the same `docN`. The timestamps differ, so the Drive names still differ. The page has the same kind of race across two browsers.
 - **The route is on the public internet.** The bearer token is the only gate. Rotate it by changing `/opt/mad-receipts/.env` and recreating only the `mad-receipts` container. Old tokens stop working when the process restarts.

@@ -36,9 +36,9 @@ export const DOCSBOT_ACTOR_ID = "00000000-0000-4000-8000-00000000d0c5";
 /** One photo per request on the page, and the page queue holds 60. One request here carries the batch, so the cap is lower: the container has 1 GB. */
 export const MAX_PHOTOS = 20;
 /** One photo as the phone took it: an iPhone HEIC or a full-size JPEG. Each is turned into a JPEG of at most 2400 px (about 1 MB) before it is filed. */
-export const MAX_PHOTO_BYTES = 30 * 1024 * 1024;
-/** The whole request. Cloudflare refuses bodies over 100 MB; this stays under it. The route is left out of the session proxy, so Next's 10 MB proxy cap does not cut it. */
-export const MAX_REQUEST_BYTES = 95 * 1024 * 1024;
+export const MAX_PHOTO_BYTES = 4 * 1024 * 1024; // every upload is 4 MB at most (some hosts refuse a request over 4.5 MB)
+/** The whole request: 4 MB, like every upload (some hosts refuse a request over 4.5 MB), so a big batch goes as several requests. The route is left out of the session proxy, so Next's 10 MB proxy cap does not cut it. */
+export const MAX_REQUEST_BYTES = 4 * 1024 * 1024;
 /** Requests handled at the same time by this server: each holds its photos in memory while they are converted. */
 export const MAX_AT_ONCE = 2;
 let atOnce = 0;

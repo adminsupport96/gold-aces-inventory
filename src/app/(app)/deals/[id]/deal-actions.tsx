@@ -39,7 +39,7 @@ export function DealAdminActions({
           ) : (
             <Button onClick={() => setDialog({ kind: "loan" })}><Check /> Mark the loan as released</Button>
           )}
-          <AskDialog open={dialog?.kind === "loan"} onOpenChange={(o) => !o && setDialog(null)} title="Mark the loan as released?" description={`${institution} paid ${loanAmount}. ${carFreed ? "" : "The car shows as Sold in the inventory sheet once the buyer's part is also paid."}`}
+          <AskDialog open={dialog?.kind === "loan"} onOpenChange={(o) => !o && setDialog(null)} title="Mark the loan as released?" description={`${institution} paid ${loanAmount}. ${carFreed ? "" : "The car shows as Sold in Car Inventory once the buyer's part is also paid."}`}
             fields={[{ id: "on", label: "Release date", type: "date", value: today, required: true }]} confirm="Mark as released"
             onConfirm={async (v) => { const r = await setLoanStatus(dealId, "released", v.on); if (r.ok) done(); else return r.error; }} />
         </>

@@ -1,8 +1,7 @@
 // A transfer is the record of one sale and its transfer (migrations 41 and 45): the buyer, the price, who sold it, who does the transfer, where the
 // original documents are, and the stage. Pure code so it can be tested; the reading and saving are in server.ts.
-import { STAGE_LABEL, type TransferStage } from "@/lib/sold/parse";
-
-export { STAGE_LABEL, type TransferStage };
+export type TransferStage = "in_process" | "transferred" | "released" | "delivered" | "unknown" | "cancelled";
+export const STAGE_LABEL: Record<TransferStage, string> = { in_process: "In process at LTO", transferred: "Transferred, with Gold Aces", released: "Released (to the buyer or the financing company)", delivered: "Delivered and confirmed", unknown: "Not known: check", cancelled: "Cancelled (the deal was cancelled)" };
 export const STAGES: TransferStage[] = ["in_process", "transferred", "released", "delivered", "unknown", "cancelled"];
 export type Route = "mad" | "client" | "unknown";
 

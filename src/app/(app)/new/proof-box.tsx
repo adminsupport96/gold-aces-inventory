@@ -9,7 +9,7 @@ import type { ProofFile } from "@/lib/deal/types";
 import { createClient } from "@/lib/supabase/client";
 import { cn } from "@/lib/utils";
 
-const MAX_BYTES = 10 * 1024 * 1024;
+const MAX_BYTES = 4 * 1024 * 1024; // every upload is 4 MB at most
 
 /** Attach proof (a photo of the cash or check, a bank receipt, a screenshot). Files go straight to private storage. */
 export function ProofBox({ id, userId, files, onChange, label, hint, need }: {
@@ -31,7 +31,7 @@ export function ProofBox({ id, userId, files, onChange, label, hint, need }: {
         if (!isImage && !isPdf) throw new Error("Attach a photo, a screenshot or a PDF.");
         if (original.size > 40 * 1024 * 1024) throw new Error("That file is too large.");
         const file = isImage ? await imageCompression(original, { maxWidthOrHeight: 1800, initialQuality: 0.8, maxSizeMB: 1.5, fileType: "image/jpeg", useWebWorker: true }) : original;
-        if (file.size > MAX_BYTES) throw new Error("That file is too large (10 MB at most).");
+        if (file.size > MAX_BYTES) throw new Error("That file is too large (4 MB at most).");
         const safe = original.name.replace(/[^\w.-]+/g, "_").slice(-60) || "proof";
         const path = `${userId}/${crypto.randomUUID()}-${safe}`;
         const { error: upErr } = await createClient().storage.from("payment-proofs").upload(path, file, { contentType: file.type || "image/jpeg" });

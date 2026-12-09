@@ -1,4 +1,6 @@
 import "server-only";
+import { cacheLife } from "next/cache";
+import { carDataVersion } from "@/lib/cars/read";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { handoffMap, type HandoffInfo } from "@/lib/transfers/handoff";
 import { allRows } from "@/lib/supabase/select-all";
@@ -6,8 +8,19 @@ import { allRows } from "@/lib/supabase/select-all";
 export type DocsTone = "zinc" | "blue" | "amber" | "emerald" | "purple";
 export interface DocsSummary { label: string; tone: DocsTone; case: string | null }
 
-/** Where each car's documents stand, in words every role can read (nothing about the papers themselves). Keyed by plate. */
-export async function loadDocsSummaries(admin = createAdminClient()): Promise<Map<string, DocsSummary>> {
+/** Where each car's documents stand, in words every role can read (nothing about the papers themselves). Keyed by plate. Read again only when car data changed. */
+export async function loadDocsSummaries(): Promise<Map<string, DocsSummary>> {
+  const version = await carDataVersion();
+  return version ? summariesAt(version) : readDocsSummaries();
+}
+async function summariesAt(version: string): Promise<Map<string, DocsSummary>> {
+  "use cache";
+  cacheLife("max"); // the key changes whenever the data does
+  void version; // the cache key
+  return readDocsSummaries();
+}
+
+async function readDocsSummaries(admin = createAdminClient()): Promise<Map<string, DocsSummary>> {
   const [{ data: folders }, { data: flows }, hand] = await Promise.all([
     allRows((from, to) => admin.from("unit_folders").select("plate_no, location, match_status, case_type, case_source, folder_id").order("plate_no").range(from, to)),
     allRows((from, to) => admin.from("unit_workflow").select("plate_no, docs_approved_at").order("plate_no").range(from, to)),

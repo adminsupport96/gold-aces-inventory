@@ -1,16 +1,14 @@
 /**
  * MAD Receipts bridge: a Google Apps Script web app.
  *
- * It lets the app use Google Sheets and Drive through YOUR Google account, without a Google Cloud
+ * It lets the app use Google Drive through YOUR Google account, without a Google Cloud
  * project or service account key. The app (server side only) sends JSON with a secret; this script
  * does the work as you.
  *
  * Safety:
  *  - Every request must carry the SECRET script property, or it is refused.
- *  - It only touches spreadsheets listed in ALLOWED_SHEET_IDS and folders listed in
- *    ALLOWED_FOLDER_IDS. Nothing else in your Drive or Sheets is reachable through it.
- *  - It never inserts, deletes or reformats rows or cells. It only reads, writes the cells it is
- *    told to write, appends rows, and creates files in the allowed folder.
+ *  - It only touches folders listed in ALLOWED_FOLDER_IDS and the car-document folders below.
+ *    Nothing else in your Drive is reachable through it. No Google Sheet is read or written (7 Dec 2026).
  *  - The car-documents actions (docs.*) only work inside the two folders named by the
  *    DOC_AVAILABLE_ID and DOC_SOLD_ID script properties (or DOC_ROOT_ID, the folder that holds both). They can list, read previews, add files, make
  *    a car folder in Available and move a car folder from Available to Sold. They never rename anything. The only removals are docs.trashHeic (a HEIC photo in Available units) and docs.trashFile (one file of a car folder, chosen by a person in the app): both put the file into the Drive trash (recoverable for 30 days), nothing else.
@@ -22,18 +20,17 @@ var MAX_BASE64_CHARS = 14 * 1024 * 1024; // ~10 MB file
 
 /**
  * Run this once by hand in the Apps Script editor (Run > authorizeAll) after changing appsscript.json: it makes Google show the
- * permission box for every permission the bridge uses (Drive, Sheets and outside requests). It reads nothing and changes nothing.
+ * permission box for every permission the bridge uses (Drive and outside requests). It reads nothing and changes nothing.
  */
 function authorizeAll() {
   DriveApp.getRootFolder().getName();
-  SpreadsheetApp.getActiveSpreadsheet;
   UrlFetchApp.fetch('https://www.google.com/generate_204', { muteHttpExceptions: true });
   Logger.log('All permissions are in place.');
 }
 
 function doGet() {
   // Lets you open the web app URL in a browser to check it is deployed. Reveals nothing.
-  return json_({ ok: true, data: 'MAD Receipts bridge is running. Version 2026-12-02, with the car-documents actions (docs.createFolder, docs.upload, docs.move), sheets.tabs and sheets.getMany (with row colours, by column E or by the whole row).' });
+  return json_({ ok: true, data: 'MAD Receipts bridge is running. Version 2026-12-07, with the car-documents actions (docs.createFolder, docs.upload, docs.move); no sheet actions.' });
 }
 
 function doPost(e) {
@@ -61,20 +58,6 @@ function handle_(req) {
   switch (req.action) {
     case 'ping':
       return 'pong';
-    case 'sheets.get':
-      return sheetsGet_(req);
-    case 'sheets.tabs':
-      return sheetsTabs_(req);
-    case 'sheets.getMany':
-      return sheetsGetMany_(req);
-    case 'sheets.update':
-      return withLock_(function () {
-        return sheetsWrite_(req, false);
-      });
-    case 'sheets.append':
-      return withLock_(function () {
-        return sheetsWrite_(req, true);
-      });
     case 'drive.find':
       return driveFind_(req);
     case 'drive.upload':
@@ -118,137 +101,6 @@ function handle_(req) {
     default:
       throw httpError_(400, 'Unknown action');
   }
-}
-
-// ---- Sheets ----
-
-/** Text of every cell of a tab, as displayed. Empty trailing cells and rows are left out. */
-function sheetsGet_(req) {
-  allowed_('ALLOWED_SHEET_IDS', req.spreadsheetId);
-  var range = parseRange_(req.range);
-  if (range.row !== null) throw httpError_(400, 'Reading a cell range is not supported');
-  var rows = openTab_(req.spreadsheetId, range.tab).getDataRange().getDisplayValues();
-
-  rows = rows.map(function (row) {
-    var end = row.length;
-    while (end > 0 && row[end - 1] === '') end--;
-    return row.slice(0, end);
-  });
-  while (rows.length > 0 && rows[rows.length - 1].length === 0) rows.pop();
-  return rows;
-}
-
-/**
- * Several tabs of one spreadsheet in one call (the copy into MAD): the spreadsheet is opened once, which is the slow part. Read only. Each tab answers its rows,
- * or the reason it could not be read, so one missing tab does not stop the others. At most 10 tabs per call.
- * With colors: true, each tab also answers the fill colour of each row (read from column E, the plate), for a tab whose rows are coloured by status.
- * With colors: "row", the colour of a row is the one most of its coloured cells have (the passbook colours a whole row, or a single cell of it).
- */
-function sheetsGetMany_(req) {
-  allowed_('ALLOWED_SHEET_IDS', req.spreadsheetId);
-  var tabs = req.tabs;
-  if (!Array.isArray(tabs) || tabs.length === 0 || tabs.length > 10) throw httpError_(400, 'tabs must be a list of 1 to 10 tab names');
-  var book = SpreadsheetApp.openById(req.spreadsheetId);
-  return tabs.map(function (tab) {
-    var sheet = book.getSheetByName(String(tab));
-    if (!sheet) return { tab: tab, error: 'Tab "' + tab + '" was not found' };
-    var rows = sheet.getDataRange().getDisplayValues().map(function (row) {
-      var end = row.length;
-      while (end > 0 && row[end - 1] === '') end--;
-      return row.slice(0, end);
-    });
-    while (rows.length > 0 && rows[rows.length - 1].length === 0) rows.pop();
-    if (!req.colors || rows.length === 0) return { tab: tab, rows: rows };
-    var colors = req.colors === 'row'
-      ? sheet.getRange(1, 1, rows.length, Math.max(1, sheet.getLastColumn())).getBackgrounds().map(function (r) {
-          var count = {}, best = '', most = 0;
-          r.forEach(function (c) { c = String(c).toLowerCase(); if (c && c !== '#ffffff') { count[c] = (count[c] || 0) + 1; if (count[c] > most) { most = count[c]; best = c; } } });
-          return best || '#ffffff';
-        })
-      : sheet.getRange(1, 5, rows.length, 1).getBackgrounds().map(function (r) { return r[0]; });
-    return { tab: tab, rows: rows, colors: colors };
-  });
-}
-
-/** The tabs of a spreadsheet (name and gid), in order: read only, and only for a spreadsheet listed in ALLOWED_SHEET_IDS. */
-function sheetsTabs_(req) {
-  allowed_('ALLOWED_SHEET_IDS', req.spreadsheetId);
-  return SpreadsheetApp.openById(req.spreadsheetId).getSheets().map(function (s) {
-    return { name: s.getName(), gid: String(s.getSheetId()) };
-  });
-}
-
-/** Writes values starting at a cell (update) or below the last row (append). */
-function sheetsWrite_(req, append) {
-  allowed_('ALLOWED_SHEET_IDS', req.spreadsheetId);
-  var values = req.values;
-  if (!Array.isArray(values) || !values.every(Array.isArray)) {
-    throw httpError_(400, 'values must be rows of cells');
-  }
-  var range = parseRange_(req.range);
-  var sheet = openTab_(req.spreadsheetId, range.tab);
-
-  var width = 0;
-  values.forEach(function (row) {
-    width = Math.max(width, row.length);
-  });
-  if (values.length === 0 || width === 0) return null;
-
-  var row;
-  var col;
-  if (append) {
-    row = sheet.getLastRow() + 1;
-    col = 1;
-  } else {
-    if (range.row === null) throw httpError_(400, 'update needs a start cell, like E3');
-    row = range.row;
-    col = range.col;
-  }
-
-  var grid = values.map(function (cells) {
-    var out = [];
-    for (var i = 0; i < width; i++) out.push(i < cells.length ? cell_(cells[i]) : '');
-    return out;
-  });
-  sheet.getRange(row, col, grid.length, width).setValues(grid);
-  return null;
-}
-
-/**
- * Keeps text as typed. setValues would turn "2556" or "2026-11-02" into a number or date, so
- * those get a leading apostrophe (Sheets stores the text without it). Numbers stay numbers.
- * The cell's number format is never changed.
- */
-function cell_(value) {
-  if (typeof value === 'number') return value;
-  var text = value === null || value === undefined ? '' : String(value);
-  if (/^[=+\-@']/.test(text) || /^\d/.test(text) || /^(true|false)$/i.test(text)) {
-    return "'" + text;
-  }
-  return text;
-}
-
-/** "'Tab Name'" or "'Tab Name'!E3" (the only forms the app uses). */
-function parseRange_(range) {
-  var match = /^'((?:[^']|'')+)'(?:!([A-Z]+)(\d+))?$/.exec(String(range || ''));
-  if (!match) throw httpError_(400, 'Bad range');
-  return {
-    tab: match[1].replace(/''/g, "'"),
-    col: match[2] ? columnNumber_(match[2]) : null,
-    row: match[3] ? Number(match[3]) : null,
-  };
-}
-
-function columnNumber_(letters) {
-  var n = 0;
-  for (var i = 0; i < letters.length; i++) n = n * 26 + (letters.charCodeAt(i) - 64);
-  return n;
-}
-
-function openTab_(spreadsheetId, tab) {
-  var sheet = SpreadsheetApp.openById(spreadsheetId).getSheetByName(tab);
-  if (!sheet) throw httpError_(400, 'Tab "' + tab + '" was not found');
-  return sheet;
 }
 
 // ---- Drive ----

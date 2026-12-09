@@ -16,8 +16,6 @@ import { carsOut } from "@/lib/transfers/handoff";
 import { allRows } from "@/lib/supabase/select-all";
 
 const manila = (now: Date) => new Date(now.getTime() + 8 * 3_600_000);
-/** Whether this server process has followed the sheets once since it started (after a deploy, the first run follows them even when nothing changed). */
-const followed = { sold: false, soldInfo: false, priceList: false };
 
 /**
  * Everything that is scheduled, run every 5 minutes by the sync job. Each message carries a "once per day" key, so running it often
@@ -31,34 +29,8 @@ export async function runScheduled(now = new Date()): Promise<Record<string, unk
   await part("outbox", () => flushOutbox(now));
   await part("alerts", () => problemAlerts(now, today, hour));
   if (featureOn("REPAIRS")) await part("repairApprovals", async () => (await import("@/lib/repairs/approval-chain")).escalateRepairApprovals(now)); // Repairs is switched off unless REPAIRS=on
-  await part("paymentSheets", async () => { const r = await (await import("@/lib/payments/sync")).syncPaymentSheets({ maxTabs: 3 }); if (r.failed.length) throw new Error(`${r.failed.length} payment tabs failed: ${r.failed[0].error}`); }); // the Dashboard's Payments tab: a few tabs of the payments sheet each run
   if (featureOn("REPAIRS")) await part("repairsBot", async () => (await import("@/lib/repairs/bot/tick")).repairsBotTick(now));
-  if (featureOn("SOLD_SHEET_BOT")) await part("soldInfoRows", async () => (await import("@/lib/soldinfo/auto")).sendWaitingSoldRows(now)); // staff keep the sheet by hand unless SOLD_SHEET_BOT=on
   if (isQuiet(now)) return out; // the morning messages wait for 7:00; they go at their own hour
-
-  // The sheets staff and the bots write, followed during the day. A copy compares the sheet's cells with the last copy first (cheap), and Gold Aces' tables are
-  // read only when something changed, or once after each start of the server: most runs read nothing from the database.
-  //   the AR bot writes new sales in this month's Sold tab: Car Inventory and the sale records follow it
-  await part("soldTabs", async () => {
-    const r = await (await import("@/lib/dashboard/copy")).copyRecentSold(now);
-    if (!r.copied.length && followed.sold) return "unchanged";
-    followed.sold = true;
-    return (await (await import("@/lib/sales/sold-follow-server")).followSoldTabs({ apply: true })).length;
-  });
-  //   the price list (repriced in the sheet, sold cars taken off by the AR bot): its prices win in Gold Aces
-  await part("priceList", async () => {
-    const r = await (await import("@/lib/pricelist/copy-server")).copyPriceList({ whenChanged: followed.priceList });
-    followed.priceList = true;
-    if (!(r.unchanged && r.open === -1)) (await import("@/lib/cars/read")).forgetAwaitingCount(); // a car that got its price leaves the menu's count
-    return r.unchanged && r.open === -1 ? "unchanged" : r.added;
-  });
-  //   SOLD INFORMATION: its yellow and green rows move Gold Aces' transfer steps forward
-  await part("soldInfo", async () => {
-    const r = await (await import("@/lib/soldinfo/copy-server")).copySoldInfo();
-    if (r.unchanged && followed.soldInfo) return "unchanged";
-    followed.soldInfo = true;
-    return (await (await import("@/lib/soldinfo/steps-sync")).followSheetSteps({ apply: true })).length;
-  });
 
   if (hour >= 8) {
     await part("money", () => moneyDigests(today));
@@ -170,11 +142,7 @@ async function problemAlerts(now: Date, today: string, hour: number) {
   const problems: { key: string; text: string }[] = [];
 
   const { count: failedSync } = await admin.from("sync_jobs").select("id", { count: "exact", head: true }).eq("status", "failed").gte("updated_at", new Date(now.getTime() - 6 * 3_600_000).toISOString());
-  if (failedSync) problems.push({ key: "sync", text: `🚨 ${failedSync} sync ${failedSync === 1 ? "job has" : "jobs have"} failed in the last 6 hours (Drive, Sheets, Telegram or inventory note).\nOpen Admin → Sync jobs to see why and retry.\n${appUrl("/admin/sync")}` });
-
-  // a passbook tab Gold Aces could not read (its columns changed): the last good copy is kept, so the numbers look fine while they get old
-  const { data: badTabs } = await notifyDb().from("sheet_sync_tabs").select("tab, error").not("error", "is", null);
-  if (badTabs?.length) problems.push({ key: "passbook", text: `🚨 ${badTabs.length} tab${badTabs.length === 1 ? "" : "s"} of the Sales Passbook could not be copied, so Transactions and Payments use an older copy:\n${badTabs.slice(0, 5).map((t) => `• ${t.tab}: ${String(t.error).slice(0, 160)}`).join("\n")}\nOpen Dashboard → Payments to copy again once the sheet is fixed.\n${appUrl("/dashboard/payments")}` });
+  if (failedSync) problems.push({ key: "sync", text: `🚨 ${failedSync} sync ${failedSync === 1 ? "job has" : "jobs have"} failed in the last 6 hours (Drive, Telegram or inventory note).\nOpen Admin → Sync jobs to see why and retry.\n${appUrl("/admin/sync")}` });
 
   const stuckBefore = new Date(now.getTime() - 30 * 60_000).toISOString();
   const [{ count: stuckQueued }, { count: stuckSent }] = await Promise.all([

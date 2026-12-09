@@ -20,9 +20,15 @@ export async function toJpeg(photo: File): Promise<File> {
     throw new Error("This photo could not be converted. Send it as JPEG or PNG.");
   }
 }
+/** A file sent to the server is 4 MB at most: some hosts (Vercel) refuse a request over 4.5 MB. */
+export const MAX_UPLOAD_MB = 4;
+
 /** A photo ready to send: an iPhone photo (HEIC) becomes JPEG first, then it is made smaller in the browser. A PDF is sent as it is. */
 export async function prepareImage(original: File): Promise<File> {
-  if (original.type === "application/pdf") return original;
+  if (original.type === "application/pdf") {
+    if (original.size > MAX_UPLOAD_MB * 1024 * 1024) throw new Error(`This PDF is over ${MAX_UPLOAD_MB} MB: scan it at a lower quality, or send it in parts.`);
+    return original;
+  }
   const heic = isHeic(original);
   if (!heic && !original.type.startsWith("image/")) throw new Error("Send a photo (JPEG or PNG) or a PDF scan.");
   const { default: imageCompression } = await import("browser-image-compression"); // loaded on the first upload, not with every car page

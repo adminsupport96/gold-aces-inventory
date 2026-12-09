@@ -37,12 +37,12 @@ To run the app against local Supabase, set `NEXT_PUBLIC_SUPABASE_URL`, `NEXT_PUB
 npm test                                         # unit tests + database tests (the real migrations, run in memory)
 ALLOW_HOSTED_TESTS=yes npm run test:hosted       # the real functions, access rules and storage on the hosted project
 npm run test:e2e                                 # Playwright (installed Chrome): fill in, approve, roles, settings, voice
-npm run test:live                                # the real Groq API (voice), the real inventory sheet and the real car-document folders (read-only)
+npm run test:live                                # the real Groq API (voice), the real stock list and the real car-document folders (read-only)
 ```
 
 The hosted and browser tests write only marked data (receipts `ZZT-HOSTED…` / `ZZT-E2E…`, users `zzt-…@example.test`)
 and remove it before and after. Run them only while the hosted project holds no real data, or against a test project.
-For local runs without touching real services, blank `GOOGLE_*`, `TELEGRAM_*` and `INVENTORY_SHEET_ID` in `.env.local`.
+For local runs without touching real services, blank `GOOGLE_*`, `TELEGRAM_*` and `APPS_SCRIPT_*` in `.env.local`.
 
 ## Users and roles
 
@@ -91,12 +91,13 @@ Caddyfile (backed up first, checked before it is applied, undone automatically i
    DOMAIN=mad.dryveph.io bash deploy/vps-install.sh
    ```
 4. **Supabase** → Authentication → URL Configuration: set **Site URL** to `https://mad.dryveph.io` (and add it under Redirect URLs).
-5. **Smoke test:** log in, create a receipt with a proof, approve it, check the Drive file, Sheets row, Telegram message and the
+5. **Smoke test:** log in, create a receipt with a proof, approve it, check the Drive file, Telegram message and the
    REMARKS cell. On a phone use **Add to Home Screen** (HTTPS is required).
 6. **Updates:** `bash /opt/mad-receipts/deploy/update.sh` (pulls, rebuilds and restarts only this app).
-   The project has two containers: the app (`mad-receipts`) and its OCR service (`mad-receipts-ocr`, `ocr/README.md`), capped to 1 CPU and 1.5 GB and
-   reached only by the app. Its **first build** downloads PaddleOCR and its models (about 2–3 GB of disk, a few minutes of CPU): check the free disk first and
-   deploy at a quiet hour. Later deploys rebuild it only when `ocr/` changes. `OCR_URL=` (empty) in `.env` turns OCR off.
+   The OR and CR photos are read by **OCR.space** (`OCR_SPACE_KEY` in `.env`, a free key: about 25,000 reads a month, photos shrunk under 1 MB first).
+   The photos leave the server for it. The old PaddleOCR container (`mad-receipts-ocr`, `ocr/README.md`) is off unless `.env` has `COMPOSE_PROFILES=paddle`;
+   its first build downloads about 2–3 GB, so check the free disk first. With neither, OCR is off and the check form opens empty.
+   After switching to OCR.space, stop the old container once: `docker compose stop ocr && docker compose rm -f ocr` (in `/opt/mad-receipts`).
 7. **Undo everything:** `bash deploy/rollback.sh <the Caddyfile backup path printed by the installer>`.
 
 Background jobs run from `/etc/cron.d/mad-receipts` (sync every 5 minutes, reminder daily 8:00 AM Manila).

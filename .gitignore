@@ -50,3 +50,6 @@ next-env.d.ts
 /Docs/*.jpg
 /.next-e2e/
 /Docs/sheets-private/
+
+# scans recorded while improving the reader (SCAN_LOG_DIR): they hold owners' names
+.scan-log/

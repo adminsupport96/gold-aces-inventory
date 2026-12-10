@@ -2,6 +2,7 @@
 
 import { useCallback, useEffect, useRef, useState } from "react";
 import { Camera, Check, CircleAlert, FolderUp, Loader2, RotateCw, Send, X } from "lucide-react";
+import { ImageViewer } from "@/components/shared/image-viewer";
 import { Button } from "@/components/ui/button";
 import { NativeSelect } from "@/components/ui/native-select";
 import { PHOTO_PROBLEM_TEXT, type PhotoProblem } from "@/lib/docs/photo-check";
@@ -244,13 +245,17 @@ export function UploadDropzone({ queue, accept = PAPER_ACCEPT, label = "photos",
   );
 }
 
+/** The small picture of a chosen photo: tapped, it opens big (zoomable) so the paper can be checked before it is sent. */
 function Thumb({ item }: { item: QueueItem }) {
+  const [open, setOpen] = useState(false);
+  if (!item.preview) return <span className="grid size-11 shrink-0 place-items-center rounded bg-muted text-xs text-muted-foreground">PDF</span>;
   return (
-    <span className="grid size-11 shrink-0 place-items-center overflow-hidden rounded bg-muted text-xs text-muted-foreground">
-      {item.preview ? (
-        // eslint-disable-next-line @next/next/no-img-element
+    <>
+      <button type="button" onClick={() => setOpen(true)} aria-label={`View ${item.file.name}`} className="size-11 shrink-0 overflow-hidden rounded bg-muted focus-visible:ring-2 focus-visible:ring-ring">
+        {/* eslint-disable-next-line @next/next/no-img-element */}
         <img src={item.preview} alt="" className="size-11 object-cover" />
-      ) : "PDF"}
-    </span>
+      </button>
+      <ImageViewer open={open} onOpenChange={setOpen} src={item.preview} name={item.file.name} />
+    </>
   );
 }

@@ -16,10 +16,10 @@ const edit = (lines: OcrLine[], text: string, patch: Partial<OcrLine>) => lines.
 
 describe("reading the CR", () => {
   // the LTMS CR (computer-printed, labels over values: MAKE/BRAND, COLOR, TYPE OF FUEL, CLASSIFICATION...), a real scan of 5 Dec 2026, names and numbers replaced
-  it("reads the LTMS CR, color included", () => {
+  it("reads the LTMS CR, color, CR number and file number included", () => {
     const r = readOrcr("cr", crLtms as OcrLine[]);
     expect(r.values).toMatchObject({
-      plate: "ABC1234", make: "MAZDA", series: "CX-9 2.5 AWD AT", yearModel: "2018", color: "SNOW FLAKE WHITE PEARL", bodyType: "SUV",
+      documentNumber: "0100000001", fileNo: "070100000000001", plate: "ABC1234", make: "MAZDA", series: "CX-9 2.5 AWD AT", yearModel: "2018", color: "SNOW FLAKE WHITE PEARL", bodyType: "SUV",
       fuel: "GAS", chassisNo: "JM7TC4WLAJ0000001", motorNo: "PY00000001", ownerName: "JUAN P DELA CRUZ",
     });
   });

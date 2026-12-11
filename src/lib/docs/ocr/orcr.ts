@@ -29,8 +29,9 @@ const LAYOUTS: Record<Exclude<OrcrLayout, "unknown">, Layout> = {
     kind: "cr",
     is: (t) => t.includes("CERTIFICATE OF REGISTRATION") && t.includes("CHASSIS"),
     fields: {
-      documentNumber: { labels: ["CR"], fits: numberish },
-      fileNo: { labels: ["MV FILE NO"], fits: numberish },
+      // the LTMS CR prints "CR No. 0100000001" (CR alone left "No. 0100000001") and "FILE NO", the old one "CR" over "No." and "MV FILE NO."
+      documentNumber: { labels: ["CR NO", "CR"], fits: numberish },
+      fileNo: { labels: ["MV FILE NO", "FILE NO"], fits: numberish },
       plate: { labels: ["PLATE NO"], fits: plateish },
       motorNo: { labels: ["ENGINE NO", "MOTOR NO"], fits: codeish },
       chassisNo: { labels: ["CHASSIS NO"], fits: codeish },

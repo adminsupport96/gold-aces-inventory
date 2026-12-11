@@ -66,10 +66,13 @@ async function dealInfo(admin: Admin, dealId: string | null, plate?: string): Pr
 
 export async function loadCar(plate: string, deps: Pick<DocsDeps, "admin"> = { admin: createAdminClient() }): Promise<Car | null> {
   const key = normalizePlate(plate);
-  const { data: folder } = await deps.admin.from("unit_folders").select("*").eq("plate_no", key).maybeSingle();
+  // the folder, its photos and the car's record are asked together; only the deal waits for the folder (it needs the folder's deal id)
+  const [{ data: folder }, { data: files }, unit] = await Promise.all([
+    deps.admin.from("unit_folders").select("*").eq("plate_no", key).maybeSingle(),
+    deps.admin.from("folder_files").select("*").eq("plate_no", key).order("created_at").order("filename"),
+    carRecordOf(deps.admin, key).catch(() => null), // the car's Car Inventory boxes, to compare a checked OR/CR with
+  ]);
   if (!folder) return null;
-  const { data: files } = await deps.admin.from("folder_files").select("*").eq("plate_no", key).order("created_at").order("filename");
-  const unit = await carRecordOf(deps.admin, key).catch(() => null); // the car's Car Inventory boxes, to compare a checked OR/CR with
   return buildCar(folder, files ?? [], await dealInfo(deps.admin, folder.deal_id, key), unit?.values ?? null);
 }
 

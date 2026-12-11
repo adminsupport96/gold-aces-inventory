@@ -18,7 +18,7 @@ export default function HandoffPage() {
 
 async function Content() {
   await requireModule("documents");
-  const [{ print }, rows] = [await getSettings(), await carsOut()];
+  const [{ print }, rows] = await Promise.all([getSettings(), carsOut()]);
   const admin = createAdminClient();
   const { data: folders } = rows.length ? await admin.from("unit_folders").select("plate_no, plate_display, folder_name").in("plate_no", rows.map((r) => r.plate)) : { data: [] };
   const nameOf = new Map((folders ?? []).map((f) => [f.plate_no, f]));

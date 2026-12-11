@@ -34,10 +34,10 @@ function Kv({ rows }: { rows: [string, React.ReactNode][] }) {
 async function Content({ params }: { params: PageProps<"/deals/[id]">["params"] }) {
   const user = await requireModule("deals");
   const { id } = await params;
-  const deal = await getDeal(id);
+  // the deal, its receipts and its sale records are asked together (each needs only the id)
+  const [deal, receipts, sales] = await Promise.all([getDeal(id), receiptsOfDeal(id), seesSales(user.role) ? salesOfDeal(id) : Promise.resolve([])]);
   if (!deal) notFound();
   const today = manilaToday();
-  const receipts = await receiptsOfDeal(deal.id);
   const status = dealStatusKey({ status: deal.status, balance: deal.balance, due_date: deal.dueDate, sale_type: deal.saleType, loan_status: deal.loanStatus }, today);
   const t = totals({ price: deal.price, sale: deal.saleType, dp: deal.downPayment, fee: deal.fee, tradeIn: deal.tradeIn, earlier: deal.openingPaid + deal.approvedPaid, today: 0, payout: deal.approvedPayout, lieu: deal.lieu, monthly: deal.monthly, years: deal.years });
   const tradeText = [[deal.tradeInInfo?.year, deal.tradeInInfo?.unit].filter(Boolean).join(" "), deal.tradeInInfo?.plate].filter(Boolean).join(" · ");
@@ -45,7 +45,6 @@ async function Content({ params }: { params: PageProps<"/deals/[id]">["params"] 
   const pct = t.due > 0 ? Math.max(0, Math.min(100, Math.round(((deal.openingPaid + deal.approvedPaid) / t.due) * 100))) : 100;
   const isAdmin = isAdminRole(user.role);
   const superAdmin = isSuper(user.role);
-  const sales = seesSales(user.role) ? await salesOfDeal(deal.id) : [];
   const invStatus = deal.status === "cancelled" ? "Available" : status === "settled" ? "Sold" : "Reserved";
 
   return (

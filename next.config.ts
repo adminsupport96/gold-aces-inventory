@@ -11,7 +11,7 @@ const nextConfig: NextConfig = {
   cacheComponents: true,
   partialPrefetching: true,
   experimental: {
-    staleTimes: { dynamic: 0, static: 30 }, // a page you open again is read fresh, not from the browser's copy
+    staleTimes: { dynamic: 30, static: 180 }, // a page opened again within 30 s (Back, hopping between menu pages) comes from the browser's copy; a save (revalidatePath) or router.refresh still reads it fresh
     authInterrupts: true, // enables forbidden() for admin-only pages
   },
   async headers() {

@@ -45,7 +45,7 @@ import { loadTransfers } from "@/lib/transfers/server";
 import { loadCarFacts, type CarFacts } from "@/lib/cars/car-file";
 import { STAGE_LABEL, type Transfer } from "@/lib/transfers/model";
 import { Overview } from "./overview";
-import { TabBar } from "./tab-bar";
+import { CarTabs } from "./tab-bar";
 import { hrefOfAnchor, isTab, tabHint, type CarTab } from "./tabs";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { listCarReceipts } from "@/lib/docs/receipts-drive";
@@ -77,9 +77,6 @@ async function Content({ params, searchParams }: { params: PageProps<"/documents
   // Everything that needs only the plate is asked at the same time as the car itself (it used to be one wave after another, about nine of them).
   const key0 = normalizePlate(plate);
   const admin = createAdminClient();
-  // only the tab that is open needs the Docs Bible row (IN documents and Details): the other tabs do not wait for it
-  const opening = isTab(wanted) ? wanted : "overview";
-  const needsRegister = opening === "documents" || opening === "details";
   const [detail, flow, settings, botWork, scanning, lastScanRow, approvals, scanningOut, scanningTransfer, orRow, transfers, hand, register, receipts, activity, facts] = await Promise.all([
     getCarDetail(plate),
     loadWorkflow(key0).catch(() => ({ workflow: EMPTY_WORKFLOW, details: cleanDetails({}), detailsSaved: false })),
@@ -89,7 +86,7 @@ async function Content({ params, searchParams }: { params: PageProps<"/documents
     docsDb().from("docs_units_current").select("or_expiry").eq("plate_no", key0).maybeSingle(),
     seesSales(user.role) ? loadTransfers(key0) : Promise.resolve(null),
     handoffOf(key0).catch(() => null), // the steps of the transfer are kept on the car's sale record
-    needsRegister ? loadRegisterRow(key0).catch(() => null) : Promise.resolve(null),
+    loadRegisterRow(key0).catch(() => null), // every tab comes with the page (switching is instant), so the Docs Bible row is always read
     canUpload ? listCarReceipts(key0, { checkDrive: wanted === "receipts" }).catch(() => []) : Promise.resolve([]),
     loadCarActivity(key0).catch(() => [] as ActivityEntry[]),
     loadCarFacts(key0).catch(() => ({ unit: null, repairs: [] } as CarFacts)),
@@ -220,7 +217,7 @@ async function Content({ params, searchParams }: { params: PageProps<"/documents
         )}
         <Card id="transfer-activity"><CardHeader><CardTitle>Activity on the transfer</CardTitle></CardHeader><CardContent><ActivityList entries={transferActivity} /></CardContent></Card>
       </div>) }] : []),
-    ...(canUpload && (receipts.length > 0 || data.deal) ? [{ key: "receipts" as CarTab, label: "Receipts", badge: receipts.length ? String(receipts.length) : null, tone: "zinc" as Tone2, node: (
+    ...(canUpload && (receipts.length > 0 || data.deal) ? [{ key: "receipts" as CarTab, label: "Receipts", badge: receipts.length ? String(receipts.length) : null, tone: "zinc" as Tone2, node: wanted !== "receipts" ? null /* it asks Drive: built only when opened, as a real link */ : (
       <div className="space-y-6">
         {receipts.length > 0 ? <ReceiptsCard plate={key} receipts={receipts} /> : <Empty>No receipt made in the app belongs to this car yet.</Empty>}
         {data.deal && <Card><CardContent className="pt-4 text-sm">Deal <b>{data.deal.dealNo}</b> · {data.deal.buyerName}.{data.dealLinks && <> <Link href={`/deals/${data.deal.id}`} className="underline underline-offset-2">Open the deal</Link> for the money, the receipts and the payments.</>}</CardContent></Card>}
@@ -237,7 +234,7 @@ async function Content({ params, searchParams }: { params: PageProps<"/documents
 }
 
 type Tone2 = "amber" | "emerald" | "zinc";
-interface Panel { key: CarTab; label: string; badge?: string | null; tone?: Tone2; node: React.ReactNode }
+interface Panel { key: CarTab; label: string; badge?: string | null; tone?: Tone2; node: React.ReactNode | null }
 
 /** The latest sale of the car that is not cancelled (the page lists them newest first). */
 function saleOf(list: Transfer[]): Transfer | null { return list.find((t) => t.stage !== "cancelled") ?? null; }
@@ -261,18 +258,15 @@ function YourPart({ hint, next, plate }: { hint: string; next: { anchor: string 
   );
 }
 
-/** One page for the car: its name and status, what to do next, and the tabs (only the open tab is built, and the address says which). */
+/** One page for the car: its name and status, what to do next, and the tabs (all sent with the page and switched in the browser; the address says which is open). */
 function Shell({ data, who, linked, busy, canSync, next, panels, wanted }: { data: CarViewData; who: Who; linked: boolean; busy: boolean; canSync: boolean; next: { anchor: string | null; title: string } | null; panels: Panel[]; wanted: string | string[] | undefined }) {
   const active = (isTab(wanted) && panels.some((p) => p.key === wanted) ? wanted : "overview") as CarTab;
-  const panel = panels.find((p) => p.key === active)!;
   return (
     <div className="space-y-4">
       <PageHeader title={data.name} description={`Plate ${data.plateDisplay}`} actions={next ? <Button nativeButton={false} render={<Link href={hrefOfAnchor(data.plate, next.anchor)} />}><ArrowRight /> Next: {next.title}</Button> : undefined} />
       <CarLive plate={data.plate} linked={linked} scanned={data.scanned} busy={busy} canSync={canSync} />
       <CarTop data={data} readOnly={!who.editsIn} folderBox={false} />
-      <TabBar active={active} tabs={panels.map((p) => ({ key: p.key, label: p.label, badge: p.badge, tone: p.tone }))} />
-      {active !== "overview" && <p className="text-sm text-muted-foreground">{tabHint(active, who)}</p>}
-      <div id={`tab-${active}`} role="tabpanel" className="pt-2">{panel.node}</div>
+      <CarTabs fallback={active} tabs={panels.map((p) => ({ ...p, hint: p.key === "overview" ? null : tabHint(p.key, who) }))} />
     </div>
   );
 }

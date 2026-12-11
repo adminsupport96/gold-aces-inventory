@@ -22,7 +22,8 @@ interface Props {
 
 /**
  * The phone and tablet tab bar (below 1024 px): the first four menu items, and a "More" sheet for the
- * rest plus the account actions. It keeps clear of the iPhone home indicator.
+ * rest plus the account actions. It keeps clear of the iPhone home indicator. On a phone (below 640 px) the icons only: the labels wrapped
+ * onto two lines; screen readers still read them.
  */
 export function BottomTabBar(props: Props) {
   return (
@@ -61,7 +62,7 @@ function View({ role, modules, name, badges = {}, pathname }: Props & { pathname
                   className={cn(tab, active ? "text-foreground" : "text-muted-foreground")}
                 >
                   <span className="relative"><item.icon className={cn("size-5", active && "stroke-[2.5]")} aria-hidden />{!!badges[item.id] && <span className="absolute -top-1.5 -right-2.5 min-w-4 rounded-full bg-amber-500 px-1 text-center text-[10px] leading-4 font-semibold text-white tabular-nums">{badges[item.id]}</span>}</span>
-                  {item.label}
+                  <span className="sr-only sm:not-sr-only">{item.label}</span>
                 </Link>
               </li>
             );
@@ -73,7 +74,7 @@ function View({ role, modules, name, badges = {}, pathname }: Props & { pathname
               className={cn(tab, moreActive ? "text-foreground" : "text-muted-foreground")}
             >
               <span className="relative"><Ellipsis className="size-5" aria-hidden />{more.some((i) => !!badges[i.id]) && <span className="absolute -top-0.5 -right-1 size-2 rounded-full bg-amber-500" />}</span>
-              More
+              <span className="sr-only sm:not-sr-only">More</span>
             </button>
           </li>
         </ul>

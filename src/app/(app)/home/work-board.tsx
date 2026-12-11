@@ -6,6 +6,7 @@ import { useRouter } from "next/navigation";
 import { Check, ChevronRight, Loader2 } from "lucide-react";
 import { Pill } from "@/components/shared/status-badge";
 import { STAGE_LABEL, type WorkItem } from "@/lib/home/work";
+import { workVersionAction } from "./actions";
 
 const TAB: Record<WorkItem["stage"], string> = { in: "documents", out: "payments", transfer: "sale" };
 const ago = (iso: string, now: number) => {
@@ -27,11 +28,22 @@ export function WorkBoard({ open, done, nowIso }: { open: WorkItem[]; done: Work
     const tick = setInterval(() => setNow(Date.now()), 30_000);
     return () => clearInterval(tick);
   }, []);
+  // while a scan is moving: one small read every 5 s (the cars' change count), and the whole page is read again only when it moved
+  const plates = open.filter((i) => i.state.active).map((i) => i.plate).join(",");
   useEffect(() => {
-    if (!moving) return;
-    const look = setInterval(() => { if (document.visibilityState === "visible") router.refresh(); }, 5_000);
-    return () => clearInterval(look);
-  }, [moving, router]);
+    if (!plates) return;
+    let seen: string | null | undefined;
+    const look = async () => {
+      if (document.visibilityState !== "visible") return;
+      const v = await workVersionAction(plates.split(",")).catch(() => undefined);
+      if (v === undefined) return;
+      if (seen !== undefined && (v === null || v !== seen)) router.refresh(); // null: the count cannot be read, so it reads the page as before
+      seen = v;
+    };
+    void look();
+    const t = setInterval(look, 5_000);
+    return () => clearInterval(t);
+  }, [plates, router]);
 
   const card = (i: WorkItem) => (
     <li key={`${i.plate}-${i.stage}`}>

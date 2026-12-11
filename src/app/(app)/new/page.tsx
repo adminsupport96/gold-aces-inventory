@@ -26,20 +26,21 @@ export default function NewReceiptPage({ searchParams }: PageProps<"/new">) {
 async function Content({ searchParams }: { searchParams: PageProps<"/new">["searchParams"] }) {
   const user = await requireModule("new");
   const wanted = param((await searchParams).deal);
-  const [settings, deals, units] = await Promise.all([getSettings(), listDeals(), inventory.listUnits().catch(() => [])]);
+  // everything is asked at once; the cars off the sale list follow the sale list's own read
+  const unitsRead = inventory.listUnits().catch(() => []);
+  const [settings, deals, units, found, others, salespeople] = await Promise.all([getSettings(), listDeals(), unitsRead, wanted ? getDeal(wanted) : Promise.resolve(null),
+    unitsRead.then((u) => registerCarsOffTheList(new Set(u.map((x) => x.plate)))).catch(() => []), salespeopleNames()]);
   const live: LiveDeal[] = deals.filter((d) => d.status === "open" && d.balance > 0).map((d) => ({
     id: d.id, dealNo: d.dealNo, buyerName: d.buyerName, plateNos: d.units.map((u) => u.plate_no), receiptCount: d.approvedCount + d.pendingCount,
     committed: d.openingPaid + d.approvedPaid + d.pendingPaid, balance: d.balance,
   }));
-  const found = wanted ? await getDeal(wanted) : null;
   const cont: ContinueDeal | null = found && found.status === "open" ? {
     id: found.id, dealNo: found.dealNo, buyerName: found.buyerName, receiptCount: found.approvedCount + found.pendingCount,
     committed: found.openingPaid + found.approvedPaid + found.pendingPaid, terms: found.terms,
   } : null;
-  const others = await registerCarsOffTheList(new Set(units.map((u) => u.plate))).catch(() => []);
   const invUnits: InvUnit[] = [
     ...units.map((u) => ({ plate: u.plate, makeType: withYear(u.year, u.makeType), color: u.color, status: u.status })),
     ...others.map((u) => ({ plate: u.plate, makeType: withYear(u.year, u.makeType), color: u.color || undefined, status: u.status })), // the cars of Car documents that are not on the sale list
   ];
-  return <ReceiptForm key={cont?.id ?? "new"} userId={user.id} today={manilaToday()} settings={settings} inventory={invUnits} liveDeals={live} continueDeal={cont} isAdmin={isAdmin(user.role)} salespeople={await salespeopleNames()} voice={featureOn("VOICE_RECEIPT")} />;
+  return <ReceiptForm key={cont?.id ?? "new"} userId={user.id} today={manilaToday()} settings={settings} inventory={invUnits} liveDeals={live} continueDeal={cont} isAdmin={isAdmin(user.role)} salespeople={salespeople} voice={featureOn("VOICE_RECEIPT")} />;
 }

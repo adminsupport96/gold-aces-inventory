@@ -1,6 +1,9 @@
 import "server-only";
+import { cacheLife } from "next/cache";
+import { carDataVersion } from "@/lib/cars/read";
 import { listCarRows } from "@/lib/docs/data";
 import { createAdminClient } from "@/lib/supabase/admin";
+import { docsDb } from "./review-server";
 import { loadGrid } from "./grid-server";
 import type { GridRow } from "./grid";
 import { manilaToday } from "@/lib/dates";
@@ -12,8 +15,32 @@ import { allRows } from "@/lib/supabase/select-all";
 
 const FOLDER_KEY: Record<string, StageFacts["folderStatus"]> = { unlinked: "unlinked", unread: "unread", review: "review", missing: "missing", complete: "complete" };
 
-/** The register (400 cars) joined, by plate, with the folders, scans and workflow. Both lists the page needs come from one read. */
+/** The register (400 cars) joined, by plate, with the folders, scans and workflow. Both lists the page needs come from one read. Read again only when something it shows changed. */
 export async function loadUnified(): Promise<{ rows: UnifiedRow[]; grid: GridRow[] }> {
+  const version = await unifiedVersion();
+  return version ? unifiedAt(version) : readUnified();
+}
+async function unifiedAt(version: string): Promise<{ rows: UnifiedRow[]; grid: GridRow[] }> {
+  "use cache";
+  cacheLife("max"); // the key changes whenever the data does
+  void version; // the cache key
+  return readUnified();
+}
+
+/**
+ * Where everything the list shows stands, in a few one-row reads: the cars' change count (their record, folder, photos, workflow, sale), plus what that
+ * count does not follow: the deals and receipts (buyer, receipt made) and the data check (open decisions), and today (the OR status counts days). Null: no cache.
+ */
+async function unifiedVersion(): Promise<string | null> {
+  const db = docsDb();
+  const latest = (t: string, c: string) => db.from(t).select(c).order(c, { ascending: false, nullsFirst: false }).limit(1).then((r) => (r.error ? null : String((r.data?.[0] as unknown as Record<string, unknown> | undefined)?.[c] ?? "-")));
+  const count = (t: string) => db.from(t).select("id", { count: "exact", head: true }).then((r) => (r.error ? null : r.count ?? 0));
+  const parts = await Promise.all([carDataVersion(), count("deals"), latest("deals", "updated_at"), count("receipts"), latest("receipts", "submitted_at"), latest("receipts", "reviewed_at"), latest("receipts", "voided_at"),
+    count("docs_review_items"), latest("docs_review_items", "resolved_at")]).catch(() => [null]);
+  return parts.some((x) => x === null) ? null : [...parts, manilaToday()].join("|");
+}
+
+async function readUnified(): Promise<{ rows: UnifiedRow[]; grid: GridRow[] }> {
   const admin = createAdminClient();
   const [grid, folders, flows, hand] = await Promise.all([
     loadGrid(),

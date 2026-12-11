@@ -14,12 +14,12 @@ export async function loadSales(balanceDays: number): Promise<SaleMoney[]> {
   const byId = new Map<string, SaleInput["payments"]>();
   for (const p of pays) byId.set(String(p.sale_id), [...(byId.get(String(p.sale_id)) ?? []), { stage: String(p.stage), amount: Number(p.amount), paidOn: (p.paid_on as string | null) ?? null, bank: (p.bank as string | null) ?? null, arNo: (p.ar_no as string | null) ?? null }]);
   const ids = [...byId.keys()];
-  const sales: Record<string, unknown>[] = [];
-  for (let i = 0; i < ids.length; i += 100) {
-    const part = ids.slice(i, i + 100), base = "id, plate_no, car_text, buyer, sales, financing, agreed_price, sold_on, stage, payment_status";
+  const base = "id, plate_no, car_text, buyer, sales, financing, agreed_price, sold_on, stage, payment_status";
+  const parts = Array.from({ length: Math.ceil(ids.length / 100) }, (_, i) => ids.slice(i * 100, i * 100 + 100)); // 100 ids per request (the address has a length limit), all asked at once
+  const sales = (await Promise.all(parts.map(async (part) => {
     const got = await db.from("car_sales").select(`${base}, passbook_balance, passbook_state`).in("id", part);
     const data: unknown[] | null = got.error ? (await db.from("car_sales").select(base).in("id", part)).data : got.data; // before migration 94
-    sales.push(...((data ?? []) as Record<string, unknown>[]));
-  }
+    return (data ?? []) as Record<string, unknown>[];
+  }))).flat();
   return sales.map((s) => saleMoney({ id: String(s.id), plate: String(s.plate_no), carText: (s.car_text as string | null) ?? null, buyer: (s.buyer as string | null) ?? null, sales: (s.sales as string | null) ?? null, financing: (s.financing as string | null) ?? null, agreedPrice: s.agreed_price === null ? null : Number(s.agreed_price), soldOn: (s.sold_on as string | null) ?? null, stage: (s.stage as string | null) ?? null, payments: byId.get(String(s.id)) ?? [], paymentStatus: (s.payment_status as string | null) ?? null, sheetBalance: s.passbook_balance === null || s.passbook_balance === undefined ? null : Number(s.passbook_balance), sheetState: (s.passbook_state as string | null) ?? null }, balanceDays));
 }

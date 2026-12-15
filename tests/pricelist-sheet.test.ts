@@ -68,3 +68,20 @@ describe("a car from Add a car as a row of the new units tab", () => {
     expect(newUnitRow("GAX2176", { ...fields, reg_owner_name: "=IMPORTRANGE(\"x\")" })[11]).toBe("'=IMPORTRANGE(\"x\")");
   });
 });
+
+describe("Validated. Save to Sheets", () => {
+  it("finds the plate's row in column I, spaces and case aside", async () => {
+    const { plateRow } = await import("@/lib/pricelist/sheet-rows");
+    expect(plateRow([[], ["PLATE #"], ["gac 7687"], [""], ["NCZ6781"]], "GAC7687")).toBe(3);
+    expect(plateRow([["PLATE #"], ["NCZ6781"]], "GAC7687")).toBeNull();
+  });
+  it("is ready only with a checked OR/CR, none waiting and no warning left", async () => {
+    const { sheetBlocker } = await import("@/lib/pricelist/sheet-rows");
+    const ok = { checked: true, waiting: false, warned: false };
+    expect(sheetBlocker([])).toMatch(/Add the car's OR and CR/);
+    expect(sheetBlocker([ok, { ...ok, checked: false, waiting: true }])).toMatch(/waiting/);
+    expect(sheetBlocker([{ ...ok, checked: false }])).toMatch(/Check the OR or CR/);
+    expect(sheetBlocker([ok, { ...ok, warned: true }])).toMatch(/warnings/);
+    expect(sheetBlocker([ok, { ...ok, checked: false }])).toBeNull();
+  });
+});

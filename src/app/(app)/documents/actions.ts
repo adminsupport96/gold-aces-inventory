@@ -21,10 +21,10 @@ import { carAdded } from "@/lib/notify/events";
 import { unitForFolder } from "@/lib/docsbible/unit-lookup";
 import { removeUnit } from "@/lib/docsbible/remove-unit-server";
 import { addUnit, unitStatus, type AddUnitResult, type UnitStatus } from "@/lib/docsbible/add-unit-server";
-import { appendNewUnit, priceListSheetOn } from "@/lib/pricelist/sheet";
+import { priceListSheetOn } from "@/lib/pricelist/sheet";
+import { sendToSheet } from "@/lib/pricelist/send";
 import { keepEarlierArrival, soldBefore } from "@/lib/docs/rebuy";
 import { checkNewUnit } from "@/lib/docsbible/add-unit";
-import { newUnitRow } from "@/lib/pricelist/sheet-rows";
 import { markRegisterSold, setRegisterClassification, syncRegister } from "@/lib/docsbible/sync";
 import { releaseTransfer, deliverTransfer } from "@/lib/transfers/steps-server";
 import { handoffOf, isSoldCar } from "@/lib/transfers/handoff";
@@ -436,11 +436,8 @@ export async function addUnitAction(plate: string, details: unknown, repairs?: u
     const made = await ensureCarFolder(added.plate, defaultDocsDeps(), unitForFolder).then((f) => ` A new folder "${f.folderName}" was made in Available units.`, (e: unknown) => ` The new folder could not be made yet (${e instanceof Error ? e.message : "unknown"}): it is made with the first photo.`);
     boughtBackNote += made;
   }
-  // the car is in Gold Aces either way; the sheet row is the one write the app makes to the price list sheet, and a failure is said
-  const sheetNote = !priceListSheetOn() ? undefined : await appendNewUnit(newUnitRow(added.plate, added.fields ?? {})).then(
-    (w) => `It is also on the new units tab of the price list sheet${w.colored ? " (in light red)" : " (its row could not be coloured red: colour it by hand)"}, ready to move into PRICELIST.`,
-    (e: unknown) => `It was NOT added to the price list sheet (${e instanceof Error ? e.message : "unknown"}): add it to the new units tab by hand.`,
-  );
+  // nothing goes to the price list sheet yet: a person sends it from the car's page once its OR and CR are checked (src/lib/pricelist/send.ts)
+  const sheetNote = priceListSheetOn() ? "It is not on the price list sheet yet: check its OR and CR, then press \"Validated. Save to Sheets\" on its page (IN documents)." : undefined;
   const r = { ...added, sheetNote, boughtBackNote };
   revalidatePath("/documents", "layout");
   after(() => carAdded(r.plate, [d.data.year_model, d.data.make, d.data.model_variant].filter(Boolean).join(" "), user.id));
@@ -450,6 +447,18 @@ export async function addUnitAction(plate: string, details: unknown, repairs?: u
   const rep = await reportRepairs({ plate: r.plate, ym: d.data.year_model, items, source: "app", reportedBy: user.fullName ?? undefined }, { name: user.fullName ?? "Buying", userId: user.id }).catch((e) => ({ ok: false as const, error: e instanceof Error ? e.message : "unknown" }));
   revalidatePath("/repairs");
   return { ...r, repairNote: rep.ok ? `${items.length} repair ${items.length === 1 ? "line was" : "lines were"} sent to Repairs, waiting for approval.` : `The car is saved, but the repairs were not sent (${rep.error}). Report them on the Repairs page.` };
+}
+
+/** "Validated. Save to Sheets": the car's row goes to the new units tab of the price list sheet (the server checks again that its OR/CR are settled). */
+export async function saveToSheetAction(plate: string): Promise<Done> {
+  await requireModule("documents");
+  const p = plateSchema.safeParse(plate);
+  if (!p.success) return { ok: false, message: "Bad plate." };
+  return guard<Done>(async () => {
+    const message = await sendToSheet(normalizePlate(p.data));
+    revalidatePath(`/documents/${normalizePlate(p.data)}`);
+    return { ok: true as const, message };
+  }, (message) => ({ ok: false as const, message }));
 }
 
 /** The batch is in: the staff get one message that the scan is finished. */

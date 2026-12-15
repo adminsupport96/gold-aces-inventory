@@ -1,9 +1,9 @@
 import "server-only";
 import { cells, sheetsCall } from "@/lib/google/sheets";
-import { NEW_UNIT_COLUMNS, rowOfRange } from "./sheet-rows";
+import { NEW_UNIT_COLUMNS, plateRow, rowOfRange } from "./sheet-rows";
 
 // The Gold Aces price list sheet (15 Dec 2026). The app READS the price list tab (Car Inventory shows it, read only) and APPENDS rows to
-// the one tab named in PRICELIST_NEW_UNITS_TAB (Add a car), columns A to N only, coloured light red as a new car. Nothing else of the sheet is ever written: these two
+// the one tab named in PRICELIST_NEW_UNITS_TAB, columns A to N only, when a person presses "Validated. Save to Sheets" on the car's page, coloured light red as a new car. Nothing else of the sheet is ever written: these two
 // functions are the only ones that touch it. Env: PRICELIST_SHEET_ID, PRICELIST_TAB (default "PRICELIST"), PRICELIST_NEW_UNITS_TAB.
 // Without PRICELIST_SHEET_ID (local development, the tests) the app keeps its own list and writes nothing.
 
@@ -20,11 +20,22 @@ export async function readPriceListValues(): Promise<string[][]> {
   return (await call(`/values/${cells(priceTab(), "A1:O")}?valueRenderOption=FORMATTED_VALUE`)).values ?? [];
 }
 
-/** One new car at the end of the new units tab, its cells A to N coloured light red. The only writes to the sheet. colored: false when the row is in but the colour failed. */
-export async function appendNewUnit(row: string[]): Promise<{ colored: boolean }> {
+/** The one tab the app may write, or an error. */
+export function newUnitsTab(): string {
   const tab = env("PRICELIST_NEW_UNITS_TAB");
   if (!priceListSheetOn() || !tab) throw new Error("PRICELIST_NEW_UNITS_TAB is not set");
   if (tab === priceTab()) throw new Error("PRICELIST_NEW_UNITS_TAB names the price list tab, which the app never writes");
+  return tab;
+}
+
+/** The row of the new units tab that holds this plate (column I), or null. Read only. */
+export async function newUnitsRowOf(plate: string): Promise<number | null> {
+  return plateRow((await call(`/values/${cells(newUnitsTab(), "I:I")}`)).values ?? [], plate);
+}
+
+/** One new car at the end of the new units tab, its cells A to N coloured light red. The only writes to the sheet. colored: false when the row is in but the colour failed. */
+export async function appendNewUnit(row: string[]): Promise<{ colored: boolean }> {
+  const tab = newUnitsTab();
   if (row.length !== NEW_UNIT_COLUMNS) throw new Error(`A new unit is ${NEW_UNIT_COLUMNS} cells (A to N)`);
   // OVERWRITE: the row goes in the first empty line under the table, nothing below is moved (column O is the sheet's own formula)
   const r = await call(`/values/${cells(tab, "A:N")}:append?valueInputOption=USER_ENTERED&insertDataOption=OVERWRITE`, { method: "POST", body: JSON.stringify({ values: [row] }) });

@@ -82,3 +82,22 @@ export function newUnitRow(plate: string, f: Record<string, string | null | unde
     km ? String(Math.max(1, Math.round(km / 1000))) : "", f.trans === "CVT" ? "AT" : f.trans, f.cs_no, normalizePlate(plate), f.fuel, "", f.reg_owner_name, f.encumbrance, spare,
   ].map(cell);
 }
+
+/** The new units tab's headings A to N, to show the row before it is sent. */
+export const NEW_UNIT_HEADINGS = ["Date Arrived", "Units", "YM", "MAKE", "COLOR", "ODO", "TRANS", "CONDUCTION", "PLATE #", "FUEL", "ORIGIN", "OWNER", "REMARKS", "w/ spare key"];
+
+/** The sheet row (1-based) holding this plate in column I, or null. */
+export function plateRow(columnI: string[][], plate: string): number | null {
+  const key = normalizePlate(plate);
+  const i = columnI.findIndex((r) => !!r[0]?.trim() && normalizePlate(r[0]) === key);
+  return i < 0 ? null : i + 1;
+}
+
+/** Why a car may not go to the sheet yet, or null: it has an OR or CR checked by a person, none waiting, and no warning left on them. */
+export function sheetBlocker(orcr: { checked: boolean; waiting: boolean; warned: boolean }[]): string | null {
+  if (!orcr.length) return "Add the car's OR and CR first.";
+  if (orcr.some((f) => f.waiting)) return "An OR or CR photo is still waiting to be read or checked.";
+  if (!orcr.some((f) => f.checked)) return "Check the OR or CR first.";
+  if (orcr.some((f) => f.warned)) return "Settle the warnings on the OR and CR first (use the paper's value, or keep Car Inventory's).";
+  return null;
+}

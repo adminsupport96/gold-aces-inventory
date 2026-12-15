@@ -59,6 +59,7 @@ import { RemoveCarCard } from "./remove-car-card";
 import { SoldCard } from "./sold-card";
 import { StageCard } from "./stage-card";
 import { EarlierArrivals } from "./earlier-arrivals";
+import { SheetCard } from "./sheet-card";
 import type { CarViewData, FileView } from "./types";
 import { isStuckRead, kindOfFile } from "@/lib/docs/ocr/fields";
 
@@ -193,6 +194,7 @@ async function Content({ params, searchParams }: { params: PageProps<"/documents
       <div className="space-y-6">
         <PapersCard approved={!!flow.workflow.approvedAt} locked={!!flow.workflow.approvedAt && !data.isAdmin} data={data} rules={stage.rules} readOnly={!canAct} confirmEdits={data.isAdmin && data.location === "sold"} register={register ? { id: register.id, values: register.values } : null} canEditRegister={canAct} differs={register && car.folder.case_source === "manual" ? registerDiff(car, register.values) : null} />
         <div className="space-y-6">
+          <Suspense fallback={null}><SheetCard car={car} canAct={canAct} /></Suspense>
           {canAct ? <ApprovalCard isAdmin={data.isAdmin} plate={key} approvedAt={flow.workflow.approvedAt} approvedBy={flow.workflow.approvedByName} marketingNotifiedAt={flow.workflow.marketingNotifiedAt} rule={stage.rules.approve} activity={inActivity} />
             : <Card id="approval"><CardHeader><CardTitle className="flex flex-wrap items-center gap-3">Approval{flow.workflow.approvedAt ? <Pill tone="emerald">Approved</Pill> : <Pill tone="zinc">Not approved yet</Pill>}</CardTitle></CardHeader><CardContent className="space-y-3 text-sm">{flow.workflow.approvedAt && <p className="font-medium">Approved by {flow.workflow.approvedByName ?? "someone"}.</p>}<div className="space-y-1 border-t pt-3"><p className="text-xs font-medium tracking-wide text-muted-foreground uppercase">Activity on this car</p><ActivityList entries={inActivity} /></div></CardContent></Card>}
           {canAct && <ChecksHelp />}

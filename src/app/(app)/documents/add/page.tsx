@@ -5,6 +5,7 @@ import { requireModule } from "@/lib/auth";
 import { loadSuggestions } from "@/lib/docsbible/add-unit-server";
 import { featureOn } from "@/lib/features";
 import { seesBuyingPrice } from "@/lib/roles";
+import { newUnitOnSheet } from "@/lib/pricelist/send";
 import { AddFlow } from "./add-flow";
 
 export default function AddDocumentsPage({ searchParams }: PageProps<"/documents/add">) {
@@ -20,5 +21,7 @@ async function Content({ searchParams }: { searchParams: PageProps<"/documents/a
   const user = await requireModule("documents");
   const q = await searchParams;
   const initialPlate = typeof q.plate === "string" ? q.plate.toUpperCase().replace(/[^A-Z0-9 ]/g, "").slice(0, 12) : "";
-  return <AddFlow initialPlate={initialPlate} buyingPrices={seesBuyingPrice(user.role)} repairsOn={featureOn("REPAIRS")} suggestions={await loadSuggestions().catch(() => ({ makes: [], colors: [], models: [] }))} />;
+  // opened from a car of the new units tab: the form starts from its row (the person checks it against the OR/CR)
+  const fromSheet = initialPlate ? await newUnitOnSheet(initialPlate).catch(() => null) : null;
+  return <AddFlow initialPlate={initialPlate} fromSheet={fromSheet ? { row: fromSheet.row, details: fromSheet.details, remarks: fromSheet.remarks } : null} buyingPrices={seesBuyingPrice(user.role)} repairsOn={featureOn("REPAIRS")} suggestions={await loadSuggestions().catch(() => ({ makes: [], colors: [], models: [] }))} />;
 }

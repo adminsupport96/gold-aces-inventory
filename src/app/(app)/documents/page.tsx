@@ -11,6 +11,7 @@ import { getSettings } from "@/lib/data";
 import { docsDb } from "@/lib/docsbible/review-server";
 import { listSavedCopies } from "@/lib/docsbible/export-server";
 import { DocumentsBoard } from "./documents-board";
+import { SheetOnlyCars } from "./sheet-only-cars";
 
 export default function DocumentsPage() {
   return (
@@ -36,6 +37,7 @@ async function Content() {
       {(canAct || seesSales(role)) && <div className="flex flex-wrap gap-2">
         {canAct && <Button variant="outline" nativeButton={false} render={<Link href="/documents/handoff" />}>Documents on handoff</Button>}
       </div>}
+      <Suspense fallback={null}><SheetOnlyCars canAct={canAct} /></Suspense>
       <DocumentsBoard rows={rows} role={role} canAct={canAct} openDecisions={open.count ?? 0} />
       <div className="flex flex-wrap items-center gap-3 text-sm">
         <Button size="sm" variant="outline" nativeButton={false} render={<a href="/api/docs-bible/export" download />}>Download as CSV (sheet layout)</Button>

@@ -63,24 +63,64 @@ function parseDate(v: string | undefined): string | null {
   return d.getUTCDate() === +m[2] && +m[3] >= 2000 && +m[3] <= 2100 ? d.toISOString().slice(0, 10) : null;
 }
 
-/** The row number of a one-row range the sheet answered ("'2026 NEW UNITS'!A893:N893" → 893). Null when it is not one row. */
-export function rowOfRange(range: string | undefined): number | null {
-  const m = /!A(\d+):N(\d+)$/.exec(range ?? "");
-  return m && m[1] === m[2] ? Number(m[1]) : null;
-}
-
 /** A cell a person could have typed: one starting with = + - @ is kept as text, never run as a formula. */
 const cell = (v: unknown) => { const s = t(v); return /^[=+\-@]/.test(s) ? `'${s}` : s; };
 
-/** The car saved by Add a car (its checked fields) as a row of the new units tab, A to N. ORIGIN is left for the staff. */
-export function newUnitRow(plate: string, f: Record<string, string | null | undefined>): string[] {
+/** The fuel as the new units tab's dropdown says it (GAS, DIESEL, HYBRID, EV), and back. */
+const FUEL_TO_SHEET: Record<string, string> = { "GAS - HYBRID": "HYBRID", "PH EV": "HYBRID", ELECTRIC: "EV" };
+const FUEL_FROM_SHEET: Record<string, string> = { HYBRID: "GAS - HYBRID", EV: "ELECTRIC", GASOLINE: "GAS" };
+const ORDINAL = ["", "1ST", "2ND", "3RD"];
+/** ORIGIN: the owner order and the LTO office, as the staff write it ("1ST/CEBU", "2ND/MANDAUE"). */
+export function originOf(ownerNo: unknown, office: unknown): string {
+  const n = Number(ownerNo);
+  const order = n >= 1 ? ORDINAL[n] ?? `${n}TH` : "";
+  return [order, t(office).toUpperCase()].filter(Boolean).join("/");
+}
+
+/** The car saved by Add a car (its record) as a row of the new units tab, A to N. */
+export function newUnitRow(plate: string, f: Record<string, string | number | null | undefined>): string[] {
   const [y, m, d] = t(f.arrival_date).split("-");
   const km = Number(t(f.mileage).replace(/\D/g, ""));
   const spare = f.spare_key === "W/SPAREKEY" ? "yes" : f.spare_key === "W/O SPAREKEY" ? "no" : "";
+  const fuel = t(f.fuel).toUpperCase();
   return [
     y && m && d ? `${m}/${d}/${y}` : "", "1", f.year_model, [f.make, f.model_variant].map(t).filter(Boolean).join(" "), f.color,
-    km ? String(Math.max(1, Math.round(km / 1000))) : "", f.trans === "CVT" ? "AT" : f.trans, f.cs_no, normalizePlate(plate), f.fuel, "", f.reg_owner_name, f.encumbrance, spare,
+    km ? String(Math.max(1, Math.round(km / 1000))) : "", f.trans === "CVT" ? "AT" : f.trans, f.cs_no, normalizePlate(String(plate)), FUEL_TO_SHEET[fuel] ?? fuel,
+    originOf(f.owner_no, f.mo_file), f.reg_owner_name, f.encumbrance, spare,
   ].map(cell);
+}
+
+/** The first empty row under everything in A to N (1-based): below the last car, week heading or note, so a blank row between weeks is never filled. */
+export function nextEmptyRow(values: string[][]): number {
+  let last = 0;
+  values.forEach((r, i) => { if (r.slice(0, NEW_UNIT_COLUMNS).some((c) => t(c))) last = i + 1; });
+  return last + 1;
+}
+
+/** A car of the new units tab, with the details Add a car can start from. */
+export interface SheetUnit { row: number; plate: string; arrived: string | null; name: string; color: string; owner: string; origin: string; remarks: string; details: Record<string, string> }
+
+/** The cars of the new units tab (rows with a plate in column I; the week headings and the header are skipped). */
+export function sheetUnits(values: string[][]): SheetUnit[] {
+  const out: SheetUnit[] = [];
+  values.forEach((r, i) => {
+    const plate = normalizePlate(t(r[8]));
+    if (!/^[A-Z0-9]{5,8}$/.test(plate) || /PLATE/i.test(t(r[8]))) return;
+    const arrived = parseDate(r[0]);
+    const name = t(r[3]).toUpperCase(), [make = "", ...rest] = name.split(" ");
+    const odo = Number(t(r[5]).replace(/[^\d.]/g, ""));
+    const [order = "", ...office] = t(r[10]).toUpperCase().split("/");
+    const ownerNo = /^(\d)(ST|ND|RD|TH)$/.exec(order)?.[1] ?? "";
+    const fuel = t(r[9]).toUpperCase(), spare = t(r[13]).toLowerCase();
+    const details: Record<string, string> = {
+      arrival_date: arrived ?? "", year_model: t(r[2]), make, model_variant: rest.join(" "), color: t(r[4]).toUpperCase(),
+      mileage: odo ? String(Math.round(odo * 1000)) : "", trans: t(r[6]).toUpperCase(), cs_no: t(r[7]).toUpperCase(), fuel: FUEL_FROM_SHEET[fuel] ?? fuel,
+      owner_no: ownerNo, mo_file: ownerNo ? office.join("/") : t(r[10]).toUpperCase(), reg_owner_name: t(r[11]).toUpperCase(),
+      spare_key: spare.startsWith("yes") ? "W/SPAREKEY" : spare === "no" ? "W/O SPAREKEY" : "",
+    };
+    out.push({ row: i + 1, plate, arrived, name, color: t(r[4]), owner: t(r[11]), origin: t(r[10]), remarks: t(r[12]), details: Object.fromEntries(Object.entries(details).filter(([, v]) => v)) });
+  });
+  return out;
 }
 
 /** The new units tab's headings A to N, to show the row before it is sent. */

@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { newUnitRow, NEW_UNIT_COLUMNS, rowOfRange, sheetCars } from "@/lib/pricelist/sheet-rows";
+import { newUnitRow, NEW_UNIT_COLUMNS, nextEmptyRow, originOf, sheetCars, sheetUnits } from "@/lib/pricelist/sheet-rows";
 import type { CarRow } from "@/lib/cars/model";
 
 const HEAD = ["", "YM", "MAKE", "COLOR", "MILEAGE", "TRANS", "PRICE", "CONDUCTION", "PLATE #", "TARGET", "SALE", "ORIGIN", "Date arrived", "", "LOCATION"];
@@ -54,15 +54,22 @@ describe("Car Inventory from the PRICELIST tab", () => {
 
 describe("a car from Add a car as a row of the new units tab", () => {
   const fields = { arrival_date: "2026-12-15", year_model: "18", make: "ISUZU", model_variant: "MUX 4X2 LS 3.0", color: "WHITE", mileage: "71,400 KM", trans: "CVT", cs_no: null, fuel: "DIESEL", reg_owner_name: "JUAN DELA CRUZ", encumbrance: "BPI FAMILY SAVINGS BANK", spare_key: "W/SPAREKEY" };
-  it("fills A to N in the sheet's own words, ORIGIN left for the staff, never column O", () => {
-    const row = newUnitRow("gax 2176", fields);
+  it("fills A to N in the sheet's own words, ORIGIN from the owner order and office, never column O", () => {
+    const row = newUnitRow("gax 2176", { ...fields, owner_no: 1, mo_file: "Cebu" });
     expect(row).toHaveLength(NEW_UNIT_COLUMNS);
-    expect(row).toEqual(["12/15/2026", "1", "18", "ISUZU MUX 4X2 LS 3.0", "WHITE", "71", "AT", "", "GAX2176", "DIESEL", "", "JUAN DELA CRUZ", "BPI FAMILY SAVINGS BANK", "yes"]);
+    expect(row).toEqual(["12/15/2026", "1", "18", "ISUZU MUX 4X2 LS 3.0", "WHITE", "71", "AT", "", "GAX2176", "DIESEL", "1ST/CEBU", "JUAN DELA CRUZ", "BPI FAMILY SAVINGS BANK", "yes"]);
+    expect(newUnitRow("GAX2176", fields)[10]).toBe(""); // no owner order or office: left for the staff
   });
-  it("finds the row the sheet wrote, to colour only that row", () => {
-    expect(rowOfRange("'2026 NEW UNITS'!A893:N893")).toBe(893);
-    expect(rowOfRange("'2026 NEW UNITS'!A893:N894")).toBeNull();
-    expect(rowOfRange(undefined)).toBeNull();
+  it("writes the fuel as the tab's dropdown says it", () => {
+    expect(newUnitRow("GAX2176", { ...fields, fuel: "GAS - HYBRID" })[9]).toBe("HYBRID");
+    expect(newUnitRow("GAX2176", { ...fields, fuel: "ELECTRIC" })[9]).toBe("EV");
+    expect(originOf(2, "")).toBe("2ND");
+    expect(originOf(null, "mandaue")).toBe("MANDAUE");
+  });
+  it("goes under the last row with anything in A to N, never into a blank row between weeks", () => {
+    const tab = [[], ["Date Arrived"], ["DECEMBER 07 - DECEMBER 13, 2026"], ["12/08/2026", "1"], [], ["DECEMBER 14 - DECEMBER 19, 2026"], ["12/14/2026", "1"], ["", "", "", "", "", "", "", "", "", "", "", "", "", "", "COMPLETE"], []];
+    expect(nextEmptyRow(tab)).toBe(8); // column O alone (the sheet's formula) does not count
+    expect(nextEmptyRow([...tab.slice(0, 7), ["DECEMBER 21 - DECEMBER 27, 2026"]])).toBe(9); // a new week heading typed by the staff: the car goes under it
   });
   it("never sends a formula", () => {
     expect(newUnitRow("GAX2176", { ...fields, reg_owner_name: "=IMPORTRANGE(\"x\")" })[11]).toBe("'=IMPORTRANGE(\"x\")");
@@ -83,5 +90,22 @@ describe("Validated. Save to Sheets", () => {
     expect(sheetBlocker([{ ...ok, checked: false }])).toMatch(/Check the OR or CR/);
     expect(sheetBlocker([ok, { ...ok, warned: true }])).toMatch(/warnings/);
     expect(sheetBlocker([ok, { ...ok, checked: false }])).toBeNull();
+  });
+});
+
+describe("the cars of the new units tab, for Car documents and Add a car", () => {
+  const tab = [
+    [], ["Date Arrived", "Units", "YM", "MAKE", "COLOR", "ODO", "TRANS", "CONDUCTION", "PLATE #", "FUEL", "ORIGIN", "OWNER", "REMARKS", "w/ spare key", "COMPLETE DOCS?"],
+    ["DECEMBER 14 - DECEMBER 19, 2026"],
+    ["12/14/2026", "1", "21", "NISSAN ALMERA 1.5L E", "ALPINE WHITE", "60", "AT", "", "GAT8824", "GAS", "1ST/BALAMBAN", "Annalie Bernadette B Esteves", "", "yes"],
+    ["12/14/2026", "1", "17", "MERCEDES-BENZ V-CLASS V220D", "OBSIDIAN BLACK", "", "AT", "", "NCZ 6781", "HYBRID", "2ND/NCR", "Imelda-Maddock", "BPI", ""],
+  ];
+  it("reads each car with its row, skipping the header and the week headings", () => {
+    const units = sheetUnits(tab);
+    expect(units.map((u) => [u.row, u.plate])).toEqual([[4, "GAT8824"], [5, "NCZ6781"]]);
+    expect(units[0].details).toEqual({ arrival_date: "2026-12-14", year_model: "21", make: "NISSAN", model_variant: "ALMERA 1.5L E", color: "ALPINE WHITE", mileage: "60000", trans: "AT", fuel: "GAS", owner_no: "1", mo_file: "BALAMBAN", reg_owner_name: "ANNALIE BERNADETTE B ESTEVES", spare_key: "W/SPAREKEY" });
+    expect(units[1].details).toMatchObject({ make: "MERCEDES-BENZ", fuel: "GAS - HYBRID", owner_no: "2", mo_file: "NCR" });
+    expect(units[1].details.mileage).toBeUndefined();
+    expect(units[1].remarks).toBe("BPI");
   });
 });

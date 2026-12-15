@@ -27,7 +27,7 @@ type OrcrPick = "official_receipt" | "certificate_of_registration";
 const ORCR: [OrcrPick, string, string][] = [["certificate_of_registration", "CR", "Certificate of registration"], ["official_receipt", "OR", "Official receipt"]];
 
 /** The new car: its plate and details in one form, then the documents. Each photo is filed and read; when the batch ends the team is told once. */
-export function AddFlow({ suggestions, initialPlate = "", buyingPrices = false, repairsOn = false }: { suggestions: { makes: string[]; colors: string[]; models: string[] }; initialPlate?: string; /** the Repairs module is switched on: ticked repairs have somewhere to go */ repairsOn?: boolean; /** the roles that may see what Gold Aces paid */ buyingPrices?: boolean }) {
+export function AddFlow({ suggestions, initialPlate = "", fromSheet = null, buyingPrices = false, repairsOn = false }: { suggestions: { makes: string[]; colors: string[]; models: string[] }; initialPlate?: string; /** the car's row on the new units tab, to start the form from */ fromSheet?: { row: number; details: Record<string, string>; remarks: string } | null; /** the Repairs module is switched on: ticked repairs have somewhere to go */ repairsOn?: boolean; /** the roles that may see what Gold Aces paid */ buyingPrices?: boolean }) {
   const [plate, setPlate] = useState(initialPlate);
   const [preview, setPreview] = useState<FolderPreview | null>(null);
   const [looking, setLooking] = useState(false);
@@ -35,7 +35,7 @@ export function AddFlow({ suggestions, initialPlate = "", buyingPrices = false, 
   const [unit, setUnit] = useState<UnitStatus | null>(null);
   const [boughtBackNote, setBoughtBackNote] = useState<string | null>(null);
   const [saved, setSaved] = useState<string | null>(null);
-  const [details, setDetails] = useState<UnitDetailsInput>({ make: "", model_variant: "", year_model: "", color: "", category: "NORMAL" });
+  const [details, setDetails] = useState<UnitDetailsInput>({ make: "", model_variant: "", year_model: "", color: "", category: "NORMAL", ...(fromSheet?.details as Partial<UnitDetailsInput> | undefined) });
   const [boughtAs, setBoughtAs] = useState<BoughtAs | "">("");
   const [errors, setErrors] = useState<Record<string, string>>({});
   const [saving, setSaving] = useState(false);
@@ -198,6 +198,7 @@ export function AddFlow({ suggestions, initialPlate = "", buyingPrices = false, 
             </div>
           ) : (
             <form className="space-y-4" onSubmit={(e) => { e.preventDefault(); void saveUnit(); }}>
+              {fromSheet && <p className="rounded-lg bg-sky-50 p-3 text-sm text-sky-900 dark:bg-sky-500/10 dark:text-sky-200" role="status">Filled from the price list sheet&apos;s new units tab, row {fromSheet.row}{fromSheet.remarks ? ` (remarks: ${fromSheet.remarks})` : ""}. Check every box against the OR/CR. This car is already on the sheet, so it is not added there again.</p>}
               {boughtBack && unit?.exists && <p className="flex gap-2 rounded-lg bg-blue-50 p-3 text-sm text-blue-950 dark:bg-blue-500/10 dark:text-blue-100"><CircleAlert className="mt-0.5 size-4 shrink-0" aria-hidden /><span>Gold Aces sold this car{boughtBack.on ? ` (${boughtBack.on})` : ""}{boughtBack.buyer ? ` to ${boughtBack.buyer}` : ""}: {unit.name}. Saving adds it as bought back. Its first folder is renamed &quot;SOLD BEFORE · …&quot; and stays in Drive, a new folder is made, and its first papers, approvals and sale stay on the car&apos;s page as an earlier arrival.</span></p>}
               <p className="text-sm text-muted-foreground">{boughtBack ? "Type the details as the car is now." : unit ? "This plate is not in Gold Aces yet." : "Type the plate, then the car's details."} Only the plate, brand, make, model (year) and color are needed (*). The rest can be filled in later.</p>
               <div className="space-y-3 rounded-lg border border-dashed p-3 text-sm">

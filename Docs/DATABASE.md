@@ -7,7 +7,7 @@ One fact lives in one place. A **car** is one row (everything that is one fact p
 |---|---|
 | Who the car is | `plate_no` (key), `plate_display`, `category`, `year_model`, `make` (Brand), `model_variant` (Make), `color`, `body_type`, `trans`, `fuel`, `mileage`, `spare_key` |
 | Registration | `reg_owner_name`, `mo_file`, `cs_no`, `chassis_no`, `engine_no`, `or_expiry` (a real date) |
-| Buying and case | `arrival_date`, `buying_source`, `awarded_to`, `classification` (Case), `bank_source`, `encumbrance`, `buying_price` and `buying_below_price` (migration 99: what Gold Aces paid and the buying below price, typed in Add a car; seen by the Admins and Buying only, never the selling prices) |
+| Buying and case | `arrival_date`, `buying_source`, `seller_contact` (migration 102: the seller's number, asked in Add a car), `awarded_to`, `classification` (Case), `bank_source`, `encumbrance`, `buying_price` and `buying_below_price` (migration 99: what Gold Aces paid and the buying below price, typed in Add a car; seen by the Admins and Buying only, never the selling prices) |
 | Papers | the marks `cr`, `or_receipt`, `deed`, `sellers_id`, `sec_cert`, `sec_ids`, `boards_reso`, `encumbered`, `chattel`, `promissory`, `stencil` (never empty: see `docsbible/marks.ts`), `papers_with`, `registry_of_deeds`, `paper_status`; "complete" is worked out |
 | Status and price | `stock_state` (the ONE status), `state_for`, `state_on`, `list_price`, `target_price`, `reprice`, `retarget`, `location`, `tools`, `stock_note`, `in_stock`, `stock_order`, `body_group` |
 | About the car | `owner_no`, `casa_maintained`, `casa_when`, `casa_where`, `battery_when`, `bought_from`, `ev_type`, `wall_charger`, `portable_charger`, `key_card`, `charging_card`, `condition_note` |

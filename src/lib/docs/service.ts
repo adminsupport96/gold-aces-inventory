@@ -73,7 +73,7 @@ export async function loadCar(plate: string, deps: Pick<DocsDeps, "admin"> = { a
     carRecordOf(deps.admin, key).catch(() => null), // the car's Car Inventory boxes, to compare a checked OR/CR with
   ]);
   if (!folder) return null;
-  return buildCar(folder, files ?? [], await dealInfo(deps.admin, folder.deal_id, key), unit?.values ?? null);
+  return buildCar(folder, files ?? [], await dealInfo(deps.admin, folder.deal_id, key), unit?.values ?? null, unit?.ownerNo ?? null);
 }
 
 const folderFields = (f: DriveFolder) => ({ folder_id: f.id, folder_name: f.name, folder_url: f.url, location: f.root });

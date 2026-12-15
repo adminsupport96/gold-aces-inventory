@@ -1,6 +1,7 @@
 import { OcrUnavailable, readLines, type OcrLine } from "@/lib/docs/ocr/client";
 import { readOrcr } from "@/lib/docs/ocr/orcr";
 import { type ScanKey } from "@/lib/cars/scan-keys";
+import { dateOf } from "@/lib/docsbible/normalize";
 import { checkBody, checkFuel, checkMileage, checkTrans, checkWords, checkYear, formatPlate, isStandardPlate } from "@/lib/cars/standards";
 
 /** Boxes the staff are told about when the photo did not give them. The others are only filled when the paper has them. */
@@ -10,6 +11,8 @@ const EXPECTED: ScanKey[] = ["plate", "make", "model_variant", "year_model", "co
 export interface ScanReply {
   legible: boolean; plate?: string | null; make_brand?: string | null; series?: string | null; year_model?: string | number | null; color?: string | null;
   body_type?: string | null; fuel?: string | null; odometer?: string | number | null; owner_name?: string | null; encumbered_to?: string | null;
+  /** the OR's "valid until": the renewal date */
+  valid_until?: string | null;
 }
 
 export interface CarScan { values: Partial<Record<ScanKey, string>>; unread: ScanKey[] }
@@ -47,6 +50,8 @@ export function scanToForm(r: ScanReply): CarScan {
   if (r.owner_name?.trim()) values.reg_owner_name = caps(r.owner_name);
   const bank = r.encumbered_to?.trim();
   if (bank && !/^(none|n\s*[/|1il]?\s*a|-+)$/i.test(bank)) values.encumbrance = caps(bank); // N/A is often read "NIA" or "N1A"
+  const renewal = dateOf(r.valid_until).value;
+  if (renewal) values.or_expiry = renewal;
   return { values, unread: EXPECTED.filter((k) => !values[k]) };
 }
 
@@ -59,7 +64,7 @@ export function replyOfLines(lines: OcrLine[]): ScanReply | null {
   const v = { ...or.values, ...cr.values }; // the CR's details win; the OR adds the colour
   return {
     legible: true, plate: v.plate ?? null, make_brand: v.make ?? null, series: v.series ?? null, year_model: v.yearModel ?? null, color: v.color ?? null,
-    body_type: v.bodyType ?? null, fuel: v.fuel ?? null, odometer: null, owner_name: v.ownerName ?? null, encumbered_to: v.lender ?? null,
+    body_type: v.bodyType ?? null, fuel: v.fuel ?? null, odometer: null, owner_name: v.ownerName ?? null, encumbered_to: v.lender ?? null, valid_until: v.validUntil ?? null,
   };
 }
 

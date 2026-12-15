@@ -16,6 +16,7 @@ import type { UnitStatus } from "@/lib/docsbible/add-unit-server";
 import { NativeSelect } from "@/components/ui/native-select";
 import { CameraCapture } from "@/components/shared/camera-capture";
 import { RepairsChecklist } from "./repairs-checklist";
+import { BuyingCase, type BoughtAs } from "./buying-case";
 import type { RepairTicks } from "@/lib/repairs/checklist";
 import { addUnitAction, finishAddAction, previewAddAction, unitStatusAction } from "../actions";
 import { IMAGE_ACCEPT, PAPER_ACCEPT, prepareImage } from "../upload-photos";
@@ -35,6 +36,7 @@ export function AddFlow({ suggestions, initialPlate = "", buyingPrices = false, 
   const [boughtBackNote, setBoughtBackNote] = useState<string | null>(null);
   const [saved, setSaved] = useState<string | null>(null);
   const [details, setDetails] = useState<UnitDetailsInput>({ make: "", model_variant: "", year_model: "", color: "", category: "NORMAL" });
+  const [boughtAs, setBoughtAs] = useState<BoughtAs | "">("");
   const [errors, setErrors] = useState<Record<string, string>>({});
   const [saving, setSaving] = useState(false);
   const [formError, setFormError] = useState<string | null>(null);
@@ -70,6 +72,7 @@ export function AddFlow({ suggestions, initialPlate = "", buyingPrices = false, 
         if (!String(next[k] ?? "").trim()) { (next as Record<string, string>)[k] = values[k]!; filled.push(k); }
       }
       setDetails(next); setErrors({});
+      if (values.encumbrance) setBoughtAs((b) => b || "encumbered"); // the CR names a bank: the car is encumbered unless someone chose otherwise
       setScan({ busy: false, filled, unread, error: null, undo: () => { setPlate(before.plate); setDetails(before.details); setScan((x) => ({ ...x, filled: [], unread: [], undo: null })); } });
       if (filled.includes("plate")) void check(values.plate!);
     } catch { setScan({ busy: false, filled: [], unread: [], error: "The photo could not be read. Type the details instead.", undo: null }); }
@@ -131,7 +134,7 @@ export function AddFlow({ suggestions, initialPlate = "", buyingPrices = false, 
 
   async function saveUnit() {
     setSaving(true); setFormError(null);
-    const r = await addUnitAction(plate, details, repairs);
+    const r = await addUnitAction(plate, { ...details, bought_as: boughtAs || undefined }, repairs);
     setSaving(false);
     if (r.ok) { setRepairNote(r.repairNote ?? null); setSheetNote(r.sheetNote ?? null); setBoughtBackNote(r.boughtBackNote ?? null); if (r.boughtBackNote) void check(r.plate); /* the new folder, not the first one */ setRepairs({ keys: [], other: {} }); setSaved(r.plate); sendWaiting(); return; } // photos that cannot go yet (the folder is not settled) stay chosen, and go once it is
     setErrors(r.errors ?? {}); setFormError(r.message);
@@ -228,6 +231,9 @@ export function AddFlow({ suggestions, initialPlate = "", buyingPrices = false, 
                 <legend className="mb-1 text-xs font-medium tracking-wide text-muted-foreground uppercase">What it is like (optional)</legend>
                 <div className="grid gap-4 sm:grid-cols-2">{field("body_type")}{field("trans")}{field("fuel")}{field("mileage")}{field("spare_key")}</div>
               </fieldset>
+              <BuyingCase errors={errors}
+                value={{ boughtAs, owner_no: details.owner_no ?? "", or_expiry: details.or_expiry ?? "", seller_contact: details.seller_contact ?? "", encumbrance: details.encumbrance ?? "" }}
+                onChange={(n) => { setBoughtAs(n.boughtAs); setDetails({ ...details, owner_no: n.owner_no, or_expiry: n.or_expiry, seller_contact: n.seller_contact, encumbrance: n.encumbrance }); }} />
               <div className="space-y-2 rounded-lg border p-3 text-sm">
                 <p className="font-medium">Other papers (photos)</p>
                 <p className="text-xs text-muted-foreground">Choose them now and they go into the car&apos;s Google Drive folder, and are scanned, as soon as you save the car. Or add them after saving.</p>
@@ -248,7 +254,7 @@ export function AddFlow({ suggestions, initialPlate = "", buyingPrices = false, 
                 </fieldset>
               )}
               <details className="rounded-lg border p-3 text-sm"><summary className="cursor-pointer font-medium">Buying and papers (optional, can be filled in later)</summary>
-                <div className="mt-3 grid gap-4 sm:grid-cols-2">{field("reg_owner_name")}{field("buying_source")}{field("arrival_date")}{field("cs_no")}{field("mo_file")}{field("awarded_to")}{field("encumbrance")}{field("category")}</div></details>
+                <div className="mt-3 grid gap-4 sm:grid-cols-2">{field("reg_owner_name")}{field("buying_source")}{field("arrival_date")}{field("cs_no")}{field("mo_file")}{field("awarded_to")}{field("category")}</div></details>
               {formError && <p className="flex gap-2 rounded-lg bg-amber-50 p-3 text-sm text-amber-900 dark:bg-amber-500/10 dark:text-amber-200" role="alert"><CircleAlert className="mt-0.5 size-4 shrink-0" aria-hidden />{formError}</p>}
               <Button type="submit" disabled={saving || plate.replace(/[^A-Za-z0-9]/g, "").length < 5}>{saving ? <Loader2 className="animate-spin" /> : <CarFront />} {waiting ? `Save the car and upload ${waiting} ${waiting === 1 ? "document" : "documents"}` : "Save the car"}</Button>
             </form>

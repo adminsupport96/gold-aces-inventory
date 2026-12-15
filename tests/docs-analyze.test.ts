@@ -167,9 +167,25 @@ describe("the checklist", () => {
   });
   it("each case asks for its own papers", () => {
     const a = analyze(clean, folder, deal);
-    expect(checklist("encumbered", a.files).missing.map((m) => m.key)).toEqual(["chattel_cancellation", "promissory_note", "ack_photo", "buyer_id", "deed_to_buyer"]);
+    expect(checklist("encumbered", a.files).missing.map((m) => m.key)).toEqual(["chattel_cancellation", "promissory_note", "or_cancellation", "ack_photo", "buyer_id", "deed_to_buyer"]);
     expect(checklist("repo_bank", a.files).missing.map((m) => m.key)).toEqual(["chattel_cancellation", "promissory_note", "secretary_certificate", "secretary_id", "ack_photo", "buyer_id", "deed_to_buyer"]);
     expect(checklist("company", a.files).missing.map((m) => m.key)).toEqual(["representative_id", "secretary_certificate", "secretary_id", "board_resolution", "ack_photo", "buyer_id", "deed_to_buyer"]);
+  });
+  it("a 2nd owner needs the OR for the transfer, a company with a loan every paper of both lists (the owner's rules, 15 Dec 2026)", () => {
+    const a = analyze(clean, folder, deal);
+    const before = (c: Parameters<typeof checklist>[0], owner: number | null) => checklist(c, a.files, owner).missing.filter((m) => m.stage === "available").map((m) => m.key);
+    expect(before("clean", 1)).toEqual([]);
+    expect(before("clean", 2)).toEqual(["or_transfer"]);
+    expect(before("clean", null)).toEqual([]);
+    expect(before("company_encumbered", 3)).toEqual(["representative_id", "secretary_certificate", "secretary_id", "board_resolution", "chattel_cancellation", "promissory_note", "or_transfer", "or_cancellation"]);
+  });
+  it("a photocopy of the OR or CR is flagged for a regular car only", () => {
+    const copy = [file([det("certificate_of_registration", { copy: "photocopy" })])];
+    const flags = (c: Parameters<typeof checklist>[0] | null) => analyze(copy, { ...folder, caseType: c }, deal).files[0].flags.filter((f) => f.includes("photocopy"));
+    expect(flags("clean")).toHaveLength(1);
+    expect(flags(null)).toHaveLength(1);
+    expect(flags("encumbered_bank")).toEqual([]);
+    expect(flags("company")).toEqual([]);
   });
   it("a duplicate photo does not count twice but the document still counts", () => {
     const a = analyze([file([det("certificate_of_registration", { documentNumber: "1" })]), file([det("certificate_of_registration", { documentNumber: "1" })])], folder, deal);

@@ -17,11 +17,11 @@ const units = (admin: Admin) => (admin as unknown as SupabaseClient).from("docs_
 export { units as carRecords };
 
 /** The car's current record for a plate (as the docs_units_current view picks it), with its Car Inventory boxes. */
-export async function carRecordOf(admin: Admin, plate: string): Promise<{ id: string; values: Record<string, string | null> } | null> {
-  const { data } = await units(admin).select(["id", ...CAR_COLUMNS].join(", ")).eq("plate_no", plate).is("archived_at", null).order("arrival_date", { ascending: false }).order("created_at", { ascending: false }).limit(1);
+export async function carRecordOf(admin: Admin, plate: string): Promise<{ id: string; values: Record<string, string | null>; ownerNo: number | null } | null> {
+  const { data } = await units(admin).select(["id", "owner_no", ...CAR_COLUMNS].join(", ")).eq("plate_no", plate).is("archived_at", null).order("arrival_date", { ascending: false }).order("created_at", { ascending: false }).limit(1);
   const row = (data as unknown as Record<string, string | null>[] | null)?.[0];
   if (!row) return null;
-  return { id: row.id as string, values: Object.fromEntries(CAR_COLUMNS.map((c) => [c, row[c] ?? null])) };
+  return { id: row.id as string, values: Object.fromEntries(CAR_COLUMNS.map((c) => [c, row[c] ?? null])), ownerNo: row.owner_no === null || row.owner_no === undefined ? null : Number(row.owner_no) };
 }
 
 /** Fills the empty Car Inventory boxes from confirmed OR/CR values that fit the car record's standards. Returns the columns filled. */

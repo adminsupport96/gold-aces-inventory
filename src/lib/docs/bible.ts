@@ -23,7 +23,7 @@ export const DOCS_FIELDS = {
 export type DocsField = keyof typeof DOCS_FIELDS;
 
 /** The sheet only knows three classifications. A company car is filed as a normal car (usually Clean) with the three secretary columns Yes. */
-export const SHEET_CLASS: Record<CaseType, string> = { clean: "Clean", encumbered: "Encumbered (Indiv)", encumbered_bank: "Encumbered (Indiv)", encumbered_financing: "Encumbered (Indiv)", repo_bank: "Repo (bank)", company: "Clean" };
+export const SHEET_CLASS: Record<CaseType, string> = { clean: "Clean", encumbered: "Encumbered (Indiv)", encumbered_bank: "Encumbered (Indiv)", encumbered_financing: "Encumbered (Indiv)", repo_bank: "Repo (bank)", company: "Clean", company_encumbered: "Encumbered (Indiv)" };
 
 export interface Change { field: DocsField; before: string; after: string; mode: "set" | "append" }
 

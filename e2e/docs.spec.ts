@@ -360,12 +360,17 @@ test("Documentation adds photos by typing only the plate: the folder is made, th
   await expect(async () => { await docs.getByRole("button", { name: "Save the car" }).click(); await expect(docs.getByText("Type the brand.")).toBeVisible({ timeout: 3000 }); }).toPass({ timeout: 30_000 }); // the page may still be waking up
   await docs.getByLabel("Brand *").fill("toyota"); await docs.getByLabel("Make *").fill("vios 1.3 e");
   await docs.getByLabel("Model (year) *").fill("2019"); await docs.getByLabel("Color *").fill("white");
+  // how Gold Aces buys it: the case and the owner are asked every time (they decide the papers to collect)
+  await docs.getByRole("radio", { name: /Regular/ }).check(); await docs.getByRole("radio", { name: "Second owner" }).check();
+  await expect(docs.getByText("OR for transfer (2nd owner)")).toBeVisible();
   await expect(async () => { await docs.locator("#staged-photos").setInputFiles({ name: "y.jpg", mimeType: "image/jpeg", buffer: JPEG }); await expect(docs.getByText("1 photo chosen")).toBeVisible({ timeout: 3000 }); }).toPass({ timeout: 30_000 }); // chosen in the form: it goes to Drive right after the car is saved
   await docs.getByRole("button", { name: "Save the car and upload 1 document" }).click();
   await expect(docs.getByText(/is in Gold Aces/)).toBeVisible();
   await expect(docs.getByText(/The team has been told/)).toBeVisible({ timeout: 30_000 });
   const row = await adminClient().from("docs_units_current" as never).select("make, year_model, color, source, stock_state" as never).eq("plate_no", "ZZT7010").single() as unknown as { data: Record<string, string> };
   expect(row.data).toMatchObject({ make: "TOYOTA", year_model: "19", color: "WHITE", source: "app", stock_state: "Onhand" });
+  const folderRow = await adminClient().from("unit_folders").select("case_type, case_source").eq("plate_no", "ZZT7010").single();
+  expect(folderRow.data).toMatchObject({ case_type: "clean", case_source: "manual" });
   await docs.locator("#add-photos").setInputFiles({ name: "x.jpg", mimeType: "image/jpeg", buffer: JPEG });
   await expect(docs.getByText("Saved ✓")).toBeVisible({ timeout: 30_000 });
   await expect(docs.getByText(/The team has been told/)).toBeVisible({ timeout: 30_000 });

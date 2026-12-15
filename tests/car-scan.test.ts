@@ -54,3 +54,11 @@ describe("car scan: the OCR reader (no AI)", () => {
     expect(fakeScan("blurry.jpg").legible).toBe(false);
   });
 });
+
+describe("car scan: the OR's valid until is the renewal date", () => {
+  it("fills or_expiry from the OR, as a date", () => {
+    expect(scanToForm({ legible: true, valid_until: "05/31/2027" }).values.or_expiry).toBe("2027-05-31");
+    expect(scanToForm({ legible: true, valid_until: "2027-05-31" }).values.or_expiry).toBe("2027-05-31");
+    expect(scanToForm({ legible: true, valid_until: "soon" }).values.or_expiry).toBeUndefined();
+  });
+});

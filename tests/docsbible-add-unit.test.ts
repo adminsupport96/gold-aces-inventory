@@ -55,3 +55,17 @@ it("takes Gold Aces' buying sources, written any way", async () => {
   expect(checkBuyingSource("")).toEqual({ ok: true, value: null });
   expect(checkBuyingSource("DO").ok).toBe(false);
 });
+
+describe("Add a car: how Gold Aces buys it (15 Dec 2026)", () => {
+  const base = { make: "Toyota", model_variant: "Vios", year_model: "2019", color: "White" };
+  it("keeps the seller's contact, the renewal date and the owner number", () => {
+    const r = checkNewUnit({ ...base, seller_contact: "0917 123 4567", or_expiry: "05/31/2027", owner_no: "2" }, "2026-12-15");
+    expect(r.ok && r.fields).toMatchObject({ seller_contact: "0917 123 4567", or_expiry: "2027-05-31", owner_no: "2" });
+    const none = checkNewUnit(base, "2026-12-15");
+    expect(none.ok && none.fields).toMatchObject({ seller_contact: null, or_expiry: null, owner_no: null });
+  });
+  it("refuses a contact that is not a number, a made-up renewal date and an owner that is not 1 to 9", () => {
+    const r = checkNewUnit({ ...base, seller_contact: "call me", or_expiry: "2027-02-30", owner_no: "first" }, "2026-12-15");
+    expect(!r.ok && Object.keys(r.errors).sort()).toEqual(["or_expiry", "owner_no", "seller_contact"]);
+  });
+});

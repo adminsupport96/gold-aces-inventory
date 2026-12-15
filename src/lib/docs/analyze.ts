@@ -1,6 +1,6 @@
 import { editDistance } from "@/lib/rules/words";
 import { looksLikeBank, looksLikeCompany, normName, sameName } from "./names";
-import { AR_PHOTO_LABEL, CASE_LABELS, DOC_LABELS, EXTRA_DOCS, OPTIONAL_DOCS, REQUIRED_BY_CASE, SOLD_EXTRAS, type CaseType, type Detection, type DocType } from "./types";
+import { acceptsCopyOrcr, AR_PHOTO_LABEL, CASE_LABELS, DOC_LABELS, EXTRA_DOCS, OPTIONAL_DOCS, REQUIRED_BY_CASE, secondOrs, SOLD_EXTRAS, type CaseType, type Detection, type DocType } from "./types";
 import { CAR_COLUMN, carValueOf } from "./ocr/car-fields";
 import { orcrLabel, type OrcrField, type OrcrKind } from "./ocr/fields";
 
@@ -62,6 +62,7 @@ const allowedEdits = (v: string) => (v.length >= 12 ? Math.floor(v.length * 0.25
 /** Only something shaped like a plate (3 letters, 3 or 4 digits) is judged; a stray file number is not. */
 const looksLikePlate = (v: string) => /^[A-Z]{3}\d{3,4}$/.test(v);
 /** Papers that must be the original, not a xerox. IDs are not on this list: a copy of an ID is normal. */
+const ORCR_TYPES = new Set(["official_receipt", "certificate_of_registration"]);
 const ORIGINAL_ONLY = new Set(["official_receipt", "certificate_of_registration", "deed_of_sale", "chattel_cancellation", "secretary_certificate", "board_resolution"]);
 const VEHICLE_PAPERS = new Set(["official_receipt", "certificate_of_registration", "deed_of_sale", "stencil"]); // the stencil carries the chassis or motor number, so it is compared with the papers too
 /** The same person written in any order gives the same key. */
@@ -113,7 +114,7 @@ export function analyze(files: FileInput[], folder: FolderContext, deal: DealCon
     for (const d of f.detections ?? []) {
       if (d.confidence < 0.6 && d.type !== "other") flags.push(`Not sure this is a ${labelOf(resolve(d)).toLowerCase()}. Please check.`);
       const t = resolve(d);
-      if (d.copy === "photocopy" && ORIGINAL_ONLY.has(d.type)) flags.push(`The ${labelOf(t).toLowerCase()} looks like a photocopy (xerox), not the original.`);
+      if (d.copy === "photocopy" && ORIGINAL_ONLY.has(d.type) && !(ORCR_TYPES.has(d.type) && acceptsCopyOrcr(folder.caseType))) flags.push(`The ${labelOf(t).toLowerCase()} looks like a photocopy (xerox), not the original.`);
       if (d.defects?.length) flags.push(`The ${labelOf(t).toLowerCase()} shows a problem: ${d.defects.join(", ")}.`);
       if (d.plate) { // any paper with a clearly different plate may belong to another car
         const seen = squash(d.plate);
@@ -197,9 +198,9 @@ function compareOrcr(files: FileInput[], results: FileResult[], unit: Record<str
 export interface ChecklistItem { key: string; type: DocType; label: string; stage: "available" | "sold"; present: boolean; fileIds: string[]; /** may be absent without the car being incomplete */ optional?: boolean }
 export interface Checklist { items: ChecklistItem[]; missing: ChecklistItem[]; complete: boolean }
 
-export function checklist(caseType: CaseType, results: FileResult[]): Checklist {
+export function checklist(caseType: CaseType, results: FileResult[], ownerNo: number | null = null): Checklist {
   const items: ChecklistItem[] = [
-    ...REQUIRED_BY_CASE[caseType].map((type) => ({ key: type, type, label: DOC_LABELS[type], stage: "available" as const, ...presence(type, results) })),
+    ...[...REQUIRED_BY_CASE[caseType], ...secondOrs(caseType, ownerNo)].map((type) => ({ key: type, type, label: DOC_LABELS[type], stage: "available" as const, ...presence(type, results) })),
     ...EXTRA_DOCS.filter((type) => presence(type, results).present).map((type) => ({ key: type, type, label: DOC_LABELS[type], stage: "available" as const, optional: true, ...presence(type, results) })),
     ...OPTIONAL_DOCS.map((type) => ({ key: type, type, label: type === "stencil" ? "Stencil (if the car has one)" : DOC_LABELS[type], stage: "available" as const, optional: true, ...presence(type, results) })),
     // The three OUT papers are photos: the physical AR (the OUT scanner reads it as an acknowledgement of payment), the buyer's ID and the deed signed with the buyer.

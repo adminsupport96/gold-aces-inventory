@@ -7,7 +7,7 @@ import { requireModule, requireModuleFor, requireAdmin, requireAnyModule } from 
 import { approvesOut, editsPapers, editsTransfer, isAdmin, movesToSold, seesBuyingPrice, type Role } from "@/lib/roles";
 import { deleteArchiveFile } from "@/lib/docs/archive";
 import { setTransferTag, removeFile, resetFile, editReading, reviewFlag, chooseFolder, defaultDocsDeps, docsErrorText, ensureCarFolder, linkFolder, previewCarFolder, type FolderPreview, moveToSold, readPending, refreshFolders, scanFolder, setCase, setFileTypes, type MoveResult, type ReadProgress } from "@/lib/docs/service";
-import { CASES, CHOOSABLE, type CaseType, type DocType } from "@/lib/docs/types";
+import { CASE_LABELS, CASES, CHOOSABLE, type CaseType, type DocType } from "@/lib/docs/types";
 import { runOcrQueue, tellUntyped } from "@/lib/docs/ocr/queue";
 import { confirmOrcr, applyPaperValue } from "@/lib/docs/ocr/confirm";
 import { CR_FIELDS, OR_FIELDS, type OrcrField } from "@/lib/docs/ocr/fields";
@@ -406,6 +406,9 @@ const detailsSchema = z.object({
   reg_owner_name: z.string().max(160).optional(), buying_source: z.string().max(40).optional(), spare_key: z.string().max(40).optional(), cs_no: z.string().max(40).optional(),
   mo_file: z.string().max(120).optional(), awarded_to: z.string().max(120).optional(), encumbrance: z.string().max(120).optional(), arrival_date: z.string().max(20).optional(),
   buying_price: z.string().max(30).optional(), buying_below_price: z.string().max(30).optional(),
+  seller_contact: z.string().max(60).optional(), or_expiry: z.string().max(20).optional(), owner_no: z.string().max(2).optional(),
+  /** how Gold Aces buys it: the car's case (Regular = clean), saved on its folder */
+  bought_as: z.enum(["clean", "encumbered", "company", "company_encumbered"]).optional(),
 }).strict();
 
 const repairsSchema = z.object({ keys: z.array(z.string().refine(isRepairKey)).max(200), other: z.record(z.string(), z.string().max(OTHER_MAX)) }).strict();
@@ -417,7 +420,11 @@ export async function addUnitAction(plate: string, details: unknown, repairs?: u
   if (!p.success || !d.success) return { ok: false, message: "Some details are too long or missing." };
   if (!rp.success) return { ok: false, message: "The repairs list has something it does not know. Reload the page and tick them again." };
   // the buying prices are kept only from the roles that may see them (the form shows their boxes to those roles only)
-  const typed = seesBuyingPrice(user.role) ? d.data : { ...d.data, buying_price: undefined, buying_below_price: undefined };
+  const { bought_as: boughtAs, ...fields } = d.data;
+  const typed = seesBuyingPrice(user.role) ? fields : { ...fields, buying_price: undefined, buying_below_price: undefined };
+  // the form always asks how the car is held and which owner sold it: they decide the papers to collect
+  const asked = { ...(boughtAs ? {} : { bought_as: "Choose how the car is held: Regular, Encumbered, Company, or Company + financed." }), ...(fields.owner_no ? {} : { owner_no: "Choose the owner: first, second, third or later." }) };
+  if (Object.keys(asked).length) { const c = checkNewUnit(typed, manilaToday()); return { ok: false, message: "Some details are missing or wrong.", errors: { ...(c.ok ? {} : c.errors), ...asked } }; }
   // a plate whose car was sold is Gold Aces buying it back: its first time round is kept (folder renamed, papers, approvals and sale set aside)
   // and the car starts fresh with a new folder. The details are checked first, so nothing is changed for a form that cannot be saved.
   const before = (await unitStatus(p.data)).exists ? await soldBefore(p.data).catch(() => null) : null;
@@ -431,14 +438,17 @@ export async function addUnitAction(plate: string, details: unknown, repairs?: u
   }
   const added = await addUnit(p.data, typed, user.id, !!before);
   if (!added.ok) return added;
-  if (before) {
-    // the new folder now, in Available units (a car added for the first time gets it with its first photo)
-    const made = await ensureCarFolder(added.plate, defaultDocsDeps(), unitForFolder).then((f) => ` A new folder "${f.folderName}" was made in Available units.`, (e: unknown) => ` The new folder could not be made yet (${e instanceof Error ? e.message : "unknown"}): it is made with the first photo.`);
-    boughtBackNote += made;
+  // the folder now, in Available units, so the case (how the car is held) is on it at once, as the DocsBot does; a Drive failure is said
+  let caseNote: string | undefined;
+  const folder = await ensureCarFolder(added.plate, defaultDocsDeps(), unitForFolder).then((f) => ({ ok: true as const, name: f.folderName }), (e: unknown) => ({ ok: false as const, error: e instanceof Error ? e.message : "unknown" }));
+  if (before) boughtBackNote += folder.ok ? ` A new folder "${folder.name}" was made in Available units.` : ` The new folder could not be made yet (${folder.error}): it is made with the first photo.`;
+  if (boughtAs) {
+    const set = folder.ok ? await setCase(added.plate, boughtAs, user.id).then(() => setRegisterClassification(added.plate, boughtAs, user.id).catch(() => undefined)).then(() => true, () => false) : false;
+    if (!set) caseNote = `Its case (${CASE_LABELS[boughtAs]}) could not be saved yet: choose it on the car's page (IN documents).`;
   }
   // nothing goes to the price list sheet yet: a person sends it from the car's page once its OR and CR are checked (src/lib/pricelist/send.ts)
   const sheetNote = priceListSheetOn() ? "It is not on the price list sheet yet: check its OR and CR, then press \"Validated. Save to Sheets\" on its page (IN documents)." : undefined;
-  const r = { ...added, sheetNote, boughtBackNote };
+  const r = { ...added, sheetNote: [sheetNote, caseNote].filter(Boolean).join(" ") || undefined, boughtBackNote };
   revalidatePath("/documents", "layout");
   after(() => carAdded(r.plate, [d.data.year_model, d.data.make, d.data.model_variant].filter(Boolean).join(" "), user.id));
   const items = repairProblems(rp.data).map((problem) => ({ problem }));

@@ -40,6 +40,8 @@ export const DEFAULT_SETTINGS = {
     name: "Gold Aces",
     tagline: "Acknowledgement of Payment",
     address: "Doing Business under the Name and Style of MAD Parking and Management Solutions Inc.,\n#29 A San Rafael cor. San Clemente St., Brgy. Kapitolyo, Pasig City",
+    /** Gold Aces as the seller on the deed of sale to a buyer: its name, address and the signer's ID for the notary, and where deeds are signed */
+    deedName: "", deedAddress: "", deedId: "", deedPlace: "",
   },
   // How the printed receipt looks: the Admin edits these in Settings → Print and company
   print: {
@@ -88,7 +90,10 @@ export const settingsSchema = z.object({
   feeStd: percent(D.feeStd),
   minDownPct: percent(D.minDownPct),
   copyNames: list(D.copyNames),
-  company: z.object({ name: z.string().trim().min(1).max(120), tagline: z.string().trim().min(1).max(120), address: z.string().max(400) }).catch(D.company),
+  company: z.object({
+    name: z.string().trim().min(1).max(120), tagline: z.string().trim().min(1).max(120), address: z.string().max(400),
+    deedName: z.string().trim().max(160).catch(""), deedAddress: z.string().trim().max(200).catch(""), deedId: z.string().trim().max(160).catch(""), deedPlace: z.string().trim().max(80).catch(""),
+  }).catch(D.company),
   print: z.object({
     logo: z.string().max(300_000).refine((v) => v === "" || /^data:image\/(png|jpeg|webp);base64,/.test(v)).catch(""),
     showLogo: flag(false),

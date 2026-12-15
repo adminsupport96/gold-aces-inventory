@@ -15,6 +15,8 @@ export const DOC_TYPES = [
   "official_receipt", "certificate_of_registration", "owner_id", "deed_owner_to_dealer", "chattel_cancellation", "promissory_note",
   "secretary_certificate", "secretary_id", "representative_id", "board_resolution", "buyer_id", "deed_to_buyer",
   "acknowledgement_receipt", "transmittal_receipt", "stencil",
+  // the second OR some cars need: a 2nd owner's OR for the transfer, an encumbered car's OR for the cancellation of the encumbrance
+  "or_transfer", "or_cancellation",
   // extra papers some cars come with: they show on the checklist when one is in the folder and are never missing
   "spa", "ex_oficio_sheriff", "voluntary_documents", "secretary_certificate_jfp", "notarized_undertaking", "sec_document",
   "pnp_clearance", "macro_etching",
@@ -27,6 +29,8 @@ export type DocType = (typeof DOC_TYPES)[number];
 
 export const DOC_LABELS: Record<DocType, string> = {
   official_receipt: "Official receipt (OR)",
+  or_transfer: "OR for transfer (2nd owner)",
+  or_cancellation: "OR for cancellation (encumbered)",
   certificate_of_registration: "Certificate of registration (CR)",
   owner_id: "ID of the registered owner",
   deed_owner_to_dealer: "Open deed of sale (seller to dealership)",
@@ -57,7 +61,7 @@ export const DOC_LABELS: Record<DocType, string> = {
 
 /** Documents the app can recognise as a type a person may choose by hand. */
 export const CHOOSABLE: DocType[] = [
-  "official_receipt", "certificate_of_registration", "owner_id", "deed_owner_to_dealer", "chattel_cancellation", "promissory_note",
+  "official_receipt", "or_transfer", "or_cancellation", "certificate_of_registration", "owner_id", "deed_owner_to_dealer", "chattel_cancellation", "promissory_note",
   "secretary_certificate", "secretary_id", "representative_id", "board_resolution", "buyer_id", "deed_to_buyer", "acknowledgement_receipt", "transmittal_receipt", "stencil",
   "spa", "ex_oficio_sheriff", "voluntary_documents", "secretary_certificate_jfp", "notarized_undertaking", "sec_document", "deed_closed", "other",
 ];
@@ -69,13 +73,13 @@ export const EXTRA_DOCS: DocType[] = ["spa", "ex_oficio_sheriff", "voluntary_doc
 /** Papers Sales and Online Marketing do not see: not on the checklist, and their photos are not shown or downloaded. */
 export const PRIVATE_DOCS: DocType[] = ["deed_closed"];
 
-export const CASES = ["clean", "encumbered", "encumbered_bank", "encumbered_financing", "repo_bank", "company"] as const;
+export const CASES = ["clean", "encumbered", "encumbered_bank", "encumbered_financing", "repo_bank", "company", "company_encumbered"] as const;
 export type CaseType = (typeof CASES)[number];
 /** The seller type, in plain words: it decides which papers the car needs (staff used to call it "the case"). */
-export const CASE_LABELS: Record<CaseType, string> = { clean: "Clean (no loan on the car)", encumbered: "Has a loan", encumbered_bank: "Has a bank loan", encumbered_financing: "Has a financing loan", repo_bank: "Bank repo", company: "Owned by a company" };
+export const CASE_LABELS: Record<CaseType, string> = { clean: "Clean (no loan on the car)", encumbered: "Has a loan", encumbered_bank: "Has a bank loan", encumbered_financing: "Has a financing loan", repo_bank: "Bank repo", company: "Owned by a company", company_encumbered: "Company, with a loan" };
 /** What staff may choose: the plain "Encumbered" stays only for cars that already have it, until Buying picks the bank or the financing kind. */
-export const CHOOSABLE_CASES: CaseType[] = ["clean", "encumbered_bank", "encumbered_financing", "repo_bank", "company"];
-export const isEncumbered = (c: CaseType): boolean => c === "encumbered" || c === "encumbered_bank" || c === "encumbered_financing";
+export const CHOOSABLE_CASES: CaseType[] = ["clean", "encumbered_bank", "encumbered_financing", "repo_bank", "company", "company_encumbered"];
+export const isEncumbered = (c: CaseType): boolean => c === "encumbered" || c === "encumbered_bank" || c === "encumbered_financing" || c === "company_encumbered";
 
 /** Required before the car is sold (the Available folder). */
 const BASE: DocType[] = ["official_receipt", "certificate_of_registration", "owner_id", "deed_owner_to_dealer"];
@@ -86,7 +90,17 @@ export const REQUIRED_BY_CASE: Record<CaseType, DocType[]> = {
   encumbered_financing: [...BASE, "chattel_cancellation", "promissory_note"],
   repo_bank: [...BASE, "chattel_cancellation", "promissory_note", "secretary_certificate", "secretary_id"],
   company: ["official_receipt", "certificate_of_registration", "representative_id", "deed_owner_to_dealer", "secretary_certificate", "secretary_id", "board_resolution"],
+  // a company that bought the car under financing: every paper of both lists
+  company_encumbered: ["official_receipt", "certificate_of_registration", "representative_id", "deed_owner_to_dealer", "secretary_certificate", "secretary_id", "board_resolution", "chattel_cancellation", "promissory_note"],
 };
+
+/** The second OR the car needs besides its case's papers (the owner's rules, 15 Dec 2026): a 2nd owner or later brings the OR for the transfer,
+ *  an encumbered car the OR for the cancellation of the encumbrance. */
+export function secondOrs(caseType: CaseType, ownerNo: number | null): DocType[] {
+  return [...(ownerNo !== null && ownerNo >= 2 ? ["or_transfer" as const] : []), ...(isEncumbered(caseType) ? ["or_cancellation" as const] : [])];
+}
+/** A photocopy of the OR or CR is accepted only for an encumbered or company car (the bank or the company keeps the original). */
+export const acceptsCopyOrcr = (c: CaseType | null): boolean => !!c && (isEncumbered(c) || c === "company");
 
 /** Added for every case when the car is sold. Sales uploads the signed acknowledgement of payment (the AR) with the buyer's ID and the deed. */
 export const SOLD_EXTRAS: DocType[] = ["buyer_id", "deed_to_buyer"];

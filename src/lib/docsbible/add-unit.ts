@@ -8,6 +8,8 @@ export interface UnitDetailsInput {
   make: string; model_variant: string; year_model: string; color: string;
   body_type?: string; trans?: string; fuel?: string; mileage?: string; category?: string; reg_owner_name?: string; buying_source?: string;
   spare_key?: string; cs_no?: string; mo_file?: string; awarded_to?: string; encumbrance?: string; arrival_date?: string;
+  /** the seller's contact number; the OR's renewal date (or_expiry, YYYY-MM-DD); the owner number (1 first owner, 2 second...) */
+  seller_contact?: string; or_expiry?: string; owner_no?: string;
   /** the buying side's prices, whole pesos: never the selling prices (the caller drops them for a role that may not see them) */
   buying_price?: string; buying_below_price?: string;
 }
@@ -42,6 +44,12 @@ export function checkNewUnit(input: UnitDetailsInput, today: string, required: r
   if (!arrival.value) errors.arrival_date = "Type a real date, like 2026-11-18.";
   const body = checkBody(input.body_type), trans = checkTrans(input.trans), fuel = checkFuel(input.fuel), mileage = checkMileage(input.mileage), source = checkBuyingSource(input.buying_source), spare = checkSpareKey(input.spare_key);
   for (const [k, c] of [["body_type", body], ["trans", trans], ["fuel", fuel], ["mileage", mileage], ["buying_source", source], ["spare_key", spare]] as const) if (!c.ok) errors[k] = c.error;
+  const contact = text(input.seller_contact);
+  if (contact !== null && (contact.replace(/\D/g, "").length < 7 || contact.length > 60 || !/^[\d\s()+\-/]+$/.test(contact))) errors.seller_contact = "Type a phone number, like 0917 123 4567.";
+  const renewal = text(input.or_expiry) === null ? { value: null } : dateOf(input.or_expiry);
+  if (text(input.or_expiry) !== null && !renewal.value) errors.or_expiry = "Type a real date, like 2027-05-31.";
+  const owner = text(input.owner_no);
+  if (owner !== null && !/^[1-9]$/.test(owner)) errors.owner_no = "Choose the owner: first, second, third or later.";
   const pesos: Record<string, number | null> = {};
   for (const k of ["buying_price", "buying_below_price"] as const) {
     const typed = text(input[k]);
@@ -55,7 +63,7 @@ export function checkNewUnit(input: UnitDetailsInput, today: string, required: r
       make: upper(input.make), model_variant: upper(input.model_variant, 160), year_model: year, color: upper(input.color), body_type: body.ok ? body.value : null, trans: trans.ok ? trans.value : null, fuel: fuel.ok ? fuel.value : null,
       mileage: mileage.ok ? mileage.value : null, category: upper(input.category) ?? "NORMAL", reg_owner_name: upper(input.reg_owner_name, 160), buying_source: source.ok ? source.value : null,
       spare_key: spare.ok ? spare.value : null, cs_no: upper(input.cs_no, 40), mo_file: upper(input.mo_file), awarded_to: upper(input.awarded_to), encumbrance: upper(input.encumbrance),
-      arrival_date: arrival.value,
+      arrival_date: arrival.value, seller_contact: contact, or_expiry: renewal.value ?? null, owner_no: owner,
     },
     prices: { buying_price: pesos.buying_price, buying_below_price: pesos.buying_below_price },
   };

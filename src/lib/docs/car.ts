@@ -69,7 +69,8 @@ export interface Car {
 }
 
 /** Everything about one car, worked out from its folder row, its files and its deal. */
-export function buildCar(folder: FolderRow, allFiles: FileRow[], deal: DealContext, unit: Record<string, string | null> | null = null): Car {
+/** `ownerNo`: the car record's owner number (2 or more: the OR for the transfer is needed too). */
+export function buildCar(folder: FolderRow, allFiles: FileRow[], deal: DealContext, unit: Record<string, string | null> | null = null, ownerNo: number | null = null): Car {
   const archive = allFiles.filter((f) => !!f.archive);
   const files = allFiles.filter((f) => !f.archive); // the payment archive is not part of the papers
   const inputs = files.map(toInput);
@@ -77,7 +78,7 @@ export function buildCar(folder: FolderRow, allFiles: FileRow[], deal: DealConte
   const analysis = analyze(inputs, { plate: folder.plate_no, caseType: (CASES as readonly string[]).includes(folder.case_type ?? "") ? (folder.case_type as CaseType) : null, unit }, deal);
   const chosen = folder.case_source === "manual" && folder.case_type && (CASES as readonly string[]).includes(folder.case_type) ? (folder.case_type as CaseType) : null;
   const caseType = chosen ?? analysis.suggestedCase;
-  const list = checklist(caseType, analysis.files);
+  const list = checklist(caseType, analysis.files, ownerNo);
   const pending = files.filter((f) => (f.read_status === "pending" || f.read_status === "reading") && (f.stage ?? "in") === "in").length;
   const pendingOut = files.filter((f) => f.read_status === "pending" && f.stage === "out").length;
   return { folder, files, analysis, caseType, suggestedCase: analysis.suggestedCase, caseReason: analysis.caseReason, checklist: list, archive, status: folderStatus(list, analysis.files, pending, folder.match_status === "linked" && !!folder.folder_id), pending, pendingOut, hasSale: deal.linked === true };

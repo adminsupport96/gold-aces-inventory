@@ -7,6 +7,7 @@ import { requireModule } from "@/lib/auth";
 import { pageNote } from "@/lib/page-notes";
 import { isAdmin, seesSales } from "@/lib/roles";
 import { loadUnified } from "@/lib/docsbible/unified-server";
+import { getSettings } from "@/lib/data";
 import { docsDb } from "@/lib/docsbible/review-server";
 import { listSavedCopies } from "@/lib/docsbible/export-server";
 import { DocumentsBoard } from "./documents-board";
@@ -23,14 +24,15 @@ export default function DocumentsPage() {
 async function Content() {
   const user = await requireModule("register"); // inside Suspense: reading the signed-in person is request data
   const role = user.role, canAct = user.modules.includes("documents");
-  const [{ rows }, open, copies] = await Promise.all([ // the table view's data (every column of every car) is not sent: it is read when the table is opened
+  const [{ rows }, open, copies, settings] = await Promise.all([ // the table view's data (every column of every car) is not sent: it is read when the table is opened
     loadUnified(),
     docsDb().from("docs_review_items").select("id", { count: "exact", head: true }).eq("status", "open"),
     isAdmin(role) ? listSavedCopies().catch(() => []) : Promise.resolve([]),
+    getSettings(),
   ]);
   return (
     <div className="space-y-4">
-      <p className="rounded-lg bg-muted px-3 py-2 text-sm text-muted-foreground">{pageNote("documents", role)}</p>
+      <p className="rounded-lg bg-muted px-3 py-2 text-sm text-muted-foreground">{pageNote("documents", role, settings.print.transmittalReceiver || undefined)}</p>
       {(canAct || seesSales(role)) && <div className="flex flex-wrap gap-2">
         {canAct && <Button variant="outline" nativeButton={false} render={<Link href="/documents/handoff" />}>Documents on handoff</Button>}
       </div>}

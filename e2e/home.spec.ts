@@ -13,10 +13,10 @@ async function login(page: Page, who: keyof typeof credentials) {
 
 test("every role lands on Home, with its own things that need attention", async ({ browser }) => {
   const seen: Record<string, string[]> = {
-    admin: ["Failed background jobs", "Things in the data check", "Repair reports waiting for approval", "Papers with Sir Jep"],
-    approver: ["Things in the data check", "Repair reports waiting for approval", "Papers with Sir Jep"],
+    admin: ["Failed background jobs", "Things in the data check", "Repair reports waiting for approval", "Papers with "], // "Papers with" the name in Settings
+    approver: ["Things in the data check", "Repair reports waiting for approval", "Papers with "],
     sales: ["Repair reports waiting for approval"],
-    docs: ["Papers with Sir Jep", "Cars whose IN documents are not approved"],
+    docs: ["Papers with ", "Cars whose IN documents are not approved"],
     marketing: ["Cars ready to market this week"],
   };
   for (const [who, tiles] of Object.entries(seen)) {

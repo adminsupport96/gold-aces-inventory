@@ -13,12 +13,13 @@ import { forRole } from "@/lib/cars/model";
 import { countAwaitingPrice, loadCars, type CarsData } from "@/lib/cars/read";
 import { loadTidy } from "@/lib/cars/tidy-server";
 import { loadDocsSummaries } from "@/lib/docs/summary";
+import { priceListSheetOn } from "@/lib/pricelist/sheet";
 import { CarsBoard } from "./cars-board";
 
 export default function CarsPage() {
   return (
     <div className="space-y-6">
-      <PageHeader title="Car Inventory" description="Every car in stock, and every car that was sold (search its plate or open the Sold tile): can it be sold, is it being repaired, how long has it been here, what price was agreed. This is the app’s own list." />
+      <PageHeader title="Car Inventory" description={`Every car in stock, and every car that was sold (search its plate or open the Sold tile): can it be sold, is it being repaired, how long has it been here, what price was agreed. ${priceListSheetOn() ? "The cars in stock come from the price list sheet (read only)." : "This is the app’s own list."}`} />
       <Suspense fallback={<PageSkeleton />}><Content /></Suspense>
     </div>
   );
@@ -26,7 +27,8 @@ export default function CarsPage() {
 
 async function Content() {
   const user = await requireModule("cars");
-  const canOpenSheet = editsCars(user.role); // the roles that edit the price list
+  const sheet = priceListSheetOn(); // the list is the price list sheet's, read only: nobody edits it here
+  const canOpenSheet = editsCars(user.role) && !sheet; // the roles that edit the price list
   const canCheck = editsPapers(user.role) || editsCars(user.role);
   // everything the page needs is asked at the same time (it used to be one after the other)
   const [loaded, docsMap, inApp, openChecks, tidyCount, waiting] = await Promise.all([
@@ -36,7 +38,7 @@ async function Content() {
     canOpenSheet ? docsDb().from("docs_units").select("id", { count: "exact", head: true }).eq("in_stock", true).then((r) => (r.error ? 0 : r.count ?? 0), () => 0) : 0,
     canCheck ? countOpenSyncItems() : 0,
     isAdmin(user.role) ? loadTidy().then((t) => t.length, () => 0) : 0, // details written in different ways, for the Admins to tidy
-    user.modules.includes("pricing") ? countAwaitingPrice() : 0, // new cars with no price yet are not in this list
+    user.modules.includes("pricing") && !sheet ? countAwaitingPrice() : 0, // new cars with no price yet are not in this list
   ]);
   if (!loaded.ok) {
     return (
@@ -50,7 +52,7 @@ async function Content() {
   const docs = Object.fromEntries(docsMap);
   return (
     <>
-      <p className="rounded-lg bg-muted px-3 py-2 text-sm text-muted-foreground">{pageNote("cars", user.role)}</p>
+      <p className="rounded-lg bg-muted px-3 py-2 text-sm text-muted-foreground">{sheet ? "The cars in stock, read from the PRICELIST tab of the price list sheet. Read only: change a price or status in the sheet, then reload this page." : pageNote("cars", user.role)}</p>
       {waiting > 0 && (
         <div className="flex flex-wrap items-center gap-2 rounded-lg bg-amber-50 p-3 text-sm text-amber-950 dark:bg-amber-500/10 dark:text-amber-100">
           <p className="min-w-0 flex-1">{waiting} new {waiting === 1 ? "car is" : "cars are"} waiting for a price. {waiting === 1 ? "It goes" : "They go"} into this list once priced.</p>
@@ -74,7 +76,7 @@ async function Content() {
           <Button variant="outline" size="sm" nativeButton={false} render={<a href="/api/cars/export" download />}><Download /> Download Excel</Button>
         </div>
       )}
-      <CarsBoard cars={data.cars.map((c) => forRole(c, user.role))} role={user.role} docs={docs} canEdit={canOpenSheet} canEditDetails={isAdmin(user.role)} canOpenDocs={user.modules.includes("register")} />
+      <CarsBoard cars={data.cars.map((c) => forRole(c, user.role))} role={user.role} docs={docs} canEdit={canOpenSheet} canEditDetails={isAdmin(user.role) && !sheet} canOpenDocs={user.modules.includes("register")} fromSheet={sheet} />
     </>
   );
 }

@@ -14,7 +14,7 @@ const TONE: Record<Availability, Tone> = { available: "emerald", asis: "amber", 
 const unique = (cars: CarRow[], pick: (c: CarRow) => string) => [...new Set(cars.map(pick).filter(Boolean))].sort((a, b) => a.localeCompare(b));
 const title = (c: CarRow) => [c.year, c.brand, c.make].filter(Boolean).join(" ");
 
-export function CarsBoard({ cars, role, canEdit, canEditDetails, canOpenDocs, docs }: { cars: CarRow[]; role: string; canEdit: boolean; canEditDetails: boolean; canOpenDocs: boolean; docs: Record<string, { label: string; tone: Tone; case: string | null }> }) {
+export function CarsBoard({ cars, role, canEdit, canEditDetails, canOpenDocs, docs, fromSheet = false }: { cars: CarRow[]; role: string; canEdit: boolean; fromSheet?: boolean; canEditDetails: boolean; canOpenDocs: boolean; docs: Record<string, { label: string; tone: Tone; case: string | null }> }) {
   const [f, setF] = useState<CarFilter>(EMPTY_FILTER);
   const [sort, setSort] = useState<SortKey>("newest");
   const [view, setView] = useState<"cards" | "table">("table"); // a list first: price and target at a glance; the cards are one click away
@@ -96,7 +96,7 @@ export function CarsBoard({ cars, role, canEdit, canEditDetails, canOpenDocs, do
         <div className="flex flex-wrap items-center gap-3 text-sm text-muted-foreground">
           <span>Showing <b className="text-foreground">{shown.length}</b> of {cars.length} cars</span>
           {active ? <button type="button" className="inline-flex items-center gap-1 underline underline-offset-2" onClick={() => { setF(EMPTY_FILTER); }}><X className="size-3.5" /> Clear filters</button> : null}
-          <span className="ml-auto">Live from the app&apos;s database{canEdit ? ". Open a car to change its price or state." : "."}</span>
+          <span className="ml-auto">{fromSheet ? "From the price list sheet, read only." : <>Live from the app&apos;s database{canEdit ? ". Open a car to change its price or state." : "."}</>}</span>
         </div>
       </div>
 

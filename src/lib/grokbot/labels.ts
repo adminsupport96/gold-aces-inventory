@@ -11,4 +11,4 @@ export function workLabel(action: string, status: "queued" | "sent", position: n
   return position && position > 1 ? `${base}: ${ordinal(position)} in line` : `${base}: next in line`;
 }
 
-export const BOT_NAME: Record<"scan" | "scan_out" | "scan_transfer", string> = { scan: "Scanner (IN documents)", scan_out: "OUT scanner (after the sale)", scan_transfer: "Transfer scanner (papers back from Sir Jep)" };
+export const BOT_NAME: Record<"scan" | "scan_out" | "scan_transfer", string> = { scan: "Scanner (IN documents)", scan_out: "OUT scanner (after the sale)", scan_transfer: "Transfer scanner (papers back from the transfer)" };

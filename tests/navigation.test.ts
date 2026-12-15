@@ -113,7 +113,7 @@ describe("what each role may do", () => {
     expect(tabHint("documents", sales)).toMatch(/for you to read/);
     expect(tabHint("payments", sales)).toMatch(/upload the three papers/);
     expect(tabHint("overview", marketing)).toMatch(/add the OUT documents/);
-    expect(tabHint("sale", { ...sales, editsTransfer: true })).toMatch(/hand them to Sir Jep/);
+    expect(tabHint("sale", { ...sales, editsTransfer: true, receiver: "Maria Santos" })).toMatch(/hand them to Maria Santos,/); // the name set in Settings
     expect(tabHint("sale", sales)).toMatch(/Documentation does the transfer/);
     for (const t of ["overview", "documents", "payments", "sale", "receipts", "details"] as const) for (const w of [buying, sales, marketing]) expect(tabHint(t, w).length).toBeGreaterThan(20);
   });

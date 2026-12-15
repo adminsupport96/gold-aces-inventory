@@ -27,7 +27,7 @@ export async function loadSuggestions(): Promise<{ makes: string[]; colors: stri
   return { makes: top("make", 60), colors: top("color", 40), models: top("model_variant", 80) };
 }
 
-export type AddUnitResult = { ok: true; id: string; plate: string } | { ok: false; message: string; errors?: Record<string, string>; exists?: { id: string; name: string } };
+export type AddUnitResult = { ok: true; id: string; plate: string; /** the checked details as saved */ fields?: Record<string, string | null> } | { ok: false; message: string; errors?: Record<string, string>; exists?: { id: string; name: string } };
 
 /**
  * A new car enters the register. The plate is checked first: a plate that is already a car is not added twice unless the person says it
@@ -53,5 +53,5 @@ export async function addUnit(plateTyped: string, details: UnitDetailsInput, act
     await docsDb().from("docs_units").update({ in_stock: false }).eq("plate_no", key).eq("in_stock", true).neq("id", r.data.id);
     await docsDb().from("docs_units").update({ in_stock: true, stock_order: Number(last?.[0]?.stock_order ?? 0) + 1 }).eq("id", r.data.id);
   } catch { /* the car is in Gold Aces; it can be put on the sale list later */ }
-  return { ok: true, id: r.data.id as string, plate: key };
+  return { ok: true, id: r.data.id as string, plate: key, fields: checked.fields };
 }

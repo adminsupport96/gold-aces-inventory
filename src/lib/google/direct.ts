@@ -6,7 +6,7 @@ import { scriptError } from "./apps-script";
 
 // Google Drive reached directly as the owner's Google account (OAuth client + refresh token), in place of the Apps Script
 // bridge. It answers the same actions as apps-script/Code.gs, with the same limits: car documents only inside the Available and Sold
-// folders, receipt copies only inside the receipts folder. No Google Sheet is read or written (removed 7 Dec 2026). Env: GOOGLE_CLIENT_ID,
+// folders, receipt copies only inside the receipts folder. No Google Sheet is read or written here: the price list sheet has its own narrow client (src/lib/pricelist/sheet.ts). Env: GOOGLE_CLIENT_ID,
 // GOOGLE_CLIENT_SECRET, GOOGLE_REFRESH_TOKEN (granted the drive scope), plus DOC_AVAILABLE_ID and DOC_SOLD_ID (or DOC_ROOT_ID) and
 // RECEIPTS_FOLDER_ID, which were script properties before.
 
@@ -32,6 +32,9 @@ function connect(): Google {
   };
   return made;
 }
+
+/** An access token of the owner's Google account, for the Sheets calls of the price list (src/lib/pricelist/sheet.ts). */
+export const googleToken = () => connect().token();
 
 // One at a time for what creates or moves (two uploads of one car must not make two folders), as the script's lock did.
 // shortcut: per server process; enough for the one container this app runs in, upgrade to a database lock if it ever runs twice.

@@ -21,6 +21,8 @@ import { carAdded } from "@/lib/notify/events";
 import { unitForFolder } from "@/lib/docsbible/unit-lookup";
 import { removeUnit } from "@/lib/docsbible/remove-unit-server";
 import { addUnit, unitStatus, type AddUnitResult, type UnitStatus } from "@/lib/docsbible/add-unit-server";
+import { appendNewUnit, priceListSheetOn } from "@/lib/pricelist/sheet";
+import { newUnitRow } from "@/lib/pricelist/sheet-rows";
 import { markRegisterSold, setRegisterClassification, syncRegister } from "@/lib/docsbible/sync";
 import { releaseTransfer, deliverTransfer } from "@/lib/transfers/steps-server";
 import { handoffOf, isSoldCar } from "@/lib/transfers/handoff";
@@ -405,15 +407,21 @@ const detailsSchema = z.object({
 const repairsSchema = z.object({ keys: z.array(z.string().refine(isRepairKey)).max(200), other: z.record(z.string(), z.string().max(OTHER_MAX)) }).strict();
 
 /** The car's details are saved: a new car of the Docs Bible. Documentation and Admin. The repairs ticked go to the Repairs page as one report waiting for approval. */
-export async function addUnitAction(plate: string, details: unknown, secondArrival: boolean, repairs?: unknown): Promise<AddUnitResult & { repairNote?: string }> {
+export async function addUnitAction(plate: string, details: unknown, secondArrival: boolean, repairs?: unknown): Promise<AddUnitResult & { repairNote?: string; sheetNote?: string }> {
   const user = await requireModule("documents");
   const p = z.string().min(1).max(20).safeParse(plate), d = detailsSchema.safeParse(details), rp = repairsSchema.safeParse(repairs ?? { keys: [], other: {} });
   if (!p.success || !d.success) return { ok: false, message: "Some details are too long or missing." };
   if (!rp.success) return { ok: false, message: "The repairs list has something it does not know. Reload the page and tick them again." };
   // the buying prices are kept only from the roles that may see them (the form shows their boxes to those roles only)
   const typed = seesBuyingPrice(user.role) ? d.data : { ...d.data, buying_price: undefined, buying_below_price: undefined };
-  const r = await addUnit(p.data, typed, user.id, !!secondArrival);
-  if (!r.ok) return r;
+  const added = await addUnit(p.data, typed, user.id, !!secondArrival);
+  if (!added.ok) return added;
+  // the car is in Gold Aces either way; the sheet row is the one write the app makes to the price list sheet, and a failure is said
+  const sheetNote = !priceListSheetOn() ? undefined : await appendNewUnit(newUnitRow(added.plate, added.fields ?? {})).then(
+    (w) => `It is also on the new units tab of the price list sheet${w.colored ? " (in light red)" : " (its row could not be coloured red: colour it by hand)"}, ready to move into PRICELIST.`,
+    (e: unknown) => `It was NOT added to the price list sheet (${e instanceof Error ? e.message : "unknown"}): add it to the new units tab by hand.`,
+  );
+  const r = { ...added, sheetNote };
   revalidatePath("/documents", "layout");
   after(() => carAdded(r.plate, [d.data.year_model, d.data.make, d.data.model_variant].filter(Boolean).join(" "), user.id));
   const items = repairProblems(rp.data).map((problem) => ({ problem }));

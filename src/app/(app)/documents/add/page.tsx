@@ -10,7 +10,7 @@ import { AddFlow } from "./add-flow";
 export default function AddDocumentsPage({ searchParams }: PageProps<"/documents/add">) {
   return (
     <div className="space-y-6">
-      <PageHeader title="Add a car" description="Type the plate, the car's details, then the photos of its papers. The car is added to Gold Aces, the photos go into its folder in Available units (made for you if it does not exist), and each one is read as it arrives." />
+      <PageHeader title="Add a car" description="Add the photos of the CR and OR to fill in the car's details (or type them), check them, then add the photos of its other papers. The car is added to Gold Aces, the photos go into its folder in Available units (made for you if it does not exist), and each one is read as it arrives." />
       <Suspense fallback={<PageSkeleton />}><Content searchParams={searchParams} /></Suspense>
     </div>
   );

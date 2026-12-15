@@ -1,5 +1,6 @@
 import "server-only";
 import { countAwaitingPrice } from "@/lib/cars/read";
+import { getSettings } from "@/lib/data";
 import { docsDb } from "@/lib/docsbible/review-server";
 import { approvesOut, marketsCars, editsCars, editsPapers, editsTransfer, isAdmin, isSuper, type Role } from "@/lib/roles";
 import { handoffMap } from "@/lib/transfers/handoff";
@@ -59,10 +60,10 @@ export async function loadAttention(role: Role, modules: readonly ModuleId[], no
   }
   // the transfer: Documentation (and the Admins)
   if (has("transfer") && editsTransfer(role)) {
-    add(handoffMap().then((m) => {
+    add(Promise.all([handoffMap(), getSettings().then((s) => s.print.transmittalReceiver, () => "")]).then(([m, receiver]) => {
       const out = [...m.values()].filter((h) => h.handedOffAt && !h.backAt);
       const oldest = out.reduce((n, h) => Math.max(n, Math.floor((now.getTime() - Date.parse(h.handedOffAt!)) / DAY)), 0);
-      return { key: "handoff", label: "Papers with Sir Jep", value: out.length, hint: out.length ? `The longest for ${oldest} ${oldest === 1 ? "day" : "days"}.` : "Nothing is out.", href: "/documents/handoff", tone: oldest >= 3 ? "amber" : "zinc" } as Tile;
+      return { key: "handoff", label: `Papers with ${receiver || "the receiver"}`, value: out.length, hint: out.length ? `The longest for ${oldest} ${oldest === 1 ? "day" : "days"}.` : "Nothing is out.", href: "/documents/handoff", tone: oldest >= 3 ? "amber" : "zinc" } as Tile;
     }));
     add(db.from("car_sales").select("id", head).eq("is_reference", false).eq("stage", "in_process").is("handed_off_at", null).gte("sold_on", new Date(now.getTime() - 60 * DAY).toISOString().slice(0, 10)).then((r) => ({ key: "to-handoff", label: "Sold cars not handed off yet (last 60 days)", value: r.count ?? 0, hint: "Open the car, then Sale and transfer.", href: "/documents", tone: (r.count ?? 0) > 0 ? "amber" : "zinc" } as Tile)));
   }

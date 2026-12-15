@@ -86,14 +86,15 @@ export function useUploadQueue({ process, concurrency = 2, onFinished, screen }:
     }
   }, []); // eslint-disable-line react-hooks/exhaustive-deps
 
-  const add = useCallback((files: File[]) => {
+  /** `pick`: what the photos are, already known (the OR and CR boxes of Add a car); the uploader still says original or photocopy. */
+  const add = useCallback((files: File[], pick?: string) => {
     const have = new Set(queue.current.map((i) => `${i.file.name}|${i.file.size}`));
     const fresh: QueueItem[] = [];
     for (const file of files.slice(0, Math.max(0, MAX_FILES - queue.current.length))) {
       const key = `${file.name}|${file.size}`;
       if (have.has(key)) continue; // the same file twice
       have.add(key);
-      fresh.push({ id: ++counter, file, preview: file.type.startsWith("image/") && !/hei[cf]$/i.test(file.type) ? URL.createObjectURL(file) : null, status: screen ? "checking" : "queued" });
+      fresh.push({ id: ++counter, file, preview: file.type.startsWith("image/") && !/hei[cf]$/i.test(file.type) ? URL.createObjectURL(file) : null, status: screen ? "checking" : "queued", pick });
     }
     if (!fresh.length) return;
     queue.current = [...queue.current, ...fresh];

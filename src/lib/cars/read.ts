@@ -8,8 +8,11 @@ import { carRowOf, type CarFacts, type StockFacts } from "./from-db";
 import type { CarRow } from "./model";
 import { allRows } from "@/lib/supabase/select-all";
 import { isOpen } from "@/lib/repairs/model";
+import { priceListSheetOn, readPriceListValues } from "@/lib/pricelist/sheet";
+import { sheetCars } from "@/lib/pricelist/sheet-rows";
 
-// Car Inventory reads the app's own database: the price list (stock rows) joined with each car's record. No Google sheet is involved.
+// Car Inventory reads the app's own database: the price list (stock rows) joined with each car's record. With PRICELIST_SHEET_ID set
+// (15 Dec 2026) the cars in stock are the PRICELIST tab of the price list sheet instead, read each time; the database adds what the sheet lacks.
 
 export interface CarsData { cars: CarRow[]; at: number }
 
@@ -32,10 +35,11 @@ export const carDataVersion = cache(async (): Promise<string | null> => {
   return `${data.length}:${data.reduce((sum, r) => sum + Number(r.version), 0)}`;
 });
 
-/** The cars, read again only when car data changed (or the day changed: days in stock count from today). */
+/** The cars, read again only when car data changed (or the day changed: days in stock count from today). The sheet, when on, is read every time. */
 export async function loadCars(): Promise<CarsData> {
   const version = await carDataVersion();
-  return version ? carsAt(version, manilaToday()) : readCars();
+  const [own, sheet] = await Promise.all([version ? carsAt(version, manilaToday()) : readCars(), priceListSheetOn() ? readPriceListValues() : null]);
+  return sheet ? { cars: sheetCars(sheet, manilaToday(), own.cars), at: Date.now() } : own;
 }
 async function carsAt(version: string, today: string): Promise<CarsData> {
   "use cache";

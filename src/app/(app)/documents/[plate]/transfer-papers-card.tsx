@@ -23,7 +23,7 @@ const when = (iso: string) => new Date(iso).toLocaleString("en-PH", { month: "sh
  * One tap on a paper adds its photos at once (many at a time); or drop everything together and each file starts with the paper it most likely is
  * (its name, else the next paper that has nothing yet), to be changed before saving.
  */
-export function TransferPapersCard({ plate, files, canEdit, isAdmin, folderLinked, backAtMad }: { plate: string; files: TransferPaperFile[]; canEdit: boolean; isAdmin: boolean; folderLinked: boolean; backAtMad: boolean }) {
+export function TransferPapersCard({ plate, files, canEdit, isAdmin, folderLinked, backAtMad, receiver }: { plate: string; files: TransferPaperFile[]; canEdit: boolean; isAdmin: boolean; folderLinked: boolean; backAtMad: boolean; receiver: string }) {
   const router = useRouter();
   const bulk = useRef<HTMLInputElement>(null);
   const [staged, setStaged] = useState<{ file: File; tag: string }[]>([]);
@@ -71,7 +71,7 @@ export function TransferPapersCard({ plate, files, canEdit, isAdmin, folderLinke
     <Card id="new-owner-papers">
       <CardHeader><CardTitle className="flex flex-wrap items-center gap-3">Documents for the new owner <Pill tone={progress.have === progress.total ? "emerald" : "amber"}>{progress.have} of {progress.total}</Pill></CardTitle></CardHeader>
       <CardContent className="space-y-4 text-sm">
-        <p className="text-muted-foreground">When Sir Jep gives the originals back, add a copy of each paper that goes to the buyer. The copies are kept in the car&apos;s Drive folder.</p>
+        <p className="text-muted-foreground">When {receiver} gives the originals back, add a copy of each paper that goes to the buyer. The copies are kept in the car&apos;s Drive folder.</p>
         {backAtMad && progress.missing.length > 0 && <p className="rounded-lg bg-amber-50 p-3 text-amber-950 dark:bg-amber-500/10 dark:text-amber-100" role="status">The originals are back, but there is no copy yet of: {progress.missing.join(", ")}.</p>}
         <ul className="divide-y rounded-lg ring-1 ring-foreground/10" aria-label="Documents for the new owner">
           {TRANSFER_PAPERS.map((p) => {

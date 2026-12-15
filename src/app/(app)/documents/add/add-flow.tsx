@@ -22,6 +22,8 @@ import { IMAGE_ACCEPT, PAPER_ACCEPT, prepareImage } from "../upload-photos";
 import { photoNoteOf, UploadDropzone, useUploadQueue } from "../[plate]/bulk-upload";
 
 let photoNo = 0;
+type OrcrPick = "official_receipt" | "certificate_of_registration";
+const ORCR: [OrcrPick, string, string][] = [["certificate_of_registration", "CR", "Certificate of registration"], ["official_receipt", "OR", "Official receipt"]];
 
 /** The new car: its plate and details in one form, then the documents. Each photo is filed and read; when the batch ends the team is told once. */
 export function AddFlow({ suggestions, initialPlate = "", buyingPrices = false, repairsOn = false }: { suggestions: { makes: string[]; colors: string[]; models: string[] }; initialPlate?: string; /** the Repairs module is switched on: ticked repairs have somewhere to go */ repairsOn?: boolean; /** the roles that may see what Gold Aces paid */ buyingPrices?: boolean }) {
@@ -38,13 +40,19 @@ export function AddFlow({ suggestions, initialPlate = "", buyingPrices = false, 
   const [formError, setFormError] = useState<string | null>(null);
   const [repairs, setRepairs] = useState<RepairTicks>({ keys: [], other: {} });
   const [repairNote, setRepairNote] = useState<string | null>(null);
+  const [sheetNote, setSheetNote] = useState<string | null>(null);
   const [staged, setStaged] = useState<File[]>([]); // documents chosen in the form: they go to Drive right after the car is saved
   const stagedInput = useRef<HTMLInputElement>(null);
-  const scanInput = useRef<HTMLInputElement>(null);
-  const [camera, setCamera] = useState<"scan" | "papers" | null>(null);
+  const [orcr, setOrcr] = useState<Partial<Record<OrcrPick, File>>>({}); // the OR and CR photos: read to fill the boxes, filed as the OR and CR with the car
+  const waiting = staged.length + Object.keys(orcr).length;
+  const [camera, setCamera] = useState<OrcrPick | "papers" | null>(null);
   const [scan, setScan] = useState<{ busy: boolean; filled: ScanKey[]; unread: ScanKey[]; error: string | null; undo: (() => void) | null }>({ busy: false, filled: [], unread: [], error: null, undo: null });
 
-  /** One photo of the CR or OR is read (OCR, no AI) to fill the empty boxes. Nothing is saved: the photo is not kept anywhere. */
+  /** The OR or CR photo: kept to be filed with the car, and read now (OCR, no AI) to fill the empty boxes. */
+  function choosePaper(pick: OrcrPick, file: File) {
+    setOrcr((o) => ({ ...o, [pick]: file }));
+    void scanPhoto(file);
+  }
   async function scanPhoto(original: File) {
     setScan({ busy: true, filled: [], unread: [], error: null, undo: null });
     try {
@@ -96,13 +104,17 @@ export function AddFlow({ suggestions, initialPlate = "", buyingPrices = false, 
     },
     onFinished: async (saved) => { const p = batchPlate.current; if (saved > 0) await finishAddAction(p).catch(() => undefined); setFinished(p); },
   });
-  /** Photos chosen before the car was saved, or added after. */
-  function send(files: File[]): boolean {
-    if (!files.length || !preview || preview.state === "invalid" || preview.state === "several") return false;
+  /** Photos chosen before the car was saved, or added after. The OR and CR go with their type already said. */
+  function send(files: File[], papers: Partial<Record<OrcrPick, File>> = {}): boolean {
+    const known = Object.entries(papers) as [OrcrPick, File][];
+    if ((!files.length && !known.length) || !preview || preview.state === "invalid" || preview.state === "several") return false;
     if (!queue.busy) batchPlate.current = plate;
-    setFinished(null); queue.add(files);
+    setFinished(null);
+    if (files.length) queue.add(files);
+    for (const [pick, f] of known) queue.add([f], pick);
     return true;
   }
+  const sendWaiting = () => { if (waiting && send(staged, orcr)) { setStaged([]); setOrcr({}); } };
   // the plate is looked up by itself as it is typed (the folder, and whether the car is already in Gold Aces): there is no Check button
   useEffect(() => {
     if (plate.replace(/[^A-Za-z0-9]/g, "").length < 5) { setPreview(null); setUnit(null); return; }
@@ -111,7 +123,7 @@ export function AddFlow({ suggestions, initialPlate = "", buyingPrices = false, 
   }, [plate]); // eslint-disable-line react-hooks/exhaustive-deps
   const ready = preview && (preview.state === "existing" || preview.state === "new");
   // the car was saved before its folder was settled: the chosen photos go as soon as it is
-  useEffect(() => { if (saved && ready && staged.length && send(staged)) setStaged([]); }, [saved, ready]); // eslint-disable-line react-hooks/exhaustive-deps
+  useEffect(() => { if (saved && ready) sendWaiting(); }, [saved, ready]); // eslint-disable-line react-hooks/exhaustive-deps
   const inBible = !!unit && (unit.exists && !again || !!saved);
   const set = (k: keyof UnitDetailsInput, v: string) => { setDetails((d) => ({ ...d, [k]: v })); setErrors((e) => { const { [k]: _gone, ...rest } = e; void _gone; return rest; }); };
 
@@ -119,7 +131,7 @@ export function AddFlow({ suggestions, initialPlate = "", buyingPrices = false, 
     setSaving(true); setFormError(null);
     const r = await addUnitAction(plate, details, again, repairs);
     setSaving(false);
-    if (r.ok) { setRepairNote(r.repairNote ?? null); setRepairs({ keys: [], other: {} }); setSaved(r.plate); if (staged.length && send(staged)) setStaged([]); return; } // photos that cannot go yet (the folder is not settled) stay chosen, and go once it is
+    if (r.ok) { setRepairNote(r.repairNote ?? null); setSheetNote(r.sheetNote ?? null); setRepairs({ keys: [], other: {} }); setSaved(r.plate); sendWaiting(); return; } // photos that cannot go yet (the folder is not settled) stay chosen, and go once it is
     setErrors(r.errors ?? {}); setFormError(r.message);
   }
   // every detail follows its standard format: the pick lists, the capitals, and what will be saved is shown while typing
@@ -150,9 +162,9 @@ export function AddFlow({ suggestions, initialPlate = "", buyingPrices = false, 
   return (
     <div className="space-y-5">
       <CameraCapture open={camera !== null} onOpenChange={(o) => { if (!o) setCamera(null); }} multiple={camera === "papers"}
-        title={camera === "papers" ? "Photos of the papers" : "Photo of the CR or OR"}
-        hint={camera === "papers" ? "One paper per photo: fit it inside the frame, flat and well lit." : "Fit the whole CR or OR inside the frame, flat and well lit."}
-        onPhoto={(f) => { if (camera === "papers") setStaged((s) => [...s, f]); else void scanPhoto(f); }} />
+        title={camera === "papers" ? "Photos of the papers" : camera === "official_receipt" ? "Photo of the OR" : "Photo of the CR"}
+        hint={camera === "papers" ? "One paper per photo: fit it inside the frame, flat and well lit." : "Fit the whole paper inside the frame, flat and well lit."}
+        onPhoto={(f) => { if (camera === "papers") setStaged((s) => [...s, f]); else if (camera) choosePaper(camera, f); }} />
       <Card>
         <CardHeader><CardTitle className="flex items-center gap-2"><CarFront className="size-5" aria-hidden /> 1. The new car</CardTitle></CardHeader>
         <CardContent className="space-y-4">
@@ -164,7 +176,7 @@ export function AddFlow({ suggestions, initialPlate = "", buyingPrices = false, 
             </div>
             {queue.busy && <p className="text-xs text-muted-foreground">The plate is locked while the photos upload, so none goes to another car.</p>}
           </div>
-          {saved && staged.length > 0 && !ready && <p className="flex gap-2 rounded-lg bg-amber-50 p-3 text-sm text-amber-900 dark:bg-amber-500/10 dark:text-amber-200"><CircleAlert className="mt-0.5 size-4 shrink-0" aria-hidden /> {staged.length} {staged.length === 1 ? "photo is" : "photos are"} waiting: they go into the car&apos;s folder as soon as it is settled below.</p>}
+          {saved && waiting > 0 && !ready && <p className="flex gap-2 rounded-lg bg-amber-50 p-3 text-sm text-amber-900 dark:bg-amber-500/10 dark:text-amber-200"><CircleAlert className="mt-0.5 size-4 shrink-0" aria-hidden /> {waiting} {waiting === 1 ? "photo is" : "photos are"} waiting: they go into the car&apos;s folder as soon as it is settled below.</p>}
           {preview && (preview.state === "invalid" || preview.state === "several") && <p className="flex gap-2 rounded-lg bg-amber-50 p-3 text-sm text-amber-900 dark:bg-amber-500/10 dark:text-amber-200"><CircleAlert className="mt-0.5 size-4 shrink-0" aria-hidden />{preview.message}</p>}
           {preview?.state === "existing" && (
             <p className="flex flex-wrap items-center gap-2 text-sm text-muted-foreground"><FolderOpen className="size-4" aria-hidden /> A folder already exists for this plate ({preview.folderName}) in {preview.location === "sold" ? "Sold units" : "Available units"}{preview.files ? `, with ${preview.files} file${preview.files === 1 ? "" : "s"}` : ""}. The documents are added to it.{preview.location === "sold" && <span className="text-amber-800 dark:text-amber-300"> This car is already in Sold units.</span>}</p>
@@ -173,7 +185,7 @@ export function AddFlow({ suggestions, initialPlate = "", buyingPrices = false, 
             <p className="flex flex-wrap items-center gap-2 text-sm text-muted-foreground"><FolderPlus className="size-4" aria-hidden /> There is no folder for this plate yet: {preview.inInventory ? preview.folderName : "one named with the car's year, make and plate"} is made in Available units when you add the first photo.</p>
           )}
           {saved ? (
-            <p className="flex items-center gap-2 rounded-lg bg-emerald-50 p-3 text-sm text-emerald-900 dark:bg-emerald-500/10 dark:text-emerald-200"><Check className="size-4" aria-hidden /> {details.year_model.slice(-2)} {details.make} {details.model_variant} ({saved}) is in Gold Aces.{staged.length === 0 && queue.items.length === 0 ? " Now add its documents." : ""}{repairNote ? ` ${repairNote}` : ""}</p>
+            <p className="flex items-center gap-2 rounded-lg bg-emerald-50 p-3 text-sm text-emerald-900 dark:bg-emerald-500/10 dark:text-emerald-200"><Check className="size-4" aria-hidden /> {details.year_model.slice(-2)} {details.make} {details.model_variant} ({saved}) is in Gold Aces.{waiting === 0 && queue.items.length === 0 ? " Now add its documents." : ""}{repairNote ? ` ${repairNote}` : ""}{sheetNote ? ` ${sheetNote}` : ""}</p>
           ) : unit?.exists && !again ? (
             <div className="space-y-2 text-sm">
               <p className="flex items-center gap-2 rounded-lg bg-emerald-50 p-3 text-emerald-900 dark:bg-emerald-500/10 dark:text-emerald-200"><Check className="size-4" aria-hidden /> This car is already in Gold Aces: {unit.name}.</p>
@@ -182,15 +194,24 @@ export function AddFlow({ suggestions, initialPlate = "", buyingPrices = false, 
           ) : (
             <form className="space-y-4" onSubmit={(e) => { e.preventDefault(); void saveUnit(); }}>
               <p className="text-sm text-muted-foreground">{again ? "A second arrival of this plate: the earlier one is kept." : unit ? "This plate is not in Gold Aces yet." : "Type the plate, then the car's details."} Only the plate, brand, make, model (year) and color are needed (*). The rest can be filled in later.</p>
-              <div className="space-y-2 rounded-lg border border-dashed p-3 text-sm">
-                <p className="font-medium">Quick scan (optional)</p>
-                <p className="text-xs text-muted-foreground">Take or choose one photo of the CR or the OR and the empty boxes below are filled in. The photo is only read to fill the boxes: it is not saved anywhere.</p>
-                <input ref={scanInput} type="file" accept={IMAGE_ACCEPT} className="sr-only" id="scan-photo" onChange={(e) => { const f = e.target.files?.[0]; e.target.value = ""; if (f) void scanPhoto(f); }} />
-                <div className="flex flex-wrap items-center gap-2">
-                  <Button type="button" size="sm" disabled={scan.busy} onClick={() => setCamera("scan")}>{scan.busy ? <Loader2 className="animate-spin" /> : <Camera />} {scan.busy ? "Reading the photo..." : "Take a photo"}</Button>
-                  <Button type="button" variant="outline" size="sm" disabled={scan.busy} onClick={() => scanInput.current?.click()}><ImageUp /> Choose a photo</Button>
-                  {scan.undo && <button type="button" className="text-xs underline underline-offset-2" onClick={scan.undo}>Undo</button>}
+              <div className="space-y-3 rounded-lg border border-dashed p-3 text-sm">
+                <p className="font-medium">CR and OR</p>
+                <p className="text-xs text-muted-foreground">Add a photo of the CR and of the OR. Each one is read to fill the empty boxes below (check them), and both go into the car&apos;s folder as its CR and OR when you save the car.</p>
+                <div className="grid gap-3 sm:grid-cols-2">
+                  {ORCR.map(([pick, short, long]) => (
+                    <div key={pick} className="space-y-2 rounded-md bg-muted/50 p-2.5">
+                      <p className="font-medium">{short} <span className="font-normal text-muted-foreground">({long})</span></p>
+                      <input type="file" accept={IMAGE_ACCEPT} className="sr-only" id={`paper-${short.toLowerCase()}`} aria-label={`Choose a photo of the ${short}`} onChange={(e) => { const f = e.target.files?.[0]; e.target.value = ""; if (f) choosePaper(pick, f); }} />
+                      <div className="flex flex-wrap items-center gap-2">
+                        <Button type="button" size="sm" disabled={scan.busy} onClick={() => setCamera(pick)}><Camera /> Take a photo</Button>
+                        <Button type="button" variant="outline" size="sm" disabled={scan.busy} onClick={() => document.getElementById(`paper-${short.toLowerCase()}`)?.click()}><ImageUp /> Choose a photo</Button>
+                      </div>
+                      {orcr[pick] && <p className="flex items-center gap-1.5 text-xs text-muted-foreground"><Check className="size-3.5" aria-hidden /> {short} photo added. <button type="button" className="underline underline-offset-2" onClick={() => setOrcr(({ [pick]: _gone, ...rest }) => { void _gone; return rest; })}>Remove</button></p>}
+                    </div>
+                  ))}
                 </div>
+                {scan.busy && <p className="flex items-center gap-2 text-xs text-muted-foreground" role="status"><Loader2 className="size-3.5 animate-spin" aria-hidden /> Reading the photo...</p>}
+                {scan.undo && !scan.busy && <button type="button" className="text-xs underline underline-offset-2" onClick={scan.undo}>Undo what the photo filled</button>}
                 {scan.error && <p className="text-amber-800 dark:text-amber-200" role="alert">{scan.error}</p>}
                 {!scan.busy && !scan.error && scan.undo && (
                   <p role="status" className="text-xs">{scan.filled.length ? <>Filled from the photo: {scan.filled.map((k) => SCAN_LABEL[k]).join(", ")}. Please check them.</> : "Nothing new to fill: those boxes already have values."}{scan.unread.length > 0 && <> Could not read: {scan.unread.map((k) => SCAN_LABEL[k]).join(", ")}.</>}</p>
@@ -205,7 +226,7 @@ export function AddFlow({ suggestions, initialPlate = "", buyingPrices = false, 
                 <div className="grid gap-4 sm:grid-cols-2">{field("body_type")}{field("trans")}{field("fuel")}{field("mileage")}{field("spare_key")}</div>
               </fieldset>
               <div className="space-y-2 rounded-lg border p-3 text-sm">
-                <p className="font-medium">Documents (photos of the papers)</p>
+                <p className="font-medium">Other papers (photos)</p>
                 <p className="text-xs text-muted-foreground">Choose them now and they go into the car&apos;s Google Drive folder, and are scanned, as soon as you save the car. Or add them after saving.</p>
                 <input ref={stagedInput} type="file" accept={PAPER_ACCEPT} multiple className="sr-only" id="staged-photos" onChange={(e) => { const chosen = Array.from(e.target.files ?? []); setStaged((s) => [...s, ...chosen]); e.target.value = ""; }} />
                 <div className="flex flex-wrap items-center gap-2">
@@ -226,7 +247,7 @@ export function AddFlow({ suggestions, initialPlate = "", buyingPrices = false, 
               <details className="rounded-lg border p-3 text-sm"><summary className="cursor-pointer font-medium">Buying and papers (optional, can be filled in later)</summary>
                 <div className="mt-3 grid gap-4 sm:grid-cols-2">{field("reg_owner_name")}{field("buying_source")}{field("arrival_date")}{field("cs_no")}{field("mo_file")}{field("awarded_to")}{field("encumbrance")}{field("category")}</div></details>
               {formError && <p className="flex gap-2 rounded-lg bg-amber-50 p-3 text-sm text-amber-900 dark:bg-amber-500/10 dark:text-amber-200" role="alert"><CircleAlert className="mt-0.5 size-4 shrink-0" aria-hidden />{formError}</p>}
-              <Button type="submit" disabled={saving || plate.replace(/[^A-Za-z0-9]/g, "").length < 5}>{saving ? <Loader2 className="animate-spin" /> : <CarFront />} {staged.length ? `Save the car and upload ${staged.length} ${staged.length === 1 ? "document" : "documents"}` : "Save the car"}</Button>
+              <Button type="submit" disabled={saving || plate.replace(/[^A-Za-z0-9]/g, "").length < 5}>{saving ? <Loader2 className="animate-spin" /> : <CarFront />} {waiting ? `Save the car and upload ${waiting} ${waiting === 1 ? "document" : "documents"}` : "Save the car"}</Button>
             </form>
           )}
         </CardContent>

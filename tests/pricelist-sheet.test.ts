@@ -1,0 +1,70 @@
+import { describe, expect, it } from "vitest";
+import { newUnitRow, NEW_UNIT_COLUMNS, rowOfRange, sheetCars } from "@/lib/pricelist/sheet-rows";
+import type { CarRow } from "@/lib/cars/model";
+
+const HEAD = ["", "YM", "MAKE", "COLOR", "MILEAGE", "TRANS", "PRICE", "CONDUCTION", "PLATE #", "TARGET", "SALE", "ORIGIN", "Date arrived", "", "LOCATION"];
+//            A    B     C                      D        E        F     G       H   I          J      K      L            M             N                        O
+const rows = [
+  HEAD,
+  ["", "SEDAN/HATCHBACK", "", "", "", "", "", "", "", "", "", "", "", "", "12/3/2026"],
+  ["1", "26", "MG 5 CORE ", "BLACK", "2TKM", "AT", "490", "", "GBO7602", "", "", "", "11/8/2026", "", "SRP"],
+  ["0", "22", "NISSAN NAVARA VL 4X4", "", "56TKM", "AT", "1,150", "", "NEX8620", "", "", "", "10/01/2026", "RESERVED - ALPHIE 10/12", "KM"],
+  ["C R O S S O V E R      &      S U V"],
+  ["0", "25", "TOYOTA RAIZE 1.2L G", "GRAY", "26TKM", "AT", "819", "", "GBJ6352", "", "", "1ST/MANDAUE", "10/02/2026", "POSTED FOR REPAIR 10/24", "RICOS"],
+  ["1", "23", "MITSUBISHI XPANDER GLX", "GRAY", "29TKM", "AT", "798", "", "GBA6117", "", "775", "", "10/04/20206", "", "RICOS"],
+  ["", "", "VAN"],
+  ["1", "26", "TOYOTA TAMARAW FX", "WHITE", "13TKMS", "MT", "899", "", "", "", "", "", "09/02/2026", "", "KM"], // no plate here...
+  ["1", "26", "TOYOTA LITEACE", "WHITE", "8TKM", "MT", "600", "ZAF 8775", "", "", "", "", "10/02/2026", "", "KM"], // ...or only the conduction
+  ["109"],
+  ["", "", "AT GOLD ACES, WE HELP MAKE YOUR DREAM CAR A REALITY."],
+];
+
+const own = (o: Partial<CarRow>): CarRow => ({ plate: "X", plateDisplay: "X", year: "", brand: "", make: "", color: "", mileage: "", trans: "", fuel: "", bodyType: "", price: null, originalPrice: null, repriced: false, target: null, arrived: null, daysInStock: null, remarks: "", reservedFor: [], reservedOn: null, encumbrance: "", location: "", repairStatus: "", spareKey: "", orExp: null, docsCode: "", availability: "available", sellable: true, toCebu: false, ...o });
+
+describe("Car Inventory from the PRICELIST tab", () => {
+  const cars = sheetCars(rows, "2026-12-15", [
+    own({ plate: "GBO7602", fuel: "GAS", encumbrance: "BPI", orExp: "2027-05-01", unitId: "u1", price: 1, location: "OLD" }),
+    own({ plate: "OLD1234", availability: "sold" }),
+    own({ plate: "GONE999", availability: "available" }),
+  ]);
+  const by = (p: string) => cars.find((c) => c.plate === p)!;
+
+  it("reads each car under its body-type heading, prices in thousands, the plate or else the conduction", () => {
+    expect(cars.filter((c) => c.availability !== "sold").map((c) => [c.plate, c.bodyType])).toEqual([["GBO7602", "SEDAN/HATCHBACK"], ["NEX8620", "SEDAN/HATCHBACK"], ["GBJ6352", "CROSSOVER & SUV"], ["GBA6117", "CROSSOVER & SUV"], ["ZAF8775", "VAN"]]);
+    expect(by("GBO7602")).toMatchObject({ year: "2026", brand: "MG", make: "5 CORE", mileage: "2,000 KM", price: 490000, location: "SRP", arrived: "2026-11-08", daysInStock: 37, availability: "available", sellable: true });
+  });
+  it("the sheet wins; the app adds only what the sheet does not hold", () => {
+    expect(by("GBO7602")).toMatchObject({ price: 490000, location: "SRP", fuel: "GAS", encumbrance: "BPI", orExp: "2027-05-01", unitId: "u1" });
+  });
+  it("reserved from the remarks; not ready (A = 0) and not reserved is being worked on", () => {
+    expect(by("NEX8620")).toMatchObject({ availability: "reserved", reservedFor: ["ALPHIE"], sellable: false });
+    expect(by("GBJ6352")).toMatchObject({ availability: "repair", sellable: false, remarks: "POSTED FOR REPAIR 10/24" });
+  });
+  it("a lower SALE price is the price quoted; a date that is not clear is left out", () => {
+    expect(by("GBA6117")).toMatchObject({ price: 775000, originalPrice: 798000, repriced: true, arrived: null });
+  });
+  it("keeps the app's sold cars for reference, and drops the app's cars that are not on the sheet", () => {
+    expect(by("OLD1234")?.availability).toBe("sold");
+    expect(cars.some((c) => c.plate === "GONE999")).toBe(false);
+  });
+  it("refuses a tab whose columns moved", () => {
+    expect(() => sheetCars([["", "YM", "COLOR"]], "2026-12-15", [])).toThrow(/columns moved/);
+  });
+});
+
+describe("a car from Add a car as a row of the new units tab", () => {
+  const fields = { arrival_date: "2026-12-15", year_model: "18", make: "ISUZU", model_variant: "MUX 4X2 LS 3.0", color: "WHITE", mileage: "71,400 KM", trans: "CVT", cs_no: null, fuel: "DIESEL", reg_owner_name: "JUAN DELA CRUZ", encumbrance: "BPI FAMILY SAVINGS BANK", spare_key: "W/SPAREKEY" };
+  it("fills A to N in the sheet's own words, ORIGIN left for the staff, never column O", () => {
+    const row = newUnitRow("gax 2176", fields);
+    expect(row).toHaveLength(NEW_UNIT_COLUMNS);
+    expect(row).toEqual(["12/15/2026", "1", "18", "ISUZU MUX 4X2 LS 3.0", "WHITE", "71", "AT", "", "GAX2176", "DIESEL", "", "JUAN DELA CRUZ", "BPI FAMILY SAVINGS BANK", "yes"]);
+  });
+  it("finds the row the sheet wrote, to colour only that row", () => {
+    expect(rowOfRange("'2026 NEW UNITS'!A893:N893")).toBe(893);
+    expect(rowOfRange("'2026 NEW UNITS'!A893:N894")).toBeNull();
+    expect(rowOfRange(undefined)).toBeNull();
+  });
+  it("never sends a formula", () => {
+    expect(newUnitRow("GAX2176", { ...fields, reg_owner_name: "=IMPORTRANGE(\"x\")" })[11]).toBe("'=IMPORTRANGE(\"x\")");
+  });
+});

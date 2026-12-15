@@ -141,3 +141,32 @@ export function sheetBlocker(orcr: { checked: boolean; waiting: boolean; warned:
   if (orcr.some((f) => f.warned)) return "Settle the warnings on the OR and CR first (use the paper's value, or keep Car Inventory's).";
   return null;
 }
+
+// ---------------- New cars to price: the PRICELIST rows with no price, and the one cell a first price goes into ----------------
+
+/** A car on PRICELIST with no PRICE (G) and no SALE (K): it waits on New cars to price. Sold ones (remarks) are left out. */
+export interface UnpricedRow { row: number; plate: string; plateDisplay: string; year: string; name: string; color: string; mileage: string; arrived: string | null }
+
+export function unpricedRows(values: string[][]): UnpricedRow[] {
+  return values.slice(1).flatMap((r, i) => {
+    const plate = normalizePlate(r[8] || r[7]);
+    if (plate.length < 4 || t(r[6]) || t(r[10]) || parseStatus(t(r[13]))?.status === "Sold") return [];
+    return [{ row: i + 2, plate, plateDisplay: t(r[8] || r[7]), year: t(r[1]), name: t(r[2]).toUpperCase(), color: t(r[3]), mileage: t(r[4]), arrived: parseDate(r[12]) }];
+  });
+}
+
+/** What a first price may write: PRICE (G) of the plate's one row, and TARGET (J) only when it is empty. Every reason not to write is an error. */
+export function firstPriceCells(values: string[][], plate: string): { row: number; targetFree: boolean } {
+  const head = (values[0] ?? []).map((c) => t(c).toUpperCase());
+  if (head[6] !== "PRICE" || head[9] !== "TARGET" || !/^PLATE/.test(head[8] ?? "")) throw new Error("PRICELIST's columns moved (the app expects PRICE in G, PLATE # in I, TARGET in J): nothing was written. Price it in the sheet.");
+  const key = normalizePlate(plate);
+  const rows = values.map((r, i) => ({ r, row: i + 1 })).filter(({ r, row }) => row > 1 && normalizePlate(r[8] || r[7]) === key);
+  if (rows.length === 0) throw new Error(`${key} is not on PRICELIST any more: nothing was written.`);
+  if (rows.length > 1) throw new Error(`${key} is on PRICELIST ${rows.length} times (rows ${rows.map((x) => x.row).join(", ")}): nothing was written. Fix the sheet first.`);
+  const { r, row } = rows[0];
+  if (t(r[6]) || t(r[10])) throw new Error(`${key} already has a price on PRICELIST (row ${row}): nothing was written.`);
+  return { row, targetFree: !t(r[9]) };
+}
+
+/** Pesos as PRICELIST writes them: in thousands (458,000 → "458", 1,150,500 → "1150.5"). */
+export const inThousands = (pesos: number) => String(Math.round(pesos) / 1000);

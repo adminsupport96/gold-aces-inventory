@@ -9,7 +9,7 @@ import type { CarRow } from "./model";
 import { allRows } from "@/lib/supabase/select-all";
 import { isOpen } from "@/lib/repairs/model";
 import { priceListSheetOn, readPriceListValues } from "@/lib/pricelist/sheet";
-import { sheetCars } from "@/lib/pricelist/sheet-rows";
+import { sheetCars, unpricedRows } from "@/lib/pricelist/sheet-rows";
 
 // Car Inventory reads the app's own database: the price list (stock rows) joined with each car's record. With PRICELIST_SHEET_ID set
 // (15 Dec 2026) the cars in stock are the PRICELIST tab of the price list sheet instead, read each time; the database adds what the sheet lacks.
@@ -77,10 +77,15 @@ async function readCars(): Promise<CarsData> {
   return { cars, at: Date.now() };
 }
 
-export interface AwaitingCar { plate: string; plateDisplay: string; unitId: string; year: string; make: string; model: string; color: string; mileage: string; arrived: string | null }
+export interface AwaitingCar { plate: string; plateDisplay: string; /** empty for a car read from PRICELIST */ unitId: string; year: string; make: string; model: string; color: string; mileage: string; arrived: string | null }
 
 /** The cars that have no price yet, the newest first. */
 export async function loadAwaitingPrice(): Promise<AwaitingCar[]> {
+  // with the price list sheet on, a car waits for a price when its PRICELIST row has none (the sheet is where prices live)
+  if (priceListSheetOn()) return unpricedRows(await readPriceListValues()).reverse().map((r) => {
+    const [make, ...model] = r.name.split(" ");
+    return { plate: r.plate, plateDisplay: r.plateDisplay, unitId: "", year: r.year, make: make ?? "", model: model.join(" "), color: r.color, mileage: r.mileage, arrived: r.arrived };
+  });
   const { data, error } = await allRows((from, to) => docsDb().from("docs_units_current").select("id, plate_no, plate_display, year_model, make, model_variant, color, mileage, arrival_date, in_stock, stock_state, list_price, reprice").eq("in_stock", true).order("arrival_date", { ascending: false, nullsFirst: false }).order("id").range(from, to));
   if (error) throw new Error(`The new cars could not be read: ${error.message}`);
   return ((data ?? []) as unknown as Record<string, string | null>[]).filter((r) => awaitsPrice(r)).map((r) => ({
@@ -100,6 +105,12 @@ export async function countAwaitingPrice(): Promise<number> {
 }
 
 async function countNow(): Promise<number> {
+  if (priceListSheetOn()) {
+    const n = await readPriceListValues().then((v) => unpricedRows(v).length, () => null);
+    if (n === null) return awaitingCount?.n ?? 0;
+    awaitingCount = { at: Date.now(), n };
+    return n;
+  }
   const { count, error } = await docsDb().from("docs_units_current").select("id", { count: "exact", head: true }).eq("in_stock", true)
     .or("stock_state.is.null,stock_state.eq.Onhand").or("list_price.is.null,list_price.lte.0").or("reprice.is.null,reprice.lte.0");
   if (error) return awaitingCount?.n ?? 0;

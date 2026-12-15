@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { newUnitRow, NEW_UNIT_COLUMNS, nextEmptyRow, originOf, sheetCars, sheetUnits } from "@/lib/pricelist/sheet-rows";
+import { firstPriceCells, inThousands, newUnitRow, NEW_UNIT_COLUMNS, nextEmptyRow, originOf, sheetCars, sheetUnits, unpricedRows } from "@/lib/pricelist/sheet-rows";
 import type { CarRow } from "@/lib/cars/model";
 
 const HEAD = ["", "YM", "MAKE", "COLOR", "MILEAGE", "TRANS", "PRICE", "CONDUCTION", "PLATE #", "TARGET", "SALE", "ORIGIN", "Date arrived", "", "LOCATION"];
@@ -107,5 +107,37 @@ describe("the cars of the new units tab, for Car documents and Add a car", () =>
     expect(units[1].details).toMatchObject({ make: "MERCEDES-BENZ", fuel: "GAS - HYBRID", owner_no: "2", mo_file: "NCR" });
     expect(units[1].details.mileage).toBeUndefined();
     expect(units[1].remarks).toBe("BPI");
+  });
+});
+
+describe("New cars to price from PRICELIST, and the one cell a first price goes into", () => {
+  const H = ["", "YM", "MAKE", "COLOR", "MILEAGE", "TRANS", "PRICE", "CONDUCTION", "PLATE #", "TARGET", "SALE", "ORIGIN", "Date arrived", "", "LOCATION"];
+  const tab = [
+    H,
+    ["", "SEDAN/HATCHBACK"],
+    ["1", "26", "MG 5 CORE", "BLACK", "2TKM", "AT", "490", "", "GBO7602", "", "", "", "11/8/2026", "", "SRP"], // priced
+    ["1", "21", "NISSAN ALMERA 1.5L E", "WHITE", "60TKM", "AT", "", "", "GAT8824", "", "", "", "12/14/2026", "", "KM"], // no price
+    ["1", "22", "TOYOTA VIOS", "RED", "", "AT", "", "", "ABN6532", "", "450", "", "", "", ""], // a SALE price counts as priced
+    ["0", "20", "HONDA CITY", "GRAY", "", "AT", "", "", "SLD1234", "", "", "", "", "SOLD - ANA 12/1", ""], // sold
+    ["1", "24", "TOYOTA WIGO", "GRAY", "", "AT", "", "", "GBA4684", "700", "", "", "", "", ""], // no price, TARGET already there
+  ];
+  it("lists only the rows with no PRICE and no SALE, sold ones left out", () => {
+    expect(unpricedRows(tab).map((r) => [r.row, r.plate])).toEqual([[4, "GAT8824"], [7, "GBA4684"]]);
+    expect(unpricedRows(tab)[0]).toMatchObject({ year: "21", name: "NISSAN ALMERA 1.5L E", arrived: "2026-12-14" });
+  });
+  it("targets that plate's own row, and leaves a TARGET that already has a value", () => {
+    expect(firstPriceCells(tab, "gat 8824")).toEqual({ row: 4, targetFree: true });
+    expect(firstPriceCells(tab, "GBA4684")).toEqual({ row: 7, targetFree: false });
+  });
+  it("refuses a priced car, a missing or doubled plate, and moved columns", () => {
+    expect(() => firstPriceCells(tab, "GBO7602")).toThrow(/already has a price.*row 3/);
+    expect(() => firstPriceCells(tab, "ABN6532")).toThrow(/already has a price/);
+    expect(() => firstPriceCells(tab, "ZZZ9999")).toThrow(/not on PRICELIST/);
+    expect(() => firstPriceCells([...tab, ["1", "21", "NISSAN ALMERA", "", "", "", "", "", "GAT8824"]], "GAT8824")).toThrow(/2 times \(rows 4, 8\)/);
+    expect(() => firstPriceCells([H.map((h, i) => (i === 6 ? "SRP" : h)), ...tab.slice(1)], "GAT8824")).toThrow(/columns moved/);
+  });
+  it("writes pesos in thousands, as the sheet does", () => {
+    expect(inThousands(458000)).toBe("458");
+    expect(inThousands(1150500)).toBe("1150.5");
   });
 });

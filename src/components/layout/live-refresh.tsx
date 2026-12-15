@@ -8,6 +8,8 @@ import { Check } from "lucide-react";
 // asks "did anything change?"; only when it did does the screen reload its data, with a thin bar at the top while it does.
 // Your typing is kept, and the form pages are left alone.
 const WATCHED = ["/deals", "/reminders", "/activity", "/admin"];
+// the pages that show the Google Sheets: they also reload when a sheet is edited (16 Dec 2026). Exact paths: a car's own page has its own check.
+const SHEET_PAGES = ["/cars", "/documents", "/sold", "/new-cars"];
 const EVERY_MS = 15_000;
 
 export function LiveRefresh() {
@@ -17,16 +19,19 @@ export function LiveRefresh() {
   const [fresh, setFresh] = useState(false);
   const seen = useRef<string | null>(null);
   const busy = useRef(false);
-  const watched = WATCHED.some((p) => pathname === p || pathname.startsWith(`${p}/`));
+  const sheets = SHEET_PAGES.includes(pathname);
+  const watched = sheets || WATCHED.some((p) => pathname === p || pathname.startsWith(`${p}/`));
+  const url = sheets ? "/api/pulse/sheets" : "/api/pulse";
 
   useEffect(() => {
     if (!watched) return;
+    seen.current = null; // another page may watch another fingerprint: start over, so the first look does not count as a change
     let stop = false;
     async function check() {
       if (stop || busy.current || document.visibilityState !== "visible") return;
       busy.current = true;
       try {
-        const res = await fetch("/api/pulse", { cache: "no-store" });
+        const res = await fetch(url, { cache: "no-store" });
         if (!res.ok) return;
         const { v } = (await res.json()) as { v: string };
         const changed = seen.current !== null && seen.current !== v;
@@ -39,7 +44,7 @@ export function LiveRefresh() {
     document.addEventListener("visibilitychange", check);
     window.addEventListener("focus", check);
     return () => { stop = true; clearInterval(timer); document.removeEventListener("visibilitychange", check); window.removeEventListener("focus", check); };
-  }, [watched, router, pathname]);
+  }, [watched, url, router, pathname]);
 
   if (!watched) return null;
   return (

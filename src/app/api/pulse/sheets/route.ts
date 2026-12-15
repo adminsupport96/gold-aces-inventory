@@ -1,0 +1,18 @@
+import { createHash } from "node:crypto";
+import { carDataVersion } from "@/lib/cars/read";
+import { sheetModified } from "@/lib/google/sheets";
+import { createClient } from "@/lib/supabase/server";
+
+/**
+ * "Has anything changed?" for the pages that show the Google Sheets (Car Inventory, Car documents, Sold units, New cars to price): when each
+ * sheet was last edited (any tab, by anyone) and where the app's car data stands. The browser asks every few seconds and reloads on a change.
+ */
+export async function GET() {
+  const supabase = await createClient();
+  const { data: claims } = await supabase.auth.getClaims();
+  if (!claims?.claims?.sub) return Response.json({ error: "Not logged in" }, { status: 401 });
+  const ids = [process.env.PRICELIST_SHEET_ID, process.env.SOLD_SHEET_ID].map((x) => x?.trim()).filter((x): x is string => !!x);
+  const [cars, ...sheets] = await Promise.all([carDataVersion().catch(() => null), ...ids.map((id) => sheetModified(id).catch(() => null))]);
+  const v = createHash("sha1").update([cars, ...sheets].join("|")).digest("hex").slice(0, 16);
+  return Response.json({ v }, { headers: { "Cache-Control": "no-store" } });
+}

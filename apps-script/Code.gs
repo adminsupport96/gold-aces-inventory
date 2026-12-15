@@ -30,7 +30,7 @@ function authorizeAll() {
 
 function doGet() {
   // Lets you open the web app URL in a browser to check it is deployed. Reveals nothing.
-  return json_({ ok: true, data: 'MAD Receipts bridge is running. Version 2026-12-07, with the car-documents actions (docs.createFolder, docs.upload, docs.move); no sheet actions.' });
+  return json_({ ok: true, data: 'MAD Receipts bridge is running. Version 2026-12-15, with the car-documents actions (docs.createFolder, docs.upload, docs.move, docs.renameFolder); no sheet actions.' });
 }
 
 function doPost(e) {
@@ -97,6 +97,10 @@ function handle_(req) {
     case 'docs.move':
       return withLock_(function () {
         return docsMove_(req);
+      });
+    case 'docs.renameFolder':
+      return withLock_(function () {
+        return docsRenameFolder_(req);
       });
     default:
       throw httpError_(400, 'Unknown action');
@@ -217,7 +221,8 @@ function docsFindFolder_(req) {
       : parent.getFolders();
     while (it.hasNext()) {
       var folder = it.next();
-      if (normPlate_(folder.getName()).indexOf(plate) !== -1) out.push(folderRow_(folder, which));
+      // a bought-back car's first folder ("SOLD BEFORE · ...") belongs to no car now: skipped
+      if (normPlate_(folder.getName()).indexOf(plate) !== -1 && !/^SOLD BEFORE\b/i.test(folder.getName().trim())) out.push(folderRow_(folder, which));
     }
   });
   return out.slice(0, 10);
@@ -404,6 +409,15 @@ function docsCreateFolder_(req) {
   var row = folderRow_(folder, 'available');
   row.created = true;
   return row;
+}
+
+/** The folder of a car Gold Aces bought back is renamed "SOLD BEFORE · ..." (no other name can be given); it stays where it is. */
+function docsRenameFolder_(req) {
+  var info = carFolder_(req.folderId);
+  var name = String(req.name || '').replace(/[\/\\\r\n]+/g, ' ').replace(/\s+/g, ' ').trim().slice(0, 100);
+  if (name.indexOf('SOLD BEFORE · ') !== 0) throw httpError_(400, 'Only a "SOLD BEFORE · " name can be given');
+  info.folder.setName(name);
+  return folderRow_(info.folder, info.root);
 }
 
 /** Moves a car folder from Available to Sold. Refuses when Sold already has a folder with that name. */

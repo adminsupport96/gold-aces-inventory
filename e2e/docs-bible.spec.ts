@@ -85,21 +85,16 @@ test("an edit of a cell somebody else changed is refused, not overwritten", asyn
   await docs.close();
 });
 
-test("Add a car: a plate that is already in the Docs Bible is not added twice, unless the car arrived again", async ({ browser }) => {
+test("Add a car: a plate that is already in the Docs Bible and was never sold is not added twice", async ({ browser }) => {
   const docs = await as(browser, "docs");
   await docs.goto("/documents/add");
   await docs.getByLabel("Plate number").fill("ZZT 9001");
   await expect(docs.getByText(/This car is already in Gold Aces/)).toBeVisible();
+  await expect(docs.getByText(/It has not been sold, so it is not added again/)).toBeVisible();
   await expect(docs.getByRole("button", { name: "Save the car" })).toHaveCount(0);
-  // a second arrival keeps the first row
-  await docs.getByRole("button", { name: /arrived again/ }).click();
-  await docs.getByLabel("Brand *").fill("honda"); await docs.getByLabel("Make *").fill("city"); await docs.getByLabel("Model (year) *").fill("21"); await docs.getByLabel("Color *").fill("grey");
-  await docs.getByRole("button", { name: "Save the car" }).click();
-  await expect(docs.getByText(/is in Gold Aces\. Now add its documents/)).toBeVisible();
+  await expect(docs.getByRole("button", { name: /arrived again/ })).toHaveCount(0); // a car that was sold is bought back by itself (tests/bought-back.test.ts)
   const rows = await db().from("docs_units").select("make").eq("plate_no", PLATE);
-  expect((rows.data as { make: string }[]).map((r) => r.make).sort()).toEqual(["HONDA", "TESTMAKE"]);
-  const review = await db().from("docs_review_items").select("kind, status").eq("plate_no", PLATE); // the staff are told, to decide later
-  expect(review.data).toEqual([{ kind: "duplicate_plate", status: "open" }]);
+  expect((rows.data as { make: string }[]).map((r) => r.make)).toEqual(["TESTMAKE"]);
   // Online Marketing cannot add cars
   const sales = await as(browser, "marketing");
   await sales.goto("/documents/add");

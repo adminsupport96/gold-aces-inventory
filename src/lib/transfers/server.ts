@@ -21,7 +21,7 @@ const rowOf = (r: Record<string, unknown>): Transfer => ({
 /** Every transfer (newest sale first), with the car's description where the car has a record. Empty when migration 41 is not applied yet. */
 export async function loadTransfers(plate?: string): Promise<{ transfers: Transfer[]; cars: Map<string, string> }> {
   const db = docsDb();
-  const { data, error } = await allRows((from, to) => { const q = db.from("car_sales").select(COLS); return (plate ? q.eq("plate_no", plate) : q).order("sold_on", { ascending: false, nullsFirst: false }).order("cr_date", { ascending: false, nullsFirst: false }).order("id").range(from, to); });
+  const { data, error } = await allRows((from, to) => { const q = db.from("car_sales").select(COLS); return (plate ? q.eq("plate_no", plate).is("earlier_arrival_id", null) : q) /* one car: not the sale of an earlier time round (bought back) */.order("sold_on", { ascending: false, nullsFirst: false }).order("cr_date", { ascending: false, nullsFirst: false }).order("id").range(from, to); });
   if (error) return { transfers: [], cars: new Map() };
   const transfers = (data ?? []).map(rowOf);
   const dealIds = [...new Set(transfers.map((t) => t.dealId).filter((x): x is string => !!x))];

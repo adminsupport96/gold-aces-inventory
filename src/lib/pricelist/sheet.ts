@@ -1,5 +1,5 @@
 import "server-only";
-import { googleToken } from "@/lib/google/direct";
+import { cells, sheetsCall } from "@/lib/google/sheets";
 import { NEW_UNIT_COLUMNS, rowOfRange } from "./sheet-rows";
 
 // The Gold Aces price list sheet (15 Dec 2026). The app READS the price list tab (Car Inventory shows it, read only) and APPENDS rows to
@@ -10,17 +10,10 @@ import { NEW_UNIT_COLUMNS, rowOfRange } from "./sheet-rows";
 const env = (k: string) => process.env[k]?.trim() || "";
 export const priceListSheetOn = () => Boolean(env("PRICELIST_SHEET_ID"));
 const priceTab = () => env("PRICELIST_TAB") || "PRICELIST";
-const cells = (tab: string, a1: string) => encodeURIComponent(`'${tab.replace(/'/g, "''")}'!${a1}`);
-const url = (path: string) => `https://sheets.googleapis.com/v4/spreadsheets/${encodeURIComponent(env("PRICELIST_SHEET_ID"))}${path}`;
 /** Light red 3 of the Sheets palette (#F4CCCC): a car the app has just added. */
 const NEW_CAR_RED = { red: 0.957, green: 0.8, blue: 0.8 };
 
-async function call(path: string, init?: RequestInit): Promise<{ values?: string[][]; updates?: { updatedRange?: string }; sheets?: { properties: { sheetId: number; title: string } }[] }> {
-  const res = await fetch(url(path), { ...init, cache: "no-store", signal: AbortSignal.timeout(20_000), headers: { Authorization: `Bearer ${await googleToken()}`, "Content-Type": "application/json" } });
-  const body = await res.json().catch(() => ({}));
-  if (!res.ok) throw new Error(`The price list sheet answered: ${body?.error?.message ?? `error ${res.status}`}`);
-  return body;
-}
+const call = (path: string, init?: RequestInit) => sheetsCall(env("PRICELIST_SHEET_ID"), path, init);
 
 /** The price list tab as it shows (A to O), read only. */
 export async function readPriceListValues(): Promise<string[][]> {

@@ -58,6 +58,7 @@ import { TRANSFER_PAPERS, transferCounts, transferProgress } from "@/lib/docs/tr
 import { RemoveCarCard } from "./remove-car-card";
 import { SoldCard } from "./sold-card";
 import { StageCard } from "./stage-card";
+import { EarlierArrivals } from "./earlier-arrivals";
 import type { CarViewData, FileView } from "./types";
 import { isStuckRead, kindOfFile } from "@/lib/docs/ocr/fields";
 
@@ -186,6 +187,7 @@ async function Content({ params, searchParams }: { params: PageProps<"/documents
         {linked && canAct && <StageCard stage={stage} plate={key} inOnly={!movesToSold(user.role) && !editsTransfer(user.role)} />}
         {!canAct && <YourPart hint={tabHint("overview", who)} next={next} plate={key} />}
         <Overview buyerPapers={transferProgress(newOwnerFiles.map((f) => f.tag))} data={data} facts={facts} sale={sale} steps={hand ? { ...hand, stage: sale?.stage ?? hand.stage } : sale ? { handedOffAt: null, backAt: null, releasedOn: null, deliveredOn: null, stage: sale.stage } : null} approval={{ at: flow.workflow.approvedAt, by: flow.workflow.approvedByName }} payments={seesSales(user.role) ? { count: archive.length, total: archiveTotal(archive) } : null} canSale={!!transfers} detailsMissing={detailsMissing} carDescription={null} />
+        <Suspense fallback={null}><EarlierArrivals plate={key} seesSales={seesSales(user.role)} /></Suspense>
       </div>) },
     { key: "documents", label: "IN documents", badge: linked ? `${before.filter((i) => i.present).length}/${before.length}` : null, tone: linked && before.some((i) => !i.present) ? "amber" : "emerald", node: linked ? (
       <div className="space-y-6">
@@ -302,7 +304,7 @@ async function RegisterOnly({ plate, role, modules, canAct, canUpload, wanted }:
   const rules = { handoff: soldCar && !(hand?.handedOffAt && !hand.backAt) ? { allowed: true, reason: null } : { allowed: false, reason: soldCar ? "Already handed off." : "Mark the car as Sold first.", adminOverride: false }, markReturned: hand?.handedOffAt && !hand.backAt ? { allowed: true, reason: null } : { allowed: false, reason: "The papers have not been handed off.", adminOverride: false } };
   const handData = { plate: key, location: "available" as const, soldCar, recipient, at: hand?.handedOffAt ?? null, note: hand?.note ?? null, checked: hand?.checked ?? [], returnedAt: hand?.backAt ?? null, releasedOn: hand?.releasedOn ?? null, deliveredOn: hand?.deliveredOn ?? null, stage: sale?.stage ?? hand?.stage ?? null, items: [] };
   const panels: Panel[] = [
-    { key: "overview", label: "Overview", node: <Overview buyerPapers={null} data={data} facts={facts} sale={sale} steps={hand ? { ...hand, stage: sale?.stage ?? hand.stage } : sale ? { handedOffAt: null, backAt: null, releasedOn: null, deliveredOn: null, stage: sale.stage } : null} approval={{ at: null, by: null }} payments={seesSales(role) ? { count: archive.length, total: archiveTotal(archive) } : null} canSale={!!transfers} detailsMissing={0} carDescription={[register.values.year_model, register.values.make, register.values.model_variant, register.values.color].filter(Boolean).join(" ") || null} /> },
+    { key: "overview", label: "Overview", node: <div className="space-y-4"><Overview buyerPapers={null} data={data} facts={facts} sale={sale} steps={hand ? { ...hand, stage: sale?.stage ?? hand.stage } : sale ? { handedOffAt: null, backAt: null, releasedOn: null, deliveredOn: null, stage: sale.stage } : null} approval={{ at: null, by: null }} payments={seesSales(role) ? { count: archive.length, total: archiveTotal(archive) } : null} canSale={!!transfers} detailsMissing={0} carDescription={[register.values.year_model, register.values.make, register.values.model_variant, register.values.color].filter(Boolean).join(" ") || null} /><Suspense fallback={null}><EarlierArrivals plate={key} seesSales={seesSales(role)} /></Suspense></div> },
     { key: "documents", label: "IN documents", node: <NoFolder data={data} canAct={canAct} /> },
     ...(transfers ? [{ key: "payments" as CarTab, label: "OUT documents", tone: "zinc" as Tone2, node: <Empty>This car has no folder in Drive yet, so there are no OUT documents. Documentation adds the car&apos;s folder first.</Empty> }] : []),
     ...(transfers ? [{ key: "sale" as CarTab, label: "Sale and transfer", badge: sale ? STAGE_LABEL[sale.stage].split(" (")[0].split(",")[0].replace("In process at LTO", "In process") : null, tone: (sale?.flags.length ? "amber" : "zinc") as Tone2, node: (

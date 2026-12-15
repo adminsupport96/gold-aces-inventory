@@ -22,7 +22,7 @@ export async function ensureSaleRecords(ctx: SyncContext): Promise<void> {
     const { data: made } = await client.from("car_sales").select("id").eq("deal_id", deal.id).eq("plate_no", plate).limit(1); // made before, or an older record joined before
     if (made?.length) continue;
     const { data: unit } = await client.from("docs_units").select("id, year_model, make, model_variant, color, chassis_no, engine_no").eq("plate_no", plate).is("archived_at", null).order("arrival_date", { ascending: false, nullsFirst: false }).limit(1).maybeSingle();
-    const { data: there } = await client.from("car_sales").select("id, buyer, agreed_price, sold_on, sales, financing, address, contact, unit_id").eq("plate_no", plate).is("deal_id", null).neq("stage", "cancelled").order("created_at", { ascending: false });
+    const { data: there } = await client.from("car_sales").select("id, buyer, agreed_price, sold_on, sales, financing, address, contact, unit_id").eq("plate_no", plate).is("deal_id", null).neq("stage", "cancelled").is("earlier_arrival_id", null).order("created_at", { ascending: false });
     const match = ((there ?? []) as { id: string; buyer: string | null; agreed_price: number | null; sold_on: string | null; sales: string | null; financing: string | null; address: string | null; contact: string | null; unit_id: string | null }[]).find((t) => sameBuyer(t.buyer, deal.buyer_name));
     const seller = salespersonOf(ctx.salesperson), financing = deal.sale_type === "financing" ? deal.institution?.toUpperCase() ?? null : null;
     if (match) {

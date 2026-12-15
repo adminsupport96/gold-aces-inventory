@@ -32,7 +32,7 @@ export function CarsBoard({ cars, role, canEdit, canEditDetails, canOpenDocs, do
   const fuels = useMemo(() => unique(cars, (c) => c.fuel), [cars]);
   // the target price: Sales and the Admins only (the server also leaves it out for Buying, Documentation and Online Marketing)
   const showTarget = isRole(role) && editsCars(role) && cars.some((c) => c.target !== null);
-  const active = f.q || f.availability.length || f.brands.length || f.bodyTypes.length || f.fuels.length || f.priceMin !== null || f.priceMax !== null || f.yearMin !== null || f.yearMax !== null || f.sellableOnly || f.repairOnly || f.spareKey;
+  const active = f.q || f.availability.length || f.brands.length || f.bodyTypes.length || f.fuels.length || f.priceMin !== null || f.priceMax !== null || f.yearMin !== null || f.yearMax !== null || f.sellableOnly || f.repairOnly || f.spareKey || f.arrivedFrom || f.arrivedTo;
 
   const toggle = <K extends "availability" | "brands" | "bodyTypes" | "fuels">(k: K, v: CarFilter[K][number]) => set({ [k]: (f[k] as string[]).includes(v as string) ? (f[k] as string[]).filter((x) => x !== v) : [...(f[k] as string[]), v] } as Partial<CarFilter>);
   const num = (v: string) => (v.trim() === "" || !/^\d+$/.test(v.trim()) ? null : Number(v.trim()));
@@ -67,6 +67,8 @@ export function CarsBoard({ cars, role, canEdit, canEditDetails, canOpenDocs, do
           <div className="w-48 shrink-0"><NativeSelect aria-label="Sort" className="w-full" value={sort} onChange={(e) => setSort(e.target.value as SortKey)}>
             <option value="newest">Newest arrival</option><option value="oldest">Longest in stock</option><option value="priceLow">Price: low to high</option><option value="priceHigh">Price: high to low</option><option value="yearNew">Year: newest</option><option value="brand">Brand A to Z</option><option value="days">Days in stock</option>
           </NativeSelect></div>
+          <label className="flex items-center gap-1.5 text-sm text-muted-foreground">Arrived<Input type="date" aria-label="Arrived from" className="w-40" value={f.arrivedFrom} onChange={(e) => set({ arrivedFrom: e.target.value })} /></label>
+          <label className="flex items-center gap-1.5 text-sm text-muted-foreground">to<Input type="date" aria-label="Arrived to" className="w-40" value={f.arrivedTo} onChange={(e) => set({ arrivedTo: e.target.value })} /></label>
           <Button type="button" variant={more ? "secondary" : "outline"} onClick={() => setMore((m) => !m)} aria-expanded={more}><SlidersHorizontal /> Filters</Button>
           <div className="flex rounded-lg ring-1 ring-foreground/10" role="group" aria-label="View">
             <Button type="button" size="icon" variant={view === "cards" ? "secondary" : "ghost"} aria-label="Cards" aria-pressed={view === "cards"} onClick={() => setView("cards")}><LayoutGrid /></Button>

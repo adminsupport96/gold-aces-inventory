@@ -1,4 +1,5 @@
 import {
+  BadgeCheck,
   Bell,
   CirclePlus,
   BookOpenCheck,
@@ -21,7 +22,7 @@ import {
 import type { Role } from "@/lib/roles";
 export { ROLE_LABELS, type Role } from "@/lib/roles";
 
-export type ModuleId = "home" | "dashboard" | "dash_buy" | "cars" | "register" | "new" | "deals" | "reminders" | "documents" | "repairs" | "upload" | "activity" | "settings" | "users" | "sync" | "add" | "pricing" | "transfer";
+export type ModuleId = "home" | "dashboard" | "dash_buy" | "cars" | "register" | "new" | "deals" | "reminders" | "documents" | "repairs" | "upload" | "activity" | "settings" | "users" | "sync" | "add" | "pricing" | "transfer" | "soldinfo";
 
 export interface NavItem {
   id: ModuleId;
@@ -62,6 +63,8 @@ export const NAV_ITEMS: NavItem[] = [
   { id: "register", href: "/documents", label: "Car documents", icon: BookOpenCheck, group: "Cars", roles: ALL },
   { id: "add", href: "/documents/add", label: "Add a car", icon: CirclePlus, group: "Cars", roles: [], via: "documents" }, // Buying and the Admins: the way in to add a car and its IN documents
   { id: "repairs", href: "/repairs", label: "Repairs", icon: Wrench, group: "Cars", roles: ALL },
+  // the sold units sheet, read only (15 Dec 2026): buyers, prices and payments; Online Marketing only if given on the Users page
+  { id: "soldinfo", href: "/sold", label: "Sold units", icon: BadgeCheck, group: "Cars", roles: ["super_admin", "admin", "buying", "documentation", "sales"] },
   { id: "upload", href: "/upload-documents", label: "Sold papers (add)", icon: Upload, group: "Cars", roles: ["super_admin", "admin", "documentation", "sales", "marketing"], menu: false }, // the OUT documents: the module that lets someone add the sold papers on a car page of Car documents
   { id: "transfer", href: "/documents", label: "Sale and transfer (act)", icon: FolderCheck, group: "Cars", roles: ["super_admin", "admin", "documentation"], menu: false }, // hand the originals to Sir Jep, take them back, release them to the buyer
   { id: "settings", href: "/settings", label: "Settings", icon: Settings, group: "Administration", roles: SUPER },

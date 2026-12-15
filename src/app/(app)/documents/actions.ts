@@ -6,7 +6,7 @@ import { z } from "zod";
 import { requireModule, requireModuleFor, requireAdmin, requireAnyModule } from "@/lib/auth";
 import { approvesOut, editsPapers, editsTransfer, isAdmin, movesToSold, seesBuyingPrice, type Role } from "@/lib/roles";
 import { deleteArchiveFile } from "@/lib/docs/archive";
-import { setTransferTag, removeFile, resetFile, editReading, reviewFlag, chooseFolder, defaultDocsDeps, docsErrorText, linkFolder, previewCarFolder, type FolderPreview, moveToSold, readPending, refreshFolders, scanFolder, setCase, setFileTypes, type MoveResult, type ReadProgress } from "@/lib/docs/service";
+import { setTransferTag, removeFile, resetFile, editReading, reviewFlag, chooseFolder, defaultDocsDeps, docsErrorText, ensureCarFolder, linkFolder, previewCarFolder, type FolderPreview, moveToSold, readPending, refreshFolders, scanFolder, setCase, setFileTypes, type MoveResult, type ReadProgress } from "@/lib/docs/service";
 import { CASES, CHOOSABLE, type CaseType, type DocType } from "@/lib/docs/types";
 import { runOcrQueue, tellUntyped } from "@/lib/docs/ocr/queue";
 import { confirmOrcr, applyPaperValue } from "@/lib/docs/ocr/confirm";
@@ -22,6 +22,8 @@ import { unitForFolder } from "@/lib/docsbible/unit-lookup";
 import { removeUnit } from "@/lib/docsbible/remove-unit-server";
 import { addUnit, unitStatus, type AddUnitResult, type UnitStatus } from "@/lib/docsbible/add-unit-server";
 import { appendNewUnit, priceListSheetOn } from "@/lib/pricelist/sheet";
+import { keepEarlierArrival, soldBefore } from "@/lib/docs/rebuy";
+import { checkNewUnit } from "@/lib/docsbible/add-unit";
 import { newUnitRow } from "@/lib/pricelist/sheet-rows";
 import { markRegisterSold, setRegisterClassification, syncRegister } from "@/lib/docsbible/sync";
 import { releaseTransfer, deliverTransfer } from "@/lib/transfers/steps-server";
@@ -393,7 +395,9 @@ export async function previewAddAction(plate: string): Promise<FolderPreview> {
 export async function unitStatusAction(plate: string): Promise<UnitStatus> {
   await requireModule("documents");
   const p = z.string().min(1).max(20).safeParse(plate);
-  return p.success ? unitStatus(p.data) : { exists: false };
+  if (!p.success) return { exists: false };
+  const s = await unitStatus(p.data);
+  return s.exists ? { ...s, soldBefore: await soldBefore(p.data).catch(() => null) } : s; // a car that was sold: Gold Aces is buying it back
 }
 
 const detailsSchema = z.object({
@@ -407,21 +411,37 @@ const detailsSchema = z.object({
 const repairsSchema = z.object({ keys: z.array(z.string().refine(isRepairKey)).max(200), other: z.record(z.string(), z.string().max(OTHER_MAX)) }).strict();
 
 /** The car's details are saved: a new car of the Docs Bible. Documentation and Admin. The repairs ticked go to the Repairs page as one report waiting for approval. */
-export async function addUnitAction(plate: string, details: unknown, secondArrival: boolean, repairs?: unknown): Promise<AddUnitResult & { repairNote?: string; sheetNote?: string }> {
+export async function addUnitAction(plate: string, details: unknown, repairs?: unknown): Promise<AddUnitResult & { repairNote?: string; sheetNote?: string; boughtBackNote?: string }> {
   const user = await requireModule("documents");
   const p = z.string().min(1).max(20).safeParse(plate), d = detailsSchema.safeParse(details), rp = repairsSchema.safeParse(repairs ?? { keys: [], other: {} });
   if (!p.success || !d.success) return { ok: false, message: "Some details are too long or missing." };
   if (!rp.success) return { ok: false, message: "The repairs list has something it does not know. Reload the page and tick them again." };
   // the buying prices are kept only from the roles that may see them (the form shows their boxes to those roles only)
   const typed = seesBuyingPrice(user.role) ? d.data : { ...d.data, buying_price: undefined, buying_below_price: undefined };
-  const added = await addUnit(p.data, typed, user.id, !!secondArrival);
+  // a plate whose car was sold is Gold Aces buying it back: its first time round is kept (folder renamed, papers, approvals and sale set aside)
+  // and the car starts fresh with a new folder. The details are checked first, so nothing is changed for a form that cannot be saved.
+  const before = (await unitStatus(p.data)).exists ? await soldBefore(p.data).catch(() => null) : null;
+  let boughtBackNote: string | undefined;
+  if (before) {
+    const checked = checkNewUnit(typed, manilaToday());
+    if (!checked.ok) return { ok: false, message: "Some details are missing or wrong.", errors: checked.errors };
+    const kept = await keepEarlierArrival(p.data, user.id).catch((e: unknown) => ({ error: e instanceof Error ? e.message : "unknown" }));
+    if ("error" in kept) return { ok: false, message: `This car was sold before, but its first time round could not be set aside (${kept.error}). Try again.` };
+    boughtBackNote = kept.folderName ? `Bought back: its first folder is now "${kept.folderName}" in Drive, shown on the car's page as an earlier arrival.` : "Bought back: its first time round is shown on the car's page as an earlier arrival.";
+  }
+  const added = await addUnit(p.data, typed, user.id, !!before);
   if (!added.ok) return added;
+  if (before) {
+    // the new folder now, in Available units (a car added for the first time gets it with its first photo)
+    const made = await ensureCarFolder(added.plate, defaultDocsDeps(), unitForFolder).then((f) => ` A new folder "${f.folderName}" was made in Available units.`, (e: unknown) => ` The new folder could not be made yet (${e instanceof Error ? e.message : "unknown"}): it is made with the first photo.`);
+    boughtBackNote += made;
+  }
   // the car is in Gold Aces either way; the sheet row is the one write the app makes to the price list sheet, and a failure is said
   const sheetNote = !priceListSheetOn() ? undefined : await appendNewUnit(newUnitRow(added.plate, added.fields ?? {})).then(
     (w) => `It is also on the new units tab of the price list sheet${w.colored ? " (in light red)" : " (its row could not be coloured red: colour it by hand)"}, ready to move into PRICELIST.`,
     (e: unknown) => `It was NOT added to the price list sheet (${e instanceof Error ? e.message : "unknown"}): add it to the new units tab by hand.`,
   );
-  const r = { ...added, sheetNote };
+  const r = { ...added, sheetNote, boughtBackNote };
   revalidatePath("/documents", "layout");
   after(() => carAdded(r.plate, [d.data.year_model, d.data.make, d.data.model_variant].filter(Boolean).join(" "), user.id));
   const items = repairProblems(rp.data).map((problem) => ({ problem }));

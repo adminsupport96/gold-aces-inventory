@@ -24,6 +24,7 @@ Sale (`buyer`, `address`, `contact`, `sold_on`, `agreed_price`, `sales` = Salesp
 | `unit_folders` | the car's Drive folder (case chosen by the staff) |
 | `unit_workflow` | the car's approval and notification stamps |
 | `car_repairs` | repair job |
+| `car_earlier_arrivals` | first time round of a car Gold Aces sold and bought back (migration 101): its renamed folder, its papers, approvals and buyer as they were; the first sale points at it with `car_sales.earlier_arrival_id` |
 | `docs_unit_history` | change of a box of the car record, prices included (the only car change history since migration 98) |
 | `or_renewals` | OR renewal step |
 | `docs_review_items`, `car_sync_items` | decision waiting in the Data check |

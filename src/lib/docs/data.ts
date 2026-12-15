@@ -46,7 +46,7 @@ export async function listCarRows(): Promise<CarRow[]> {
   const [{ data: folders }, files, { data: sold }, { data: dealRows }] = await Promise.all([
     allRows((from, to) => admin.from("unit_folders").select("*").order("plate_display").order("plate_no").range(from, to)),
     selectAll<FileRow>((from, to) => admin.from("folder_files").select("*").order("id").range(from, to) as unknown as PromiseLike<{ data: FileRow[] | null; error: { message: string } | null }>),
-    allRows((from, to) => (admin as unknown as SupabaseClient).from("car_sales").select("plate_no, buyer, payment_status").neq("stage", "cancelled").eq("is_reference", false).order("id").range(from, to)),
+    allRows((from, to) => (admin as unknown as SupabaseClient).from("car_sales").select("plate_no, buyer, payment_status").neq("stage", "cancelled").eq("is_reference", false).is("earlier_arrival_id", null).order("id").range(from, to)),
     selectAll<DealRow>((from, to) => admin.from("deal_summaries").select(DEAL_COLS).order("id").range(from, to) as unknown as PromiseLike<{ data: DealRow[] | null; error: { message: string } | null }>).then((data) => ({ data })), // asked now with the rest, not after the folders
   ]);
   const byPlate = new Map<string, FileRow[]>();

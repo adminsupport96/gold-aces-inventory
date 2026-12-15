@@ -1,11 +1,11 @@
 // A small in-memory stand-in for the Supabase admin client, for the OR/CR check tests: tables are arrays of rows, and the query builder
-// understands the calls the documents code makes (select, insert, upsert, update, eq, neq, in, is, lt, order, limit, single, maybeSingle).
+// understands the calls the documents code makes (select, insert, upsert, update, delete, eq, neq, in, is, lt, order, limit, single, maybeSingle).
 // Only what the tests need: no joins, no text search. `log` records every write, so a test can say what was (not) written.
 
 type Row = Record<string, unknown>;
 type Filter = (r: Row) => boolean;
 
-export interface FakeDb { tables: Record<string, Row[]>; log: { table: string; op: "insert" | "update" | "upsert"; rows: Row[]; patch?: Row }[]; admin: never }
+export interface FakeDb { tables: Record<string, Row[]>; log: { table: string; op: "insert" | "update" | "upsert" | "delete"; rows: Row[]; patch?: Row }[]; admin: never }
 
 let ids = 0;
 
@@ -17,7 +17,7 @@ export function fakeDb(seed: Record<string, Row[]> = {}): FakeDb {
 
   function query(t: string) {
     const filters: Filter[] = [];
-    let mode: "select" | "update" | "insert" | "upsert" = "select";
+    let mode: "select" | "update" | "insert" | "upsert" | "delete" = "select";
     let patch: Row = {};
     let inserted: Row[] = [];
     let orderBy: { col: string; asc: boolean }[] = [];
@@ -28,6 +28,11 @@ export function fakeDb(seed: Record<string, Row[]> = {}): FakeDb {
     const run = (): { data: unknown; error: null; count?: number } => {
       if (mode === "insert" || mode === "upsert") return { data: returning ? inserted : null, error: null };
       let rows = table(t).filter((r) => filters.every((f) => f(r)));
+      if (mode === "delete") {
+        tables[t] = table(t).filter((r) => !rows.includes(r));
+        log.push({ table: t, op: "delete", rows: rows.map((r) => ({ ...r })) });
+        return { data: null, error: null };
+      }
       if (mode === "update") {
         rows.forEach((r) => Object.assign(r, patch));
         log.push({ table: t, op: "update", rows: rows.map((r) => ({ ...r })), patch });
@@ -57,6 +62,7 @@ export function fakeDb(seed: Record<string, Row[]> = {}): FakeDb {
         return q;
       },
       update(p: Row) { mode = "update"; patch = p; return q; },
+      delete() { mode = "delete"; return q; },
       eq(c: string, v: unknown) { filters.push((r) => r[c] === v); return q; },
       neq(c: string, v: unknown) { filters.push((r) => r[c] !== v); return q; },
       in(c: string, vs: unknown[]) { filters.push((r) => vs.includes(r[c])); return q; },

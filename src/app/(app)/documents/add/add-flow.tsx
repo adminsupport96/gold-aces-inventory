@@ -32,7 +32,7 @@ export function AddFlow({ suggestions, initialPlate = "", buyingPrices = false, 
   const [looking, setLooking] = useState(false);
   const [finished, setFinished] = useState<string | null>(null);
   const [unit, setUnit] = useState<UnitStatus | null>(null);
-  const [again, setAgain] = useState(false);
+  const [boughtBackNote, setBoughtBackNote] = useState<string | null>(null);
   const [saved, setSaved] = useState<string | null>(null);
   const [details, setDetails] = useState<UnitDetailsInput>({ make: "", model_variant: "", year_model: "", color: "", category: "NORMAL" });
   const [errors, setErrors] = useState<Record<string, string>>({});
@@ -77,7 +77,7 @@ export function AddFlow({ suggestions, initialPlate = "", buyingPrices = false, 
 
   async function check(typed: string = plate) {
     if (typed.replace(/[^A-Za-z0-9]/g, "").length < 5) return;
-    setLooking(true); setFinished(null); setAgain(false); setErrors({}); setFormError(null);
+    setLooking(true); setFinished(null); setErrors({}); setFormError(null);
     const [folder, status] = await Promise.all([previewAddAction(typed), unitStatusAction(typed)]);
     setPreview(folder); setUnit(status);
     setLooking(false);
@@ -124,14 +124,16 @@ export function AddFlow({ suggestions, initialPlate = "", buyingPrices = false, 
   const ready = preview && (preview.state === "existing" || preview.state === "new");
   // the car was saved before its folder was settled: the chosen photos go as soon as it is
   useEffect(() => { if (saved && ready) sendWaiting(); }, [saved, ready]); // eslint-disable-line react-hooks/exhaustive-deps
-  const inBible = !!unit && (unit.exists && !again || !!saved);
+  // a plate whose car was sold: Gold Aces is buying it back, the form adds it as a new arrival (the app saw it by itself)
+  const boughtBack = unit?.exists && unit.soldBefore ? unit.soldBefore : null;
+  const inBible = !!unit && (unit.exists && !boughtBack || !!saved);
   const set = (k: keyof UnitDetailsInput, v: string) => { setDetails((d) => ({ ...d, [k]: v })); setErrors((e) => { const { [k]: _gone, ...rest } = e; void _gone; return rest; }); };
 
   async function saveUnit() {
     setSaving(true); setFormError(null);
-    const r = await addUnitAction(plate, details, again, repairs);
+    const r = await addUnitAction(plate, details, repairs);
     setSaving(false);
-    if (r.ok) { setRepairNote(r.repairNote ?? null); setSheetNote(r.sheetNote ?? null); setRepairs({ keys: [], other: {} }); setSaved(r.plate); sendWaiting(); return; } // photos that cannot go yet (the folder is not settled) stay chosen, and go once it is
+    if (r.ok) { setRepairNote(r.repairNote ?? null); setSheetNote(r.sheetNote ?? null); setBoughtBackNote(r.boughtBackNote ?? null); if (r.boughtBackNote) void check(r.plate); /* the new folder, not the first one */ setRepairs({ keys: [], other: {} }); setSaved(r.plate); sendWaiting(); return; } // photos that cannot go yet (the folder is not settled) stay chosen, and go once it is
     setErrors(r.errors ?? {}); setFormError(r.message);
   }
   // every detail follows its standard format: the pick lists, the capitals, and what will be saved is shown while typing
@@ -178,22 +180,23 @@ export function AddFlow({ suggestions, initialPlate = "", buyingPrices = false, 
           </div>
           {saved && waiting > 0 && !ready && <p className="flex gap-2 rounded-lg bg-amber-50 p-3 text-sm text-amber-900 dark:bg-amber-500/10 dark:text-amber-200"><CircleAlert className="mt-0.5 size-4 shrink-0" aria-hidden /> {waiting} {waiting === 1 ? "photo is" : "photos are"} waiting: they go into the car&apos;s folder as soon as it is settled below.</p>}
           {preview && (preview.state === "invalid" || preview.state === "several") && <p className="flex gap-2 rounded-lg bg-amber-50 p-3 text-sm text-amber-900 dark:bg-amber-500/10 dark:text-amber-200"><CircleAlert className="mt-0.5 size-4 shrink-0" aria-hidden />{preview.message}</p>}
-          {preview?.state === "existing" && (
+          {preview?.state === "existing" && !boughtBack && !boughtBackNote && (
             <p className="flex flex-wrap items-center gap-2 text-sm text-muted-foreground"><FolderOpen className="size-4" aria-hidden /> A folder already exists for this plate ({preview.folderName}) in {preview.location === "sold" ? "Sold units" : "Available units"}{preview.files ? `, with ${preview.files} file${preview.files === 1 ? "" : "s"}` : ""}. The documents are added to it.{preview.location === "sold" && <span className="text-amber-800 dark:text-amber-300"> This car is already in Sold units.</span>}</p>
           )}
           {preview?.state === "new" && (
             <p className="flex flex-wrap items-center gap-2 text-sm text-muted-foreground"><FolderPlus className="size-4" aria-hidden /> There is no folder for this plate yet: {preview.inInventory ? preview.folderName : "one named with the car's year, make and plate"} is made in Available units when you add the first photo.</p>
           )}
           {saved ? (
-            <p className="flex items-center gap-2 rounded-lg bg-emerald-50 p-3 text-sm text-emerald-900 dark:bg-emerald-500/10 dark:text-emerald-200"><Check className="size-4" aria-hidden /> {details.year_model.slice(-2)} {details.make} {details.model_variant} ({saved}) is in Gold Aces.{waiting === 0 && queue.items.length === 0 ? " Now add its documents." : ""}{repairNote ? ` ${repairNote}` : ""}{sheetNote ? ` ${sheetNote}` : ""}</p>
-          ) : unit?.exists && !again ? (
+            <p className="flex items-center gap-2 rounded-lg bg-emerald-50 p-3 text-sm text-emerald-900 dark:bg-emerald-500/10 dark:text-emerald-200"><Check className="size-4" aria-hidden /> {details.year_model.slice(-2)} {details.make} {details.model_variant} ({saved}) is in Gold Aces.{waiting === 0 && queue.items.length === 0 ? " Now add its documents." : ""}{repairNote ? ` ${repairNote}` : ""}{sheetNote ? ` ${sheetNote}` : ""}{boughtBackNote ? ` ${boughtBackNote}` : ""}</p>
+          ) : unit?.exists && !boughtBack ? (
             <div className="space-y-2 text-sm">
               <p className="flex items-center gap-2 rounded-lg bg-emerald-50 p-3 text-emerald-900 dark:bg-emerald-500/10 dark:text-emerald-200"><Check className="size-4" aria-hidden /> This car is already in Gold Aces: {unit.name}.</p>
-              <p className="text-muted-foreground">Add its documents below, or <button type="button" className="underline underline-offset-2" onClick={() => setAgain(true)}>this car arrived again: add it as a new arrival</button>.</p>
+              <p className="text-muted-foreground">It has not been sold, so it is not added again. Add its documents below.</p>
             </div>
           ) : (
             <form className="space-y-4" onSubmit={(e) => { e.preventDefault(); void saveUnit(); }}>
-              <p className="text-sm text-muted-foreground">{again ? "A second arrival of this plate: the earlier one is kept." : unit ? "This plate is not in Gold Aces yet." : "Type the plate, then the car's details."} Only the plate, brand, make, model (year) and color are needed (*). The rest can be filled in later.</p>
+              {boughtBack && unit?.exists && <p className="flex gap-2 rounded-lg bg-blue-50 p-3 text-sm text-blue-950 dark:bg-blue-500/10 dark:text-blue-100"><CircleAlert className="mt-0.5 size-4 shrink-0" aria-hidden /><span>Gold Aces sold this car{boughtBack.on ? ` (${boughtBack.on})` : ""}{boughtBack.buyer ? ` to ${boughtBack.buyer}` : ""}: {unit.name}. Saving adds it as bought back. Its first folder is renamed &quot;SOLD BEFORE · …&quot; and stays in Drive, a new folder is made, and its first papers, approvals and sale stay on the car&apos;s page as an earlier arrival.</span></p>}
+              <p className="text-sm text-muted-foreground">{boughtBack ? "Type the details as the car is now." : unit ? "This plate is not in Gold Aces yet." : "Type the plate, then the car's details."} Only the plate, brand, make, model (year) and color are needed (*). The rest can be filled in later.</p>
               <div className="space-y-3 rounded-lg border border-dashed p-3 text-sm">
                 <p className="font-medium">CR and OR</p>
                 <p className="text-xs text-muted-foreground">Add a photo of the CR and of the OR. Each one is read to fill the empty boxes below (check them), and both go into the car&apos;s folder as its CR and OR when you save the car.</p>

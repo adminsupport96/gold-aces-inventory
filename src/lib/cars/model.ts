@@ -114,8 +114,10 @@ export function forRole(car: CarRow, role: Role): CarRow {
 export interface CarFilter {
   q: string; availability: Availability[]; brands: string[]; bodyTypes: string[]; fuels: string[]; trans: string[];
   priceMin: number | null; priceMax: number | null; yearMin: number | null; yearMax: number | null; sellableOnly: boolean; repairOnly: boolean; spareKey: boolean;
+  /** the day it arrived, from and to (YYYY-MM-DD, "" for any) */
+  arrivedFrom: string; arrivedTo: string;
 }
-export const EMPTY_FILTER: CarFilter = { q: "", availability: [], brands: [], bodyTypes: [], fuels: [], trans: [], priceMin: null, priceMax: null, yearMin: null, yearMax: null, sellableOnly: false, repairOnly: false, spareKey: false };
+export const EMPTY_FILTER: CarFilter = { q: "", availability: [], brands: [], bodyTypes: [], fuels: [], trans: [], priceMin: null, priceMax: null, yearMin: null, yearMax: null, sellableOnly: false, repairOnly: false, spareKey: false, arrivedFrom: "", arrivedTo: "" };
 
 export function filterCars(cars: CarRow[], f: CarFilter): CarRow[] {
   const words = f.q.toLowerCase().split(/\s+/).filter(Boolean);
@@ -138,6 +140,8 @@ export function filterCars(cars: CarRow[], f: CarFilter): CarRow[] {
     if (f.sellableOnly && !c.sellable) return false;
     if (f.repairOnly && c.availability !== "repair") return false;
     if (f.spareKey && spareKeyState(c.spareKey) !== "yes") return false;
+    if (f.arrivedFrom && !(c.arrived && c.arrived >= f.arrivedFrom)) return false;
+    if (f.arrivedTo && !(c.arrived && c.arrived <= f.arrivedTo)) return false;
     return true;
   });
 }

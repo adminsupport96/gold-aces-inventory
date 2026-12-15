@@ -136,7 +136,7 @@ export function directActions(g: Google) {
     const out: ReturnType<typeof row>[] = [];
     for (const which of ["available", "sold"] as const) {
       const found = await carFolders(await docRoot(which), digits.length >= 3 ? ` and name contains '${digits}'` : "");
-      for (const f of found) if (normPlate(f.name).includes(plate)) out.push(row(f, which));
+      for (const f of found) if (normPlate(f.name).includes(plate) && !/^SOLD BEFORE\b/i.test((f.name ?? "").trim())) out.push(row(f, which)); // a bought-back car's first folder: skipped
     }
     return out.slice(0, 10);
   }
@@ -191,6 +191,14 @@ export function directActions(g: Google) {
       if (found.length === 1) return { ...found[0], created: false };
       const year = await childFolder(await docRoot("available"), manilaToday().slice(0, 4));
       return { ...row(await createFolder(year.id!, name), "available"), created: true };
+    }),
+    // the folder of a car Gold Aces bought back: renamed "SOLD BEFORE · …" (no other name can be given), it stays where it is
+    "docs.renameFolder": (p) => locked(async () => {
+      const car = await carFolder(p.folderId);
+      const name = cleanName(p.name);
+      if (!/^SOLD BEFORE · /.test(name)) throw scriptError('Only a "SOLD BEFORE · " name can be given', 400);
+      const r = await g.drive.files.update({ fileId: car.id, requestBody: { name }, fields: "id, name", supportsAllDrives: true });
+      return row(r.data, car.root);
     }),
     "docs.move": (p) => locked(async () => {
       const car = await carFolder(p.folderId);

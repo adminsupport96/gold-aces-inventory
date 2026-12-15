@@ -28,7 +28,7 @@ export async function isSoldCar(plate: string): Promise<boolean> {
 
 /** The record the handoff of this car is on, or the one it would go on; null when the car has no sale record yet. */
 async function currentRow(plate: string): Promise<Row | null> {
-  const { data } = await docsDb().from("car_sales").select(COLS).eq("plate_no", normalizePlate(plate)).neq("stage", "cancelled");
+  const { data } = await docsDb().from("car_sales").select(COLS).eq("plate_no", normalizePlate(plate)).neq("stage", "cancelled").is("earlier_arrival_id", null); // a bought-back car: its first sale is not this one
   const rows = (data ?? []) as Row[];
   return latestOut(rows) ?? newest(rows) ?? null;
 }

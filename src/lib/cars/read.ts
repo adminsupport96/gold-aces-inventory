@@ -52,7 +52,7 @@ async function readCars(): Promise<CarsData> {
   const db = docsDb();
   const read = (stock: string) => allRows((from, to) => db.from("docs_units_current").select(`${CAR_COLS}, ${stock}`).order("in_stock", { ascending: false }).order("stock_order").order("id").range(from, to));
   // every car of the register (the latest arrival of each plate), the ones on the sale list first; cars that were sold stay for reference
-  const salesRead = allRows((from, to) => db.from("car_sales").select("plate_no, agreed_price, sold_on").neq("stage", "cancelled").eq("is_reference", false).not("agreed_price", "is", null).order("sold_on", { ascending: false, nullsFirst: false }).order("id").range(from, to)); // started now, so it runs at the same time as the cars
+  const salesRead = allRows((from, to) => db.from("car_sales").select("plate_no, agreed_price, sold_on").neq("stage", "cancelled").eq("is_reference", false).is("earlier_arrival_id", null).not("agreed_price", "is", null).order("sold_on", { ascending: false, nullsFirst: false }).order("id").range(from, to)); // started now, so it runs at the same time as the cars
   const repairsRead = allRows<{ plate_no: string; status: string | null; can_display: boolean | null }>((from, to) => db.from("car_repairs").select("plate_no, status, can_display").eq("approval", "approved").order("id").range(from, to)); // started now, beside the cars
   let { data, error } = await read(STOCK_COLS);
   // before migration 77 is applied there is no agreed_price column: the list is read without it, so the page works either way

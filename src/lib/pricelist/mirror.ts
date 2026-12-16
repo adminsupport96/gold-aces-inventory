@@ -107,6 +107,7 @@ export async function mirrorIfSheetChanged(): Promise<void> {
   const stamp = stamps.join("|");
   if (stamp === mirrored || running) return;
   // a failure is logged once per edit of the sheets, not on every ask: the next edit tries again
-  running = mirrorFromSheet().catch((e) => console.error("sheet mirror:", e instanceof Error ? e.message : e)).finally(() => { mirrored = stamp; running = null; });
+  running = mirrorFromSheet().catch((e) => console.error("sheet mirror:", e instanceof Error ? e.message : e))
+    .then(() => import("./handover").then((h) => h.handoverPass())).catch((e) => console.error("new units handover:", e instanceof Error ? e.message : e)).finally(() => { mirrored = stamp; running = null; });
   await running;
 }

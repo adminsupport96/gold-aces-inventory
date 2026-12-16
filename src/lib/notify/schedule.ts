@@ -41,6 +41,7 @@ export async function runScheduled(now = new Date()): Promise<Record<string, unk
   if (hour >= 9) {
     await part("review", () => reviewDigest(today));
     await part("orRenewal", () => orDigest(today));
+    await part("pricelistWaiting", async () => (await import("@/lib/pricelist/handover")).pricelistWaiting(today));
   }
   return out;
 }

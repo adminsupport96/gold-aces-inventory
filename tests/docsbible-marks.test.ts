@@ -32,10 +32,13 @@ describe("COMPLETE DOCS? follows the finished marks", () => {
     expect(completeOf(marks)).toBe("COMPLETE");
     expect(completeOf(finishMarks(car(), ["certificate_of_registration"]))).toBe("NOT YET");
   });
-  it("needs the chattel and the encumbered answer for an encumbered car, and allows N/A for the secretary papers", () => {
-    const all = ["certificate_of_registration", "official_receipt", "deed_owner_to_dealer", "owner_id", "chattel_cancellation"];
-    expect(completeOf(finishMarks(car({ classification: "Encumbered (Indiv)", encumbered: "Yes" }), all))).toBe("COMPLETE");
-    expect(completeOf(finishMarks(car({ classification: "Encumbered (Indiv)" }), all))).toBe("NOT YET");
+  it("needs only the OR, the CR and the owner's ID, for every case (the owner, 16 Dec 2026)", () => {
+    const three = ["certificate_of_registration", "official_receipt", "owner_id"];
+    for (const classification of ["Clean", "Repo (bank)", "Encumbered (Indiv)"]) {
+      expect(completeOf(finishMarks(car({ classification }), three))).toBe("COMPLETE");
+      expect(completeOf(finishMarks(car({ classification }), three.slice(0, 2)))).toBe("NOT YET");
+    }
+    expect(completeOf(finishMarks(car({ classification: "Clean", sellers_id: "To follow" }), three))).toBe("NOT YET"); // a person's mark still wins
   });
   it("is empty for a car that is not classified", () => {
     expect(completeOf(finishMarks(car({ classification: "Not classified (legacy)" }), []))).toBeNull();

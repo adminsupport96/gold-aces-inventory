@@ -33,15 +33,10 @@ export function finishMarks(values: Values, types: Iterable<string>): Values {
   return out;
 }
 
-/** COMPLETE DOCS? as the register has always worked it out: null until the car has a classification. */
+/** COMPLETE DOCS?: null until the car has a classification; complete once the OR, the CR and the owner's ID are Yes, whatever the case
+ *  (the owner, 16 Dec 2026: the other papers are optional, as on the car's checklist, NEEDED_WHEN_BUYING). */
 export function completeOf(v: Values): "COMPLETE" | "NOT YET" | null {
   const cls = v.classification ?? "";
   if (cls === "Not classified (legacy)" || cls === "") return null;
-  const yes = (...k: string[]) => k.every((c) => v[c] === "Yes");
-  const yesOrNa = (...k: string[]) => k.every((c) => v[c] === "Yes" || v[c] === "N/A");
-  const base = yes("cr", "or_receipt", "deed", "sellers_id");
-  if (cls === "Clean") return base ? "COMPLETE" : "NOT YET";
-  if (cls === "Repo (bank)") return base && yes("chattel", "sec_cert", "sec_ids") ? "COMPLETE" : "NOT YET";
-  if (cls === "Encumbered (Indiv)") return base && yesOrNa("sec_cert", "sec_ids", "boards_reso") && yes("encumbered", "chattel") ? "COMPLETE" : "NOT YET";
-  return "NOT YET";
+  return ["cr", "or_receipt", "sellers_id"].every((c) => v[c] === "Yes") ? "COMPLETE" : "NOT YET";
 }

@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { checkSeller, sellerOf, sellerWarnings, type Seller } from "@/lib/docs/seller";
+import { checkSeller, sellerOf, sellerStart, sellerWarnings, type Seller } from "@/lib/docs/seller";
 import type { Detection } from "@/lib/docs/types";
 
 const id = (d: Partial<Detection>): Detection => ({ type: "government_id", confidence: 0.9, ...d });
@@ -54,5 +54,22 @@ describe("saving the seller's details", () => {
     expect(checkSeller({ address: " 12 mango st ", idType: "driver's license", idNo: "g01-12", idExpiry: "2028-05-10", contact: "0917 123 4567", email: " Juan@Mail.com " }))
       .toEqual({ ok: true, value: { address: "12 MANGO ST", idType: "DRIVER'S LICENSE", idNo: "G01-12", idExpiry: "2028-05-10", contact: "0917 123 4567", email: "juan@mail.com" } });
     expect(checkSeller({ address: "", email: "" })).toEqual({ ok: true, value: { address: null, idType: null, idNo: null, idExpiry: null, contact: null, email: null } });
+  });
+});
+
+describe("what the Seller card starts from (review, 17 Dec 2026)", () => {
+  const reading = [{ type: "owner_id", detection: id({ documentNumber: "G01", idType: "UMID", address: "FROM THE ID", idExpiry: "2030-01-01" }) }];
+  it("offers the ID's reading as unsaved until a person saves: the saved seller stays blank", () => {
+    const { saved, start } = sellerStart({ reg_owner_name: "JUAN" }, reading, "clean");
+    expect(saved).toMatchObject({ name: "JUAN", address: "", idNo: "", idType: "" });
+    expect(start).toMatchObject({ name: "JUAN", address: "FROM THE ID", idNo: "G01", idType: "UMID", idExpiry: "2030-01-01" });
+  });
+  it("once the ID is saved, shows only what is saved: a box a person cleared stays cleared", () => {
+    const { saved, start } = sellerStart({ seller_id_no: "G01", seller_id_type: "UMID" }, reading, "clean");
+    expect(start).toEqual(saved);
+    expect(start.address).toBe("");
+  });
+  it("counts the CR's checked address as saved", () => {
+    expect(sellerStart({ reg_owner_address: "FROM THE CR" }, reading, "clean").saved.address).toBe("FROM THE CR");
   });
 });

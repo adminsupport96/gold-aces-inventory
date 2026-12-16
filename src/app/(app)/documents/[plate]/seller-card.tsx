@@ -14,7 +14,7 @@ const OPEN: (keyof DeedInput)[] = ["vendee_name", "vendee_address", "vendee_cei"
 export async function SellerCard({ car, readOnly }: { car: Car; readOnly: boolean }) {
   const view = await loadSeller(car);
   const deed: DeedInput = {
-    place: "", vendor_name: view.seller.name, vendor_address: view.seller.address, vendor_cei: idLine(view.seller),
+    place: "", vendor_name: view.saved.name, vendor_address: view.saved.address, vendor_cei: idLine(view.saved),
     vendee_name: "", vendee_address: "", vendee_cei: "", price: "", ...view.car,
   };
   return (
@@ -25,7 +25,7 @@ export async function SellerCard({ car, readOnly }: { car: Car; readOnly: boolea
         <p className="text-sm text-muted-foreground">Filled from the checked CR and the owner&apos;s ID. Check each box against the papers, then save: these go on the open deed and on the seller&apos;s sheet.</p>
         {!view.hasRecord && <p className="rounded-lg bg-amber-50 p-3 text-sm text-amber-900 dark:bg-amber-500/10 dark:text-amber-200">This car is not in Car Inventory yet, so nothing can be saved here.</p>}
         {view.warnings.length > 0 && <ul className="list-disc space-y-0.5 rounded-lg bg-amber-50 p-3 pl-7 text-sm text-amber-900 dark:bg-amber-500/10 dark:text-amber-200">{view.warnings.map((w) => <li key={w}>{w}</li>)}</ul>}
-        <SellerForm plate={car.folder.plate_no} initial={view.seller} car={view.car} readOnly={readOnly || !view.hasRecord} />
+        <SellerForm key={JSON.stringify(view.saved)} plate={car.folder.plate_no} saved={view.saved} start={view.start} car={view.car} readOnly={readOnly || !view.hasRecord} />
       </CardContent>
     </Card>
     <Card id="open-deed" className="gap-0 py-0">
@@ -34,7 +34,7 @@ export async function SellerCard({ car, readOnly }: { car: Car; readOnly: boolea
           <span className="ml-auto text-xs font-normal text-muted-foreground group-open:hidden">Show</span></summary>
         <CardContent className="space-y-4 pb-4">
           <p className="text-sm text-muted-foreground">Filled from the saved seller&apos;s details and the car&apos;s checked CR. Change the seller&apos;s details above and save to change them here. Nothing here is saved: the deed is the paper.</p>
-          <DeedForm plate={car.folder.plate_no} initial={deed} open={OPEN} vendorLegend="Seller (vendor): the registered owner on the CR" resetLabel="Start again from the seller's details" />
+          <DeedForm key={JSON.stringify(deed)} plate={car.folder.plate_no} initial={deed} open={OPEN} vendorLegend="Seller (vendor): the registered owner on the CR" resetLabel="Start again from the seller's details" />
         </CardContent>
       </details>
     </Card>

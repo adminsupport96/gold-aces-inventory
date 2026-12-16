@@ -27,6 +27,13 @@ export function sellerOf(unit: Record<string, string | null | undefined>, ids: {
   };
 }
 
+/** `saved`: what a person saved (and the CR's checked address): the PDF and the open deed print only this. `start`: what the card shows,
+ *  the ID's reading offered (unsaved) until the owner's ID is saved once; after that only the saved values, so a cleared box stays cleared. */
+export function sellerStart(unit: Record<string, string | null | undefined>, ids: { type: string; detection: Detection }[], caseType: CaseType): { saved: Seller; start: Seller } {
+  const saved = sellerOf(unit, [], caseType);
+  return { saved, start: saved.idNo ? saved : sellerOf(unit, ids, caseType) };
+}
+
 export function sellerWarnings(seller: Seller, today: string): string[] {
   return [
     ...(seller.idExpiry && seller.idExpiry < today ? [`The owner's ID expired on ${seller.idExpiry}.`] : []),

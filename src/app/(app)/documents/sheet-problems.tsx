@@ -7,7 +7,7 @@ export function SheetProblems({ problems, plate }: { problems: SheetProblem[]; p
       {problems.map((p) => (
         <li key={p.cell}>
           {plate && <span className="font-mono font-medium">{plate} </span>}
-          <span className="font-medium">{p.cell}</span> ({p.heading}) says &ldquo;{p.value}&rdquo;: should be {p.expected}.
+          <span className="font-medium">{p.tab ? `${p.tab} ` : ""}{p.cell}</span> ({p.heading}) says &ldquo;{p.value}&rdquo;: should be {p.expected}.
         </li>
       ))}
     </ul>

@@ -51,7 +51,14 @@ export interface UnifiedRow {
   buyer: string | null; complete: string | null; searchText: string;
   /** how the sale is paid, as set on the sale record (null: no sale or not said) */
   payment: string | null;
+  /** the year it arrived ("2026"), from its arrival date: the year of its NEW UNITS tab. Null: no date. */
+  year: string | null;
 }
+
+/** The arrival years among the cars, newest first, for the "Arrived in" filter. */
+export const yearsOf = (rows: Pick<UnifiedRow, "year">[]): string[] => [...new Set(rows.map((r) => r.year).filter((y): y is string => !!y))].sort().reverse();
+/** "all", a year, or "none" (no arrival date). */
+export const inYear = (r: Pick<UnifiedRow, "year">, year: string) => year === "all" || (r.year ?? "none") === year;
 
 export type FolderKey = "available" | "sold" | "none";
 export type FolderFilter = "all" | FolderKey;

@@ -1,54 +1,112 @@
 import "server-only";
+import { formatPlate } from "@/lib/cars/standards";
 import { docsDb } from "@/lib/docsbible/review-server";
-import { allRows } from "@/lib/supabase/select-all";
 import { sheetModified } from "@/lib/google/sheets";
-import { priceListSheetOn, readNewUnitsValues } from "./sheet";
-import { mirrorPatch, PAPER_NAMED, sheetUnits, SHEET_OWNED, type SheetUnit } from "./sheet-rows";
+import { soldStatusByPlate } from "@/lib/sold/sheet";
+import { allRows } from "@/lib/supabase/select-all";
+import { priceListSheetOn, readNewUnitTabs } from "./sheet";
+import { mirrorPatch, PAPER_NAMED, planSheetCars, sheetUnits, SHEET_OWNED, type AppCar, type SheetUnit } from "./sheet-rows";
 
-// The mirror (16 Dec 2026): the new units tab is the truth for the stock facts it has columns for (SHEET_OWNED); the app's car record keeps a
-// copy because the papers are checked against it and the deed prints from it. When the sheet is edited, the copies that differ are brought in
-// line; the papers' wording (PAPER_NAMED: make, color, year, registered owner) is only filled while blank, and a difference is a warning on the
-// car's page. The database's history of the car (docs_unit_history) keeps each change with "sheet" as its source. Nothing is written to the sheet.
+// The sheet is the list of cars (16 Dec 2026). The new units tabs ("2026 NEW UNITS", "2027 NEW UNITS"...) say which cars Gold Aces has; the app
+// keeps a car record for each one not SOLD on the sold units sheet, for what the sheet does not hold (the papers, the case, the seller, the sale).
+// - A car on a tab and not in the app is made, from its row (no Drive folder: that is made with the first photo). Its history starts "(created)", source "sheet".
+// - The stock facts (SHEET_OWNED) follow the sheet; the papers' wording (PAPER_NAMED: make, color, year, registered owner) is only filled while
+//   blank, a difference is a warning on the car's page.
+// - A car the app made, with nothing on it yet, leaves again when its row goes (a fixed typo) or it is SOLD. Any other car is never removed by itself.
+// Nothing is written to any sheet here.
 
-/** The new units tab's car for each plate: the last row wins (a car bought back arrives twice). */
-async function sheetUnitsByPlate(): Promise<Map<string, SheetUnit>> {
-  return new Map(sheetUnits(await readNewUnitsValues()).map((u) => [u.plate, u]));
+type Row = Record<string, unknown>;
+const COLS = ["id", "plate_no", "stock_state", ...SHEET_OWNED, ...PAPER_NAMED].join(", ");
+const page = (q: PromiseLike<unknown>) => q as PromiseLike<{ data: Row[] | null; error: { message: string } | null }>;
+
+/** Everything the app needs to follow the sheet, read once: the sheet's cars, their SOLD state, the app's cars and what is on them. Read only. */
+export async function readSheetPicture() {
+  const db = docsDb();
+  const [tabs, sold, current, made, removed] = await Promise.all([
+    readNewUnitTabs(),
+    soldStatusByPlate(),
+    allRows<Row>((from, to) => page(db.from("docs_units_current").select(COLS).order("id").range(from, to))),
+    allRows<Row>((from, to) => page(db.from("docs_unit_history").select("unit_id").eq("field", "(created)").eq("source", "sheet").order("unit_id").range(from, to))),
+    allRows<Row>((from, to) => page(db.from("docs_units").select("plate_no").not("archived_at", "is", null).eq("last_change_source", "removed").order("plate_no").range(from, to))),
+  ]);
+  if (current.error) throw new Error(`The car records could not be read: ${current.error.message}`);
+  const units = tabs.flatMap((t) => sheetUnits(t.values, t.tab));
+  const madeIds = new Set((made.data ?? []).map((r) => String(r.unit_id)));
+  const rows = current.data ?? [];
+  // what is on the cars the app made itself (few): a photo, a Drive folder, a sale, an AR
+  const madePlates = rows.filter((r) => madeIds.has(String(r.id))).map((r) => String(r.plate_no));
+  const work = new Set<string>();
+  if (madePlates.length) {
+    const hits = await Promise.all([
+      db.from("folder_files").select("plate_no").in("plate_no", madePlates),
+      db.from("car_sales").select("plate_no").in("plate_no", madePlates),
+      db.from("deal_units").select("plate_no").in("plate_no", madePlates),
+      db.from("unit_folders").select("plate_no").in("plate_no", madePlates).not("folder_id", "is", null),
+    ]);
+    for (const h of hits) { if (h.error) throw new Error(`Could not read what is on the cars: ${h.error.message}`); for (const r of h.data ?? []) work.add(String(r.plate_no)); }
+  }
+  const soldPlates = new Set([...sold].filter(([, s]) => s === "SOLD").map(([p]) => p));
+  const app: AppCar[] = rows.map((r) => ({ id: String(r.id), plate: String(r.plate_no), sold: r.stock_state === "Sold" || soldPlates.has(String(r.plate_no)), madeBySheet: madeIds.has(String(r.id)), hasWork: work.has(String(r.plate_no)) }));
+  const plan = planSheetCars(units, soldPlates, app, new Set((removed.data ?? []).map((r) => String(r.plate_no))));
+  return { tabs, units, sold, rows, plan };
 }
 
-const COLS = ["id", "plate_no", ...SHEET_OWNED, ...PAPER_NAMED].join(", ");
-
-/** Brings every car record in line with the sheet. Returns how many cars changed. */
-export async function mirrorFromSheet(): Promise<{ changed: number; plates: string[] }> {
-  if (!priceListSheetOn()) return { changed: 0, plates: [] };
+/** Makes, updates and removes the car records so the app follows the sheet. */
+export async function mirrorFromSheet(): Promise<{ created: string[]; changed: string[]; removed: string[]; blocked: number }> {
+  if (!priceListSheetOn()) return { created: [], changed: [], removed: [], blocked: 0 };
   const db = docsDb();
-  const [sheet, { data, error }] = await Promise.all([
-    sheetUnitsByPlate(),
-    allRows<Record<string, unknown>>((from, to) => db.from("docs_units_current").select(COLS).order("id").range(from, to) as unknown as PromiseLike<{ data: Record<string, unknown>[] | null; error: { message: string } | null }>),
-  ]);
-  if (error) throw new Error(`The car records could not be read: ${error.message}`);
-  const plates: string[] = [];
-  for (const row of data ?? []) {
-    const unit = sheet.get(String(row.plate_no));
-    if (!unit) continue;
-    const patch = mirrorPatch(row, unit.details);
+  const { units, rows, plan } = await readSheetPicture();
+  const latest = new Map<string, SheetUnit>(units.map((u) => [u.plate, u]));
+  const out = { created: [] as string[], changed: [] as string[], removed: [] as string[], blocked: plan.blocked };
+  if (plan.blocked) console.error(`sheet mirror: ${plan.blocked} cars would be made at once (more than allowed): none made`);
+
+  // no person made these changes: updated_by is cleared so the history shows the sheet, not the last person who edited the car
+  for (const row of rows) {
+    const unit = latest.get(String(row.plate_no));
+    const patch = unit ? mirrorPatch(row, unit.details) : {};
     if (!Object.keys(patch).length) continue;
-    // no person made this change: updated_by is cleared so the history shows the sheet, not the last person who edited the car
-    const { error: e } = await db.from("docs_units").update({ ...patch, updated_by: null, last_change_source: "sheet" }).eq("id", String(row.id));
-    if (e) console.error(`sheet mirror: ${row.plate_no}: ${e.message}`); else plates.push(String(row.plate_no));
+    const { error } = await db.from("docs_units").update({ ...patch, updated_by: null, last_change_source: "sheet" }).eq("id", String(row.id));
+    if (error) console.error(`sheet mirror: ${row.plate_no}: ${error.message}`); else out.changed.push(String(row.plate_no));
   }
-  return { changed: plates.length, plates };
+
+  if (plan.create.length) {
+    const { data: last } = await db.from("docs_units").select("stock_order").order("stock_order", { ascending: false }).limit(1);
+    let order = Number(last?.[0]?.stock_order ?? 0);
+    for (const u of plan.create) {
+      const fields = mirrorPatch({}, u.details);
+      const plateText = formatPlate(u.plate);
+      const { error } = await db.from("docs_units").insert({
+        plate_no: u.plate, plate_display: plateText, ...fields, arrival_raw: u.details.arrival_date || null,
+        source: "app", last_change_source: "sheet", created_by: null, updated_by: null, stock_state: "Onhand", in_stock: true, stock_order: ++order,
+      });
+      if (error) console.error(`sheet mirror: could not make ${u.plate}: ${error.message}`); else out.created.push(u.plate);
+    }
+  }
+
+  for (const car of plan.remove) {
+    const { error } = await db.from("docs_units").update({ archived_at: new Date().toISOString(), archived_by: null, in_stock: false, updated_by: null, last_change_source: "sheet" }).eq("id", car.id).is("archived_at", null);
+    if (error) { console.error(`sheet mirror: could not remove ${car.plate}: ${error.message}`); continue; }
+    await db.from("unit_folders").delete().eq("plate_no", car.plate).is("folder_id", null);
+    await db.from("unit_workflow").delete().eq("plate_no", car.plate);
+    out.removed.push(car.plate);
+  }
+  if (out.created.length || out.removed.length) console.info(`[sheet mirror] made ${out.created.join(" ") || "none"}; removed ${out.removed.join(" ") || "none"}`);
+  return out;
 }
 
 let mirrored: string | null = null;
 let running: Promise<unknown> | null = null;
-/** Runs the mirror once per edit of the price list sheet (its last edit time, from Drive). Several screens asking at once start it once.
- *  shortcut: the "last mirrored" mark lives in one server instance, so a fresh instance mirrors once more (harmless: nothing differs, nothing is written). */
+/** Runs the mirror once per edit of the price list sheet or the sold units sheet (their last edit times, from Drive). Several screens asking at
+ *  once start it once. shortcut: the "last mirrored" mark lives in one server instance, so a fresh instance mirrors once more (harmless: nothing
+ *  differs, nothing is written). */
 export async function mirrorIfSheetChanged(): Promise<void> {
-  const id = process.env.PRICELIST_SHEET_ID?.trim();
-  if (!id || !priceListSheetOn() || running) return;
-  const stamp = await sheetModified(id).catch(() => null);
-  if (!stamp || stamp === mirrored || running) return;
-  // a failure is logged once per edit of the sheet, not on every ask: the next edit tries again
+  const ids = [process.env.PRICELIST_SHEET_ID, process.env.SOLD_SHEET_ID].map((x) => x?.trim()).filter((x): x is string => !!x);
+  if (!priceListSheetOn() || running) return;
+  const stamps = await Promise.all(ids.map((id) => sheetModified(id).catch(() => null)));
+  if (stamps.some((s) => !s)) return;
+  const stamp = stamps.join("|");
+  if (stamp === mirrored || running) return;
+  // a failure is logged once per edit of the sheets, not on every ask: the next edit tries again
   running = mirrorFromSheet().catch((e) => console.error("sheet mirror:", e instanceof Error ? e.message : e)).finally(() => { mirrored = stamp; running = null; });
   await running;
 }

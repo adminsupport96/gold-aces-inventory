@@ -63,6 +63,7 @@ async function readUnified(): Promise<{ rows: UnifiedRow[]; grid: GridRow[] }> {
       unitId: g?.id ?? null, plate, plateDisplay: (v.plate_display as string | null) ?? f?.plateDisplay ?? plate, car, caseLabel, stage, papers: g ? paperProgress(v) : null,
       flagged: f?.status.key === "review", decisions: g?.decisions ?? 0, files: f?.files ?? 0, location: f?.location ?? null, folder: f && f.match === "linked" ? f.location : "none",
       or: v.stock_state === "Sold" ? { state: "unknown", days: null } : orStatus(v.or_expiry ? String(v.or_expiry).slice(0, 10) : null, today), buyer: f?.buyer ?? null, payment: f?.payment ?? null, complete: g?.complete ?? null,
+      year: /^\d{4}/.test(String(v.arrival_date ?? "")) ? String(v.arrival_date).slice(0, 4) : null,
       searchText: `${(v.plate_display as string | null) ?? plate} ${car} ${v.reg_owner_name ?? ""} ${f?.buyer ?? ""} ${f?.deal?.dealNo ?? ""}`.toLowerCase(),
     };
   };

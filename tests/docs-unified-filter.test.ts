@@ -1,8 +1,8 @@
 import { describe, expect, it } from "vitest";
-import { filterUnified, type UnifiedRow } from "@/lib/docsbible/unified";
+import { filterUnified, inYear, yearsOf, type UnifiedRow } from "@/lib/docsbible/unified";
 
-const row = (plate: string, folder: UnifiedRow["folder"], stage: UnifiedRow["stage"] = "review"): UnifiedRow => ({
-  payment: null,
+const row = (plate: string, folder: UnifiedRow["folder"], stage: UnifiedRow["stage"] = "review", year: string | null = "2026"): UnifiedRow => ({
+  payment: null, year,
   unitId: plate, plate, plateDisplay: plate, car: `car ${plate}`, caseLabel: "Clean", stage, papers: null, flagged: false, decisions: 0, files: 1,
   location: folder === "none" ? null : folder, folder, or: { state: "unknown", days: null }, buyer: null, complete: null, searchText: plate.toLowerCase(),
 });
@@ -32,5 +32,15 @@ describe("the OR due filter", () => {
     const list = [withOr("AAA1111", "soon"), withOr("BBB2222", "overdue"), withOr("CCC3333", "ok"), withOr("DDD4444", "unknown")];
     expect(filterUnified(list, "all", "", false, "all", true).map((r) => r.plate)).toEqual(["AAA1111", "BBB2222"]);
     expect(filterUnified(list, "all", "", false, "all", false).length).toBe(4);
+  });
+});
+
+describe("the arrival year filter", () => {
+  const rows = [row("AAA1111", "available", "review", "2026"), row("BBB2222", "available", "review", "2027"), row("CCC3333", "none", "review", null)];
+  it("lists the years newest first and keeps the cars of the chosen one", () => {
+    expect(yearsOf(rows)).toEqual(["2027", "2026"]);
+    expect(rows.filter((r) => inYear(r, "2026")).map((r) => r.plate)).toEqual(["AAA1111"]);
+    expect(rows.filter((r) => inYear(r, "none")).map((r) => r.plate)).toEqual(["CCC3333"]);
+    expect(rows.filter((r) => inYear(r, "all"))).toHaveLength(3);
   });
 });

@@ -99,9 +99,9 @@ export function nextEmptyRow(values: string[][]): number {
 }
 
 /** A car of the new units tab, with the details Add a car can start from, and its cells that are not in the tab's format. */
-export interface SheetUnit { row: number; plate: string; arrived: string | null; name: string; color: string; owner: string; origin: string; remarks: string; details: Record<string, string>; problems: SheetProblem[] }
+export interface SheetUnit { tab: string; row: number; plate: string; arrived: string | null; name: string; color: string; owner: string; origin: string; remarks: string; details: Record<string, string>; problems: SheetProblem[] }
 /** A cell of the new units tab not in its column's format: the app does not take its value and warns the docs officer. */
-export interface SheetProblem { cell: string; heading: string; value: string; expected: string }
+export interface SheetProblem { tab: string; cell: string; heading: string; value: string; expected: string }
 
 /** The new units tab's format, per column, as the staff type it (16 Dec 2026). A blank cell is fine (not typed yet). `keys`: the car record's
  *  details the cell gives, left out while the cell is not in the format. */
@@ -116,11 +116,12 @@ const FORMAT: { i: number; keys: string[]; ok: (v: string) => boolean; expected:
 ];
 
 /** The cars of the new units tab (rows with a plate in column I; the week headings and the header are skipped). */
-export function sheetUnits(values: string[][]): SheetUnit[] {
+export function sheetUnits(values: string[][], tab = ""): SheetUnit[] {
   const out: SheetUnit[] = [];
   values.forEach((r, i) => {
     const plate = normalizePlate(t(r[8]));
     if (!/^[A-Z0-9]{5,8}$/.test(plate) || /PLATE/i.test(t(r[8]))) return;
+    if (r.slice(0, NEW_UNIT_COLUMNS).some((c) => /DUPLICATE\s+ENTRY/i.test(t(c)))) return; // the staff's mark for a row typed twice: not a car
     const arrived = parseDate(r[0]);
     const name = t(r[3]).toUpperCase(), [make = "", ...rest] = name.split(" ");
     const odo = Number(t(r[5]).replace(/[^\d.]/g, "")) / (/KM/i.test(t(r[5])) ? 1000 : 1); // ODO is in thousands, unless the cell says KM ("600KMS")
@@ -128,16 +129,16 @@ export function sheetUnits(values: string[][]): SheetUnit[] {
     const ownerNo = /^(\d)(ST|ND|RD|TH)$/.exec(order)?.[1] ?? "";
     const fuel = t(r[9]).toUpperCase(), spare = t(r[13]).toLowerCase();
     const details: Record<string, string> = {
-      arrival_date: arrived ?? "", year_model: t(r[2]), make, model_variant: rest.join(" "), color: t(r[4]).toUpperCase(),
+      arrival_date: arrived ?? "", year_model: /^\d{1,2}\b/.exec(t(r[2]))?.[0].padStart(2, "0") ?? t(r[2]), make, model_variant: rest.join(" "), color: t(r[4]).toUpperCase(),
       mileage: odo ? String(Math.round(odo * 1000)) : "", trans: t(r[6]).toUpperCase(), cs_no: t(r[7]).toUpperCase(), fuel: FUEL_FROM_SHEET[fuel] ?? fuel,
       owner_no: ownerNo, mo_file: ownerNo ? office.join("/") : t(r[10]).toUpperCase(), reg_owner_name: t(r[11]).toUpperCase(),
       spare_key: spare.startsWith("yes") ? "W/SPAREKEY" : spare === "no" ? "W/O SPAREKEY" : "",
     };
     const problems = FORMAT.filter((f) => t(r[f.i]) && !f.ok(t(r[f.i]))).map((f) => {
       for (const k of f.keys) delete details[k];
-      return { cell: `${"ABCDEFGHIJKLMN"[f.i]}${i + 1}`, heading: NEW_UNIT_HEADINGS[f.i], value: t(r[f.i]), expected: f.expected };
+      return { tab, cell: `${"ABCDEFGHIJKLMN"[f.i]}${i + 1}`, heading: NEW_UNIT_HEADINGS[f.i], value: t(r[f.i]), expected: f.expected };
     });
-    out.push({ row: i + 1, plate, arrived, name, color: t(r[4]), owner: t(r[11]), origin: t(r[10]), remarks: t(r[12]), details: Object.fromEntries(Object.entries(details).filter(([, v]) => v)), problems });
+    out.push({ tab, row: i + 1, plate, arrived, name, color: t(r[4]), owner: t(r[11]), origin: t(r[10]), remarks: t(r[12]), details: Object.fromEntries(Object.entries(details).filter(([, v]) => v)), problems });
   });
   return out;
 }
@@ -216,4 +217,39 @@ export function mirrorPatch(app: Record<string, unknown>, sheet: Record<string, 
 /** Where the papers' wording and the sheet disagree, for the warning on the car's page: [label, the car record, the sheet]. */
 export function sheetDifferences(app: Record<string, unknown>, sheet: Record<string, string>): [string, string, string][] {
   return PAPER_NAMED.filter((k) => t(sheet[k]) && t(app[k]) && up(app[k]) !== up(sheet[k])).map((k) => [FIELD_NAME[k], up(app[k]), up(sheet[k])]);
+}
+
+// ---------------- the year tabs: "2026 NEW UNITS", then "2027 NEW UNITS"... found by their name (16 Dec 2026) ----------------
+
+/** The first year the app follows. Earlier tabs (2025 NEW UNITS) are left out: the sold units sheet has no sales from before, so their
+ *  cars would all look unsold. */
+export const FIRST_YEAR = 2026;
+/** The new units tabs among the sheet's tab names, oldest first ("2026 NEW UNITS" → 2026). */
+export function yearTabs(titles: string[]): { tab: string; year: number }[] {
+  return titles.flatMap((tab) => { const m = /^\s*(\d{4})\s+NEW\s+UNITS\s*$/i.exec(tab); return m && +m[1] >= FIRST_YEAR ? [{ tab, year: +m[1] }] : []; }).sort((a, b) => a.year - b.year);
+}
+/** The tab "Validated. Save to Sheets" writes to: this year's, or the newest one before it (a tab made early for next year waits for its year). */
+export function writeTabOf(tabs: { tab: string; year: number }[], year: number): string | null {
+  return [...tabs].reverse().find((t) => t.year <= year)?.tab ?? null;
+}
+/** The tab has the new units layout: a header row near the top with Date Arrived in A and PLATE # in I. */
+export const layoutOk = (values: string[][]) => values.slice(0, 4).some((r) => /date\s*arrived/i.test(t(r[0])) && /plate/i.test(t(r[8])));
+
+/** At most this many cars are made in one go: more means something is off (the sold sheet lost its tabs, a tab was pasted twice). */
+export const MAX_NEW_CARS = 30;
+export interface AppCar { id: string; plate: string; sold: boolean; madeBySheet: boolean; hasWork: boolean }
+/**
+ * What the app does to follow the new units tabs. The sheet is the list of cars: a car on a tab, not SOLD on the sold units sheet and not in the
+ * app is made (`create`). A car the app made itself, with nothing on it yet (no photo, folder, sale or AR), leaves again when its plate is no
+ * longer on a tab or it is SOLD (`remove`: a fixed typo, a deleted row). A car still in stock that is on no tab is never removed by itself:
+ * it is listed (`orphans`) for a person. A plate a person removed is not made again (`removedByPerson`).
+ */
+export function planSheetCars(units: SheetUnit[], sold: Set<string>, app: AppCar[], removedByPerson: Set<string>): { create: SheetUnit[]; remove: AppCar[]; orphans: AppCar[]; blocked: number } {
+  const onSheet = new Map<string, SheetUnit>();
+  for (const u of units) onSheet.set(u.plate, u); // the newest tab and the last row win
+  const inApp = new Set(app.map((a) => a.plate));
+  const create = [...onSheet.values()].filter((u) => !inApp.has(u.plate) && !sold.has(u.plate) && !removedByPerson.has(u.plate));
+  const remove = app.filter((a) => a.madeBySheet && !a.hasWork && (!onSheet.has(a.plate) || sold.has(a.plate)));
+  const orphans = app.filter((a) => !a.sold && !onSheet.has(a.plate) && !remove.includes(a));
+  return create.length > MAX_NEW_CARS ? { create: [], remove, orphans, blocked: create.length } : { create, remove, orphans, blocked: 0 };
 }

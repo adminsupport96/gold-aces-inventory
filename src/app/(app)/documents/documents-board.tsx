@@ -14,7 +14,7 @@ import type { GridRow, Role } from "@/lib/docsbible/grid";
 import { orLabel } from "@/lib/docsbible/or-expiry";
 import { PAYMENT_LABEL, PAYMENT_STATUSES, type PaymentStatus } from "@/lib/docs/payments";
 import { seesSales } from "@/lib/roles";
-import { CHIPS, filterUnified, FOLDER_FILTERS, STAGES, type ChipKey, type FolderFilter, type UnifiedRow } from "@/lib/docsbible/unified";
+import { CHIPS, filterUnified, FOLDER_FILTERS, inYear, STAGES, yearsOf, type ChipKey, type FolderFilter, type UnifiedRow } from "@/lib/docsbible/unified";
 import { cn } from "@/lib/utils";
 import { DocsGrid } from "../docs-bible/docs-grid";
 import { loadGridAction } from "../docs-bible/actions";
@@ -33,13 +33,16 @@ export function DocumentsBoard({ rows, role, canAct, openDecisions }: { rows: Un
   const [folder, setFolder] = useState<FolderFilter>("all");
   const [orDue, setOrDue] = useState(false);
   const [pay, setPay] = useState<"all" | PaymentStatus>("all");
+  const [year, setYear] = useState("all");
+  const years = useMemo(() => yearsOf(rows), [rows]);
   const money = seesSales(role); // payments are money: Online Marketing does not see them
   const [pending, start] = useTransition();
   const count = (k: ChipKey) => filterUnified(rows, k, "", false, folder, orDue).length;
   const inFolder = (k: FolderFilter) => filterUnified(rows, "all", "", false, k).length;
-  const shown = useMemo(() => filterUnified(rows, chip, q, attention, folder, orDue).filter((r) => pay === "all" || r.payment === pay), [rows, chip, q, attention, folder, orDue, pay]);
+  const shown = useMemo(() => filterUnified(rows, chip, q, attention, folder, orDue).filter((r) => (pay === "all" || r.payment === pay) && inYear(r, year)), [rows, chip, q, attention, folder, orDue, pay, year]);
   const [filtersOpen, setFiltersOpen] = useState(false);
   const active = [
+    ...(year !== "all" ? [{ label: year === "none" ? "No arrival date" : `Arrived in ${year}`, clear: () => setYear("all") }] : []),
     ...(folder !== "all" ? [{ label: FOLDER_FILTERS.find((f) => f.key === folder)!.label, clear: () => setFolder("all") }] : []),
     ...(pay !== "all" ? [{ label: PAYMENT_LABEL[pay], clear: () => setPay("all") }] : []),
     ...(attention ? [{ label: "Needs attention", clear: () => setAttention(false) }] : []),
@@ -79,6 +82,12 @@ export function DocumentsBoard({ rows, role, canAct, openDecisions }: { rows: Un
           </div>
           {filtersOpen && (
             <div id="more-filters" className="grid gap-3 rounded-lg border bg-muted/30 p-3 sm:grid-cols-2 lg:grid-cols-4">
+              <label className="space-y-1 text-sm"><span className="text-muted-foreground">Arrived in</span>
+                <NativeSelect value={year} onChange={(e) => setYear(e.target.value)} aria-label="Year it arrived">
+                  <option value="all">Any year ({rows.length})</option>
+                  {years.map((y) => <option key={y} value={y}>{y} ({rows.filter((r) => r.year === y).length})</option>)}
+                  {rows.some((r) => !r.year) && <option value="none">No arrival date ({rows.filter((r) => !r.year).length})</option>}
+                </NativeSelect></label>
               <label className="space-y-1 text-sm"><span className="text-muted-foreground">Drive folder</span>
                 <NativeSelect value={folder} onChange={(e) => setFolder(e.target.value as FolderFilter)} aria-label="Drive folder">
                   {FOLDER_FILTERS.map((f) => <option key={f.key} value={f.key}>{f.label} ({inFolder(f.key)})</option>)}
@@ -99,7 +108,7 @@ export function DocumentsBoard({ rows, role, canAct, openDecisions }: { rows: Un
             {active.map((f) => (
               <button key={f.label} type="button" onClick={f.clear} className="inline-flex items-center gap-1 rounded-full bg-muted px-2.5 py-0.5 text-xs text-foreground hover:bg-muted/70" aria-label={`Remove the filter ${f.label}`}>{f.label}<X className="size-3" aria-hidden /></button>
             ))}
-            {(active.length > 0 || chip !== "all" || q) && <button type="button" className="text-xs underline underline-offset-2" onClick={() => { setChip("all"); setQ(""); setAttention(false); setFolder("all"); setOrDue(false); setPay("all"); }}>Clear all</button>}
+            {(active.length > 0 || chip !== "all" || q) && <button type="button" className="text-xs underline underline-offset-2" onClick={() => { setChip("all"); setQ(""); setAttention(false); setFolder("all"); setOrDue(false); setPay("all"); setYear("all"); }}>Clear all</button>}
             {active.length === 0 && chip === "all" && !q && <span>Click a car to see its photos, what is in and what is missing.</span>}
           </div>
           {shown.length === 0 ? (

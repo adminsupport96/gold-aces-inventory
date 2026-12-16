@@ -172,3 +172,63 @@ describe("the mirror: the new units tab is the truth for its own columns", () =>
     expect(ok.problems).toEqual([]);
   });
 });
+
+describe("the app follows the NEW UNITS tabs by itself", () => {
+  it("finds the year tabs from 2026 on, by their name", async () => {
+    const { yearTabs } = await import("@/lib/pricelist/sheet-rows");
+    expect(yearTabs(["PRICELIST", "2026 NEW UNITS", "2025 NEW UNITS", "Sheet25", "2027 new units ", "2026 REPAIR UNITS UPDATE"]))
+      .toEqual([{ tab: "2026 NEW UNITS", year: 2026 }, { tab: "2027 new units ", year: 2027 }]);
+  });
+  it("writes a new car to this year's tab; a tab made early for next year waits for its year", async () => {
+    const { writeTabOf } = await import("@/lib/pricelist/sheet-rows");
+    const tabs = [{ tab: "2026 NEW UNITS", year: 2026 }, { tab: "2027 NEW UNITS", year: 2027 }];
+    expect(writeTabOf(tabs, 2026)).toBe("2026 NEW UNITS");
+    expect(writeTabOf(tabs, 2027)).toBe("2027 NEW UNITS");
+    expect(writeTabOf(tabs.slice(0, 1), 2027)).toBe("2026 NEW UNITS"); // January, before the new tab is made
+    expect(writeTabOf(tabs.slice(1), 2026)).toBeNull();
+  });
+  it("reads only a tab with the NEW UNITS header", async () => {
+    const { layoutOk } = await import("@/lib/pricelist/sheet-rows");
+    expect(layoutOk([[], ["Date Arrived", "Units", "YM", "MAKE", "COLOR", "ODO", "TRANS", "CONDUCTION", "PLATE #"]])).toBe(true);
+    expect(layoutOk([["", "YM", "MAKE", "COLOR", "MILEAGE", "TRANS", "PRICE", "CONDUCTION", "PLATE #"]])).toBe(false); // PRICELIST's
+  });
+
+  const head = [[], ["Date Arrived", "Units", "YM", "MAKE", "COLOR", "ODO", "TRANS", "CONDUCTION", "PLATE #"]];
+  const car = (plate: string) => ["12/4/2026", "1", "19", "TOYOTA VIOS", "RED", "62", "AT", "", plate];
+  const app = (plate: string, o: Partial<{ sold: boolean; madeBySheet: boolean; hasWork: boolean }> = {}) => ({ id: `id-${plate}`, plate, sold: false, madeBySheet: false, hasWork: false, ...o });
+
+  it("skips a row the staff marked DUPLICATE ENTRY and reads a 1-digit year as 08", async () => {
+    const { sheetUnits } = await import("@/lib/pricelist/sheet-rows");
+    const dup = [...car("YKG410")]; dup[11] = "DUPLICATE ENTRY";
+    const one = [...car("ABC1234")]; one[2] = "8";
+    expect(sheetUnits([...head, dup, one]).map((u) => [u.plate, u.details.year_model])).toEqual([["ABC1234", "08"]]);
+  });
+  it("makes the cars on a tab that are not in the app and not SOLD, and not one a person removed", async () => {
+    const { planSheetCars } = await import("@/lib/pricelist/sheet-rows");
+    const units = sheetUnits([...head, car("AAA1111"), car("BBB2222"), car("CCC3333"), car("DDD4444")], "2026 NEW UNITS");
+    const p = planSheetCars(units, new Set(["BBB2222"]), [app("CCC3333")], new Set(["DDD4444"]));
+    expect(p.create.map((u) => u.plate)).toEqual(["AAA1111"]);
+    expect(p.create[0]).toMatchObject({ tab: "2026 NEW UNITS", row: 3 });
+    expect(p.remove).toEqual([]);
+  });
+  it("removes a car it made itself with nothing on it when its row goes or it is SOLD; never a car with papers or one a person added", async () => {
+    const { planSheetCars } = await import("@/lib/pricelist/sheet-rows");
+    const units = sheetUnits([...head, car("SOLD111")], "2026 NEW UNITS");
+    const p = planSheetCars(units, new Set(["SOLD111"]), [
+      app("TYPO111", { madeBySheet: true }), app("SOLD111", { madeBySheet: true }), app("PAPR111", { madeBySheet: true, hasWork: true }), app("HAND111"), app("GONE111", { sold: true }),
+    ], new Set());
+    expect(p.remove.map((a) => a.plate)).toEqual(["TYPO111", "SOLD111"]);
+    expect(p.orphans.map((a) => a.plate)).toEqual(["PAPR111", "HAND111"]); // still in stock, on no tab: for a person
+  });
+  it("makes none when too many would come at once", async () => {
+    const { planSheetCars, MAX_NEW_CARS } = await import("@/lib/pricelist/sheet-rows");
+    const many = sheetUnits([...head, ...Array.from({ length: MAX_NEW_CARS + 1 }, (_, i) => car(`ZZZ${String(1000 + i)}`))], "2027 NEW UNITS");
+    expect(planSheetCars(many, new Set(), [], new Set())).toMatchObject({ create: [], blocked: MAX_NEW_CARS + 1 });
+    expect(planSheetCars(many.slice(1), new Set(), [], new Set()).create).toHaveLength(MAX_NEW_CARS);
+  });
+  it("follows the newest tab when a plate is on two years", async () => {
+    const { planSheetCars } = await import("@/lib/pricelist/sheet-rows");
+    const units = [...sheetUnits([...head, car("AAA1111")], "2026 NEW UNITS"), ...sheetUnits([...head, car("AAA1111")], "2027 NEW UNITS")];
+    expect(planSheetCars(units, new Set(), [], new Set()).create.map((u) => u.tab)).toEqual(["2027 NEW UNITS"]);
+  });
+});

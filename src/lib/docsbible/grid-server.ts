@@ -1,4 +1,6 @@
 import "server-only";
+import { sheetLock } from "@/lib/pricelist/sheet";
+import { isSheetOwned } from "@/lib/pricelist/sheet-rows";
 import { isAdmin } from "@/lib/roles";
 import { COLUMN_BY_KEY, canEditColumn, checkEdit, COLUMNS, type GridRow, type Role } from "./grid";
 import { completeOf, finishMarks, PAPER_COLUMNS } from "./marks";
@@ -53,6 +55,11 @@ export async function saveCell(role: Role, actor: string, unitId: string, key: s
   const checked = checkEdit(col, raw);
   if (!checked.ok) return { ok: false, message: checked.error };
   const db = docsDb();
+  if (isSheetOwned(key)) {
+    const { data: u } = await db.from("docs_units").select("plate_no").eq("id", unitId).maybeSingle();
+    const locked = u ? await sheetLock(String(u.plate_no), [key]) : null;
+    if (locked) return { ok: false, message: locked };
+  }
   let q = db.from("docs_units").update({ [key]: checked.value, updated_by: actor, last_change_source: "app" }).eq("id", unitId).is("archived_at", null);
   // a paper box that shows No, N/A or Yes without anyone having chosen it is empty in the database: it still counts as what the person saw
   const derived = (PAPER_COLUMNS as readonly string[]).includes(key) && (expected === "No" || expected === "N/A" || expected === "Yes");

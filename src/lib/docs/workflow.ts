@@ -9,6 +9,7 @@ import { tell, appUrl } from "@/lib/notify";
 import { loadCar } from "./service";
 import { docsDb } from "@/lib/docsbible/review-server";
 import { spareKeyState } from "@/lib/pricelist/import";
+import { sheetLock } from "@/lib/pricelist/sheet";
 import { adminChange, carsOut, handoffOf, isSoldCar, markBack, sendOut, setChecked, stampReminded } from "@/lib/transfers/handoff";
 import { getSettings } from "@/lib/data";
 import { cleanDetails, missingDetails, type UnitDetails } from "./details";
@@ -68,7 +69,7 @@ export async function saveDetails(plate: string, data: unknown, actor: string, d
   const key = normalizePlate(plate);
   const clean = cleanDetails(data);
   const db = docsDb();
-  let id = (await db.from("docs_units_current").select("id, spare_key").eq("plate_no", key).maybeSingle()).data as { id: string; spare_key: string | null } | null;
+  let id = (await db.from("docs_units_current").select("id, spare_key, owner_no").eq("plate_no", key).maybeSingle()).data as { id: string; spare_key: string | null; owner_no?: number | null } | null;
   if (!id) {
     // the answers are about a car of Gold Aces: a car that only has a folder gets its record now (the case is the one the staff chose, else not classified)
     const { data: folder } = await db.from("unit_folders").select("plate_display, case_type").eq("plate_no", key).maybeSingle();
@@ -78,7 +79,10 @@ export async function saveDetails(plate: string, data: unknown, actor: string, d
   }
   // the spare key is the record's own column: answering it here writes the same fact, in the staff's words if the record already says it
   const spare = clean.spareKey && spareKeyState(id.spare_key) !== clean.spareKey ? { spare_key: clean.spareKey === "yes" ? "W/SPAREKEY" : "W/O SPAREKEY" } : {};
-  const { error } = await db.from("docs_units").update({ ...columnsFromDetails(clean), ...spare, last_change_source: "about", updated_by: actor }).eq("id", id.id);
+  const cols = columnsFromDetails(clean);
+  const locked = await sheetLock(key, [...Object.keys(spare), ...(String(cols.owner_no ?? "") !== String(id.owner_no ?? "") ? ["owner_no"] : [])]);
+  if (locked) throw new Error(locked);
+  const { error } = await db.from("docs_units").update({ ...cols, ...spare, last_change_source: "about", updated_by: actor }).eq("id", id.id);
   if (error) throw new Error("Could not save. Try again.");
   await Promise.resolve(log(deps.admin, actor, "docs.save_details", key, {})).catch(() => undefined);
 }

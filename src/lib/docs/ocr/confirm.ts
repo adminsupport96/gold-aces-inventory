@@ -1,6 +1,7 @@
 import "server-only";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { sameName } from "../names";
+import { sheetLock } from "@/lib/pricelist/sheet";
 import { recompute, saleOfPlate } from "../service";
 import type { Json } from "@/lib/supabase/database.types";
 import { CAR_COLUMN, carRecordOf, carRecords, carValueOf, fillEmptyCarFields } from "./car-record";
@@ -102,6 +103,8 @@ export async function applyPaperValue(fileId: string, field: OrcrField, actor: s
   if (!column || v === null) throw new Error(`The ${orcrLabel("cr", field).toLowerCase()} on the paper does not fit Car Inventory's format: change it there by hand.`);
   const car = await carRecordOf(deps.admin, file.plate_no);
   if (!car) throw new Error("This car is not in Car Inventory.");
+  const locked = await sheetLock(file.plate_no, [column]);
+  if (locked) throw new Error(locked);
   if (String(car.values[column] ?? "").trim().toUpperCase() === v.toUpperCase()) throw new Error("Car Inventory already says the same.");
   const { error } = await carRecords(deps.admin).update({ [column]: v, updated_by: actor, last_change_source: "orcr" }).eq("id", car.id);
   if (error) throw new Error(`Could not save: ${error.message}`);

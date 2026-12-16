@@ -6,7 +6,7 @@ import { carRecordOf } from "@/lib/docs/ocr/car-record";
 import { createAdminClient } from "@/lib/supabase/admin";
 import type { Transfer } from "@/lib/transfers/model";
 import { formatPlate } from "@/lib/cars/standards";
-import type { DeedInput } from "@/lib/deed/layout";
+import { deedCarLines, type DeedInput } from "@/lib/deed/layout";
 import { DeedForm } from "./deed-form";
 
 const join = (...xs: (string | null | undefined)[]) => xs.map((x) => (x ?? "").trim()).filter(Boolean).join(" ");
@@ -20,8 +20,7 @@ export async function DeedCard({ car, sale, company }: { car: Car; sale: Transfe
     place: company.deedPlace, vendor_name: company.deedName, vendor_address: company.deedAddress, vendor_cei: company.deedId,
     vendee_name: sale.buyer ?? "", vendee_address: sale.address ?? "", vendee_cei: id ? join(id.idType, "No.", id.documentNumber) : "",
     price: sale.agreedPrice ? String(sale.agreedPrice) : "",
-    make_type: join(unit.year_model, unit.make, unit.model_variant, unit.body_type),
-    motor_no: unit.engine_no ?? sale.engineNo ?? "", serial_no: unit.chassis_no ?? sale.chassisNo ?? "", color: unit.color ?? "", plate_no: formatPlate(car.folder.plate_no),
+    ...deedCarLines(unit, formatPlate(car.folder.plate_no), sale),
   };
   const noSeller = !company.deedName;
   return (

@@ -1,4 +1,5 @@
 import { carRowOf } from "@/lib/cars/from-db";
+import { FIELD_NAME } from "@/lib/cars/sections";
 import { parseMoney, type CarRow } from "@/lib/cars/model";
 import { checkMileage } from "@/lib/cars/standards";
 import { parseStatus } from "@/lib/inventory/remarks";
@@ -97,8 +98,22 @@ export function nextEmptyRow(values: string[][]): number {
   return last + 1;
 }
 
-/** A car of the new units tab, with the details Add a car can start from. */
-export interface SheetUnit { row: number; plate: string; arrived: string | null; name: string; color: string; owner: string; origin: string; remarks: string; details: Record<string, string> }
+/** A car of the new units tab, with the details Add a car can start from, and its cells that are not in the tab's format. */
+export interface SheetUnit { row: number; plate: string; arrived: string | null; name: string; color: string; owner: string; origin: string; remarks: string; details: Record<string, string>; problems: SheetProblem[] }
+/** A cell of the new units tab not in its column's format: the app does not take its value and warns the docs officer. */
+export interface SheetProblem { cell: string; heading: string; value: string; expected: string }
+
+/** The new units tab's format, per column, as the staff type it (16 Dec 2026). A blank cell is fine (not typed yet). `keys`: the car record's
+ *  details the cell gives, left out while the cell is not in the format. */
+const FORMAT: { i: number; keys: string[]; ok: (v: string) => boolean; expected: string }[] = [
+  { i: 0, keys: ["arrival_date"], ok: (v) => parseDate(v) !== null, expected: "a date, month first: 12/04/2026" },
+  { i: 2, keys: ["year_model"], ok: (v) => /^\d{1,2}(\s|$)/.test(v), expected: "the year's last two digits: 19" },
+  { i: 5, keys: ["mileage"], ok: (v) => /^\d{1,3}(\.\d+)?$/.test(v) || /^\d[\d,]*\s*KMS?$/i.test(v), expected: "thousands of km: 62 for 62,000 km (600KMS under a thousand)" },
+  { i: 6, keys: ["trans"], ok: (v) => /^(AT|MT|CVT)$/i.test(v), expected: "AT or MT" },
+  { i: 9, keys: ["fuel"], ok: (v) => /^(GAS|GASOLINE|DIESEL|HYBRID|EV)$/i.test(v), expected: "GAS, DIESEL, HYBRID or EV" },
+  { i: 10, keys: ["owner_no", "mo_file"], ok: (v) => /^\d(ST|ND|RD|TH)\/\S/i.test(v), expected: "owner order / LTO office: 1ST/CEBU" },
+  { i: 13, keys: ["spare_key"], ok: (v) => /^(YES|NO|TO FOLLOW)\b/i.test(v), expected: "YES, NO or TO FOLLOW" },
+];
 
 /** The cars of the new units tab (rows with a plate in column I; the week headings and the header are skipped). */
 export function sheetUnits(values: string[][]): SheetUnit[] {
@@ -108,7 +123,7 @@ export function sheetUnits(values: string[][]): SheetUnit[] {
     if (!/^[A-Z0-9]{5,8}$/.test(plate) || /PLATE/i.test(t(r[8]))) return;
     const arrived = parseDate(r[0]);
     const name = t(r[3]).toUpperCase(), [make = "", ...rest] = name.split(" ");
-    const odo = Number(t(r[5]).replace(/[^\d.]/g, ""));
+    const odo = Number(t(r[5]).replace(/[^\d.]/g, "")) / (/KM/i.test(t(r[5])) ? 1000 : 1); // ODO is in thousands, unless the cell says KM ("600KMS")
     const [order = "", ...office] = t(r[10]).toUpperCase().split("/");
     const ownerNo = /^(\d)(ST|ND|RD|TH)$/.exec(order)?.[1] ?? "";
     const fuel = t(r[9]).toUpperCase(), spare = t(r[13]).toLowerCase();
@@ -118,7 +133,11 @@ export function sheetUnits(values: string[][]): SheetUnit[] {
       owner_no: ownerNo, mo_file: ownerNo ? office.join("/") : t(r[10]).toUpperCase(), reg_owner_name: t(r[11]).toUpperCase(),
       spare_key: spare.startsWith("yes") ? "W/SPAREKEY" : spare === "no" ? "W/O SPAREKEY" : "",
     };
-    out.push({ row: i + 1, plate, arrived, name, color: t(r[4]), owner: t(r[11]), origin: t(r[10]), remarks: t(r[12]), details: Object.fromEntries(Object.entries(details).filter(([, v]) => v)) });
+    const problems = FORMAT.filter((f) => t(r[f.i]) && !f.ok(t(r[f.i]))).map((f) => {
+      for (const k of f.keys) delete details[k];
+      return { cell: `${"ABCDEFGHIJKLMN"[f.i]}${i + 1}`, heading: NEW_UNIT_HEADINGS[f.i], value: t(r[f.i]), expected: f.expected };
+    });
+    out.push({ row: i + 1, plate, arrived, name, color: t(r[4]), owner: t(r[11]), origin: t(r[10]), remarks: t(r[12]), details: Object.fromEntries(Object.entries(details).filter(([, v]) => v)), problems });
   });
   return out;
 }
@@ -126,12 +145,6 @@ export function sheetUnits(values: string[][]): SheetUnit[] {
 /** The new units tab's headings A to N, to show the row before it is sent. */
 export const NEW_UNIT_HEADINGS = ["Date Arrived", "Units", "YM", "MAKE", "COLOR", "ODO", "TRANS", "CONDUCTION", "PLATE #", "FUEL", "ORIGIN", "OWNER", "REMARKS", "w/ spare key"];
 
-/** The sheet row (1-based) holding this plate in column I, or null. */
-export function plateRow(columnI: string[][], plate: string): number | null {
-  const key = normalizePlate(plate);
-  const i = columnI.findIndex((r) => !!r[0]?.trim() && normalizePlate(r[0]) === key);
-  return i < 0 ? null : i + 1;
-}
 
 /** Why a car may not go to the sheet yet, or null: it has an OR or CR checked by a person, none waiting, and no warning left on them. */
 export function sheetBlocker(orcr: { checked: boolean; waiting: boolean; warned: boolean }[]): string | null {
@@ -170,3 +183,37 @@ export function firstPriceCells(values: string[][], plate: string): { row: numbe
 
 /** Pesos as PRICELIST writes them: in thousands (458,000 → "458", 1,150,500 → "1150.5"). */
 export const inThousands = (pesos: number) => String(Math.round(pesos) / 1000);
+
+// ---------------- the mirror: the new units tab is the truth for the details it has columns for (16 Dec 2026) ----------------
+
+/** The car record's columns the new units tab owns: the sheet changes them, the app shows them (and refuses to change them for a car on the sheet).
+ *  The plate is the key that joins the two, never copied. */
+export const SHEET_OWNED = ["arrival_date", "make", "mileage", "trans", "cs_no", "fuel", "owner_no", "mo_file", "spare_key"] as const;
+/** Columns the sheet also has, but written as the papers say them (the deed prints them: "COROLLA ALTIS V 1.6L", not the sheet's "COROLLA 1.6 V";
+ *  "BLACK", not "DIAMOND BLACK"). The sheet fills them while blank; after that a difference is a warning on the car's page (sheetDifferences). */
+export const PAPER_NAMED = ["year_model", "model_variant", "color", "reg_owner_name"] as const;
+export const isSheetOwned = (column: string) => (SHEET_OWNED as readonly string[]).includes(column);
+const up = (v: unknown) => t(v).toUpperCase();
+const km = (v: unknown) => Number(t(v).replace(/[^\d.]/g, "")) / 1000;
+const fuelKey = (v: unknown) => FUEL_TO_SHEET[up(v)] ?? up(v);
+
+/** What the car record must change to say what the sheet says. A blank cell on the sheet changes nothing (not typed yet); a difference only in
+ *  how a value is written (CVT is AT on the sheet, 71,400 KM is 71 in thousands, HYBRID is GAS - HYBRID) is not a change; PAPER_NAMED columns are only filled. */
+export function mirrorPatch(app: Record<string, unknown>, sheet: Record<string, string>): Record<string, string | number> {
+  const patch: Record<string, string | number> = {};
+  const has = (k: string) => !!t(sheet[k]);
+  if (has("make") && up(app.make) !== up(sheet.make)) patch.make = up(sheet.make);
+  if (has("mileage") && Math.abs(km(app.mileage) - km(sheet.mileage)) >= 1) patch.mileage = `${Math.round(km(sheet.mileage) * 1000).toLocaleString("en-US")} KM`;
+  if (has("trans") && (up(app.trans) === "CVT" ? "AT" : up(app.trans)) !== up(sheet.trans)) patch.trans = up(sheet.trans);
+  if (has("fuel") && fuelKey(app.fuel) !== fuelKey(sheet.fuel)) patch.fuel = up(sheet.fuel);
+  if (has("owner_no") && String(app.owner_no ?? "") !== t(sheet.owner_no)) patch.owner_no = Number(sheet.owner_no);
+  if (has("arrival_date") && t(app.arrival_date).slice(0, 10) !== t(sheet.arrival_date)) patch.arrival_date = t(sheet.arrival_date);
+  for (const k of ["cs_no", "mo_file", "spare_key"] as const) if (has(k) && up(app[k]) !== up(sheet[k])) patch[k] = up(sheet[k]);
+  for (const k of PAPER_NAMED) if (has(k) && !t(app[k])) patch[k] = up(sheet[k]);
+  return patch;
+}
+
+/** Where the papers' wording and the sheet disagree, for the warning on the car's page: [label, the car record, the sheet]. */
+export function sheetDifferences(app: Record<string, unknown>, sheet: Record<string, string>): [string, string, string][] {
+  return PAPER_NAMED.filter((k) => t(sheet[k]) && t(app[k]) && up(app[k]) !== up(sheet[k])).map((k) => [FIELD_NAME[k], up(app[k]), up(sheet[k])]);
+}

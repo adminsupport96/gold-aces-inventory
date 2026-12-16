@@ -1,5 +1,6 @@
 import Link from "next/link";
-import { Sheet } from "lucide-react";
+import { Sheet, TriangleAlert } from "lucide-react";
+import { SheetProblems } from "./sheet-problems";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { newUnitsNotInApp } from "@/lib/pricelist/send";
@@ -11,9 +12,17 @@ export async function SheetOnlyCars({ canAct }: { canAct: boolean }) {
   const got = await newUnitsNotInApp().catch((e: unknown) => ({ error: e instanceof Error ? e.message : "unknown" }));
   if (!got) return null;
   if ("error" in got) return <p className="rounded-lg bg-muted px-3 py-2 text-sm text-muted-foreground">The new units tab of the price list sheet could not be read ({got.error}).</p>;
-  if (!got.units.length) return null;
+  if (!got.units.length && !got.toFix.length) return null;
   return (
-    <Card id="sheet-only">
+    <>
+    {got.toFix.length > 0 && (
+      <div id="sheet-format" role="alert" className="space-y-2 rounded-lg bg-amber-50 p-3 text-sm text-amber-900 dark:bg-amber-500/10 dark:text-amber-200">
+        <p className="flex items-center gap-2 font-medium"><TriangleAlert className="size-4" aria-hidden /> {got.toFix.length === 1 ? "A car" : `${got.toFix.length} cars`} on {got.tab} with cells not in the sheet&apos;s format</p>
+        <p>The app does not take these values until they are fixed on the sheet. Sold cars are left out.</p>
+        {got.toFix.map((u) => <SheetProblems key={`${u.plate}-${u.row}`} plate={u.plate} problems={u.problems} />)}
+      </div>
+    )}
+    {got.units.length > 0 && <Card id="sheet-only">
       <details>
         <summary className="cursor-pointer list-none">
           <CardHeader><CardTitle className="flex flex-wrap items-center gap-2"><Sheet className="size-5" aria-hidden /> On {got.tab}, not in the app yet ({got.units.length})<span className="ml-auto text-xs font-normal text-muted-foreground">Show</span></CardTitle></CardHeader>
@@ -34,6 +43,7 @@ export async function SheetOnlyCars({ canAct }: { canAct: boolean }) {
           </ul>
         </CardContent>
       </details>
-    </Card>
+    </Card>}
+    </>
   );
 }

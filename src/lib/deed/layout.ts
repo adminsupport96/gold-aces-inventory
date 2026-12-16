@@ -31,6 +31,21 @@ export const DEED_LABELS: Record<keyof DeedInput, string> = {
   vendee_cei: "Buyer ID", price: "Price", make_type: "Make / Type", motor_no: "Motor No.", serial_no: "Serial No.", color: "Color", plate_no: "Plate No.",
 };
 
+const words = (...xs: (string | null | undefined)[]) => xs.map((x) => (x ?? "").trim()).filter(Boolean).join(" ");
+/** The year as a deed says it: Car Inventory keeps two digits ("19"), the deed prints 2019. */
+export function fullYear(yy: string | null | undefined, now = new Date()): string {
+  const d = (yy ?? "").replace(/\D/g, "");
+  if (d.length !== 2) return d;
+  return `${Number(d) <= (now.getFullYear() % 100) + 1 ? "20" : "19"}${d}`;
+}
+/** The car's blanks, from its record (filled from its checked CR and OR); the engine and chassis typed on the sale when the record has none. */
+export function deedCarLines(unit: Record<string, string | null | undefined>, plate: string, sale: { engineNo?: string | null; chassisNo?: string | null } = {}): Pick<DeedInput, "make_type" | "motor_no" | "serial_no" | "color" | "plate_no"> {
+  return {
+    make_type: words(fullYear(unit.year_model), unit.make, unit.model_variant, unit.body_type),
+    motor_no: unit.engine_no || sale.engineNo || "", serial_no: unit.chassis_no || sale.chassisNo || "", color: unit.color ?? "", plate_no: plate,
+  };
+}
+
 const ONES = "ZERO ONE TWO THREE FOUR FIVE SIX SEVEN EIGHT NINE TEN ELEVEN TWELVE THIRTEEN FOURTEEN FIFTEEN SIXTEEN SEVENTEEN EIGHTEEN NINETEEN".split(" ");
 const TENS = "_ _ TWENTY THIRTY FORTY FIFTY SIXTY SEVENTY EIGHTY NINETY".split(" ");
 function under1000(n: number): string {

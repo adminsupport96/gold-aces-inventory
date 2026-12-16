@@ -1,4 +1,6 @@
 import { createHash } from "node:crypto";
+import { after } from "next/server";
+import { mirrorIfSheetChanged } from "@/lib/pricelist/mirror";
 import { getCurrentUser } from "@/lib/auth";
 import { docsDb } from "@/lib/docsbible/review-server";
 import { normalizePlate } from "@/lib/rules/plate";
@@ -13,6 +15,7 @@ export async function GET(_request: Request, ctx: { params: Promise<{ plate: str
   if (!user || !user.modules.includes("register")) return new Response("Not allowed", { status: 403 });
   const key = normalizePlate((await ctx.params).plate);
   if (!/^[A-Z0-9]{3,12}$/.test(key)) return new Response("Not found", { status: 404 });
+  after(mirrorIfSheetChanged); // a car page open: the sheet's edits reach it too
   const db = docsDb();
   const kept = await db.from("car_versions").select("version").eq("plate_no", key).maybeSingle();
   if (!kept.error) return Response.json({ version: `v${kept.data?.version ?? 0}` }, { headers: { "Cache-Control": "no-store" } });

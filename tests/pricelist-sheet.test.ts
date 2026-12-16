@@ -77,11 +77,6 @@ describe("a car from Add a car as a row of the new units tab", () => {
 });
 
 describe("Validated. Save to Sheets", () => {
-  it("finds the plate's row in column I, spaces and case aside", async () => {
-    const { plateRow } = await import("@/lib/pricelist/sheet-rows");
-    expect(plateRow([[], ["PLATE #"], ["gac 7687"], [""], ["NCZ6781"]], "GAC7687")).toBe(3);
-    expect(plateRow([["PLATE #"], ["NCZ6781"]], "GAC7687")).toBeNull();
-  });
   it("is ready only with a checked OR/CR, none waiting and no warning left", async () => {
     const { sheetBlocker } = await import("@/lib/pricelist/sheet-rows");
     const ok = { checked: true, waiting: false, warned: false };
@@ -139,5 +134,41 @@ describe("New cars to price from PRICELIST, and the one cell a first price goes 
   it("writes pesos in thousands, as the sheet does", () => {
     expect(inThousands(458000)).toBe("458");
     expect(inThousands(1150500)).toBe("1150.5");
+  });
+});
+
+describe("the mirror: the new units tab is the truth for its own columns", () => {
+  it("brings the stock facts in line, but a difference in how a value is written is no change", async () => {
+    const { mirrorPatch } = await import("@/lib/pricelist/sheet-rows");
+    const app = { arrival_date: "2026-03-12", make: "TOYOTA", mileage: "71,400 KM", trans: "CVT", fuel: "GAS - HYBRID", owner_no: 2, cs_no: "", mo_file: null, spare_key: null };
+    expect(mirrorPatch(app, { arrival_date: "2026-12-04", make: "TOYOTA", mileage: "71000", trans: "AT", fuel: "GAS - HYBRID", owner_no: "2", mo_file: "CEBU", spare_key: "W/SPAREKEY" }))
+      .toEqual({ arrival_date: "2026-12-04", mo_file: "CEBU", spare_key: "W/SPAREKEY" });
+    expect(mirrorPatch({ mileage: "12,000 KM", trans: "MT", owner_no: null }, { mileage: "62000", trans: "AT", owner_no: "1" })).toEqual({ mileage: "62,000 KM", trans: "AT", owner_no: 1 });
+  });
+  it("changes nothing for a blank cell on the sheet", async () => {
+    const { mirrorPatch } = await import("@/lib/pricelist/sheet-rows");
+    expect(mirrorPatch({ fuel: "GAS", mileage: "40,000 KM", color: "RED" }, {})).toEqual({});
+  });
+  it("only fills the papers' wording (make, color, year, registered owner), and lists the differences as a warning", async () => {
+    const { mirrorPatch, sheetDifferences } = await import("@/lib/pricelist/sheet-rows");
+    const app = { model_variant: "COROLLA ALTIS V 1.6L", color: "BLACK", year_model: "", reg_owner_name: null };
+    const sheet = { model_variant: "COROLLA 1.6 V", color: "DIAMOND BLACK", year_model: "16", reg_owner_name: "Deborrah Cua" };
+    expect(mirrorPatch(app, sheet)).toEqual({ year_model: "16", reg_owner_name: "DEBORRAH CUA" });
+    expect(sheetDifferences(app, sheet)).toEqual([["Make", "COROLLA ALTIS V 1.6L", "COROLLA 1.6 V"], ["Color", "BLACK", "DIAMOND BLACK"]]);
+  });
+  it("reads ODO in thousands, unless the cell says KM", async () => {
+    const head = [[], ["Date Arrived", "Units", "YM", "MAKE", "COLOR", "ODO", "TRANS", "CONDUCTION", "PLATE #"]];
+    const u = sheetUnits([...head, ["11/16/2026", "1", "26", "BYD SEALION 5", "GREY", "600KMS", "AT", "", "NPX2675"], ["12/11/2026", "1", "20", "HYUNDAI REINA", "BLUE", "62", "MT", "", "GAN5975"]]);
+    expect(u.map((x) => x.details.mileage)).toEqual(["600", "62000"]);
+  });
+  it("warns about a cell out of the tab's format and does not take its value", () => {
+    const head = [[], ["Date Arrived", "Units", "YM", "MAKE", "COLOR", "ODO", "TRANS", "CONDUCTION", "PLATE #", "FUEL", "ORIGIN", "OWNER", "REMARKS", "w/ spare key"]];
+    const [u] = sheetUnits([...head, ["12/4/2026", "1", "19", "TOYOTA VIOS", "RED", "62000", "automatic", "", "ABC1234", "GAS", "1STMANDAUE", "ANA", "", "UES"]]);
+    expect(u.problems.map((p) => `${p.cell} ${p.heading}`)).toEqual(["F3 ODO", "G3 TRANS", "K3 ORIGIN", "N3 w/ spare key"]);
+    expect(u.problems[0].expected).toMatch(/thousands/);
+    expect(u.details).toMatchObject({ arrival_date: "2026-12-04", year_model: "19", fuel: "GAS" });
+    for (const k of ["mileage", "trans", "owner_no", "mo_file", "spare_key"]) expect(u.details[k]).toBeUndefined();
+    const [ok] = sheetUnits([...head, ["12/4/2026", "1", "19", "TOYOTA VIOS", "RED", "62", "AT", "", "ABC1234", "DIESEL", "2ND/CEBU", "ANA", "", "YES - NAA SA MAIN KEY"]]);
+    expect(ok.problems).toEqual([]);
   });
 });

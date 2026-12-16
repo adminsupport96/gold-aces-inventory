@@ -8,7 +8,7 @@ import { docsDb } from "@/lib/docsbible/review-server";
 import { manilaToday } from "@/lib/dates";
 import { normalizePlate } from "@/lib/rules/plate";
 import { editsCars } from "@/lib/roles";
-import { priceListSheetOn } from "@/lib/pricelist/sheet";
+import { priceListSheetOn, sheetLock } from "@/lib/pricelist/sheet";
 
 export type StockResult = { ok: true; message: string } | { ok: false; error: string };
 const SHEET_ONLY: StockResult = { ok: false, error: "Car Inventory is read from the price list sheet: change the price or status there." };
@@ -87,6 +87,8 @@ export async function updateCarDetailsAction(plateRaw: string, raw: Partial<Reco
   const { values, errors } = checkDetails(raw);
   if (Object.keys(errors).length) return { ok: false, error: Object.values(errors)[0]!, fields: errors };
   if (!Object.keys(values).length) return { ok: false, error: "Nothing to change." };
+  const locked = await sheetLock(plate, Object.keys(values));
+  if (locked) return { ok: false, error: locked };
   const { error } = await docsDb().from("docs_units").update({ ...values, updated_by: user.id, last_change_source: "app" }).eq("plate_no", plate).eq("in_stock", true).is("archived_at", null);
   if (error) return { ok: false, error: `Could not save: ${error.message}` };
   revalidatePath("/cars"); revalidatePath(`/documents/${plate}`); revalidatePath("/documents");
@@ -110,6 +112,9 @@ export async function applyTidyAction(raw: { unitId: string; field: string; valu
   for (const [unitId, fields] of byUnit) {
     const { values, errors } = checkDetails(fields);
     if (Object.keys(errors).length) return { ok: false, error: Object.values(errors)[0]!, fields: errors };
+    const { data: u } = await db.from("docs_units").select("plate_no").eq("id", unitId).maybeSingle();
+    const locked = u ? await sheetLock(String(u.plate_no), Object.keys(values)) : null;
+    if (locked) return { ok: false, error: locked };
     const { error } = await db.from("docs_units").update({ ...values, updated_by: user.id, last_change_source: "app" }).eq("id", unitId);
     if (error) return { ok: false, error: `Could not save: ${error.message}` };
     done += Object.keys(values).length;

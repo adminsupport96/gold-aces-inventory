@@ -1,7 +1,8 @@
 import "server-only";
 import { cells, sheetsCall } from "@/lib/google/sheets";
 import { normalizePlate } from "@/lib/rules/plate";
-import { firstPriceCells, inThousands, NEW_UNIT_COLUMNS, nextEmptyRow, plateRow } from "./sheet-rows";
+import { FIELD_NAME } from "@/lib/cars/sections";
+import { firstPriceCells, inThousands, isSheetOwned, NEW_UNIT_COLUMNS, nextEmptyRow } from "./sheet-rows";
 
 // The Gold Aces price list sheet (15 Dec 2026). The app READS the price list tab (Car Inventory shows it), writes into it only a first price
 // (PRICE and an empty TARGET of an unpriced car's own row, from New cars to price: writeFirstPrice, 16 Dec 2026), and APPENDS rows to
@@ -33,11 +34,6 @@ export function newUnitsTab(): string {
 /** The new units tab as it shows (A to O), read only: the Car documents page lists its cars that are not in the app yet. */
 export async function readNewUnitsValues(): Promise<string[][]> {
   return (await call(`/values/${cells(newUnitsTab(), "A1:O")}`)).values ?? [];
-}
-
-/** The row of the new units tab that holds this plate (column I), or null. Read only. */
-export async function newUnitsRowOf(plate: string): Promise<number | null> {
-  return plateRow((await call(`/values/${cells(newUnitsTab(), "I:I")}`)).values ?? [], plate);
 }
 
 /** One new car at the end of the new units tab, its cells A to N coloured light red. The only writes to the sheet. colored: false when the row is in but the colour failed. */
@@ -82,4 +78,24 @@ export async function writeFirstPrice(plate: string, price: number, target: numb
   if (normalizePlate(after[8] || after[7] || "") !== key)
     throw new Error(`The price was written to ${tab} cell G${row}, but that row no longer shows ${key} (someone moved rows at the same moment). Check G${row}${data.length > 1 ? ` and J${row}` : ""} in the sheet now.`);
   return { row, target: data.length > 1 };
+}
+
+let plates: { at: number; set: Promise<Set<string>> } | null = null;
+/** The plates on the new units tab (kept 10 seconds: a save of many cars asks once). Read only. */
+export function mirroredPlates(): Promise<Set<string>> {
+  if (!plates || Date.now() - plates.at > 10_000) {
+    const set = call(`/values/${cells(newUnitsTab(), "I:I")}`)
+      .then((r) => new Set(((r.values ?? []) as string[][]).flat().map((v) => normalizePlate(String(v ?? ""))).filter((p) => p.length >= 5)));
+    set.catch(() => { plates = null; });
+    plates = { at: Date.now(), set };
+  }
+  return plates.set;
+}
+/** The refusal for a change of SHEET_OWNED columns of a car on the sheet ("Fuel comes from 2026 NEW UNITS: change it there"), or null: the
+ *  sheet is the truth for those, and the app takes the sheet's value within a minute of an edit (src/lib/pricelist/mirror.ts). */
+export async function sheetLock(plate: string, columns: string[]): Promise<string | null> {
+  const owned = columns.filter(isSheetOwned);
+  if (!owned.length || !priceListSheetOn() || !(await mirroredPlates().catch(() => new Set<string>())).has(normalizePlate(plate))) return null; // the sheet unreadable: let it save (the mirror corrects it later)
+  const names = owned.map((c) => FIELD_NAME[c] ?? c).join(", ");
+  return `${names} ${owned.length === 1 ? "comes" : "come"} from the ${newUnitsTab()} sheet: change ${owned.length === 1 ? "it" : "them"} there, and the app follows within a minute.`;
 }

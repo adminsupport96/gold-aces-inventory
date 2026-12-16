@@ -128,7 +128,7 @@ export function DocsGrid({ initial, role }: { initial: GridRow[]; role: Role }) 
           {history?.list?.length === 0 && <p className="text-muted-foreground">No changes yet.</p>}
           {history?.list?.map((h, i) => (
             <div key={i} className="rounded-lg border p-2.5">
-              <p className="flex flex-wrap items-center gap-2 font-medium"><History className="size-3.5" aria-hidden />{h.field}<span className="text-xs font-normal text-muted-foreground">{new Date(h.at).toLocaleString("en-PH", { dateStyle: "medium", timeStyle: "short", timeZone: "Asia/Manila" })} · {h.actor ?? (h.source === "import" ? "moved from the Google Sheet" : h.source)}</span></p>
+              <p className="flex flex-wrap items-center gap-2 font-medium"><History className="size-3.5" aria-hidden />{h.field}<span className="text-xs font-normal text-muted-foreground">{new Date(h.at).toLocaleString("en-PH", { dateStyle: "medium", timeStyle: "short", timeZone: "Asia/Manila" })} · {h.actor ?? (h.source === "import" ? "moved from the Google Sheet" : h.source === "sheet" ? "from the 2026 NEW UNITS sheet" : h.source)}</span></p>
               <p className="mt-1 break-words text-xs"><span className="text-muted-foreground">{h.before ?? "(empty)"}</span> → <b>{h.after ?? "(empty)"}</b></p>
             </div>
           ))}

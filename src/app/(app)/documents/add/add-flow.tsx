@@ -46,6 +46,7 @@ export function AddFlow({ suggestions, initialPlate = "", fromSheet = null, buyi
   const [staged, setStaged] = useState<File[]>([]); // documents chosen in the form: they go to Drive right after the car is saved
   const stagedInput = useRef<HTMLInputElement>(null);
   const [orcr, setOrcr] = useState<Partial<Record<OrcrPick, File>>>({}); // the OR and CR photos: read to fill the boxes, filed as the OR and CR with the car
+  const [orcrCopy, setOrcrCopy] = useState<Partial<Record<OrcrPick, "original" | "photocopy">>>({}); // said with the photo, so it uploads by itself after saving
   const waiting = staged.length + Object.keys(orcr).length;
   const [camera, setCamera] = useState<OrcrPick | "papers" | null>(null);
   const [scan, setScan] = useState<{ busy: boolean; filled: ScanKey[]; unread: ScanKey[]; error: string | null; undo: (() => void) | null }>({ busy: false, filled: [], unread: [], error: null, undo: null });
@@ -53,6 +54,7 @@ export function AddFlow({ suggestions, initialPlate = "", fromSheet = null, buyi
   /** The OR or CR photo: kept to be filed with the car, and read now (OCR, no AI) to fill the empty boxes. */
   function choosePaper(pick: OrcrPick, file: File) {
     setOrcr((o) => ({ ...o, [pick]: file }));
+    setOrcrCopy(({ [pick]: _was, ...rest }) => { void _was; return rest; }); // a new photo: say again whether it is the original
     void scanPhoto(file);
   }
   async function scanPhoto(original: File) {
@@ -108,16 +110,16 @@ export function AddFlow({ suggestions, initialPlate = "", fromSheet = null, buyi
     onFinished: async (saved) => { const p = batchPlate.current; if (saved > 0) await finishAddAction(p).catch(() => undefined); setFinished(p); },
   });
   /** Photos chosen before the car was saved, or added after. The OR and CR go with their type already said. */
-  function send(files: File[], papers: Partial<Record<OrcrPick, File>> = {}): boolean {
+  function send(files: File[], papers: Partial<Record<OrcrPick, File>> = {}, copies: Partial<Record<OrcrPick, "original" | "photocopy">> = {}): boolean {
     const known = Object.entries(papers) as [OrcrPick, File][];
     if ((!files.length && !known.length) || !preview || preview.state === "invalid" || preview.state === "several") return false;
     if (!queue.busy) batchPlate.current = plate;
     setFinished(null);
     if (files.length) queue.add(files);
-    for (const [pick, f] of known) queue.add([f], pick);
+    for (const [pick, f] of known) queue.add([f], pick, copies[pick]);
     return true;
   }
-  const sendWaiting = () => { if (waiting && send(staged, orcr)) { setStaged([]); setOrcr({}); } };
+  const sendWaiting = () => { if (waiting && send(staged, orcr, orcrCopy)) { setStaged([]); setOrcr({}); setOrcrCopy({}); } };
   // the plate is looked up by itself as it is typed (the folder, and whether the car is already in Gold Aces): there is no Check button
   useEffect(() => {
     if (plate.replace(/[^A-Za-z0-9]/g, "").length < 5) { setPreview(null); setUnit(null); return; }
@@ -133,6 +135,8 @@ export function AddFlow({ suggestions, initialPlate = "", fromSheet = null, buyi
   const set = (k: keyof UnitDetailsInput, v: string) => { setDetails((d) => ({ ...d, [k]: v })); setErrors((e) => { const { [k]: _gone, ...rest } = e; void _gone; return rest; }); };
 
   async function saveUnit() {
+    const unsaid = ORCR.filter(([pick]) => orcr[pick] && !orcrCopy[pick]).map(([, short]) => short);
+    if (unsaid.length) { setFormError(`Say whether the ${unsaid.join(" and ")} photo is the original or a photocopy.`); return; }
     setSaving(true); setFormError(null);
     const r = await addUnitAction(plate, { ...details, bought_as: boughtAs || undefined }, repairs);
     setSaving(false);
@@ -203,7 +207,7 @@ export function AddFlow({ suggestions, initialPlate = "", fromSheet = null, buyi
               <p className="text-sm text-muted-foreground">{boughtBack ? "Type the details as the car is now." : unit ? "This plate is not in Gold Aces yet." : "Type the plate, then the car's details."} Only the plate, brand, make, model (year) and color are needed (*). The rest can be filled in later.</p>
               <div className="space-y-3 rounded-lg border border-dashed p-3 text-sm">
                 <p className="font-medium">CR and OR</p>
-                <p className="text-xs text-muted-foreground">Add a photo of the CR and of the OR. Each one is read to fill the empty boxes below (check them), and both go into the car&apos;s folder as its CR and OR when you save the car.</p>
+                <p className="text-xs text-muted-foreground">Add a photo of the CR and of the OR, and say whether each is the original or a photocopy. Each one is read to fill the empty boxes below (check them), and both are uploaded to the car&apos;s folder as its CR and OR when you save the car.</p>
                 <div className="grid gap-3 sm:grid-cols-2">
                   {ORCR.map(([pick, short, long]) => (
                     <div key={pick} className="space-y-2 rounded-md bg-muted/50 p-2.5">
@@ -214,6 +218,13 @@ export function AddFlow({ suggestions, initialPlate = "", fromSheet = null, buyi
                         <Button type="button" variant="outline" size="sm" disabled={scan.busy} onClick={() => document.getElementById(`paper-${short.toLowerCase()}`)?.click()}><ImageUp /> Choose a photo</Button>
                       </div>
                       {orcr[pick] && <p className="flex items-center gap-1.5 text-xs text-muted-foreground"><Check className="size-3.5" aria-hidden /> {short} photo added. <button type="button" className="underline underline-offset-2" onClick={() => setOrcr(({ [pick]: _gone, ...rest }) => { void _gone; return rest; })}>Remove</button></p>}
+                      {orcr[pick] && (
+                        <div className="flex flex-wrap items-center gap-2" role="group" aria-label={`Is the ${short} the original or a photocopy?`}>
+                          {(["original", "photocopy"] as const).map((c) => (
+                            <Button key={c} type="button" size="sm" variant={orcrCopy[pick] === c ? "default" : "outline"} aria-pressed={orcrCopy[pick] === c} onClick={() => { setOrcrCopy((x) => ({ ...x, [pick]: c })); setFormError(null); }}>{c === "original" ? "Original" : "Photocopy"}</Button>
+                          ))}
+                        </div>
+                      )}
                     </div>
                   ))}
                 </div>

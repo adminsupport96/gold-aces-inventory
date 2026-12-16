@@ -331,6 +331,7 @@ test("Add a car: the CR photo fills the empty boxes, saves nothing yet, and wait
   await expect(docs.getByLabel("Model (year) *")).toHaveValue("2019");
   await expect(docs.getByLabel("Color *")).toHaveValue("black");
   await expect(docs.getByText("CR photo added.")).toBeVisible(); // filed as the CR when the car is saved
+  await expect(docs.getByRole("group", { name: "Is the CR the original or a photocopy?" })).toBeVisible(); // said here, so it uploads by itself on saving
   await expect(docs.getByRole("button", { name: "Save the car and upload 1 document" })).toBeVisible();
   // nothing was saved: no folder row, no file, no car
   const db = adminClient();

@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { isOrcrPick, isPick, photoNoteOf, picksFor, readyToSend } from "@/lib/docs/picks";
+import { isOrcrPick, isPick, photoNoteOf, picksFor, readyToSend, sendsByItself } from "@/lib/docs/picks";
 import { TRANSFER_TAGS } from "@/lib/docs/transfer-papers";
 
 const values = (s: Parameters<typeof picksFor>[0]) => picksFor(s).map((p) => p.value);
@@ -39,6 +39,13 @@ describe("what an uploader can say a paper is", () => {
     expect(readyToSend({ pick: "certificate_of_registration", copy: "original" }, "in")).toBe(true);
     expect(readyToSend({ pick: "owner_id", problems: ["blurry"] }, "in")).toBe(false);
     expect(readyToSend({ pick: "owner_id", problems: ["blurry"], asIs: true }, "in")).toBe(true);
+  });
+  it("sends Add a car's OR and CR by themselves once original or photocopy was said, unless the photo check warns", () => {
+    const cr = { pick: "certificate_of_registration", copy: "original" as const, auto: true };
+    expect(sendsByItself(cr, "in")).toBe(true);
+    expect(sendsByItself({ ...cr, copy: undefined }, "in")).toBe(false);
+    expect(sendsByItself({ ...cr, problems: ["blurry"] }, "in")).toBe(false); // waits for Retake or Upload as it is
+    expect(sendsByItself({ ...cr, auto: false }, "in")).toBe(false); // a photo added on the car's page always waits for the uploader
     expect(readyToSend({ pick: "CR" }, "transfer")).toBe(false);
   });
   it("notes a photo uploaded as it is", () => {

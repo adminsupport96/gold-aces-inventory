@@ -6,7 +6,7 @@ import { ImageViewer } from "@/components/shared/image-viewer";
 import { Button } from "@/components/ui/button";
 import { NativeSelect } from "@/components/ui/native-select";
 import { PHOTO_PROBLEM_TEXT, type PhotoProblem } from "@/lib/docs/photo-check";
-import { isOrcrPick, picksFor, readyToSend, type Screen } from "@/lib/docs/picks";
+import { isOrcrPick, picksFor, readyToSend, sendsByItself, type Screen } from "@/lib/docs/picks";
 export { photoNoteOf } from "@/lib/docs/picks";
 import { checkPhoto } from "../photo-check-browser";
 import { PAPER_ACCEPT, prepareImage } from "../upload-photos";
@@ -23,6 +23,8 @@ export interface QueueItem {
   problems?: PhotoProblem[]; asIs?: boolean;
   /** the photo made ready to send (an iPhone photo made JPEG, made smaller) */
   prepared?: File;
+  /** what it is was said before it was added (Add a car's OR and CR boxes): sent by itself once the photo check passes */
+  auto?: boolean;
 }
 
 const MAX_FILES = 60;
@@ -80,21 +82,25 @@ export function useUploadQueue({ process, concurrency = 2, onFinished, screen }:
   const prepare = useCallback(async (item: QueueItem) => {
     try {
       const prepared = await prepareImage(item.file);
-      update(item.id, { status: "needs_pick", prepared, problems: await checkPhoto(prepared) });
+      const problems = await checkPhoto(prepared);
+      const now = queue.current.find((i) => i.id === item.id);
+      if (now && screen && sendsByItself({ ...now, problems }, screen)) { update(item.id, { status: "queued", prepared, problems }); batch.current.active = true; pump(); return; }
+      update(item.id, { status: "needs_pick", prepared, problems });
     } catch (e) {
       update(item.id, { status: "error", message: e instanceof Error ? e.message : "This file could not be prepared." });
     }
   }, []); // eslint-disable-line react-hooks/exhaustive-deps
 
-  /** `pick`: what the photos are, already known (the OR and CR boxes of Add a car); the uploader still says original or photocopy. */
-  const add = useCallback((files: File[], pick?: string) => {
+  /** `pick`: what the photos are, already known (the OR and CR boxes of Add a car); with `copy` too (original or photocopy) they are sent by
+   *  themselves once the photo check passes, else the uploader still says what is missing. */
+  const add = useCallback((files: File[], pick?: string, copy?: QueueItem["copy"]) => {
     const have = new Set(queue.current.map((i) => `${i.file.name}|${i.file.size}`));
     const fresh: QueueItem[] = [];
     for (const file of files.slice(0, Math.max(0, MAX_FILES - queue.current.length))) {
       const key = `${file.name}|${file.size}`;
       if (have.has(key)) continue; // the same file twice
       have.add(key);
-      fresh.push({ id: ++counter, file, preview: file.type.startsWith("image/") && !/hei[cf]$/i.test(file.type) ? URL.createObjectURL(file) : null, status: screen ? "checking" : "queued", pick });
+      fresh.push({ id: ++counter, file, preview: file.type.startsWith("image/") && !/hei[cf]$/i.test(file.type) ? URL.createObjectURL(file) : null, status: screen ? "checking" : "queued", pick, copy, auto: !!(pick && copy) });
     }
     if (!fresh.length) return;
     queue.current = [...queue.current, ...fresh];

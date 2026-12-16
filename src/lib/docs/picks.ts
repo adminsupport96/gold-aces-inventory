@@ -26,11 +26,15 @@ export function isOrcrPick(screen: Screen, value: string): OrcrKind | null {
 }
 
 /** A photo waiting at upload: what the uploader said, and what the photo check found. */
-export interface Choice { pick?: string; copy?: "original" | "photocopy"; problems?: string[]; asIs?: boolean }
+export interface Choice { pick?: string; copy?: "original" | "photocopy"; problems?: string[]; asIs?: boolean; auto?: boolean }
 
 /** Ready to send: the uploader said what it is, ticked Original or Photocopy for an OR or CR, and the photo passed the check (or goes as it is). */
 export const readyToSend = (c: Choice, screen: Screen): boolean =>
   !!c.pick && (!isOrcrPick(screen, c.pick) || !!c.copy) && (!c.problems?.length || !!c.asIs);
+
+/** Sent without waiting for the uploader: what it is (and original or photocopy) was said before the photo was added (Add a car's OR and CR
+ *  boxes), and the photo check found nothing. A photo the check warns about still waits for Retake or Upload as it is. */
+export const sendsByItself = (c: Choice, screen: Screen): boolean => !!c.auto && !c.problems?.length && readyToSend(c, screen);
 
 /** Kept with a photo uploaded although the check warned, so whoever checks it knows. */
 export const photoNoteOf = (c: Choice): string | null => (c.asIs && c.problems?.length ? `Uploaded as it is: ${c.problems.join(", ")}` : null);

@@ -31,7 +31,7 @@ Return ONLY a JSON object:
   "rotation": 0,
   "documents": [
     { "type": "...", "confidence": 0.0-1.0, "copy": "original", "defects": [], "document_number": null, "plate": null, "motor_no": null, "chassis_no": null,
-      "owner_name": null, "holder_name": null, "seller_name": null, "buyer_name": null, "secretary_name": null, "representative_name": null, "id_type": null, "valid_until": null, "lender_name": null, "or_kind": null, "deed_kind": null, "notarized": null, "amount": null, "document_date": null }
+      "owner_name": null, "holder_name": null, "seller_name": null, "buyer_name": null, "secretary_name": null, "representative_name": null, "id_type": null, "address": null, "id_expiry": null, "valid_until": null, "lender_name": null, "or_kind": null, "deed_kind": null, "notarized": null, "amount": null, "document_date": null }
   ],
   "notes": "one short sentence if something is unusual, else null"
 }
@@ -66,6 +66,7 @@ Rules:
 - "plate": ONLY a vehicle plate number, letters then digits like "NBR 9511" or "ABC 1234" (it is not the MV file number, CR number, OR number, transaction number or conduction sticker, and not an engine or chassis number). The plate box on an old certificate of registration is often EMPTY: then it is null. On an LTO payment slip it is written after "Plate No:". null if you cannot see a plate. "motor_no" is the engine or motor number. "chassis_no" is the chassis or VIN.
 - "document_number": the number that identifies THIS document (the CR number, the OR number, the ID number, the note number). null if none is readable.
 - "owner_name": the registered owner on a certificate of registration or official receipt. "holder_name": the name of the person on an ID. "seller_name" and "buyer_name": the parties on a deed of sale. "secretary_name": who signs a secretary's certificate as the corporate secretary. "representative_name": the person the certificate or resolution authorises to sign or sell for the company. "id_type": for example "Driver's license" or "UMID".
+- "address": ONLY on a government ID: the holder's address as printed on it (all its lines, joined with commas), else null. "id_expiry": ONLY on a government ID: the date it expires, as YYYY-MM-DD, else null (an ID with no expiry date: null).
 - "valid_until": ONLY for an official receipt or an LTO payment slip: the date the registration payment is valid until, or the date it is due for renewal, as YYYY-MM-DD (for "02/2027" or "February 2027" give the first day, 2027-02-01). null on every other document or when you cannot read it.
 - "amount": ONLY for an "acknowledgement_receipt": the sum of money received, as a plain number in pesos with no peso sign, commas or words (for "Php 150,000.00" give 150000). null if you cannot read it in full, and null on every other document.
 - "document_date": ONLY for an "acknowledgement_receipt": the date written on it as YYYY-MM-DD. null if you cannot read it in full, and null on every other document.
@@ -77,7 +78,7 @@ Rules:
 - "confidence" is how sure you are about the TYPE: 0.9 or more when the title is clearly readable, lower when you are inferring it from the layout.
 - If the picture is too blurry, dark, glared or cut off to tell what it is, set "legible" to false and "documents" to [].
 
-(The `{ ... }` objects in `documents` use exactly the fields shown above: `type`, `confidence`, `copy`, `defects`, `document_number`, `plate`, `motor_no`, `chassis_no`, `owner_name`, `holder_name`, `seller_name`, `buyer_name`, `secretary_name`, `representative_name`, `id_type`, `valid_until`, `lender_name`, `or_kind`, `deed_kind`, `notarized`, `amount`, `document_date`. For each file give `legible`, `rotation`, `documents` and `notes`; do not wrap them in another JSON object.)
+(The `{ ... }` objects in `documents` use exactly the fields shown above: `type`, `confidence`, `copy`, `defects`, `document_number`, `plate`, `motor_no`, `chassis_no`, `owner_name`, `holder_name`, `seller_name`, `buyer_name`, `secretary_name`, `representative_name`, `id_type`, `address`, `id_expiry`, `valid_until`, `lender_name`, `or_kind`, `deed_kind`, `notarized`, `amount`, `document_date`. For each file give `legible`, `rotation`, `documents` and `notes`; do not wrap them in another JSON object.)
 
 ## Sending the answer back to the app (after the answer is ready)
 Make ONE HTTP POST with the same JSON object as the body.

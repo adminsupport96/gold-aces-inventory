@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { cleanPlate, fakeReading, readDocument, readerPrompt } from "@/lib/docs/reader";
+import { cleanPlate, fakeReading, readDocument, readerPrompt, readingFromReply } from "@/lib/docs/reader";
 import { plateOfFolderName } from "@/lib/docs/bridge";
 import { syncTargets, type SyncContext, type SyncDeps } from "@/lib/sync/targets";
 
@@ -175,5 +175,24 @@ describe("two cards of one person", () => {
     expect(mergeRepeats([id({ idType: "Passport", documentNumber: "P1916961C" }), id({ idType: "Driver's license", documentNumber: "N26-05-070504" })])).toHaveLength(2);
     expect(mergeRepeats([id({ documentNumber: "N26-05-070504" }), id({ documentNumber: "N26 05 070504" })])).toHaveLength(1);
     expect(mergeRepeats([id({ documentNumber: "N26-05-070504" }), id({ documentNumber: null })])).toHaveLength(1);
+  });
+});
+
+describe("the ID's address and expiry (16 Dec 2026)", () => {
+  it("are read from a government ID, the expiry only as YYYY-MM-DD", () => {
+    const one = (doc: Record<string, unknown>) => readingFromReply({ legible: true, rotation: 0, documents: [{ type: "government_id", confidence: 0.9, holder_name: "JUAN DELA CRUZ", ...doc }] })!.detections[0];
+    const d = one({ address: "12 Mango St, Lahug, Cebu City", id_expiry: "2028-05-10" });
+    expect(d).toMatchObject({ address: "12 Mango St, Lahug, Cebu City", idExpiry: "2028-05-10" });
+    expect(one({ id_expiry: "05/10/2028" }).idExpiry).toBeNull();
+    expect(one({ address: "x".repeat(250) }).address).toHaveLength(200);
+  });
+  it("are not taken from anything but an ID", () => {
+    const d = readingFromReply({ legible: true, rotation: 0, documents: [{ type: "certificate_of_registration", confidence: 0.9, address: "CEBU", id_expiry: "2028-05-10" }] })!.detections[0];
+    expect(d.address ?? null).toBeNull();
+    expect(d.idExpiry ?? null).toBeNull();
+  });
+  it("are asked for in the prompt", () => {
+    expect(readerPrompt()).toContain('"address"');
+    expect(readerPrompt()).toContain('"id_expiry"');
   });
 });

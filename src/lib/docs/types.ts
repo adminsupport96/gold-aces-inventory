@@ -127,6 +127,9 @@ export interface Detection {
   secretaryName?: string | null;
   representativeName?: string | null;
   idType?: string | null;
+  /** government ID: the holder's address as printed, and the date the ID expires (YYYY-MM-DD) */
+  address?: string | null;
+  idExpiry?: string | null;
   /** official receipt: the date the registration payment is valid until or due for renewal (YYYY-MM-DD) */
   validUntil?: string | null;
   /** chattel mortgage, its cancellation or the promissory note: the bank or financing company named */

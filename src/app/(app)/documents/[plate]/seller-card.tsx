@@ -2,12 +2,23 @@ import { UserRound } from "lucide-react";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import type { Car } from "@/lib/docs/car";
 import { loadSeller } from "@/lib/docs/seller-server";
+import { idLine } from "@/lib/deed/seller-sheet";
+import type { DeedInput } from "@/lib/deed/layout";
+import { DeedForm } from "./deed-form";
 import { SellerForm } from "./seller-form";
+
+/** The seller's open deed leaves the buyer, the price and the place blank (the owner, 16 Dec 2026). */
+const OPEN: (keyof DeedInput)[] = ["vendee_name", "vendee_address", "vendee_cei", "price", "place"];
 
 /** The seller: the registered owner on the CR, their ID, and how to reach the person Buying deals with. Feeds the seller's sheet and the open deed. */
 export async function SellerCard({ car, readOnly }: { car: Car; readOnly: boolean }) {
   const view = await loadSeller(car);
+  const deed: DeedInput = {
+    place: "", vendor_name: view.seller.name, vendor_address: view.seller.address, vendor_cei: idLine(view.seller),
+    vendee_name: "", vendee_address: "", vendee_cei: "", price: "", ...view.car,
+  };
   return (
+    <>
     <Card id="seller">
       <CardHeader><CardTitle className="flex items-center gap-2"><UserRound className="size-5" aria-hidden /> Seller</CardTitle></CardHeader>
       <CardContent className="space-y-4">
@@ -17,5 +28,16 @@ export async function SellerCard({ car, readOnly }: { car: Car; readOnly: boolea
         <SellerForm plate={car.folder.plate_no} initial={view.seller} car={view.car} readOnly={readOnly || !view.hasRecord} />
       </CardContent>
     </Card>
+    <Card id="open-deed" className="gap-0 py-0">
+      <details className="group">
+        <summary className="flex cursor-pointer list-none items-center gap-3 p-4 font-heading text-base font-medium">Open deed of sale <span className="text-sm font-normal text-muted-foreground">(the seller signs; the buyer, price and place stay blank)</span>
+          <span className="ml-auto text-xs font-normal text-muted-foreground group-open:hidden">Show</span></summary>
+        <CardContent className="space-y-4 pb-4">
+          <p className="text-sm text-muted-foreground">Filled from the saved seller&apos;s details and the car&apos;s checked CR. Change the seller&apos;s details above and save to change them here. Nothing here is saved: the deed is the paper.</p>
+          <DeedForm plate={car.folder.plate_no} initial={deed} open={OPEN} vendorLegend="Seller (vendor): the registered owner on the CR" resetLabel="Start again from the seller's details" />
+        </CardContent>
+      </details>
+    </Card>
+    </>
   );
 }

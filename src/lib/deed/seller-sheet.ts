@@ -7,7 +7,8 @@ export const BLANK = "________________________";
 export interface SellerSheet { title: string; note: string; sections: { heading: "SELLER" | "VEHICLE"; rows: [label: string, value: string][] }[] }
 
 const or = (v: string) => v.trim() || BLANK;
-const idLine = (s: Seller) => (s.idType || s.idNo ? [s.idType, s.idNo && `No. ${s.idNo}`].filter(Boolean).join(" ") + (s.idExpiry ? `, exp. ${s.idExpiry}` : "") : "");
+/** The ID as the deed and the sheet write it: "DRIVER'S LICENSE No. G01-12-345678, exp. 2028-05-10". */
+export const idLine = (s: Pick<Seller, "idType" | "idNo" | "idExpiry">) => (s.idType || s.idNo ? [s.idType, s.idNo && `No. ${s.idNo}`].filter(Boolean).join(" ") + (s.idExpiry ? `, exp. ${s.idExpiry}` : "") : "");
 
 export function sellerSheet(s: Seller, car: Pick<DeedInput, "make_type" | "motor_no" | "serial_no" | "color" | "plate_no">): SellerSheet {
   return {

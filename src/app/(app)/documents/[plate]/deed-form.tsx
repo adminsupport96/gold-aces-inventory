@@ -16,7 +16,12 @@ function storedOffset(): { x: string; y: string } {
 const fitKey: Partial<Record<keyof DeedInput, string>> = { vendor_cei: "ack_cei_1", vendee_cei: "ack_cei_2" };
 
 /** The deed of absolute sale from Gold Aces to the buyer, on the pre-printed long bond form: filled from the sale, checked by a person, printed as a PDF. */
-export function DeedForm({ plate, initial }: { plate: string; initial: DeedInput }) {
+const NONE: (keyof DeedInput)[] = [];
+
+export function DeedForm({ plate, initial, open = NONE, vendorLegend = "Seller (vendor): Gold Aces", resetLabel = "Start again from the sale" }: {
+  plate: string; initial: DeedInput; /** blanks left empty on purpose (the seller's open deed) */ open?: (keyof DeedInput)[]; vendorLegend?: string; resetLabel?: string;
+}) {
+  const shown = (k: keyof DeedInput) => !open.includes(k);
   const [d, setD] = useState(initial);
   const [verified, setVerified] = useState(false);
   const [width, setWidth] = useState<Width>(() => roughWidth);
@@ -32,7 +37,7 @@ export function DeedForm({ plate, initial }: { plate: string; initial: DeedInput
     }).catch(() => undefined);
   }, []);
 
-  const L = useMemo(() => deedLayout(d, width), [d, width]);
+  const L = useMemo(() => deedLayout(d, width, open), [d, width, open]);
   const set = (k: keyof DeedInput, v: string) => { setD({ ...d, [k]: v }); setVerified(false); };
   const ready = !L.missing.length && !L.tooLong.length && verified;
   const price = parsePrice(d.price);
@@ -60,7 +65,7 @@ export function DeedForm({ plate, initial }: { plate: string; initial: DeedInput
       if (withForm) page.drawImage(await doc.embedJpg(await (await fetch(FORM_URL)).arrayBuffer()), { x: 0, y: 0, width: PAGE.width, height: PAGE.height });
       const o = offState ?? storedOffset();
       const dx = (parseFloat(o.x) || 0) * PT_PER_MM, dy = (parseFloat(o.y) || 0) * PT_PER_MM;
-      for (const t of deedLayout(d, (s, z) => font.widthOfTextAtSize(s, z)).texts)
+      for (const t of deedLayout(d, (s, z) => font.widthOfTextAtSize(s, z), open).texts)
         page.drawText(t.t, { x: t.x + (withForm ? 0 : dx), y: PAGE.height - t.y - (withForm ? 0 : dy), size: t.size, font, color: withForm ? rgb(0.04, 0.1, 0.54) : rgb(0, 0, 0) });
       doc.setTitle("Deed of Absolute Sale");
       const url = URL.createObjectURL(new Blob([new Uint8Array(await doc.save())], { type: "application/pdf" }));
@@ -86,10 +91,10 @@ export function DeedForm({ plate, initial }: { plate: string; initial: DeedInput
   return (
     <div className="grid gap-6 lg:grid-cols-[minmax(0,1fr)_minmax(0,420px)]">
       <div className="space-y-5 text-sm">
-        <fieldset className="space-y-3"><legend className="mb-2 text-xs font-medium tracking-wide text-muted-foreground uppercase">Signing</legend>{box("place", "the date stays blank: the notary fills it in")}</fieldset>
-        <fieldset className="space-y-3"><legend className="mb-2 text-xs font-medium tracking-wide text-muted-foreground uppercase">Seller (vendor): Gold Aces</legend>{box("vendor_name")}{box("vendor_address")}{box("vendor_cei", "ID type, number, expiry")}</fieldset>
-        <fieldset className="space-y-3"><legend className="mb-2 text-xs font-medium tracking-wide text-muted-foreground uppercase">Buyer (vendee)</legend>{box("vendee_name", "two or more buyers: join with \"and\"")}{box("vendee_address")}{box("vendee_cei", "ID type, number, expiry")}</fieldset>
-        <fieldset className="space-y-2"><legend className="mb-2 text-xs font-medium tracking-wide text-muted-foreground uppercase">Price</legend>{box("price")}<p className="text-muted-foreground">{price ? <>Prints as <b className="text-foreground">{inWords(price).replace(/ PESOS/, "")} ({inFigures(price)})</b></> : "Enter the price to see it in words."}</p></fieldset>
+        {shown("place") && <fieldset className="space-y-3"><legend className="mb-2 text-xs font-medium tracking-wide text-muted-foreground uppercase">Signing</legend>{box("place", "the date stays blank: the notary fills it in")}</fieldset>}
+        <fieldset className="space-y-3"><legend className="mb-2 text-xs font-medium tracking-wide text-muted-foreground uppercase">{vendorLegend}</legend>{box("vendor_name")}{box("vendor_address")}{box("vendor_cei", "ID type, number, expiry")}</fieldset>
+        {shown("vendee_name") && <fieldset className="space-y-3"><legend className="mb-2 text-xs font-medium tracking-wide text-muted-foreground uppercase">Buyer (vendee)</legend>{box("vendee_name", "two or more buyers: join with \"and\"")}{box("vendee_address")}{box("vendee_cei", "ID type, number, expiry")}</fieldset>}
+        {shown("price") && <fieldset className="space-y-2"><legend className="mb-2 text-xs font-medium tracking-wide text-muted-foreground uppercase">Price</legend>{box("price")}<p className="text-muted-foreground">{price ? <>Prints as <b className="text-foreground">{inWords(price).replace(/ PESOS/, "")} ({inFigures(price)})</b></> : "Enter the price to see it in words."}</p></fieldset>}
         <fieldset className="space-y-3"><legend className="mb-2 text-xs font-medium tracking-wide text-muted-foreground uppercase">The car, from the CR</legend>
           {box("make_type", "make, series, body type")}
           <div className="grid gap-3 sm:grid-cols-2">{box("motor_no", "engine no. on the CR", true)}{box("serial_no", "chassis no. on the CR", true)}{box("color")}{box("plate_no", undefined, true)}</div>
@@ -101,7 +106,7 @@ export function DeedForm({ plate, initial }: { plate: string; initial: DeedInput
           <div className="flex flex-wrap gap-2">
             <Button disabled={!ready} onClick={() => download(false)}>Download print file</Button>
             <Button variant="outline" disabled={!ready} onClick={() => download(true)}>Download preview</Button>
-            <Button variant="ghost" onClick={() => { setD(initial); setVerified(false); setStatus(null); }}>Start again from the sale</Button>
+            <Button variant="ghost" onClick={() => { setD(initial); setVerified(false); setStatus(null); }}>{resetLabel}</Button>
           </div>
           {status && <p className={status.ok ? "text-muted-foreground" : "text-destructive"} role="status">{status.text}</p>}
         </fieldset>

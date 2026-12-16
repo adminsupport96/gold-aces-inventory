@@ -122,11 +122,12 @@ function priceLayout(text: string, width: Width): { size: number; over: boolean;
 export interface DeedLayout { texts: { t: string; x: number; y: number; size: number }[]; fits: Record<string, Fit | { over: boolean; shrunk: boolean; size: number; extended?: boolean }>; missing: (keyof DeedInput)[]; tooLong: string[] }
 
 /** Every piece of text to print (y from the top), how each blank fits, and what is still blank. */
-export function deedLayout(d: DeedInput, width: Width = roughWidth): DeedLayout {
+/** `open`: blanks this deed leaves empty on purpose (the seller's open deed: the buyer, the price, the place), not counted as missing. */
+export function deedLayout(d: DeedInput, width: Width = roughWidth, open: (keyof DeedInput)[] = []): DeedLayout {
   const v = deedValues(d);
   const texts: DeedLayout["texts"] = [], fits: DeedLayout["fits"] = {};
   for (const key of Object.keys(FIELDS)) { const t = v[key]; if (!t) continue; const L = layout(key, t, width); fits[key] = L; texts.push({ t, x: L.x, y: L.y, size: L.size }); }
   if (v.price) { const P = priceLayout(v.price, width); fits.price = P; for (const p of P.parts) texts.push({ t: p.t, x: p.x, y: p.y, size: P.size }); }
-  const missing = (Object.keys(DEED_LABELS) as (keyof DeedInput)[]).filter((k) => !clean(d[k]) || (k === "price" && !parsePrice(d.price)));
+  const missing = (Object.keys(DEED_LABELS) as (keyof DeedInput)[]).filter((k) => !open.includes(k)).filter((k) => !clean(d[k]) || (k === "price" && !parsePrice(d.price)));
   return { texts, fits, missing, tooLong: Object.keys(fits).filter((k) => fits[k].over) };
 }

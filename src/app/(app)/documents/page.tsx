@@ -48,7 +48,7 @@ async function Content() {
           <summary className="cursor-pointer font-medium">Saved copies ({copies.length})</summary>
           <p className="mt-2 text-muted-foreground">One copy is saved every day and kept for 30 days.</p>
           <ul className="mt-2 grid gap-1 sm:grid-cols-2">{copies.map((c) => <li key={c.name}><a className="underline underline-offset-2" href={`/api/docs-bible/export?copy=${encodeURIComponent(c.name)}`}>{c.name}</a>{c.size ? <span className="text-muted-foreground"> · {Math.round(c.size / 1024)} KB</span> : null}</li>)}</ul>
-          {copies.length === 0 && <p className="mt-2 text-muted-foreground">The first copy is saved by the next scheduled run.</p>}
+          {copies.length === 0 && <p className="mt-2 text-muted-foreground">Today&apos;s copy is saved when someone first opens Car documents, Car Inventory or Sold units today.</p>}
         </details>
       )}
     </div>

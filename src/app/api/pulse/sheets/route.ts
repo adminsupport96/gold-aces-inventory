@@ -1,6 +1,7 @@
 import { createHash } from "node:crypto";
 import { after } from "next/server";
 import { mirrorIfSheetChanged } from "@/lib/pricelist/mirror";
+import { saveDailyCopyOnce } from "@/lib/docsbible/export-server";
 import { carDataVersion } from "@/lib/cars/read";
 import { sheetModified } from "@/lib/google/sheets";
 import { createClient } from "@/lib/supabase/server";
@@ -16,6 +17,7 @@ export async function GET() {
   const ids = [process.env.PRICELIST_SHEET_ID, process.env.SOLD_SHEET_ID].map((x) => x?.trim()).filter((x): x is string => !!x);
   const [cars, ...sheets] = await Promise.all([carDataVersion().catch(() => null), ...ids.map((id) => sheetModified(id).catch(() => null))]);
   after(mirrorIfSheetChanged); // the sheet was edited: bring the app's copies of its details in line (the next ask then sees the change)
+  after(saveDailyCopyOnce); // the cars' daily backup (Car documents → Saved copies), once a day
   const v = createHash("sha1").update([cars, ...sheets].join("|")).digest("hex").slice(0, 16);
   return Response.json({ v }, { headers: { "Cache-Control": "no-store" } });
 }

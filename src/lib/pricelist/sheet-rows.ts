@@ -99,7 +99,9 @@ export function nextEmptyRow(values: string[][]): number {
 }
 
 /** A car of the new units tab, with the details Add a car can start from, and its cells that are not in the tab's format. */
-export interface SheetUnit { tab: string; row: number; plate: string; arrived: string | null; name: string; color: string; owner: string; origin: string; remarks: string; details: Record<string, string>; problems: SheetProblem[] }
+export interface SheetUnit { tab: string; row: number; plate: string; arrived: string | null; name: string; color: string; owner: string; origin: string; remarks: string; details: Record<string, string>; problems: SheetProblem[];
+  /** column P, DOCS CHECK: the docs officer's FOR CHECKING, CHECKED or TO FIX (upper case; "" when blank) */
+  docsCheck: string }
 /** A cell of the new units tab not in its column's format: the app does not take its value and warns the docs officer. */
 export interface SheetProblem { tab: string; cell: string; heading: string; value: string; expected: string }
 
@@ -138,7 +140,7 @@ export function sheetUnits(values: string[][], tab = ""): SheetUnit[] {
       for (const k of f.keys) delete details[k];
       return { tab, cell: `${"ABCDEFGHIJKLMN"[f.i]}${i + 1}`, heading: NEW_UNIT_HEADINGS[f.i], value: t(r[f.i]), expected: f.expected };
     });
-    out.push({ tab, row: i + 1, plate, arrived, name, color: t(r[4]), owner: t(r[11]), origin: t(r[10]), remarks: t(r[12]), details: Object.fromEntries(Object.entries(details).filter(([, v]) => v)), problems });
+    out.push({ tab, row: i + 1, plate, arrived, name, color: t(r[4]), owner: t(r[11]), origin: t(r[10]), remarks: t(r[12]), docsCheck: t(r[DOCS_CHECK_COLUMN]).toUpperCase(), details: Object.fromEntries(Object.entries(details).filter(([, v]) => v)), problems });
   });
   return out;
 }
@@ -233,6 +235,16 @@ export function writeTabOf(tabs: { tab: string; year: number }[], year: number):
   return [...tabs].reverse().find((t) => t.year <= year)?.tab ?? null;
 }
 /** The tab has the new units layout: a header row near the top with Date Arrived in A and PLATE # in I. */
+/** Column P (index 15), DOCS CHECK (17 Dec 2026): the docs officer's check of a new unit's row. The app writes only FOR CHECKING, only into a blank P
+ *  of a row that arrived from DOCS_CHECK_FROM on, and only on a tab whose P has a header (the owner adds it with its dropdown). */
+export const DOCS_CHECK_COLUMN = 15;
+export const DOCS_CHECK_FROM = "2026-12-17";
+export const FOR_CHECKING = "FOR CHECKING";
+export const docsHeader = (values: string[][]) => values.slice(0, 4).some((r) => /date\s*arrived/i.test(t(r[0])) && !!t(r[DOCS_CHECK_COLUMN]));
+/** The new units the app marks FOR CHECKING (and tells the docs officer and the Marketing Manager about). */
+export function forChecking(units: SheetUnit[], tabsWithHeader: Set<string>, sold: Map<string, string>): SheetUnit[] {
+  return units.filter((u) => tabsWithHeader.has(u.tab) && !u.docsCheck && !!u.arrived && u.arrived >= DOCS_CHECK_FROM && sold.get(u.plate) !== "SOLD");
+}
 export const layoutOk = (values: string[][]) => values.slice(0, 4).some((r) => /date\s*arrived/i.test(t(r[0])) && /plate/i.test(t(r[8])));
 
 /** At most this many cars are made in one go: more means something is off (the sold sheet lost its tabs, a tab was pasted twice). */

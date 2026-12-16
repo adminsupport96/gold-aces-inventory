@@ -3,11 +3,11 @@ import { cells, sheetsCall } from "@/lib/google/sheets";
 import { normalizePlate } from "@/lib/rules/plate";
 import { FIELD_NAME } from "@/lib/cars/sections";
 import { manilaToday } from "@/lib/dates";
-import { firstPriceCells, inThousands, isSheetOwned, layoutOk, NEW_UNIT_COLUMNS, nextEmptyRow, sheetUnits, writeTabOf, yearTabs, type SheetUnit } from "./sheet-rows";
+import { DOCS_CHECK_COLUMN, docsHeader, FOR_CHECKING, firstPriceCells, inThousands, isSheetOwned, layoutOk, NEW_UNIT_COLUMNS, nextEmptyRow, sheetUnits, writeTabOf, yearTabs, type SheetUnit } from "./sheet-rows";
 
 // The Gold Aces price list sheet (15 Dec 2026). The app READS the price list tab (Car Inventory shows it), writes into it only a first price
 // (PRICE and an empty TARGET of an unpriced car's own row, from New cars to price: writeFirstPrice, 16 Dec 2026), and APPENDS rows to
-// this year's new units tab ("2026 NEW UNITS", found by its name: yearTabs), columns A to N only, when a person presses "Validated. Save to Sheets" on the car's page, coloured light red as a new car. Nothing else of the sheet is ever written: appendNewUnit and writeFirstPrice
+// this year's new units tab ("2026 NEW UNITS", found by its name: yearTabs), columns A to N only, when a person presses "Validated. Save to Sheets" on the car's page, coloured light red as a new car; and FOR CHECKING into the blank DOCS CHECK cell (P) of a new unit's row (writeForChecking, 17 Dec 2026). Nothing else of the sheet is ever written: appendNewUnit and writeFirstPrice
 // are the only writes. Env: PRICELIST_SHEET_ID, PRICELIST_TAB (default "PRICELIST").
 // Without PRICELIST_SHEET_ID (local development, the tests) the app keeps its own list and writes nothing.
 
@@ -40,14 +40,14 @@ export async function newUnitsTab(): Promise<string> {
   if (!tab) throw new Error("The price list sheet has no new units tab for this year (a tab named like \"2026 NEW UNITS\").");
   return tab;
 }
-export interface UnitTab { tab: string; year: number; values: string[][]; ok: boolean }
+export interface UnitTab { tab: string; year: number; values: string[][]; ok: boolean; /** column P has its DOCS CHECK header: the app may mark new rows */ docsHeader: boolean }
 let tabValues: { at: number; read: Promise<UnitTab[]> } | null = null;
-/** Every new units tab as it shows (A to O), oldest first, kept 10 seconds; `ok: false` for a tab whose columns are not the new units layout (it is not read). Read only. */
+/** Every new units tab as it shows (A to P), oldest first, kept 10 seconds; `ok: false` for a tab whose columns are not the new units layout (it is not read). Read only. */
 export function readNewUnitTabs(): Promise<UnitTab[]> {
   if (!tabValues || Date.now() - tabValues.at > 10_000) {
     const read = newUnitTabs().then((tabs) => Promise.all(tabs.map(async ({ tab, year }) => {
-      const values = ((await call(`/values/${cells(tab, "A1:O")}`)).values ?? []) as string[][];
-      return layoutOk(values) ? { tab, year, values, ok: true } : { tab, year, values: [], ok: false };
+      const values = ((await call(`/values/${cells(tab, "A1:P")}`)).values ?? []) as string[][];
+      return layoutOk(values) ? { tab, year, values, ok: true, docsHeader: docsHeader(values) } : { tab, year, values: [], ok: false, docsHeader: false };
     })));
     read.catch(() => { tabValues = null; });
     tabValues = { at: Date.now(), read };
@@ -86,6 +86,18 @@ export async function appendNewUnit(row: string[]): Promise<{ colored: boolean; 
  * writes. The row is found by its plate on a fresh read; just before writing that one row is read again (it must still hold the plate and no
  * price); after writing it is read back. If the row moved in between, the answer names the cell to check.
  */
+/** FOR CHECKING into the DOCS CHECK cell (P) of one new unit's row, only if that cell is still blank when read just before (a person's value
+ *  is never overwritten). Returns whether it wrote. */
+export async function writeForChecking(tab: string, row: number): Promise<boolean> {
+  if (!priceListSheetOn()) return false;
+  const col = "ABCDEFGHIJKLMNOP"[DOCS_CHECK_COLUMN], cell = cells(tab, `${col}${row}`);
+  const now = String(((await call(`/values/${cell}`)).values ?? [[]])[0]?.[0] ?? "").trim();
+  if (now) return false;
+  await call(`/values/${cell}?valueInputOption=USER_ENTERED`, { method: "PUT", body: JSON.stringify({ values: [[FOR_CHECKING]] }) });
+  tabValues = null;
+  return true;
+}
+
 export async function writeFirstPrice(plate: string, price: number, target: number | null): Promise<{ row: number; target: boolean }> {
   if (!priceListSheetOn()) throw new Error("The price list sheet is not set up");
   const tab = priceTab();

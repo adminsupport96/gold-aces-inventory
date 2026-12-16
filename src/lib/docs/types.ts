@@ -81,7 +81,11 @@ export const CASE_LABELS: Record<CaseType, string> = { clean: "Clean (no loan on
 export const CHOOSABLE_CASES: CaseType[] = ["clean", "encumbered_bank", "encumbered_financing", "repo_bank", "company", "company_encumbered"];
 export const isEncumbered = (c: CaseType): boolean => c === "encumbered" || c === "encumbered_bank" || c === "encumbered_financing" || c === "company_encumbered";
 
-/** Required before the car is sold (the Available folder). */
+/** The only papers Buying must collect (the owner, 16 Dec 2026): the OR, the CR and the registered owner's ID (a company's representative's).
+ *  Every other paper of the case is listed and may be uploaded, but is optional until the owner's list per scenario. */
+export const NEEDED_WHEN_BUYING: DocType[] = ["official_receipt", "certificate_of_registration", "owner_id", "representative_id"];
+
+/** The papers listed for each case before the car is sold (the Available folder); only NEEDED_WHEN_BUYING among them count as missing. */
 const BASE: DocType[] = ["official_receipt", "certificate_of_registration", "owner_id", "deed_owner_to_dealer"];
 export const REQUIRED_BY_CASE: Record<CaseType, DocType[]> = {
   clean: BASE,

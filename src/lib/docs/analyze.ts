@@ -1,6 +1,6 @@
 import { editDistance } from "@/lib/rules/words";
 import { looksLikeBank, looksLikeCompany, normName, sameName } from "./names";
-import { acceptsCopyOrcr, AR_PHOTO_LABEL, CASE_LABELS, DOC_LABELS, EXTRA_DOCS, OPTIONAL_DOCS, REQUIRED_BY_CASE, secondOrs, SOLD_EXTRAS, type CaseType, type Detection, type DocType } from "./types";
+import { acceptsCopyOrcr, AR_PHOTO_LABEL, CASE_LABELS, DOC_LABELS, EXTRA_DOCS, NEEDED_WHEN_BUYING, OPTIONAL_DOCS, REQUIRED_BY_CASE, secondOrs, SOLD_EXTRAS, type CaseType, type Detection, type DocType } from "./types";
 import { CAR_COLUMN, carValueOf } from "./ocr/car-fields";
 import { orcrLabel, type OrcrField, type OrcrKind } from "./ocr/fields";
 
@@ -42,7 +42,7 @@ export function caseReason(detections: Detection[], types: DocType[]): string {
   const owner = detections.find((d) => d.type === "certificate_of_registration" && d.ownerName)?.ownerName;
   if (suggested === "company") return types.includes("board_resolution" as DocType) ? "A board resolution is in the folder." : "The registered owner looks like a company.";
   if (suggested === "repo_bank") return bankSeller ? `The deed names a bank as the seller (${bankSeller.sellerName}).` : owner && looksLikeBank(owner) ? `The registered owner is a bank (${owner}).` : "A secretary's certificate is in the folder.";
-  if (suggested === "encumbered") return "A chattel mortgage cancellation or promissory note is in the folder.";
+  if (suggested === "encumbered") return types.includes("chattel_cancellation") || types.includes("promissory_note") ? "A chattel mortgage cancellation or promissory note is in the folder." : `The CR says it is encumbered to ${lenderOnCr(detections)}.`;
   return "No bank, company or loan papers were seen. If the car was repossessed or financed, choose that case yourself.";
 }
 
@@ -69,6 +69,9 @@ const VEHICLE_PAPERS = new Set(["official_receipt", "certificate_of_registration
 const nameKey = (n: string | null | undefined) => normName(n).split(" ").filter(Boolean).sort().join(" ");
 const labelOf = (t: DocType) => DOC_LABELS[t].replace(/ \(.*\)$/, "");
 
+/** The CR's "Encumbered to", when it names someone. */
+const lenderOnCr = (detections: Detection[]) => detections.find((d) => d.type === "certificate_of_registration" && d.lender?.trim())?.lender?.trim() ?? null;
+
 export function detectCase(detections: Detection[], types: DocType[]): CaseType {
   const owners = detections.filter((d) => d.type === "certificate_of_registration").map((d) => d.ownerName).filter(Boolean) as string[];
   const has = (t: DocType) => types.includes(t);
@@ -78,6 +81,7 @@ export function detectCase(detections: Detection[], types: DocType[]): CaseType 
   if (has("chattel_cancellation") || has("promissory_note")) return "encumbered";
   // a deed whose seller is a bank is a repossessed car, even before the secretary's papers are in
   if (detections.some((d) => d.type === "deed_of_sale" && looksLikeBank(d.sellerName))) return "repo_bank";
+  if (lenderOnCr(detections)) return "encumbered";
   return "clean";
 }
 
@@ -200,7 +204,7 @@ export interface Checklist { items: ChecklistItem[]; missing: ChecklistItem[]; c
 
 export function checklist(caseType: CaseType, results: FileResult[], ownerNo: number | null = null): Checklist {
   const items: ChecklistItem[] = [
-    ...[...REQUIRED_BY_CASE[caseType], ...secondOrs(caseType, ownerNo)].map((type) => ({ key: type, type, label: DOC_LABELS[type], stage: "available" as const, ...presence(type, results) })),
+    ...[...REQUIRED_BY_CASE[caseType], ...secondOrs(caseType, ownerNo)].map((type) => ({ key: type, type, label: DOC_LABELS[type], stage: "available" as const, ...(NEEDED_WHEN_BUYING.includes(type) ? {} : { optional: true }), ...presence(type, results) })),
     ...EXTRA_DOCS.filter((type) => presence(type, results).present).map((type) => ({ key: type, type, label: DOC_LABELS[type], stage: "available" as const, optional: true, ...presence(type, results) })),
     ...OPTIONAL_DOCS.map((type) => ({ key: type, type, label: type === "stencil" ? "Stencil (if the car has one)" : DOC_LABELS[type], stage: "available" as const, optional: true, ...presence(type, results) })),
     // The three OUT papers are photos: the physical AR (the OUT scanner reads it as an acknowledgement of payment), the buyer's ID and the deed signed with the buyer.

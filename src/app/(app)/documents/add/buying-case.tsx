@@ -2,7 +2,7 @@
 
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
-import { acceptsCopyOrcr, DOC_LABELS, REQUIRED_BY_CASE, secondOrs } from "@/lib/docs/types";
+import { acceptsCopyOrcr, DOC_LABELS, NEEDED_WHEN_BUYING, REQUIRED_BY_CASE, secondOrs } from "@/lib/docs/types";
 
 export type BoughtAs = "clean" | "encumbered" | "company" | "company_encumbered";
 const HELD: [BoughtAs, string, string][] = [
@@ -17,6 +17,7 @@ export interface BuyingAnswers { boughtAs: BoughtAs | ""; owner_no: string; or_e
 export function BuyingCase({ value, errors, onChange }: { value: BuyingAnswers; errors: Record<string, string>; onChange: (next: BuyingAnswers) => void }) {
   const set = (k: keyof BuyingAnswers, v: string) => onChange({ ...value, [k]: v });
   const papers = value.boughtAs ? [...REQUIRED_BY_CASE[value.boughtAs], ...secondOrs(value.boughtAs, value.owner_no ? Number(value.owner_no) : null)] : [];
+  const needed = papers.filter((t) => NEEDED_WHEN_BUYING.includes(t)), ifAny = papers.filter((t) => !NEEDED_WHEN_BUYING.includes(t));
   const financed = value.boughtAs === "encumbered" || value.boughtAs === "company_encumbered";
   const err = (k: string) => errors[k] && <p className="text-xs text-destructive">{errors[k]}</p>;
   return (
@@ -52,8 +53,12 @@ export function BuyingCase({ value, errors, onChange }: { value: BuyingAnswers; 
       </div>
       {papers.length > 0 && (
         <div className="rounded-md bg-muted/50 p-2.5">
-          <p className="font-medium">Papers to ask the seller for</p>
-          <ul className="mt-1 list-disc space-y-0.5 pl-5">{papers.map((t) => <li key={t}>{DOC_LABELS[t]}</li>)}</ul>
+          <p className="font-medium">Papers needed</p>
+          <ul className="mt-1 list-disc space-y-0.5 pl-5">{needed.map((t) => <li key={t}>{DOC_LABELS[t]}</li>)}</ul>
+          {ifAny.length > 0 && <>
+            <p className="mt-2 font-medium">If the seller has them <span className="font-normal text-muted-foreground">(optional)</span></p>
+            <ul className="mt-1 list-disc space-y-0.5 pl-5 text-muted-foreground">{ifAny.map((t) => <li key={t}>{DOC_LABELS[t]}</li>)}</ul>
+          </>}
           <p className="mt-2 text-xs text-muted-foreground">
             {value.boughtAs && acceptsCopyOrcr(value.boughtAs) ? "A photocopy of the OR/CR is accepted for this car: mark its photo as a photocopy." : "The OR and CR must be the originals: a photocopy is accepted only when the car is encumbered or under a company."}
             {Number(value.owner_no) >= 2 && " A second owner brings 2 ORs: the second one says TRANSFER."}

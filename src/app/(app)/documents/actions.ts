@@ -24,7 +24,7 @@ import { addUnit, unitStatus, type AddUnitResult, type UnitStatus } from "@/lib/
 import { priceListSheetOn } from "@/lib/pricelist/sheet";
 import { sendToSheet } from "@/lib/pricelist/send";
 import { keepEarlierArrival, soldBefore } from "@/lib/docs/rebuy";
-import { checkNewUnit } from "@/lib/docsbible/add-unit";
+import { askedOnAddACar, checkNewUnit } from "@/lib/docsbible/add-unit";
 import { markRegisterSold, setRegisterClassification, syncRegister } from "@/lib/docsbible/sync";
 import { releaseTransfer, deliverTransfer } from "@/lib/transfers/steps-server";
 import { handoffOf, isSoldCar } from "@/lib/transfers/handoff";
@@ -426,7 +426,7 @@ const detailsSchema = z.object({
   reg_owner_name: z.string().max(160).optional(), buying_source: z.string().max(40).optional(), spare_key: z.string().max(40).optional(), cs_no: z.string().max(40).optional(),
   mo_file: z.string().max(120).optional(), awarded_to: z.string().max(120).optional(), encumbrance: z.string().max(120).optional(), arrival_date: z.string().max(20).optional(),
   buying_price: z.string().max(30).optional(), buying_below_price: z.string().max(30).optional(),
-  seller_contact: z.string().max(60).optional(), or_expiry: z.string().max(20).optional(), owner_no: z.string().max(2).optional(),
+  seller_contact: z.string().max(60).optional(), seller_email: z.string().max(120).optional(), or_expiry: z.string().max(20).optional(), owner_no: z.string().max(2).optional(),
   /** how Gold Aces buys it: the car's case (Regular = clean), saved on its folder */
   bought_as: z.enum(["clean", "encumbered", "company", "company_encumbered"]).optional(),
 }).strict();
@@ -443,7 +443,7 @@ export async function addUnitAction(plate: string, details: unknown, repairs?: u
   const { bought_as: boughtAs, ...fields } = d.data;
   const typed = seesBuyingPrice(user.role) ? fields : { ...fields, buying_price: undefined, buying_below_price: undefined };
   // the form always asks how the car is held and which owner sold it: they decide the papers to collect
-  const asked = { ...(boughtAs ? {} : { bought_as: "Choose how the car is held: Regular, Encumbered, Company, or Company + financed." }), ...(fields.owner_no ? {} : { owner_no: "Choose the owner: first, second, third or later." }) };
+  const asked = askedOnAddACar(boughtAs, fields);
   if (Object.keys(asked).length) { const c = checkNewUnit(typed, manilaToday()); return { ok: false, message: "Some details are missing or wrong.", errors: { ...(c.ok ? {} : c.errors), ...asked } }; }
   // a plate whose car was sold is Gold Aces buying it back: its first time round is kept (folder renamed, papers, approvals and sale set aside)
   // and the car starts fresh with a new folder. The details are checked first, so nothing is changed for a form that cannot be saved.

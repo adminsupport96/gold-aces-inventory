@@ -364,6 +364,7 @@ test("Documentation adds photos by typing only the plate: the folder is made, th
   // how Gold Aces buys it: the case and the owner are asked every time (they decide the papers to collect)
   await docs.getByRole("radio", { name: /Regular/ }).check(); await docs.getByRole("radio", { name: "Second owner" }).check();
   await expect(docs.getByText("OR for transfer (2nd owner)")).toBeVisible();
+  await docs.getByLabel("Seller's contact *").fill("0917 123 4567"); await docs.getByLabel("Seller's email *").fill("seller@example.com");
   await expect(async () => { await docs.locator("#staged-photos").setInputFiles({ name: "y.jpg", mimeType: "image/jpeg", buffer: JPEG }); await expect(docs.getByText("1 photo chosen")).toBeVisible({ timeout: 3000 }); }).toPass({ timeout: 30_000 }); // chosen in the form: it goes to Drive right after the car is saved
   await docs.getByRole("button", { name: "Save the car and upload 1 document" }).click();
   await expect(docs.getByText(/is in Gold Aces/)).toBeVisible();

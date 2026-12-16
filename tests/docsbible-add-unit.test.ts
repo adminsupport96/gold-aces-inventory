@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { checkNewUnit, yearModel } from "../src/lib/docsbible/add-unit";
+import { askedOnAddACar, checkNewUnit, yearModel } from "../src/lib/docsbible/add-unit";
 import { ROLES, seesBuyingPrice } from "../src/lib/roles";
 
 const base = { make: "toyota", model_variant: "vios 1.3 e", year_model: "2019", color: "white" };
@@ -67,5 +67,27 @@ describe("Add a car: how Gold Aces buys it (15 Dec 2026)", () => {
   it("refuses a contact that is not a number, a made-up renewal date and an owner that is not 1 to 9", () => {
     const r = checkNewUnit({ ...base, seller_contact: "call me", or_expiry: "2027-02-30", owner_no: "first" }, "2026-12-15");
     expect(!r.ok && Object.keys(r.errors).sort()).toEqual(["or_expiry", "owner_no", "seller_contact"]);
+  });
+});
+
+describe("Add a car: the seller's contact and email (16 Dec 2026)", () => {
+  const base = { make: "Toyota", model_variant: "Vios", year_model: "2019", color: "White" };
+  it("keeps the email in small letters and refuses one without an @", () => {
+    const r = checkNewUnit({ ...base, seller_email: " Juan@Gmail.com " }, "2026-12-17");
+    expect(r.ok && r.fields).toMatchObject({ seller_email: "juan@gmail.com" });
+    const bad = checkNewUnit({ ...base, seller_email: "juan" }, "2026-12-17");
+    expect(!bad.ok && bad.errors).toEqual({ seller_email: "Type an email, like juan@gmail.com." });
+    const none = checkNewUnit(base, "2026-12-17");
+    expect(none.ok && none.fields).toMatchObject({ seller_email: null });
+  });
+  it("the form asks for how the car is held, the owner, the contact and the email", () => {
+    expect(askedOnAddACar("", {})).toEqual({
+      bought_as: "Choose how the car is held: Regular, Encumbered, Company, or Company + financed.",
+      owner_no: "Choose the owner: first, second, third or later.",
+      seller_contact: "Type the seller's contact number.",
+      seller_email: "Type the seller's email.",
+    });
+    expect(askedOnAddACar("clean", { owner_no: "1", seller_contact: "0917 123 4567", seller_email: "a@b.c" })).toEqual({});
+    expect(askedOnAddACar("clean", { owner_no: "1", seller_contact: "  ", seller_email: "a@b.c" })).toEqual({ seller_contact: "Type the seller's contact number." });
   });
 });

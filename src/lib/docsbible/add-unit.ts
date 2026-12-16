@@ -10,12 +10,25 @@ export const CONTACT_ERROR = "Type a phone number, like 0917 123 4567.";
 /** An email, loosely: something@something, 120 at most. */
 export const emailOk = (v: string) => v.length <= 120 && /^[^\s@]+@[^\s@]+$/.test(v);
 
+/** What the Add a car form must have besides the details (the DocsBot upload does not ask these): how the car is held, which owner sells it,
+ *  and how to reach the seller. */
+export function askedOnAddACar(boughtAs: string | undefined, fields: Pick<UnitDetailsInput, "owner_no" | "seller_contact" | "seller_email">): Record<string, string> {
+  return {
+    ...(boughtAs ? {} : { bought_as: "Choose how the car is held: Regular, Encumbered, Company, or Company + financed." }),
+    ...(fields.owner_no?.trim() ? {} : { owner_no: "Choose the owner: first, second, third or later." }),
+    ...(fields.seller_contact?.trim() ? {} : { seller_contact: "Type the seller's contact number." }),
+    ...(fields.seller_email?.trim() ? {} : { seller_email: "Type the seller's email." }),
+  };
+}
+
 export interface UnitDetailsInput {
   make: string; model_variant: string; year_model: string; color: string;
   body_type?: string; trans?: string; fuel?: string; mileage?: string; category?: string; reg_owner_name?: string; buying_source?: string;
   spare_key?: string; cs_no?: string; mo_file?: string; awarded_to?: string; encumbrance?: string; arrival_date?: string;
   /** the seller's contact number; the OR's renewal date (or_expiry, YYYY-MM-DD); the owner number (1 first owner, 2 second...) */
   seller_contact?: string; or_expiry?: string; owner_no?: string;
+  /** the seller's email (Add a car asks for it, 16 Dec 2026) */
+  seller_email?: string;
   /** the buying side's prices, whole pesos: never the selling prices (the caller drops them for a role that may not see them) */
   buying_price?: string; buying_below_price?: string;
 }
@@ -52,6 +65,8 @@ export function checkNewUnit(input: UnitDetailsInput, today: string, required: r
   for (const [k, c] of [["body_type", body], ["trans", trans], ["fuel", fuel], ["mileage", mileage], ["buying_source", source], ["spare_key", spare]] as const) if (!c.ok) errors[k] = c.error;
   const contact = text(input.seller_contact);
   if (contact !== null && !contactOk(contact)) errors.seller_contact = CONTACT_ERROR;
+  const email = text(input.seller_email)?.toLowerCase() ?? null;
+  if (email !== null && !emailOk(email)) errors.seller_email = "Type an email, like juan@gmail.com.";
   const renewal = text(input.or_expiry) === null ? { value: null } : dateOf(input.or_expiry);
   if (text(input.or_expiry) !== null && !renewal.value) errors.or_expiry = "Type a real date, like 2027-05-31.";
   const owner = text(input.owner_no);
@@ -69,7 +84,7 @@ export function checkNewUnit(input: UnitDetailsInput, today: string, required: r
       make: upper(input.make), model_variant: upper(input.model_variant, 160), year_model: year, color: upper(input.color), body_type: body.ok ? body.value : null, trans: trans.ok ? trans.value : null, fuel: fuel.ok ? fuel.value : null,
       mileage: mileage.ok ? mileage.value : null, category: upper(input.category) ?? "NORMAL", reg_owner_name: upper(input.reg_owner_name, 160), buying_source: source.ok ? source.value : null,
       spare_key: spare.ok ? spare.value : null, cs_no: upper(input.cs_no, 40), mo_file: upper(input.mo_file), awarded_to: upper(input.awarded_to), encumbrance: upper(input.encumbrance),
-      arrival_date: arrival.value, seller_contact: contact, or_expiry: renewal.value ?? null, owner_no: owner,
+      arrival_date: arrival.value, seller_contact: contact, seller_email: email, or_expiry: renewal.value ?? null, owner_no: owner,
     },
     prices: { buying_price: pesos.buying_price, buying_below_price: pesos.buying_below_price },
   };

@@ -1,11 +1,13 @@
 import { Suspense } from "react";
 import { PageHeader } from "@/components/layout/page-header";
 import { PageSkeleton } from "@/components/shared/page-skeleton";
-import { Pill } from "@/components/shared/status-badge";
+import { Pill, type Tone } from "@/components/shared/status-badge";
 import { Badge } from "@/components/ui/badge";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { requireModule } from "@/lib/auth";
-import { ROLE_LABELS, roleFromDb, type Role } from "@/lib/roles";
+import { ROLE_LABELS, isAdmin as adminRole, isSuper, roleFromDb, type Role } from "@/lib/roles";
+
+const PILL_TONE: Partial<Record<Role, Tone>> = { buying: "blue", documentation: "emerald", marketing: "purple", marketing_manager: "purple" };
 import { canManageUser } from "@/lib/user-rules";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { AccessDialog } from "./access-dialog";
@@ -30,7 +32,7 @@ const isBanned = (until?: string | null) => !!until && Date.parse(until) > Date.
 
 async function UsersContent() {
   const me = await requireModule("users");
-  const isAdmin = me.role === "super_admin"; // only a Super Admin makes or changes Admins and Super Admins
+  const isAdmin = isSuper(me.role); // only a Super Admin makes or changes Admins and Super Admins
 
   const admin = createAdminClient();
   const [{ data: authUsers, error }, profiles] = await Promise.all([
@@ -66,7 +68,7 @@ async function UsersContent() {
                 <p className="truncate font-medium">{u.name}</p>
                 <p className="truncate text-sm text-muted-foreground">{u.email}</p>
                 <div className="mt-1 flex flex-wrap gap-1.5">
-                  {u.role === "super_admin" ? <Badge>Super Admin</Badge> : u.role === "admin" ? <Badge variant="secondary">Admin</Badge> : u.role === "buying" ? <Pill tone="blue">Buying</Pill> : u.role === "documentation" ? <Pill tone="emerald">Documentation</Pill> : u.role === "marketing" || u.role === "marketing_manager" ? <Pill tone="purple">{ROLE_LABELS[u.role]}</Pill> : <Pill tone="grey">{ROLE_LABELS[u.role as Role] ?? "Sales"}</Pill>}
+                  {isSuper(u.role) ? <Badge>Super Admin</Badge> : adminRole(u.role) ? <Badge variant="secondary">Admin</Badge> : <Pill tone={PILL_TONE[u.role] ?? "grey"}>{ROLE_LABELS[u.role]}</Pill>}
                   {u.disabled && <Pill tone="red">Disabled</Pill>}
                 </div>
               </div>

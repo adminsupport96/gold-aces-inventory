@@ -255,3 +255,15 @@ describe("column P, DOCS CHECK (17 Dec 2026)", () => {
     expect(forChecking(units, new Set(), sold)).toEqual([]);
   });
 });
+
+describe("To move to PRICELIST (17 Dec 2026)", () => {
+  const head = [[], ["Date Arrived", "Units", "YM", "MAKE", "COLOR", "ODO", "TRANS", "CONDUCTION", "PLATE #"]];
+  const row = (date: string, plate: string) => [date, "1", "19", "TOYOTA VIOS", "RED", "62", "AT", "", plate];
+  it("lists every unsold unit not on PRICELIST, verified or not, newest first; a reservation stays, marked", async () => {
+    const { sheetUnits, toMove } = await import("@/lib/pricelist/sheet-rows");
+    const units = sheetUnits([...head, row("12/1/2026", "AAA1111"), row("12/2/2026", "BBB2222"), row("12/3/2026", "CCC3333"), row("12/4/2026", "DDD4444"), row("12/5/2026", "AAA1111")], "2026 NEW UNITS");
+    const sold = new Map([["BBB2222", "SOLD"], ["DDD4444", "RESERVATION"]]);
+    const list = toMove(units, sold, new Set(["CCC3333"]));
+    expect(list.map((u) => [u.plate, u.reserved, u.row])).toEqual([["AAA1111", false, 7], ["DDD4444", true, 6]]);
+  });
+});

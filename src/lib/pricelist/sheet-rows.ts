@@ -245,6 +245,14 @@ export const docsHeader = (values: string[][]) => values.slice(0, 4).some((r) =>
 export function forChecking(units: SheetUnit[], tabsWithHeader: Set<string>, sold: Map<string, string>): SheetUnit[] {
   return units.filter((u) => tabsWithHeader.has(u.tab) && !u.docsCheck && !!u.arrived && u.arrived >= DOCS_CHECK_FROM && sold.get(u.plate) !== "SOLD");
 }
+/** "To move to PRICELIST": every unit of the NEW UNITS tabs (its latest row) that is not SOLD on the sold units sheet and whose plate is not on
+ *  PRICELIST (`listed`: normalized plates), whether the docs officer has checked it or not; newest arrival first. */
+export function toMove(units: SheetUnit[], sold: Map<string, string>, listed: Set<string>): (SheetUnit & { reserved: boolean })[] {
+  const latest = new Map(units.map((u) => [u.plate, u]));
+  return [...latest.values()].filter((u) => sold.get(u.plate) !== "SOLD" && !listed.has(u.plate))
+    .map((u) => ({ ...u, reserved: sold.get(u.plate) === "RESERVATION" }))
+    .sort((a, b) => (b.arrived ?? "").localeCompare(a.arrived ?? "") || b.row - a.row);
+}
 export const layoutOk = (values: string[][]) => values.slice(0, 4).some((r) => /date\s*arrived/i.test(t(r[0])) && /plate/i.test(t(r[8])));
 
 /** At most this many cars are made in one go: more means something is off (the sold sheet lost its tabs, a tab was pasted twice). */

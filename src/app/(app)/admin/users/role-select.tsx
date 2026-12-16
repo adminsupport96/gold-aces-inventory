@@ -14,6 +14,8 @@ export function RoleSelect({ userId, role, canMakeAdmin = true }: { userId: stri
         <option value="buying">Buying</option>
         <option value="documentation">Documentation</option>
         <option value="marketing">Online Marketing</option>
+        <option value="marketing_manager">Marketing Manager</option>
+        <option value="sales_manager">Sales Manager</option>
         {(canMakeAdmin || role === "admin") && <option value="admin">Admin</option>}
         {(canMakeAdmin || role === "super_admin") && <option value="super_admin">Super Admin</option>}
       </NativeSelect>

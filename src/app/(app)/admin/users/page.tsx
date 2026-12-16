@@ -5,7 +5,7 @@ import { Pill } from "@/components/shared/status-badge";
 import { Badge } from "@/components/ui/badge";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { requireModule } from "@/lib/auth";
-import { roleFromDb } from "@/lib/roles";
+import { ROLE_LABELS, roleFromDb, type Role } from "@/lib/roles";
 import { canManageUser } from "@/lib/user-rules";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { AccessDialog } from "./access-dialog";
@@ -66,7 +66,7 @@ async function UsersContent() {
                 <p className="truncate font-medium">{u.name}</p>
                 <p className="truncate text-sm text-muted-foreground">{u.email}</p>
                 <div className="mt-1 flex flex-wrap gap-1.5">
-                  {u.role === "super_admin" ? <Badge>Super Admin</Badge> : u.role === "admin" ? <Badge variant="secondary">Admin</Badge> : u.role === "buying" ? <Pill tone="blue">Buying</Pill> : u.role === "documentation" ? <Pill tone="emerald">Documentation</Pill> : u.role === "marketing" ? <Pill tone="purple">Online Marketing</Pill> : <Pill tone="grey">Sales</Pill>}
+                  {u.role === "super_admin" ? <Badge>Super Admin</Badge> : u.role === "admin" ? <Badge variant="secondary">Admin</Badge> : u.role === "buying" ? <Pill tone="blue">Buying</Pill> : u.role === "documentation" ? <Pill tone="emerald">Documentation</Pill> : u.role === "marketing" || u.role === "marketing_manager" ? <Pill tone="purple">{ROLE_LABELS[u.role]}</Pill> : <Pill tone="grey">{ROLE_LABELS[u.role as Role] ?? "Sales"}</Pill>}
                   {u.disabled && <Pill tone="red">Disabled</Pill>}
                 </div>
               </div>

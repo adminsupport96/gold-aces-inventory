@@ -13,7 +13,8 @@ describe("navigation", () => {
   });
 
   it("new receipt, transactions and reminders are for the Super Admin only, the Dashboard tab too (each is given to a person on the Users page)", () => {
-    for (const id of ["new", "deals", "reminders", "dash_buy"]) expect(NAV_ITEMS.find((i) => i.id === id)?.roles).toEqual(["super_admin"]);
+    for (const id of ["new", "deals", "dash_buy"]) expect(NAV_ITEMS.find((i) => i.id === id)?.roles).toEqual(["super_admin"]);
+    expect(NAV_ITEMS.find((i) => i.id === "reminders")?.roles).toEqual(["super_admin", "sales_manager"]); // the Sales Manager sees every due deal (17 Dec 2026)
     expect(ALL_MODULE_IDS).not.toContain("dashboard"); // the menu entry is not a module of its own: its tabs are
   });
 

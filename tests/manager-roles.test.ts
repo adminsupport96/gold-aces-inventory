@@ -1,0 +1,31 @@
+import { describe, expect, it } from "vitest";
+import * as R from "@/lib/roles";
+import { roleModules } from "@/lib/navigation";
+import { categoriesForRole } from "@/lib/notify/categories";
+
+// The owner, 17 Dec 2026: a Marketing Manager is Online Marketing plus the pricing page and the new-unit messages; a Sales Manager is Sales plus
+// the Reminders page and every due or overdue deal. Everywhere else each behaves as its base role.
+const HELPERS = ["isSuper", "isAdmin", "editsPapers", "editsOut", "approvesOut", "movesToSold", "editsTransfer", "editsCars", "seesPrivateDocs", "marketsCars", "seesSales", "seesBuyingPrice"] as const;
+
+describe("the two manager roles", () => {
+  it("exist, with their names", () => {
+    expect(R.ROLES).toEqual(expect.arrayContaining(["marketing_manager", "sales_manager"]));
+    expect(R.ROLE_LABELS.marketing_manager).toBe("Marketing Manager");
+    expect(R.ROLE_LABELS.sales_manager).toBe("Sales Manager");
+  });
+  it("do what their base role does", () => {
+    for (const h of HELPERS) {
+      expect([h, (R[h] as (r: R.Role) => boolean)("marketing_manager")]).toEqual([h, (R[h] as (r: R.Role) => boolean)("marketing")]);
+      expect([h, (R[h] as (r: R.Role) => boolean)("sales_manager")]).toEqual([h, (R[h] as (r: R.Role) => boolean)("sales")]);
+    }
+  });
+  it("open their base role's pages, plus their own", () => {
+    expect(roleModules("marketing_manager").sort()).toEqual([...roleModules("marketing"), "pricing"].sort());
+    expect(roleModules("sales_manager").sort()).toEqual([...roleModules("sales"), "reminders"].sort());
+  });
+  it("get their base role's messages, plus their own", () => {
+    const ids = (r: R.Role) => categoriesForRole(r).map((c) => c.id);
+    expect(ids("sales_manager")).toEqual(expect.arrayContaining([...ids("sales"), "overdue_digest"]));
+    expect(ids("marketing_manager")).toEqual(expect.arrayContaining(ids("marketing")));
+  });
+});

@@ -12,6 +12,7 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { NativeSelect } from "@/components/ui/native-select";
 import { fullYear } from "@/lib/inventory/year";
+import { isMarketingRole, type Role } from "@/lib/roles";
 import { AVAILABILITY_LABEL, type Availability, type CarRow } from "@/lib/cars/model";
 import { DETAIL_FIELDS, FIELD_BY_KEY, tidyOf, type Checked, type DetailKey } from "@/lib/cars/standards";
 import { FIELD_NAME, SECTION_TITLE } from "@/lib/cars/sections";
@@ -45,7 +46,7 @@ const Section = ({ title, action, children }: { title: string; action?: React.Re
  * about half the screen wide (the whole screen on a phone). The Admins edit the details; whoever changes the price list edits status, price and location.
  */
 export function CarRecord({ car, onClose, canEditStatus, canEditDetails, canOpenDocs, showTarget, role, docs, locations, suggestions }: {
-  car: CarRow; onClose: () => void; canEditStatus: boolean; canEditDetails: boolean; canOpenDocs: boolean; showTarget: boolean; role: string;
+  car: CarRow; onClose: () => void; canEditStatus: boolean; canEditDetails: boolean; canOpenDocs: boolean; showTarget: boolean; role: Role;
   docs: { label: string; tone: Tone } | undefined; locations: string[]; suggestions: Partial<Record<DetailKey, string[]>>;
 }) {
   const [mode, setMode] = useState<"view" | "details" | "status">("view");
@@ -97,7 +98,7 @@ export function CarRecord({ car, onClose, canEditStatus, canEditDetails, canOpen
                 {car.agreedPrice ? <Row k={FIELD_NAME.agreed_price} v={car.agreedPrice} /> : null}
                 <Row k={FIELD_NAME.list_price} v={car.listed === false ? "Off the sale list" : peso(car.price)} />
                 {car.repriced && <Row k="Original price" v={peso(car.originalPrice)} />}
-                {showTarget && role !== "marketing" && <Row k={FIELD_NAME.target_price} v={peso(car.target)} />}
+                {showTarget && !isMarketingRole(role) && <Row k={FIELD_NAME.target_price} v={peso(car.target)} />}
                 <Row k={FIELD_NAME.arrival_date} v={nice(car.arrived)} /><Row k="Days in stock" v={car.daysInStock !== null ? String(car.daysInStock) : "—"} />
               </dl>
               {car.remarks && <div><p className="text-xs text-muted-foreground">Notes</p><p className="rounded-lg bg-muted p-2.5">{car.remarks}</p></div>}
@@ -114,7 +115,7 @@ export function CarRecord({ car, onClose, canEditStatus, canEditDetails, canOpen
         <Section title={SECTION_TITLE.papers}>
           <dl className="grid grid-cols-2 gap-x-4 gap-y-3 sm:grid-cols-3">
             <Row k="Documents" v={docs ? docs.label : "Not started"} />
-            {(car.encumbrance || role !== "marketing") && <Row k={FIELD_NAME.encumbrance} v={car.encumbrance || "None"} />}
+            {(car.encumbrance || !isMarketingRole(role)) && <Row k={FIELD_NAME.encumbrance} v={car.encumbrance || "None"} />}
             {car.orExp && <Row k={FIELD_NAME.or_expiry} v={nice(car.orExp)} />}
             {car.docsCode && <Row k={FIELD_NAME.papers_with} v={car.docsCode} />}
           </dl>

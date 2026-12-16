@@ -42,6 +42,7 @@ const LAYOUTS: Record<Exclude<OrcrLayout, "unknown">, Layout> = {
       bodyType: { labels: ["BODY TYPE", "BODYTYPE"], fits: wordish },
       fuel: { labels: ["FUEL"], fits: wordish },
       ownerName: { labels: ["COMPLETE OWNERS NAME", "COMPLETE OWNER'S NAME", "OWNERS NAME", "OWNER'S NAME"], fits: nameish },
+      ownerAddress: { labels: ["OWNER'S ADDRESS", "OWNERS ADDRESS", "COMPLETE ADDRESS"], fits: wordish }, // often on two lines: the person completes it
       lender: { labels: ["ENCUMBERED TO"], fits: nameish },
     },
     labelWords: ["MV FILE NO", "PLATE NO", "ENGINE NO", "MOTOR NO", "CHASSIS NO", "PISTON DISPLACEMENT", "CYLINDERS", "FUEL", "DENOMINATION", "BODY TYPE", "BODYTYPE", "BODY NO",

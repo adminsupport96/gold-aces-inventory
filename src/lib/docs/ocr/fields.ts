@@ -6,9 +6,9 @@ import { checkBody, checkChassis, checkFuel, formatPlate, isStandardPlate } from
 export type OrcrKind = "or" | "cr";
 export type OrcrField =
   | "documentNumber" | "fileNo" | "plate" | "make" | "series" | "yearModel" | "bodyType" | "fuel" | "chassisNo" | "motorNo"
-  | "ownerName" | "lender" | "color" | "vehicleType" | "documentDate" | "validUntil";
+  | "ownerName" | "ownerAddress" | "lender" | "color" | "vehicleType" | "documentDate" | "validUntil";
 
-export const CR_FIELDS: OrcrField[] = ["documentNumber", "fileNo", "plate", "make", "series", "yearModel", "bodyType", "fuel", "chassisNo", "motorNo", "ownerName", "lender"];
+export const CR_FIELDS: OrcrField[] = ["documentNumber", "fileNo", "plate", "make", "series", "yearModel", "bodyType", "fuel", "chassisNo", "motorNo", "ownerName", "ownerAddress", "lender"];
 export const OR_FIELDS: OrcrField[] = ["documentNumber", "documentDate", "plate", "fileNo", "color", "yearModel", "fuel", "vehicleType", "ownerName", "validUntil"];
 export const FIELDS_OF: Record<OrcrKind, OrcrField[]> = { cr: CR_FIELDS, or: OR_FIELDS };
 /** What must be filled to confirm. The CR's plate may be blank (it is on many CRs); the other boxes may stay empty. */
@@ -19,7 +19,7 @@ export const REQUIRED: Record<OrcrKind, OrcrField[]> = {
 
 export const FIELD_LABEL: Record<OrcrField, string> = {
   documentNumber: "Number", fileNo: "MV file number", plate: "Plate", make: "Make", series: "Series", yearModel: "Year model", bodyType: "Body type",
-  fuel: "Fuel", chassisNo: "Chassis number", motorNo: "Engine / motor number", ownerName: "Registered owner", lender: "Encumbered to", color: "Colour",
+  fuel: "Fuel", chassisNo: "Chassis number", motorNo: "Engine / motor number", ownerName: "Registered owner", ownerAddress: "Owner's address", lender: "Encumbered to", color: "Colour",
   vehicleType: "Vehicle type", documentDate: "Date", validUntil: "Valid until",
 };
 /** The name of a box on screen: the number box is "CR number" or "OR number". */
@@ -52,6 +52,7 @@ export function checkOrcrValue(field: OrcrField, raw: string): Check {
     }
     case "documentDate": case "validUntil":
       return /^\d{4}-\d{2}-\d{2}$/.test(v) && !Number.isNaN(Date.parse(v)) ? { ok: true, value: v } : { ok: false, reason: "A date like 2027-05-01." };
+    case "ownerAddress": return /[A-Z]/.test(v) && v.length <= 300 ? { ok: true, value: v } : { ok: false, reason: "Letters, 300 at most." };
     default: // names, make, series, colour, vehicle type
       return /[A-Z]/.test(v) && v.length <= 80 ? { ok: true, value: v } : { ok: false, reason: "Letters, 80 at most." };
   }

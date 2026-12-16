@@ -61,7 +61,7 @@ export function OrcrCheck({ fileId, kind, values: read, unsure, unavailable, cop
                 {orcrLabel(kind, f)}{required.includes(f) && <span className="text-destructive" aria-hidden>*</span>}
                 {marked && !error && <span className="inline-flex items-center gap-1 text-xs font-normal text-amber-800 dark:text-amber-300"><CircleAlert className="size-3.5" aria-hidden />Check this one</span>}
               </label>
-              <Input id={id} value={v} maxLength={80} aria-invalid={!!error || undefined} aria-describedby={error || odd ? `${id}-why` : undefined}
+              <Input id={id} value={v} maxLength={f === "ownerAddress" ? 300 : 80} aria-invalid={!!error || undefined} aria-describedby={error || odd ? `${id}-why` : undefined}
                 className={marked && !error ? "border-amber-500 focus-visible:border-amber-500" : undefined} placeholder={HINT[f]} onChange={(e) => set(f, e.target.value)} />
               {(error || odd) && (
                 <div id={`${id}-why`} className="space-y-1 text-xs">

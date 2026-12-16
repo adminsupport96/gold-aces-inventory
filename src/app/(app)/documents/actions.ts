@@ -218,7 +218,7 @@ export async function reviewFlagAction(fileId: string, flag: string, accept: boo
 
 const ORCR_FIELDS = [...new Set([...CR_FIELDS, ...OR_FIELDS])] as [OrcrField, ...OrcrField[]];
 const confirmSchema = z.object({
-  values: z.partialRecord(z.enum(ORCR_FIELDS), z.string().max(120)),
+  values: z.partialRecord(z.enum(ORCR_FIELDS), z.string().max(300)), // the owner's address runs to 300
   asPrinted: z.array(z.enum(ORCR_FIELDS)).max(ORCR_FIELDS.length),
   copy: z.enum(["original", "photocopy"]),
 });

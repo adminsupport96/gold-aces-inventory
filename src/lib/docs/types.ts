@@ -119,6 +119,8 @@ export interface Detection {
   motorNo?: string | null;
   chassisNo?: string | null;
   ownerName?: string | null;
+  /** certificate of registration: the owner's address (checked by a person) */
+  ownerAddress?: string | null;
   holderName?: string | null;
   sellerName?: string | null;
   buyerName?: string | null;

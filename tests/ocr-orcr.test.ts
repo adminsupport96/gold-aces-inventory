@@ -164,3 +164,17 @@ describe("isStuckRead (the Read again button for a reading cut off)", () => {
     expect(isStuckRead({ ...cr, archive: "transfer", archive_tag: "OR", read_status: "pending" }, now)).toBe(true);
   });
 });
+
+describe("the owner's address on the CR (16 Dec 2026)", () => {
+  it("is a CR box a person checks, kept in capitals up to 300 characters, and fills the car's owner's address", async () => {
+    const { checkOrcrValue, CR_FIELDS, REQUIRED } = await import("@/lib/docs/ocr/fields");
+    const { carValueOf, CAR_COLUMN } = await import("@/lib/docs/ocr/car-fields");
+    expect(CR_FIELDS).toContain("ownerAddress");
+    expect(REQUIRED.cr).not.toContain("ownerAddress");
+    expect(checkOrcrValue("ownerAddress", "12 mango st,  lahug, cebu city")).toEqual({ ok: true, value: "12 MANGO ST, LAHUG, CEBU CITY" });
+    expect(checkOrcrValue("ownerAddress", "A".repeat(301)).ok).toBe(false);
+    expect(checkOrcrValue("ownerAddress", "A".repeat(200)).ok).toBe(true);
+    expect(CAR_COLUMN.ownerAddress).toBe("reg_owner_address");
+    expect(carValueOf("ownerAddress", "LAHUG CEBU")).toBe("LAHUG CEBU");
+  });
+});

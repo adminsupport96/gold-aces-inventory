@@ -1,0 +1,53 @@
+// The seller on the open deed and on the seller's sheet: the registered owner named on the CR (the owner, 16 Dec 2026), with the ID of that
+// owner (a company's representative's), and the contact and email of the person Buying deals with. Pure: the page loads, this decides.
+import { contactOk, CONTACT_ERROR, emailOk } from "@/lib/docsbible/add-unit";
+import type { CaseType, Detection } from "./types";
+
+export interface Seller { name: string; address: string; idType: string; idNo: string; idExpiry: string; contact: string; email: string }
+/** The car record's columns the Seller card saves (the name comes from the checked CR only). */
+export const SELLER_COLUMN = { address: "reg_owner_address", idType: "seller_id_type", idNo: "seller_id_no", idExpiry: "seller_id_expiry", contact: "seller_contact", email: "seller_email" } as const;
+export type SellerKey = keyof typeof SELLER_COLUMN;
+
+const s = (v: string | null | undefined) => (v ?? "").trim();
+const isCompany = (c: CaseType) => c === "company" || c === "company_encumbered";
+
+/** Saved columns win; a blank one takes the papers' reading: the address from the CR, else the owner's ID; the ID line from that ID. */
+export function sellerOf(unit: Record<string, string | null | undefined>, ids: { type: string; detection: Detection }[], caseType: CaseType): Seller {
+  const whose = isCompany(caseType) ? "representative_id" : "owner_id";
+  const id = ids.find((i) => i.type === whose && s(i.detection.documentNumber))?.detection ?? ids.find((i) => i.type === whose)?.detection;
+  const col = (k: SellerKey) => s(unit[SELLER_COLUMN[k]]);
+  return {
+    name: s(unit.reg_owner_name),
+    address: col("address") || s(id?.address),
+    idType: col("idType") || s(id?.idType).toUpperCase(),
+    idNo: col("idNo") || s(id?.documentNumber).toUpperCase(),
+    idExpiry: col("idExpiry").slice(0, 10) || s(id?.idExpiry),
+    contact: col("contact"),
+    email: col("email"),
+  };
+}
+
+export function sellerWarnings(seller: Seller, today: string): string[] {
+  return [
+    ...(seller.idExpiry && seller.idExpiry < today ? [`The owner's ID expired on ${seller.idExpiry}.`] : []),
+    ...(seller.contact ? [] : ["No contact number for the seller yet."]),
+    ...(seller.email ? [] : ["No email for the seller yet."]),
+  ];
+}
+
+const MAX: Record<SellerKey, number> = { address: 300, idType: 60, idNo: 60, idExpiry: 10, contact: 60, email: 120 };
+/** What a person typed on the Seller card, in the form the car record keeps it, or what is wrong with each box. */
+export function checkSeller(input: Partial<Record<SellerKey, string>>): { ok: true; value: Record<SellerKey, string | null> } | { ok: false; errors: Partial<Record<SellerKey, string>> } {
+  const value = {} as Record<SellerKey, string | null>, errors: Partial<Record<SellerKey, string>> = {};
+  for (const k of Object.keys(SELLER_COLUMN) as SellerKey[]) {
+    const raw = s(input[k]).replace(/\s+/g, " ");
+    const v = !raw ? null : k === "email" ? raw.toLowerCase() : k === "contact" || k === "idExpiry" ? raw : raw.toUpperCase();
+    value[k] = v;
+    if (v === null) continue;
+    if (v.length > MAX[k]) errors[k] = `${MAX[k]} characters at most.`;
+    else if (k === "email" && !emailOk(v)) errors.email = "Type an email, like juan@gmail.com.";
+    else if (k === "contact" && !contactOk(v)) errors.contact = CONTACT_ERROR;
+    else if (k === "idExpiry" && (!/^\d{4}-\d{2}-\d{2}$/.test(v) || Number.isNaN(Date.parse(v)))) errors.idExpiry = "A date like 2028-05-10.";
+  }
+  return Object.keys(errors).length ? { ok: false, errors } : { ok: true, value };
+}

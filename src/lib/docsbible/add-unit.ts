@@ -4,6 +4,12 @@ import { checkBody, checkBuyingSource, checkFuel, checkMileage, checkSpareKey, c
 import { parseMoney } from "@/lib/cars/model";
 import { dateOf, text } from "./normalize";
 
+/** A phone number as the seller gives it (0917 123 4567, +63 917 ...). */
+export const contactOk = (v: string) => v.replace(/\D/g, "").length >= 7 && v.length <= 60 && /^[\d\s()+\-/]+$/.test(v);
+export const CONTACT_ERROR = "Type a phone number, like 0917 123 4567.";
+/** An email, loosely: something@something, 120 at most. */
+export const emailOk = (v: string) => v.length <= 120 && /^[^\s@]+@[^\s@]+$/.test(v);
+
 export interface UnitDetailsInput {
   make: string; model_variant: string; year_model: string; color: string;
   body_type?: string; trans?: string; fuel?: string; mileage?: string; category?: string; reg_owner_name?: string; buying_source?: string;
@@ -45,7 +51,7 @@ export function checkNewUnit(input: UnitDetailsInput, today: string, required: r
   const body = checkBody(input.body_type), trans = checkTrans(input.trans), fuel = checkFuel(input.fuel), mileage = checkMileage(input.mileage), source = checkBuyingSource(input.buying_source), spare = checkSpareKey(input.spare_key);
   for (const [k, c] of [["body_type", body], ["trans", trans], ["fuel", fuel], ["mileage", mileage], ["buying_source", source], ["spare_key", spare]] as const) if (!c.ok) errors[k] = c.error;
   const contact = text(input.seller_contact);
-  if (contact !== null && (contact.replace(/\D/g, "").length < 7 || contact.length > 60 || !/^[\d\s()+\-/]+$/.test(contact))) errors.seller_contact = "Type a phone number, like 0917 123 4567.";
+  if (contact !== null && !contactOk(contact)) errors.seller_contact = CONTACT_ERROR;
   const renewal = text(input.or_expiry) === null ? { value: null } : dateOf(input.or_expiry);
   if (text(input.or_expiry) !== null && !renewal.value) errors.or_expiry = "Type a real date, like 2027-05-31.";
   const owner = text(input.owner_no);

@@ -36,6 +36,8 @@ import { createAdminClient } from "@/lib/supabase/admin";
 import { isRepairKey, OTHER_MAX, repairProblems } from "@/lib/repairs/checklist";
 import { reportRepairs } from "@/lib/repairs/server";
 import { featureOn } from "@/lib/features";
+import { saveSeller } from "@/lib/docs/seller-server";
+import type { SellerKey } from "@/lib/docs/seller";
 
 export type Done = { ok: true; message: string } | { ok: false; message: string };
 const plateSchema = z.string().min(5).max(20);
@@ -253,6 +255,24 @@ export async function applyPaperValueAction(fileId: string, field: string): Prom
     revalidatePath(`/documents/${plate}`);
     revalidatePath("/cars");
     return { ok: true as const, message: "Car Inventory now has the paper's value." };
+  }, (message) => ({ ok: false as const, message }));
+}
+
+const sellerSchema = z.object({ address: z.string().max(400), idType: z.string().max(100), idNo: z.string().max(100), idExpiry: z.string().max(20), contact: z.string().max(100), email: z.string().max(200) }).partial().strict();
+
+/** The seller's details on the car record: the owner's address and ID, the contact and email (Buying, Documentation). */
+export async function saveSellerAction(plate: string, input: unknown): Promise<Done & { errors?: Partial<Record<SellerKey, string>> }> {
+  const user = await requireModule("documents");
+  const p = plateSchema.safeParse(plate);
+  const body = sellerSchema.safeParse(input);
+  if (!p.success || !body.success) return { ok: false, message: "Bad request." };
+  if (!editsPapers(user.role)) return { ok: false, message: "Buying and Documentation keep the seller's details." };
+  const key = normalizePlate(p.data);
+  return guard<Done & { errors?: Partial<Record<SellerKey, string>> }>(async () => {
+    const r = await saveSeller(key, body.data, user.id);
+    if (!r.ok) return { ok: false as const, message: r.message, errors: r.errors };
+    revalidatePath(`/documents/${key}`);
+    return { ok: true as const, message: "Saved." };
   }, (message) => ({ ok: false as const, message }));
 }
 

@@ -7,8 +7,8 @@ export type SectionId = "identity" | "registration" | "buying" | "papers" | "sta
 export const FIELD_NAME: Record<string, string> = {
   plate_display: "Plate", category: "Category", year_model: "Model (year)", make: "Brand", model_variant: "Make", color: "Color", body_type: "Body type", trans: "Transmission",
   fuel: "Fuel", mileage: "Mileage", spare_key: "Spare key",
-  reg_owner_name: "Registered owner", mo_file: "LTO office (MO file)", cs_no: "CS no.", chassis_no: "Chassis no.", engine_no: "Engine no.", or_expiry: "OR expires",
-  arrival_date: "Arrived", buying_source: "Buying source", seller_contact: "Seller's contact", awarded_to: "Awarded to", classification: "Case", bank_source: "Bank or source", encumbrance: "Encumbered to",
+  reg_owner_name: "Registered owner", reg_owner_address: "Owner's address", mo_file: "LTO office (MO file)", cs_no: "CS no.", chassis_no: "Chassis no.", engine_no: "Engine no.", or_expiry: "OR expires",
+  arrival_date: "Arrived", buying_source: "Buying source", seller_contact: "Seller's contact", seller_id_type: "Owner's ID", seller_id_no: "Owner's ID no.", seller_id_expiry: "Owner's ID expires", seller_email: "Seller's email", awarded_to: "Awarded to", classification: "Case", bank_source: "Bank or source", encumbrance: "Encumbered to",
   buying_price: "Buying price", buying_below_price: "Below price (buying)",
   complete_docs: "Papers complete?", cr: "CR", or_receipt: "OR", deed: "Deed of sale", sellers_id: "Seller's ID", sec_cert: "SEC certificate", sec_ids: "SEC IDs", boards_reso: "Board resolution",
   encumbered: "Encumbered papers", chattel: "Chattel", promissory: "Promissory note", stencil: "Stencil", papers_with: "Papers kept by", registry_of_deeds: "Registry of deeds",
@@ -22,8 +22,8 @@ export interface Section { id: SectionId; title: string; keys: string[] }
 /** The order a car is told in: who it is, its registration, how it was bought, its papers, where it stands, and the notes. */
 export const SECTIONS: Section[] = [
   { id: "identity", title: "Who the car is", keys: ["plate_display", "category", "year_model", "make", "model_variant", "color", "body_type", "trans", "fuel", "mileage", "spare_key"] },
-  { id: "registration", title: "Registration", keys: ["reg_owner_name", "mo_file", "cs_no", "chassis_no", "engine_no", "or_expiry"] },
-  { id: "buying", title: "Buying and case", keys: ["arrival_date", "buying_source", "seller_contact", "awarded_to", "classification", "bank_source", "encumbrance", "buying_price", "buying_below_price"] },
+  { id: "registration", title: "Registration", keys: ["reg_owner_name", "reg_owner_address", "mo_file", "cs_no", "chassis_no", "engine_no", "or_expiry"] },
+  { id: "buying", title: "Buying and case", keys: ["arrival_date", "buying_source", "seller_contact", "seller_email", "seller_id_type", "seller_id_no", "seller_id_expiry", "awarded_to", "classification", "bank_source", "encumbrance", "buying_price", "buying_below_price"] },
   { id: "papers", title: "Papers", keys: ["complete_docs", "cr", "or_receipt", "deed", "sellers_id", "sec_cert", "sec_ids", "boards_reso", "encumbered", "chattel", "promissory", "stencil", "papers_with", "registry_of_deeds", "paper_status"] },
   { id: "status", title: "Status and price", keys: ["stock_state", "agreed_price", "list_price", "target_price", "reprice", "retarget", "location", "tools", "stock_note"] },
   { id: "notes", title: "Notes", keys: ["remarks"] },

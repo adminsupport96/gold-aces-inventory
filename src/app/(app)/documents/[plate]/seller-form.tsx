@@ -1,12 +1,17 @@
 "use client";
 
 import { useState } from "react";
-import { Loader2, Save } from "lucide-react";
+import { FileDown, Loader2, Save } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import type { Seller, SellerKey } from "@/lib/docs/seller";
+import type { CarLines } from "@/lib/docs/seller-server";
+import { sellerSheet, sellerSheetFileName } from "@/lib/deed/seller-sheet";
+import { formatPlate } from "@/lib/cars/standards";
+import { sellerSheetPdf } from "./seller-sheet-pdf";
 import { saveSellerAction } from "../actions";
+import { toast } from "sonner";
 import { useStep } from "./use-step";
 
 const BOXES: [SellerKey, string, string, React.InputHTMLAttributes<HTMLInputElement>][] = [
@@ -19,10 +24,22 @@ const BOXES: [SellerKey, string, string, React.InputHTMLAttributes<HTMLInputElem
 ];
 
 /** The seller's details, as the papers give them, checked and saved by a person. */
-export function SellerForm({ plate, initial, readOnly }: { plate: string; initial: Seller; readOnly: boolean }) {
+export function SellerForm({ plate, initial, car, readOnly }: { plate: string; initial: Seller; car: CarLines; readOnly: boolean }) {
   const { busy, start, done } = useStep();
   const [d, setD] = useState(initial);
   const [errors, setErrors] = useState<Partial<Record<SellerKey, string>>>({});
+  const unsaved = BOXES.some(([k]) => d[k] !== initial[k]);
+  // the sheet shows what is saved, the same as the open deed: a change is saved first
+  const download = async () => {
+    try {
+      const bytes = await sellerSheetPdf(sellerSheet(initial, car));
+      const url = URL.createObjectURL(new Blob([new Uint8Array(bytes)], { type: "application/pdf" }));
+      const a = document.createElement("a");
+      a.href = url; a.download = sellerSheetFileName(formatPlate(plate));
+      document.body.appendChild(a); a.click(); a.remove();
+      setTimeout(() => URL.revokeObjectURL(url), 10_000);
+    } catch (e) { toast.error(`Could not make the file. ${e instanceof Error ? e.message : ""}`); }
+  };
   const save = () => start(async () => {
     const r = await saveSellerAction(plate, Object.fromEntries(BOXES.map(([k]) => [k, d[k]])));
     setErrors(("errors" in r && r.errors) || {});
@@ -43,7 +60,11 @@ export function SellerForm({ plate, initial, readOnly }: { plate: string; initia
           </div>
         ))}
       </div>
-      {!readOnly && <Button onClick={save} disabled={busy}>{busy ? <Loader2 className="size-4 animate-spin" aria-hidden /> : <Save className="size-4" aria-hidden />} Save the seller&apos;s details</Button>}
+      <div className="flex flex-wrap items-center gap-2">
+        {!readOnly && <Button onClick={save} disabled={busy || !unsaved}>{busy ? <Loader2 className="size-4 animate-spin" aria-hidden /> : <Save className="size-4" aria-hidden />} Save the seller&apos;s details</Button>}
+        <Button type="button" variant="outline" onClick={download} disabled={unsaved}><FileDown className="size-4" aria-hidden /> Download details for the seller</Button>
+      </div>
+      <p className="text-xs text-muted-foreground">{unsaved ? "Save first: the seller's sheet shows what is saved." : "A plain PDF with the seller's and the car's details only: no company name, no buyer, no price. Send it or show it to the seller to check."}</p>
     </fieldset>
   );
 }

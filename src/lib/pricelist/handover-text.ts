@@ -9,9 +9,6 @@ const where = (u: SheetUnit) => `${u.tab} row ${u.row}`;
 export const newUnitText = (u: SheetUnit) =>
   `🚗 New unit on ${u.tab}: ${u.plate} ${carOf(u)} (${where(u)}).\nDocs officer: check the row against the papers (column P).\nMarketing: add it to PRICELIST.`;
 
-/** The units the docs officer marked TO FIX (not sold): Buying is told, once a day. */
-export const toFixUnits = (units: SheetUnit[], sold: Map<string, string>) => units.filter((u) => u.docsCheck === "TO FIX" && sold.get(u.plate) !== "SOLD");
-export const toFixText = (u: SheetUnit) => `⚠️ ${u.plate} ${carOf(u)} is marked TO FIX on ${where(u)}.\nThe docs officer found something to correct in the row: please check it.`;
 
 /** The Marketing Manager's morning list: units not on PRICELIST yet that arrived before today. */
 export const waitingItems = (units: (SheetUnit & { reserved: boolean })[], today: string): DigestItem[] =>

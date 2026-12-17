@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
-import { newUnitText, toFixText, toFixUnits, waitingItems } from "@/lib/pricelist/handover-text";
+import { newUnitText, waitingItems } from "@/lib/pricelist/handover-text";
+import { categoriesForRole } from "@/lib/notify/categories";
 import { sheetUnits } from "@/lib/pricelist/sheet-rows";
 
 const head = [[], ["Date Arrived", "Units", "YM", "MAKE", "COLOR", "ODO", "TRANS", "CONDUCTION", "PLATE #", "FUEL", "ORIGIN", "OWNER", "REMARKS", "w/ spare key", "COMPLETE DOCS?", "DOCS CHECK"]];
@@ -15,10 +16,8 @@ describe("the handover messages (17 Dec 2026)", () => {
     expect(t).toMatch(/Docs officer: check the row/);
     expect(t).toMatch(/Marketing: add it to PRICELIST/);
   });
-  it("TO FIX goes to Buying, for the units still marked so and not SOLD", () => {
-    expect(toFixUnits(units, new Map([["XYZ9999", "SOLD"]])).map((u) => u.plate)).toEqual(["ABC5678"]);
-    expect(toFixText(units[1])).toContain("ABC5678");
-    expect(toFixText(units[1])).toContain("TO FIX");
+  it("sends Buying no message about TO FIX: it is the docs officer's mark on the sheet only (the owner, 17 Dec 2026)", () => {
+    expect(categoriesForRole("buying").map((c) => c.id)).not.toContain("unit_to_fix");
   });
   it("the morning list holds only the units that arrived before today", () => {
     const items = waitingItems(units.map((u) => ({ ...u, reserved: false })), "2026-12-17");

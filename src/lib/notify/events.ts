@@ -4,6 +4,7 @@ import { dealStatusKey } from "@/lib/deal/status";
 import { manilaToday } from "@/lib/dates";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { appUrl, nameOf, tell } from "./index";
+import { moneyMessageTo } from "./salesperson";
 
 // The messages that go out the moment something happens. Each one only reads what it needs and never throws.
 
@@ -17,13 +18,23 @@ async function dealLine(dealId: string): Promise<DealLine | null> {
   return { id: data.id, dealNo: data.deal_no, buyer: data.buyer_name, units, owner: data.created_by, settled: key === "settled", released: data.loan_status === "released" };
 }
 
-/** A receipt was saved: when it settles the deal, the deal's owner is told. */
+/** The salesperson the deal names (or, when nobody in Sales has that name, the person who made the deal). */
+async function salespersonOf(deal: DealLine): Promise<string[]> {
+  const db = createAdminClient();
+  const [{ data: d }, { data: people }] = await Promise.all([
+    db.from("deals").select("terms").eq("id", deal.id).maybeSingle(),
+    db.from("profiles").select("id, full_name, role").in("role", ["sales", "sales_manager"]).limit(200),
+  ]);
+  return moneyMessageTo(String((d?.terms as { soldBy?: string } | null)?.soldBy ?? ""), deal.owner, people ?? []);
+}
+
+/** A receipt was saved: when it settles the deal, the salesperson is told. */
 export async function receiptSaved(receiptId: string): Promise<void> {
   try {
     const { data: r } = await createAdminClient().from("receipts").select("deal_id").eq("id", receiptId).maybeSingle();
     if (!r) return;
     const deal = await dealLine(r.deal_id);
-    if (deal?.settled) await tell({ category: "deal_settled", userIds: [deal.owner], dedupe: `settled:${deal.id}`, text: `💰 Deal settled\n${deal.dealNo} · ${deal.buyer}${deal.units ? ` · ${deal.units}` : ""}\nThe balance is fully paid.\n${appUrl(`/deals/${deal.id}`)}` });
+    if (deal?.settled) await tell({ category: "deal_settled", userIds: await salespersonOf(deal), dedupe: `settled:${deal.id}`, text: `💰 Deal settled\n${deal.dealNo} · ${deal.buyer}${deal.units ? ` · ${deal.units}` : ""}\nThe balance is fully paid.\n${appUrl(`/deals/${deal.id}`)}` });
   } catch (e) { console.warn(`[notify] receipt saved: ${e instanceof Error ? e.message : "unknown"}`); }
 }
 
@@ -35,12 +46,12 @@ export async function transactionDeleted(actorId: string, what: { dealNo: string
   } catch (e) { console.warn(`[notify] transaction deleted: ${e instanceof Error ? e.message : "unknown"}`); }
 }
 
-/** The loan was marked released: the deal's owner is told (and when that settles the deal, it says so). */
+/** The loan was marked released: the salesperson is told (and when that settles the deal, it says so). */
 export async function loanReleased(dealId: string): Promise<void> {
   try {
     const deal = await dealLine(dealId);
     if (!deal) return;
-    await tell({ category: "deal_settled", userIds: [deal.owner], dedupe: `released:${deal.id}`, text: `🏦 Loan released\n${deal.dealNo} · ${deal.buyer}${deal.units ? ` · ${deal.units}` : ""}${deal.settled ? "\nThe deal is settled." : ""}\n${appUrl(`/deals/${deal.id}`)}` });
+    await tell({ category: "deal_settled", userIds: await salespersonOf(deal), dedupe: `released:${deal.id}`, text: `🏦 Loan released\n${deal.dealNo} · ${deal.buyer}${deal.units ? ` · ${deal.units}` : ""}${deal.settled ? "\nThe deal is settled." : ""}\n${appUrl(`/deals/${deal.id}`)}` });
   } catch (e) { console.warn(`[notify] loan released: ${e instanceof Error ? e.message : "unknown"}`); }
 }
 

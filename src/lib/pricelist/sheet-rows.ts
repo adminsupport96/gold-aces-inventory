@@ -230,6 +230,10 @@ export const FIRST_YEAR = 2026;
 export function yearTabs(titles: string[]): { tab: string; year: number }[] {
   return titles.flatMap((tab) => { const m = /^\s*(\d{4})\s+NEW\s+UNITS\s*$/i.exec(tab); return m && +m[1] >= FIRST_YEAR ? [{ tab, year: +m[1] }] : []; }).sort((a, b) => a.year - b.year);
 }
+/** The new units tabs from before FIRST_YEAR ("2025 NEW UNITS"), oldest first. Read only to know that a car still in stock is on a tab; no car is made from them. */
+export function olderYearTabs(titles: string[]): string[] {
+  return titles.flatMap((tab) => { const m = /^\s*(\d{4})\s+NEW\s+UNITS\s*$/i.exec(tab); return m && +m[1] < FIRST_YEAR ? [{ tab, year: +m[1] }] : []; }).sort((a, b) => a.year - b.year).map((t) => t.tab);
+}
 /** The tab "Validated. Save to Sheets" writes to: this year's, or the newest one before it (a tab made early for next year waits for its year). */
 export function writeTabOf(tabs: { tab: string; year: number }[], year: number): string | null {
   return [...tabs].reverse().find((t) => t.year <= year)?.tab ?? null;
@@ -264,12 +268,14 @@ export interface AppCar { id: string; plate: string; sold: boolean; madeBySheet:
  * longer on a tab or it is SOLD (`remove`: a fixed typo, a deleted row). A car still in stock that is on no tab is never removed by itself:
  * it is listed (`orphans`) for a person. A plate a person removed is not made again (`removedByPerson`).
  */
-export function planSheetCars(units: SheetUnit[], sold: Set<string>, app: AppCar[], removedByPerson: Set<string>): { create: SheetUnit[]; remove: AppCar[]; orphans: AppCar[]; blocked: number } {
+export function planSheetCars(units: SheetUnit[], sold: Set<string>, app: AppCar[], removedByPerson: Set<string>, older: Set<string> = new Set()): { create: SheetUnit[]; remove: AppCar[]; orphans: AppCar[]; blocked: number } {
   const onSheet = new Map<string, SheetUnit>();
   for (const u of units) onSheet.set(u.plate, u); // the newest tab and the last row win
   const inApp = new Set(app.map((a) => a.plate));
   const create = [...onSheet.values()].filter((u) => !inApp.has(u.plate) && !sold.has(u.plate) && !removedByPerson.has(u.plate));
-  const remove = app.filter((a) => a.madeBySheet && !a.hasWork && (!onSheet.has(a.plate) || sold.has(a.plate)));
-  const orphans = app.filter((a) => !a.sold && !onSheet.has(a.plate) && !remove.includes(a));
+  // `older`: the plates on the tabs before 2026 (2025 NEW UNITS): on a tab too, but no car is made from there
+  const onATab = (plate: string) => onSheet.has(plate) || older.has(plate);
+  const remove = app.filter((a) => a.madeBySheet && !a.hasWork && (!onATab(a.plate) || sold.has(a.plate)));
+  const orphans = app.filter((a) => !a.sold && !onATab(a.plate) && !remove.includes(a));
   return create.length > MAX_NEW_CARS ? { create: [], remove, orphans, blocked: create.length } : { create, remove, orphans, blocked: 0 };
 }

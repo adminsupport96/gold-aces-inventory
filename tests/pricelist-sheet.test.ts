@@ -220,6 +220,19 @@ describe("the app follows the NEW UNITS tabs by itself", () => {
     expect(p.remove.map((a) => a.plate)).toEqual(["TYPO111", "SOLD111"]);
     expect(p.orphans.map((a) => a.plate)).toEqual(["PAPR111", "HAND111"]); // still in stock, on no tab: for a person
   });
+  it("a car on an older NEW UNITS tab (2025) is on a tab: not listed as on no tab, never removed, and not made from there", async () => {
+    const { planSheetCars } = await import("@/lib/pricelist/sheet-rows");
+    const p = planSheetCars([], new Set(), [app("GAI6920"), app("OLD1111", { madeBySheet: true }), app("HAND111")], new Set(), new Set(["GAI6920", "OLD1111", "NEW2025"]));
+    expect(p.orphans.map((a) => a.plate)).toEqual(["HAND111"]);
+    expect(p.remove).toEqual([]);
+    expect(p.create).toEqual([]);
+  });
+  it("tells the older new units tabs (before 2026) from the ones the app follows", async () => {
+    const { olderYearTabs, yearTabs } = await import("@/lib/pricelist/sheet-rows");
+    const titles = ["PRICELIST", "2025 NEW UNITS", "2024 NEW UNITS", "2026 NEW UNITS", "Instructions"];
+    expect(olderYearTabs(titles)).toEqual(["2024 NEW UNITS", "2025 NEW UNITS"]);
+    expect(yearTabs(titles).map((t) => t.tab)).toEqual(["2026 NEW UNITS"]);
+  });
   it("makes none when too many would come at once", async () => {
     const { planSheetCars, MAX_NEW_CARS } = await import("@/lib/pricelist/sheet-rows");
     const many = sheetUnits([...head, ...Array.from({ length: MAX_NEW_CARS + 1 }, (_, i) => car(`ZZZ${String(1000 + i)}`))], "2027 NEW UNITS");

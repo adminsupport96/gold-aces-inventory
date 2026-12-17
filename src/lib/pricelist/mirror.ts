@@ -4,7 +4,7 @@ import { docsDb } from "@/lib/docsbible/review-server";
 import { sheetModified } from "@/lib/google/sheets";
 import { soldStatusByPlate } from "@/lib/sold/sheet";
 import { allRows } from "@/lib/supabase/select-all";
-import { priceListSheetOn, readNewUnitTabs } from "./sheet";
+import { priceListSheetOn, readNewUnitTabs, readOlderPlates } from "./sheet";
 import { mirrorPatch, PAPER_NAMED, planSheetCars, sheetUnits, SHEET_OWNED, type AppCar, type SheetUnit } from "./sheet-rows";
 
 // The sheet is the list of cars (16 Dec 2026). The new units tabs ("2026 NEW UNITS", "2027 NEW UNITS"...) say which cars Gold Aces has; the app
@@ -22,12 +22,13 @@ const page = (q: PromiseLike<unknown>) => q as PromiseLike<{ data: Row[] | null;
 /** Everything the app needs to follow the sheet, read once: the sheet's cars, their SOLD state, the app's cars and what is on them. Read only. */
 export async function readSheetPicture() {
   const db = docsDb();
-  const [tabs, sold, current, made, removed] = await Promise.all([
+  const [tabs, sold, current, made, removed, older] = await Promise.all([
     readNewUnitTabs(),
     soldStatusByPlate(),
     allRows<Row>((from, to) => page(db.from("docs_units_current").select(COLS).order("id").range(from, to))),
     allRows<Row>((from, to) => page(db.from("docs_unit_history").select("unit_id").eq("field", "(created)").eq("source", "sheet").order("unit_id").range(from, to))),
     allRows<Row>((from, to) => page(db.from("docs_units").select("plate_no").not("archived_at", "is", null).eq("last_change_source", "removed").order("plate_no").range(from, to))),
+    readOlderPlates(),
   ]);
   if (current.error) throw new Error(`The car records could not be read: ${current.error.message}`);
   const units = tabs.flatMap((t) => sheetUnits(t.values, t.tab));
@@ -47,7 +48,7 @@ export async function readSheetPicture() {
   }
   const soldPlates = new Set([...sold].filter(([, s]) => s === "SOLD").map(([p]) => p));
   const app: AppCar[] = rows.map((r) => ({ id: String(r.id), plate: String(r.plate_no), sold: r.stock_state === "Sold" || soldPlates.has(String(r.plate_no)), madeBySheet: madeIds.has(String(r.id)), hasWork: work.has(String(r.plate_no)) }));
-  const plan = planSheetCars(units, soldPlates, app, new Set((removed.data ?? []).map((r) => String(r.plate_no))));
+  const plan = planSheetCars(units, soldPlates, app, new Set((removed.data ?? []).map((r) => String(r.plate_no))), older);
   return { tabs, units, sold, rows, plan };
 }
 

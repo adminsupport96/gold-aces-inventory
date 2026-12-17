@@ -3,7 +3,7 @@ import { cells, sheetsCall } from "@/lib/google/sheets";
 import { normalizePlate } from "@/lib/rules/plate";
 import { FIELD_NAME } from "@/lib/cars/sections";
 import { manilaToday } from "@/lib/dates";
-import { DOCS_CHECK_COLUMN, docsHeader, FOR_CHECKING, firstPriceCells, inThousands, isSheetOwned, layoutOk, NEW_UNIT_COLUMNS, nextEmptyRow, sheetUnits, writeTabOf, yearTabs, type SheetUnit } from "./sheet-rows";
+import { DOCS_CHECK_COLUMN, docsHeader, olderYearTabs, FOR_CHECKING, firstPriceCells, inThousands, isSheetOwned, layoutOk, NEW_UNIT_COLUMNS, nextEmptyRow, sheetUnits, writeTabOf, yearTabs, type SheetUnit } from "./sheet-rows";
 
 // The Gold Aces price list sheet (15 Dec 2026). The app READS the price list tab (Car Inventory shows it), writes into it only a first price
 // (PRICE and an empty TARGET of an unpriced car's own row, from New cars to price: writeFirstPrice, 16 Dec 2026), and APPENDS rows to
@@ -53,6 +53,22 @@ export function readNewUnitTabs(): Promise<UnitTab[]> {
     tabValues = { at: Date.now(), read };
   }
   return tabValues.read;
+}
+let olderRead: { at: number; plates: Promise<Set<string>> } | null = null;
+/** The plates on the new units tabs before 2026 (2025 NEW UNITS), kept 5 minutes; empty when they cannot be read. Read only. */
+export function readOlderPlates(): Promise<Set<string>> {
+  if (!olderRead || Date.now() - olderRead.at > 300_000) {
+    const plates = call("?fields=sheets.properties.title").then(async (r) => {
+      const found = new Set<string>();
+      for (const tab of olderYearTabs((r.sheets ?? []).map((s: { properties: { title: string } }) => s.properties.title))) {
+        const values = ((await call(`/values/${cells(tab, "A1:P")}`)).values ?? []) as string[][];
+        if (layoutOk(values)) for (const u of sheetUnits(values, tab)) found.add(u.plate);
+      }
+      return found;
+    }).catch(() => { olderRead = null; return new Set<string>(); });
+    olderRead = { at: Date.now(), plates };
+  }
+  return olderRead.plates;
 }
 /** The cars of every new units tab, oldest tab first (so a later row of the same plate wins). Read only. */
 export async function readNewUnits(): Promise<SheetUnit[]> {

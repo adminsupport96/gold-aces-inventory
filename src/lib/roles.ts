@@ -24,6 +24,10 @@ export const roleFromDb = (v: unknown): Role => (v === "approver" ? "admin" : is
 export const isSuper = (r: Role): boolean => r === "super_admin";
 /** Oversees everything in the modules: prices, decisions, deleting a transaction or a car, the activity log. */
 export const isAdmin = (r: Role): boolean => r === "super_admin" || r === "admin";
+/** Tells the Sales Manager that a car is sold, so it leaves PRICELIST for the sold units sheet (17 Dec 2026). */
+export const reportsSold = (r: Role): boolean => isSalesRole(r) || isMarketingRole(r) || isAdmin(r);
+/** Takes sold cars off PRICELIST and puts them on the sold units sheet: sees the list of what is left (the Sales Manager, and the Admins). */
+export const movesSoldUnits = (r: Role): boolean => r === "sales_manager" || isAdmin(r);
 /** Changes the IN documents: uploads the papers the car came with, scans, checks, approves and moves the folders. Sales and Online Marketing only read them. */
 export const editsPapers = (r: Role): boolean => r === "super_admin" || r === "admin" || r === "buying" || r === "documentation";
 /** Adds the OUT documents after a sale: the buyer's ID, the deed and the AR. Buying only reads them. */

@@ -3,7 +3,9 @@ import { TriangleAlert } from "lucide-react";
 import { PageHeader } from "@/components/layout/page-header";
 import { PageSkeleton } from "@/components/shared/page-skeleton";
 import { requireModule } from "@/lib/auth";
+import { movesSoldUnits } from "@/lib/roles";
 import { loadSoldRows, soldSheetOn } from "@/lib/sold/sheet";
+import { SoldToMoveCard } from "./sold-to-move-card";
 import { SoldBoard } from "./sold-board";
 
 export default function SoldUnitsPage() {
@@ -17,7 +19,8 @@ export default function SoldUnitsPage() {
 
 async function Content() {
   const user = await requireModule("soldinfo"); // who sees it: the role's default, changed per person on the Users page
-  if (!soldSheetOn()) return <p className="rounded-lg bg-muted p-3 text-sm text-muted-foreground">The sold units sheet is not set up (SOLD_SHEET_ID).</p>;
+  const toMove = movesSoldUnits(user.role) ? <SoldToMoveCard /> : null; // the Sales Manager's job: sold cars off PRICELIST and onto the sold units sheet
+  if (!soldSheetOn()) return <div className="space-y-6">{toMove}<p className="rounded-lg bg-muted p-3 text-sm text-muted-foreground">The sold units sheet is not set up (SOLD_SHEET_ID).</p></div>;
   const loaded = await loadSoldRows().then((rows) => ({ ok: true as const, rows }), (e: unknown) => ({ ok: false as const, message: e instanceof Error ? e.message : "The sold units sheet could not be read." }));
   if (!loaded.ok) {
     return (
@@ -26,5 +29,5 @@ async function Content() {
       </div>
     );
   }
-  return <SoldBoard rows={loaded.rows} canOpenDocs={user.modules.includes("register")} />;
+  return <div className="space-y-6">{toMove}<SoldBoard rows={loaded.rows} canOpenDocs={user.modules.includes("register")} /></div>;
 }

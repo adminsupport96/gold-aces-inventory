@@ -1,0 +1,28 @@
+import { describe, expect, it } from "vitest";
+import { soldToMove, type SoldReport } from "@/lib/sold/to-move";
+
+const report = (plate: string, over: Partial<SoldReport> = {}): SoldReport => ({ id: `r-${plate}`, plate, note: null, reportedAt: "2026-12-17T03:00:00Z", reportedBy: "Ana Sales", ...over });
+
+describe("the Sales Manager's sold units to move", () => {
+  it("lists a reported car until it is off PRICELIST and SOLD on the sold units sheet, with who reported it and when", () => {
+    const rows = soldToMove([report("ABC1234")], new Set(["ABC1234"]), new Map(), new Set());
+    expect(rows).toEqual([expect.objectContaining({ plate: "ABC1234", reportId: "r-ABC1234", reportedBy: "Ana Sales", reportedAt: "2026-12-17T03:00:00Z", onPricelist: true, onSoldSheet: false })]);
+    expect(soldToMove([report("ABC1234")], new Set(), new Map([["ABC1234", "SOLD"]]), new Set())).toEqual([]);
+    expect(soldToMove([report("ABC1234")], new Set(), new Map(), new Set())).toHaveLength(1); // off PRICELIST but not on the sold sheet yet
+    expect(soldToMove([report("ABC1234")], new Set(), new Map([["ABC1234", "RESERVATION"]]), new Set())).toHaveLength(1); // a reservation is not the sale
+  });
+  it("adds the cars SOLD on the sold sheet or Sold in the app that are still on PRICELIST, without a report", () => {
+    const rows = soldToMove([], new Set(["SOLD111", "APP2222", "FREE333"]), new Map([["SOLD111", "SOLD"]]), new Set(["APP2222"]));
+    expect(rows.map((r) => [r.plate, r.reportId ?? null, r.onSoldSheet])).toEqual([["SOLD111", null, true], ["APP2222", null, false]]);
+    expect(soldToMove([], new Set(), new Map([["SOLD111", "SOLD"]]), new Set(["APP2222"]))).toEqual([]); // off PRICELIST: nothing left to do unless reported
+  });
+  it("matches a report typed with spaces or in lower case", () => {
+    const rows = soldToMove([report("abc 1234")], new Set(["ABC1234"]), new Map(), new Set(["ABC1234"]));
+    expect(rows).toHaveLength(1);
+    expect(rows[0]).toMatchObject({ plate: "ABC1234", reportId: "r-abc 1234" });
+  });
+  it("puts the reports first, newest first", () => {
+    const rows = soldToMove([report("OLD1111", { reportedAt: "2026-12-10T00:00:00Z" }), report("NEW2222", { reportedAt: "2026-12-16T00:00:00Z" })], new Set(["SOLD333", "OLD1111", "NEW2222"]), new Map([["SOLD333", "SOLD"]]), new Set());
+    expect(rows.map((r) => r.plate)).toEqual(["NEW2222", "OLD1111", "SOLD333"]);
+  });
+});

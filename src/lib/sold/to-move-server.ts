@@ -1,0 +1,76 @@
+import "server-only";
+import type { SupabaseClient } from "@supabase/supabase-js";
+import { formatPlate } from "@/lib/cars/standards";
+import { formatManilaDateTime } from "@/lib/dates";
+import { appUrl, notify } from "@/lib/notify";
+import { priceListSheetOn, readPriceListValues } from "@/lib/pricelist/sheet";
+import { movesSoldUnits, type Role } from "@/lib/roles";
+import { normalizePlate } from "@/lib/rules/plate";
+import { createAdminClient } from "@/lib/supabase/admin";
+import { allRows } from "@/lib/supabase/select-all";
+import { soldStatusByPlate } from "./sheet";
+import { soldToMove, type SoldReport, type SoldToMove } from "./to-move";
+
+type Actor = { id: string; fullName: string | null; email: string; role: Role };
+const nameOf = (a: Actor) => a.fullName || a.email;
+const carText = (u: Record<string, unknown> | undefined) => (u ? [u.year_model, u.make, u.model_variant, u.color].filter(Boolean).join(" ") : "");
+
+async function openReports(plate?: string): Promise<SoldReport[]> {
+  const db = createAdminClient() as unknown as SupabaseClient; // sold_reports and docs_units_current are not in the generated types
+  let q = db.from("sold_reports").select("id, plate, note, reported_at, reported_by").is("withdrawn_at", null).order("reported_at", { ascending: false }).limit(500);
+  if (plate) q = q.eq("plate", plate);
+  const { data, error } = await q;
+  if (error) throw new Error(`The sold reports could not be read: ${error.message}`);
+  const ids = [...new Set((data ?? []).map((r) => r.reported_by as string))];
+  const { data: people } = ids.length ? await db.from("profiles").select("id, full_name").in("id", ids) : { data: [] };
+  const name = new Map((people ?? []).map((p) => [p.id as string, (p.full_name as string | null) ?? "Someone"]));
+  return (data ?? []).map((r) => ({ id: r.id as string, plate: r.plate as string, note: (r.note as string | null) ?? null, reportedAt: r.reported_at as string, reportedBy: name.get(r.reported_by as string) ?? "Someone", reportedById: r.reported_by as string }));
+}
+
+/** The car's open report, for its page: who told the Sales Manager, and when. */
+export async function openReportOf(plate: string): Promise<SoldReport | null> {
+  return (await openReports(normalizePlate(plate)))[0] ?? null;
+}
+
+export type SoldToMoveRow = SoldToMove & { car: string };
+
+/** The Sales Manager's list: reported cars until they are off PRICELIST and SOLD on the sold sheet, and sold cars still on PRICELIST. */
+export async function loadSoldToMove(): Promise<SoldToMoveRow[]> {
+  const db = createAdminClient() as unknown as SupabaseClient; // sold_reports and docs_units_current are not in the generated types
+  const [reports, sold, priceList, units] = await Promise.all([
+    openReports(),
+    soldStatusByPlate(),
+    priceListSheetOn() ? readPriceListValues() : Promise.resolve([] as string[][]),
+    allRows<Record<string, unknown>>((from, to) => db.from("docs_units_current").select("plate_no, year_model, make, model_variant, color, stock_state").order("id").range(from, to)),
+  ]);
+  const listed = new Set(priceList.map((r) => normalizePlate(r[8] || r[7] || "")).filter(Boolean));
+  const byPlate = new Map((units.data ?? []).map((u) => [normalizePlate(u.plate_no), u]));
+  const appSold = new Set([...byPlate].filter(([, u]) => u.stock_state === "Sold").map(([p]) => p));
+  return soldToMove(reports, listed, sold, appSold).map((r) => ({ ...r, car: carText(byPlate.get(r.plate)) }));
+}
+
+/** "Tell the Sales Manager it's sold": kept with who and when, and sent to the Sales Manager on Telegram. A car already reported is not reported twice. */
+export async function reportSold(plateIn: string, noteIn: string, actor: Actor): Promise<{ ok: true; report: SoldReport } | { ok: false; error: string }> {
+  const plate = normalizePlate(plateIn), note = noteIn.trim().slice(0, 300) || null;
+  if (!plate) return { ok: false, error: "No plate." };
+  const already = await openReportOf(plate);
+  if (already) return { ok: true, report: already };
+  const db = createAdminClient() as unknown as SupabaseClient; // sold_reports and docs_units_current are not in the generated types
+  const { data, error } = await db.from("sold_reports").insert({ plate, note, reported_by: actor.id }).select("id, reported_at").single();
+  if (error || !data) return { ok: false, error: "The report could not be saved. Try again." };
+  const report: SoldReport = { id: data.id as string, plate, note, reportedAt: data.reported_at as string, reportedBy: nameOf(actor), reportedById: actor.id };
+  const { data: unit } = await db.from("docs_units_current").select("year_model, make, model_variant, color").eq("plate_no", plate).maybeSingle();
+  const text = `🏷️ ${formatPlate(plate)} ${carText(unit ?? undefined)} is sold.\nTold by ${report.reportedBy} on ${formatManilaDateTime(report.reportedAt)}.${note ? `\nNote: ${note}` : ""}\nTake it off PRICELIST and put it on the sold units sheet: ${appUrl("/sold")}`;
+  await notify({ category: "sold_reported", dedupe: `sold-report:${report.id}`, text }).catch((e) => console.error("sold report message:", e instanceof Error ? e.message : e));
+  return { ok: true, report };
+}
+
+/** Takes a report back (a mistake): the person who made it, the Sales Manager or an Admin. */
+export async function withdrawSoldReport(id: string, actor: Actor): Promise<{ ok: boolean; error?: string }> {
+  const db = createAdminClient() as unknown as SupabaseClient; // sold_reports and docs_units_current are not in the generated types
+  const { data } = await db.from("sold_reports").select("reported_by").eq("id", id).is("withdrawn_at", null).maybeSingle();
+  if (!data) return { ok: false, error: "That report is not open any more." };
+  if (data.reported_by !== actor.id && !movesSoldUnits(actor.role)) return { ok: false, error: "Only the person who reported it, the Sales Manager or an Admin can take it back." };
+  const { error } = await db.from("sold_reports").update({ withdrawn_at: new Date().toISOString(), withdrawn_by: actor.id }).eq("id", id).is("withdrawn_at", null);
+  return error ? { ok: false, error: "It could not be taken back. Try again." } : { ok: true };
+}

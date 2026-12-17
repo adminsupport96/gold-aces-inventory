@@ -29,6 +29,7 @@ export const NOTIFY_CATEGORIES: readonly NotifyCategory[] = [
   { id: "new_unit", label: "A new unit is on the NEW UNITS tab", detail: "The docs officer checks its row (column P); Marketing adds it to PRICELIST.", when: "right away, once per unit", roles: ["documentation", "marketing_manager"] },
   { id: "unit_to_fix", label: "The docs officer marked a NEW UNITS row TO FIX", detail: "Something in the row Buying typed needs correcting.", when: "right away, then once a day while it says TO FIX", roles: ["buying"] },
   { id: "pricelist_waiting", label: "New units not on PRICELIST yet", detail: "Unsold units of the NEW UNITS tab that are still not on PRICELIST.", when: "every morning at 9:00, when there are some", roles: ["marketing_manager"] },
+  { id: "sold_reported", label: "Someone says a car is sold", detail: "Take it off PRICELIST and put it on the sold units sheet; the message says who told and when.", when: "right away", roles: ["sales_manager"] },
   // Admins
   { id: "system_alert", label: "Something is broken", detail: "The scanner is stuck, a Drive upload failed, sync jobs keep failing, or the daily backup is missing.", when: "right away, at most once an hour per problem", roles: ["super_admin"], urgent: true },
   { id: "void_cancel", label: "A receipt was voided, a deal cancelled or deleted", detail: "And who did it.", when: "right away", roles: ["super_admin", "admin"] },

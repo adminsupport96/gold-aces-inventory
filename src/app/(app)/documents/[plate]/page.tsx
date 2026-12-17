@@ -11,7 +11,7 @@ import { archiveTotal, type ArchiveFile } from "@/lib/docs/payments";
 import { ActivityList } from "./activity-list";
 import { loadCarActivity } from "@/lib/docs/activity";
 import type { ActivityEntry } from "@/lib/docs/activity-text";
-import { approvesOut, editsTransfer, isAdmin, movesToSold, seesSales, type Role } from "@/lib/roles";
+import { approvesOut, editsTransfer, isAdmin, movesToSold, reportsSold, seesSales, type Role } from "@/lib/roles";
 import { loadStageApprovals } from "@/lib/docs/stage-approval";
 import { hasWarning, stageApprovalRule } from "@/lib/docs/stage";
 import { getSettings } from "@/lib/data";
@@ -60,6 +60,7 @@ import { StageCard } from "./stage-card";
 import { EarlierArrivals } from "./earlier-arrivals";
 import { SheetCard } from "./sheet-card";
 import { DeedCard } from "./deed-card";
+import { SoldReportCard } from "./sold-report-card";
 import { SellerCard } from "./seller-card";
 import type { CarViewData, FileView } from "./types";
 import { isStuckRead, kindOfFile } from "@/lib/docs/ocr/fields";
@@ -192,6 +193,7 @@ async function Content({ params, searchParams }: { params: PageProps<"/documents
         <Overview buyerPapers={transferProgress(newOwnerFiles.map((f) => f.tag))} data={data} facts={facts} sale={sale} steps={hand ? { ...hand, stage: sale?.stage ?? hand.stage } : sale ? { handedOffAt: null, backAt: null, releasedOn: null, deliveredOn: null, stage: sale.stage } : null} approval={{ at: flow.workflow.approvedAt, by: flow.workflow.approvedByName }} payments={seesSales(user.role) ? { count: archive.length, total: archiveTotal(archive) } : null} canSale={!!transfers} detailsMissing={detailsMissing} carDescription={null} />
         <Suspense fallback={null}><EarlierArrivals plate={key} seesSales={seesSales(user.role)} /></Suspense>
         {deedSale && <Suspense fallback={null}><DeedCard car={car} sale={deedSale} company={settings.company} /></Suspense>}
+        {reportsSold(user.role) && <Suspense fallback={null}><SoldReportCard plate={key} me={{ id: user.id, role: user.role }} /></Suspense>}
       </div>) },
     { key: "documents", label: "IN documents", badge: linked ? `${before.filter((i) => i.present).length}/${before.length}` : null, tone: linked && before.some((i) => !i.present) ? "amber" : "emerald", node: linked ? (
       <div className="space-y-6">

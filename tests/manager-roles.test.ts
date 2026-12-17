@@ -29,3 +29,14 @@ describe("the two manager roles", () => {
     expect(ids("marketing_manager")).toEqual(expect.arrayContaining(ids("marketing")));
   });
 });
+
+describe("sold units to move (17 Dec 2026)", () => {
+  it("Sales, Marketing, both managers and the Admins tell the Sales Manager a car is sold; Buying and Documentation do not", () => {
+    expect(R.ROLES.filter(R.reportsSold).sort()).toEqual(["admin", "marketing", "marketing_manager", "sales", "sales_manager", "super_admin"]);
+  });
+  it("the Sales Manager and the Admins see the list, and the Sales Manager hears of each report", () => {
+    expect(R.ROLES.filter(R.movesSoldUnits).sort()).toEqual(["admin", "sales_manager", "super_admin"]);
+    expect(categoriesForRole("sales_manager").map((c) => c.id)).toContain("sold_reported");
+    expect(categoriesForRole("sales").map((c) => c.id)).not.toContain("sold_reported");
+  });
+});

@@ -80,14 +80,14 @@ async function Content({ params, searchParams }: { params: PageProps<"/documents
   // Everything that needs only the plate is asked at the same time as the car itself (it used to be one wave after another, about nine of them).
   const key0 = normalizePlate(plate);
   const admin = createAdminClient();
-  const [detail, flow, settings, botWork, scanning, lastScanRow, approvals, scanningOut, scanningTransfer, orRow, transfers, hand, register, receipts, activity, facts] = await Promise.all([
+  const [detail, flow, settings, botWork, scanning, lastScanRow, approvals, scanningOut, scanningTransfer, orRow, allTransfers, hand, register, receipts, activity, facts] = await Promise.all([
     getCarDetail(plate),
     loadWorkflow(key0).catch(() => ({ workflow: EMPTY_WORKFLOW, details: cleanDetails({}), detailsSaved: false })),
     getSettings(), workForPlate(key0).catch(() => []), isScanning(key0).catch(() => false),
     admin.from("grokbot_jobs").select("status, created_at, completed_at, request, error").eq("plate_no", key0).eq("action", "docs_scan").in("status", ["done", "failed"]).order("created_at", { ascending: false }).limit(1).maybeSingle().then((r) => r.data, () => null),
     loadStageApprovals(key0).catch(() => ({ out: null, transfer: null })), isScanning(key0, admin, undefined, "out").catch(() => false), isScanning(key0, admin, undefined, "transfer").catch(() => false),
     docsDb().from("docs_units_current").select("or_expiry").eq("plate_no", key0).maybeSingle(),
-    seesSales(user.role) ? loadTransfers(key0) : Promise.resolve(null),
+    loadTransfers(key0), // everyone makes the deed (17 Dec 2026); the sale's own tab stays with the roles that see sales
     handoffOf(key0).catch(() => null), // the steps of the transfer are kept on the car's sale record
     loadRegisterRow(key0).catch(() => null), // every tab comes with the page (switching is instant), so the Docs Bible row is always read
     canUpload ? listCarReceipts(key0, { checkDrive: wanted === "receipts" }).catch(() => []) : Promise.resolve([]),
@@ -150,7 +150,9 @@ async function Content({ params, searchParams }: { params: PageProps<"/documents
   // the app's own printout of the AR (unsigned) saved in the folder: shown beside the signed paper, for Documentation (it does not hold up the car)
   const busy = scanning || data.botWork.length > 0;
 
+  const transfers = seesSales(user.role) ? allTransfers : null;
   const sale = transfers ? saleOf(transfers.transfers) : null;
+  const deedSale = transfers ? null : allTransfers ? saleOf(allTransfers.transfers) : null; // the deed for the roles without the Sale and transfer tab
   const archive: ArchiveFile[] = seesSales(user.role) ? car.archive.filter((f) => f.archive === "payment").map((f) => ({ id: f.id, name: f.filename, tag: f.archive_tag ?? "Other", amount: f.archive_amount === null ? null : Number(f.archive_amount), on: f.archive_on, note: f.archive_note, addedAt: f.created_at, by: f.uploaded_by ? uploaderName.get(f.uploaded_by) ?? "Someone" : null, mime: f.mime_type ?? "" })) : [];
   const newOwnerFiles = seesSales(user.role) ? car.archive.filter((f) => f.archive === "transfer").map((f) => ({ id: f.id, name: f.filename, tag: f.archive_tag ?? "Other", addedAt: f.created_at, by: f.uploaded_by ? uploaderName.get(f.uploaded_by) ?? "Someone" : null })) : [];
   const detailsMissing = missingDetails(flow.details).length;
@@ -189,6 +191,7 @@ async function Content({ params, searchParams }: { params: PageProps<"/documents
         {!canAct && <YourPart hint={tabHint("overview", who)} next={next} plate={key} />}
         <Overview buyerPapers={transferProgress(newOwnerFiles.map((f) => f.tag))} data={data} facts={facts} sale={sale} steps={hand ? { ...hand, stage: sale?.stage ?? hand.stage } : sale ? { handedOffAt: null, backAt: null, releasedOn: null, deliveredOn: null, stage: sale.stage } : null} approval={{ at: flow.workflow.approvedAt, by: flow.workflow.approvedByName }} payments={seesSales(user.role) ? { count: archive.length, total: archiveTotal(archive) } : null} canSale={!!transfers} detailsMissing={detailsMissing} carDescription={null} />
         <Suspense fallback={null}><EarlierArrivals plate={key} seesSales={seesSales(user.role)} /></Suspense>
+        {deedSale && <Suspense fallback={null}><DeedCard car={car} sale={deedSale} company={settings.company} /></Suspense>}
       </div>) },
     { key: "documents", label: "IN documents", badge: linked ? `${before.filter((i) => i.present).length}/${before.length}` : null, tone: linked && before.some((i) => !i.present) ? "amber" : "emerald", node: linked ? (
       <div className="space-y-6">

@@ -4,6 +4,7 @@ import { useEffect, useMemo, useState } from "react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
+import { A4, deedA4 } from "@/lib/deed/a4";
 import { DEED_LABELS, deedLayout, inFigures, inWords, MIN_SIZE, PAGE, parsePrice, roughWidth, type DeedInput, type Width } from "@/lib/deed/layout";
 
 const FORM_URL = "/deed/doas-form.jpg";
@@ -40,6 +41,7 @@ export function DeedForm({ plate, initial, open = NONE, vendorLegend = "Seller (
   const L = useMemo(() => deedLayout(d, width, open), [d, width, open]);
   const set = (k: keyof DeedInput, v: string) => { setD({ ...d, [k]: v }); setVerified(false); };
   const ready = !L.missing.length && !L.tooLong.length && verified;
+  const readyA4 = !L.missing.length && verified; // on plain A4 the text wraps: the form's blank lengths do not apply
   const price = parsePrice(d.price);
 
   function fitNote(k: keyof DeedInput): { text: string; bad: boolean } {
@@ -53,6 +55,26 @@ export function DeedForm({ plate, initial, open = NONE, vendorLegend = "Seller (
       else if (f.shrunk) msgs.push(`${where}fits at ${f.size.toFixed(1)} pt.`);
     }
     return { text: msgs.join(" "), bad };
+  }
+
+  /** The whole deed on a plain A4 sheet: the form's wording with the details in the text, no pre-printed form needed. */
+  async function downloadA4() {
+    setStatus({ ok: true, text: "Preparing the A4 file…" });
+    try {
+      const { PDFDocument, StandardFonts, rgb } = await import("pdf-lib");
+      const doc = await PDFDocument.create();
+      const reg = await doc.embedFont(StandardFonts.TimesRoman), bold = await doc.embedFont(StandardFonts.TimesRomanBold);
+      const r = deedA4(d, (t, s, b) => (b ? bold : reg).widthOfTextAtSize(t, s), open);
+      const page = doc.addPage([A4.width, A4.height]);
+      for (const l of r.lines) page.drawText(l.t, { x: l.x, y: A4.height - l.y, size: l.size, font: l.bold ? bold : reg, color: rgb(0, 0, 0) });
+      doc.setTitle("Deed of Absolute Sale");
+      const url = URL.createObjectURL(new Blob([new Uint8Array(await doc.save())], { type: "application/pdf" }));
+      const a = document.createElement("a");
+      a.href = url; a.download = `DOAS_${plate}_${new Date().toISOString().slice(0, 10)}_A4.pdf`;
+      document.body.appendChild(a); a.click(); a.remove();
+      setTimeout(() => URL.revokeObjectURL(url), 10_000);
+      setStatus({ ok: !r.overflow, text: r.overflow ? "Saved, but it runs past one page: shorten the longest entries." : "A4 file saved. Print it on plain A4 paper." });
+    } catch (e) { setStatus({ ok: false, text: `Could not make the file. ${e instanceof Error ? e.message : ""}` }); }
   }
 
   async function download(withForm: boolean) {
@@ -101,10 +123,11 @@ export function DeedForm({ plate, initial, open = NONE, vendorLegend = "Seller (
         </fieldset>
         <fieldset className="space-y-3"><legend className="mb-2 text-xs font-medium tracking-wide text-muted-foreground uppercase">Before printing</legend>
           {L.missing.length > 0 ? <p className="rounded-lg bg-red-50 p-3 text-red-900 dark:bg-red-500/10 dark:text-red-200">Still blank: {L.missing.map((k) => DEED_LABELS[k]).join(", ")}.</p>
-            : L.tooLong.length > 0 && <p className="rounded-lg bg-red-50 p-3 text-red-900 dark:bg-red-500/10 dark:text-red-200">Some entries are too long for their blanks. Shorten the ones marked in red.</p>}
+            : L.tooLong.length > 0 && <p className="rounded-lg bg-red-50 p-3 text-red-900 dark:bg-red-500/10 dark:text-red-200">Some entries are too long for the long bond form's blanks (marked in red). Print on A4 is not affected.</p>}
           <label className="flex items-start gap-2"><input type="checkbox" className="mt-1 size-4" checked={verified} onChange={(e) => setVerified(e.target.checked)} /> I checked the motor, chassis and plate numbers against the original OR/CR, and the names against the IDs.</label>
           <div className="flex flex-wrap gap-2">
-            <Button disabled={!ready} onClick={() => download(false)}>Download print file</Button>
+            <Button disabled={!readyA4} onClick={() => void downloadA4()}>Print on A4</Button>
+            <Button variant="outline" disabled={!ready} onClick={() => download(false)}>Long bond print file</Button>
             <Button variant="outline" disabled={!ready} onClick={() => download(true)}>Download preview</Button>
             <Button variant="ghost" onClick={() => { setD(initial); setVerified(false); setStatus(null); }}>{resetLabel}</Button>
           </div>
@@ -120,7 +143,7 @@ export function DeedForm({ plate, initial, open = NONE, vendorLegend = "Seller (
             </g>
           </svg>
         </div>
-        <p className="text-xs text-muted-foreground">Blue text is what prints. Print on long bond (8.5 × 13 in) at <b>Actual size / 100%</b>, not &quot;Fit to page&quot;.</p>
+        <p className="text-xs text-muted-foreground"><b>Print on A4</b> makes the whole deed on plain A4 paper. The picture shows the pre-printed form: there, blue text is what prints. Print on long bond (8.5 × 13 in) at <b>Actual size / 100%</b>, not &quot;Fit to page&quot;.</p>
         <details className="rounded-lg border p-3 text-sm" onToggle={(e) => { if ((e.target as HTMLDetailsElement).open && !offState) setOff(storedOffset()); }}>
           <summary className="cursor-pointer font-medium">Printer alignment</summary>
           <div className="mt-3 grid grid-cols-2 gap-3">

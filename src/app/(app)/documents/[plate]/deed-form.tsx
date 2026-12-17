@@ -123,7 +123,7 @@ export function DeedForm({ plate, initial, open = NONE, vendorLegend = "Seller (
         </fieldset>
         <fieldset className="space-y-3"><legend className="mb-2 text-xs font-medium tracking-wide text-muted-foreground uppercase">Before printing</legend>
           {L.missing.length > 0 ? <p className="rounded-lg bg-red-50 p-3 text-red-900 dark:bg-red-500/10 dark:text-red-200">Still blank: {L.missing.map((k) => DEED_LABELS[k]).join(", ")}.</p>
-            : L.tooLong.length > 0 && <p className="rounded-lg bg-red-50 p-3 text-red-900 dark:bg-red-500/10 dark:text-red-200">Some entries are too long for the long bond form's blanks (marked in red). Print on A4 is not affected.</p>}
+            : L.tooLong.length > 0 && <p className="rounded-lg bg-red-50 p-3 text-red-900 dark:bg-red-500/10 dark:text-red-200">Some entries are too long for the long bond form&apos;s blanks (marked in red). Print on A4 is not affected.</p>}
           <label className="flex items-start gap-2"><input type="checkbox" className="mt-1 size-4" checked={verified} onChange={(e) => setVerified(e.target.checked)} /> I checked the motor, chassis and plate numbers against the original OR/CR, and the names against the IDs.</label>
           <div className="flex flex-wrap gap-2">
             <Button disabled={!readyA4} onClick={() => void downloadA4()}>Print on A4</Button>

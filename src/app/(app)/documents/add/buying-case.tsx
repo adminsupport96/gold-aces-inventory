@@ -61,7 +61,7 @@ export function BuyingCase({ value, errors, onChange }: { value: BuyingAnswers; 
             <ul className="mt-1 list-disc space-y-0.5 pl-5 text-muted-foreground">{ifAny.map((t) => <li key={t}>{DOC_LABELS[t]}</li>)}</ul>
           </>}
           <p className="mt-2 text-xs text-muted-foreground">
-            "A photocopy of any paper is accepted when the original comes later: mark its photo as a photocopy, and the car's checklist says the original is to follow until it is added."
+            A photocopy of any paper is accepted when the original comes later: mark its photo as a photocopy, and the car&apos;s checklist says the original is to follow until it is added.
             {Number(value.owner_no) >= 2 && " A second owner brings 2 ORs: the second one says TRANSFER."}
             {financed && " An encumbered car's OR for the cancellation says CANCELLATION."}
           </p>

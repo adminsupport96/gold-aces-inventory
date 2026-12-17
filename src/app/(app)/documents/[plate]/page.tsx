@@ -111,7 +111,7 @@ async function Content({ params, searchParams }: { params: PageProps<"/documents
   const uploaderName = new Map((uploaders ?? []).map((p) => [p.id as string, (p.full_name as string | null) ?? "Someone"]));
   const seesPrivate = seesPrivateDocs(user.role); // the notarized closed deed is kept from Sales and Online Marketing: not on the checklist, no photo, no download
   const isPrivate = (types: string[]) => types.some((t) => (PRIVATE_DOCS as string[]).includes(t));
-  const items = car.checklist.items.filter((i) => seesPrivate || !(PRIVATE_DOCS as string[]).includes(i.type)).map((i) => ({ key: i.key, label: i.label, stage: i.stage, present: i.present, fileIds: i.fileIds, optional: !!i.optional }));
+  const items = car.checklist.items.filter((i) => seesPrivate || !(PRIVATE_DOCS as string[]).includes(i.type)).map((i) => ({ key: i.key, label: i.label, stage: i.stage, present: i.present, fileIds: i.fileIds, optional: !!i.optional, toFollow: !!i.toFollow }));
   /** An OR or CR waiting to be checked: what OCR read (details.ocr), for the check form. */
   const checkOf = (f: (typeof car.files)[number]): FileView["check"] => {
     const kind = kindOfFile(f);

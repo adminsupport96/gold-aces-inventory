@@ -1,6 +1,6 @@
 import { editDistance } from "@/lib/rules/words";
 import { looksLikeBank, looksLikeCompany, normName, sameName } from "./names";
-import { acceptsCopyOrcr, AR_PHOTO_LABEL, CASE_LABELS, DOC_LABELS, EXTRA_DOCS, NEEDED_WHEN_BUYING, OPTIONAL_DOCS, REQUIRED_BY_CASE, secondOrs, SOLD_EXTRAS, type CaseType, type Detection, type DocType } from "./types";
+import { AR_PHOTO_LABEL, CASE_LABELS, DOC_LABELS, EXTRA_DOCS, NEEDED_WHEN_BUYING, OPTIONAL_DOCS, REQUIRED_BY_CASE, secondOrs, SOLD_EXTRAS, type CaseType, type Detection, type DocType } from "./types";
 import { CAR_COLUMN, carValueOf } from "./ocr/car-fields";
 import { orcrLabel, type OrcrField, type OrcrKind } from "./ocr/fields";
 
@@ -34,7 +34,7 @@ export interface FileInput {
 
 /** `differences`: a checked OR/CR value that is not what Car Inventory has (settled with "Use the paper's value" or "Keep Car Inventory's"). */
 export interface Difference { field: OrcrField; paper: string; record: string; /** the warning it raised, for its two buttons */ flag: string }
-export interface FileResult { id: string; types: DocType[]; flags: string[]; duplicateOf: string | null; differences: Difference[] }
+export interface FileResult { id: string; types: DocType[]; flags: string[]; duplicateOf: string | null; differences: Difference[]; /** the papers on it that are a photocopy where an original is wanted: accepted, the original to follow */ copies?: DocType[] }
 /** Why the bot suggests a case, in words the staff can check against the papers. */
 export function caseReason(detections: Detection[], types: DocType[]): string {
   const suggested = detectCase(detections, types);
@@ -62,7 +62,6 @@ const allowedEdits = (v: string) => (v.length >= 12 ? Math.floor(v.length * 0.25
 /** Only something shaped like a plate (3 letters, 3 or 4 digits) is judged; a stray file number is not. */
 const looksLikePlate = (v: string) => /^[A-Z]{3}\d{3,4}$/.test(v);
 /** Papers that must be the original, not a xerox. IDs are not on this list: a copy of an ID is normal. */
-const ORCR_TYPES = new Set(["official_receipt", "certificate_of_registration"]);
 const ORIGINAL_ONLY = new Set(["official_receipt", "certificate_of_registration", "deed_of_sale", "chattel_cancellation", "secretary_certificate", "board_resolution"]);
 const VEHICLE_PAPERS = new Set(["official_receipt", "certificate_of_registration", "deed_of_sale", "stencil"]); // the stencil carries the chassis or motor number, so it is compared with the papers too
 /** The same person written in any order gives the same key. */
@@ -115,10 +114,11 @@ export function analyze(files: FileInput[], folder: FolderContext, deal: DealCon
   const results: FileResult[] = files.map((f) => {
     const types = f.manualTypes ?? [...new Set((f.detections ?? []).map(resolve))];
     const flags: string[] = [];
+    const copies: DocType[] = [];
     for (const d of f.detections ?? []) {
       if (d.confidence < 0.6 && d.type !== "other") flags.push(`Not sure this is a ${labelOf(resolve(d)).toLowerCase()}. Please check.`);
       const t = resolve(d);
-      if (d.copy === "photocopy" && ORIGINAL_ONLY.has(d.type) && !(ORCR_TYPES.has(d.type) && acceptsCopyOrcr(folder.caseType))) flags.push(`The ${labelOf(t).toLowerCase()} looks like a photocopy (xerox), not the original.`);
+      if (d.copy === "photocopy" && ORIGINAL_ONLY.has(d.type)) copies.push(t); // accepted for any car (17 Dec 2026): the checklist says the original is to follow
       if (d.defects?.length) flags.push(`The ${labelOf(t).toLowerCase()} shows a problem: ${d.defects.join(", ")}.`);
       if (d.plate) { // any paper with a clearly different plate may belong to another car
         const seen = squash(d.plate);
@@ -132,7 +132,7 @@ export function analyze(files: FileInput[], folder: FolderContext, deal: DealCon
     if (f.readStatus === "failed") flags.push("Could not read this file. Try reading it again, or choose what it is.");
     if (f.readStatus === "unreadable") flags.push("The picture is too unclear to read. Retake it, or choose what it is.");
     if (f.readStatus === "to_check") flags.push("Waiting for someone to check the details read from this paper.");
-    return { id: f.id, types: types.length ? types : f.readStatus === "done" ? ["other"] : [], flags: flags.filter((x) => !f.reviewedFlags?.includes(x)), duplicateOf: null, differences: [] };
+    return { id: f.id, types: types.length ? types : f.readStatus === "done" ? ["other"] : [], flags: flags.filter((x) => !f.reviewedFlags?.includes(x)), duplicateOf: null, differences: [], ...(copies.length ? { copies } : {}) };
   });
 
   compareOrcr(files, results, folder.unit ?? null);
@@ -199,7 +199,7 @@ function compareOrcr(files: FileInput[], results: FileResult[], unit: Record<str
 
 // ---------------- the checklist ----------------
 
-export interface ChecklistItem { key: string; type: DocType; label: string; stage: "available" | "sold"; present: boolean; fileIds: string[]; /** may be absent without the car being incomplete */ optional?: boolean }
+export interface ChecklistItem { key: string; type: DocType; label: string; stage: "available" | "sold"; present: boolean; fileIds: string[]; /** may be absent without the car being incomplete */ optional?: boolean; /** only a photocopy is in the folder: the original is to follow */ toFollow?: true }
 export interface Checklist { items: ChecklistItem[]; missing: ChecklistItem[]; complete: boolean }
 
 export function checklist(caseType: CaseType, results: FileResult[], ownerNo: number | null = null): Checklist {
@@ -215,10 +215,11 @@ export function checklist(caseType: CaseType, results: FileResult[], ownerNo: nu
   return { items, missing, complete: missing.length === 0 };
 }
 
-function presence(type: DocType, results: FileResult[]): { present: boolean; fileIds: string[] } {
+function presence(type: DocType, results: FileResult[]): { present: boolean; fileIds: string[]; toFollow?: true } {
   const ids = results.filter((r) => r.types.includes(type) && !r.duplicateOf).map((r) => r.id);
-  const dup = results.filter((r) => r.types.includes(type)).map((r) => r.id);
-  return { present: dup.length > 0, fileIds: ids.length ? ids : dup };
+  const all = results.filter((r) => r.types.includes(type));
+  const onlyCopies = all.length > 0 && all.every((r) => r.copies?.includes(type));
+  return { present: all.length > 0, fileIds: ids.length ? ids : all.map((r) => r.id), ...(onlyCopies ? { toFollow: true as const } : {}) };
 }
 
 export type FolderStatus =

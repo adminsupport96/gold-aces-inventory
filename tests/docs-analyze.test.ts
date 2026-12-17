@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { analyze, checklist, folderStatus, type FileInput } from "@/lib/docs/analyze";
 import { normName, sameName } from "@/lib/docs/names";
-import { CASES, PRIVATE_DOCS, type Detection } from "@/lib/docs/types";
+import { CASES, type Detection } from "@/lib/docs/types";
 
 let n = 0;
 const det = (type: Detection["type"], over: Partial<Detection> = {}): Detection => ({ type, confidence: 0.95, ...over });
@@ -196,13 +196,10 @@ describe("the checklist", () => {
     expect(before("clean", null)).toEqual([]);
     expect(before("company_encumbered", 3)).toEqual(["representative_id"]);
   });
-  it("a photocopy of the OR or CR is flagged for a regular car only", () => {
-    const copy = [file([det("certificate_of_registration", { copy: "photocopy" })])];
-    const flags = (c: Parameters<typeof checklist>[0] | null) => analyze(copy, { ...folder, caseType: c }, deal).files[0].flags.filter((f) => f.includes("photocopy"));
-    expect(flags("clean")).toHaveLength(1);
-    expect(flags(null)).toHaveLength(1);
-    expect(flags("encumbered_bank")).toEqual([]);
-    expect(flags("company")).toEqual([]);
+  it("a photocopy of any paper raises no warning, whatever the case (17 Dec 2026: late papers come as copies)", () => {
+    const copy = [file([det("certificate_of_registration", { copy: "photocopy" })]), file([det("deed_of_sale", { copy: "photocopy", sellerName: OWNER })])];
+    const flags = (c: Parameters<typeof checklist>[0] | null) => analyze(copy, { ...folder, caseType: c }, deal).files.flatMap((f) => f.flags).filter((f) => f.includes("photocopy"));
+    for (const c of ["clean", null, "encumbered_bank", "company"] as const) expect(flags(c)).toEqual([]);
   });
   it("a duplicate photo does not count twice but the document still counts", () => {
     const a = analyze([file([det("certificate_of_registration", { documentNumber: "1" })]), file([det("certificate_of_registration", { documentNumber: "1" })])], folder, deal);
@@ -221,7 +218,6 @@ describe("the new papers and the two kinds of deed", () => {
       file([det("deed_of_sale", { sellerName: OWNER, buyerName: "Manila Auto Display" })]), // read before open and closed were told apart
     ], folder, deal);
     expect([0, 1, 2, 3].map((i) => types(a, i)[0])).toEqual(["deed_closed", "deed_owner_to_dealer", "deed_owner_to_dealer", "deed_owner_to_dealer"]);
-    expect(PRIVATE_DOCS).toEqual(["deed_closed"]);
   });
   it("a closed deed signed with the buyer is still the buyer's deed", () => {
     const a = analyze([file([det("deed_of_sale", { sellerName: OWNER, buyerName: "DELA CRUZ, JUAN", deedKind: "closed" })])], folder, deal);
@@ -313,10 +309,19 @@ describe("more from the real folders", () => {
 });
 
 describe("copies and defects", () => {
-  it("flags a photocopy of an original-only paper, but not a photocopied ID", () => {
+  it("marks a photocopied original-only paper 'original to follow' on the checklist, not a photocopied ID", () => {
     const a = analyze([file([det("certificate_of_registration", { copy: "photocopy", ownerName: OWNER })]), file([det("government_id", { copy: "photocopy", holderName: OWNER })])], folder, deal);
-    expect(a.files[0].flags.some((f) => /photocopy/.test(f))).toBe(true);
-    expect(a.files[1].flags.some((f) => /photocopy/.test(f))).toBe(false);
+    const items = checklist("clean", a.files).items;
+    expect(items.find((i) => i.key === "certificate_of_registration")).toMatchObject({ present: true, toFollow: true });
+    expect(items.find((i) => i.key === "owner_id")?.toFollow).toBeUndefined();
+  });
+  it("drops 'original to follow' once the original is in the folder", () => {
+    const a = analyze([file([det("certificate_of_registration", { copy: "photocopy", ownerName: OWNER })]), file([det("certificate_of_registration", { copy: "original", ownerName: OWNER })])], folder, deal);
+    expect(checklist("clean", a.files).items.find((i) => i.key === "certificate_of_registration")?.toFollow).toBeUndefined();
+  });
+  it("keeps the copy mark when a person chose the paper's type by hand", () => {
+    const a = analyze([file([det("official_receipt", { copy: "photocopy" })], { manualTypes: ["official_receipt"] })], folder, deal);
+    expect(checklist("clean", a.files).items.find((i) => i.key === "official_receipt")?.toFollow).toBe(true);
   });
   it("says what is wrong with a damaged paper", () => {
     const a = analyze([file([det("official_receipt", { defects: ["torn", "cut off"] })])], folder, deal);
@@ -338,15 +343,16 @@ describe("the bot's case suggestion", () => {
 });
 
 describe("warnings a person accepted", () => {
-  const photocopy = () => file([det("certificate_of_registration", { ownerName: OWNER, copy: "photocopy" })]);
+  const torn = () => file([det("certificate_of_registration", { ownerName: OWNER, defects: ["torn"] })]);
   it("are not raised again, and other warnings stay", () => {
-    const f = photocopy();
+    const f = torn();
     const first = analyze([f], folder, deal).files[0].flags;
     expect(first.length).toBeGreaterThan(0);
     expect(analyze([{ ...f, reviewedFlags: first }], folder, deal).files[0].flags).toEqual([]);
-    const other = file([det("certificate_of_registration", { ownerName: OWNER, copy: "photocopy", defects: ["torn"] })]);
+    const other = file([det("certificate_of_registration", { ownerName: OWNER, defects: ["torn"], plate: "ZZZ9999" })]);
     const flags = analyze([{ ...other, reviewedFlags: first }], folder, deal).files[0].flags;
-    expect(flags.some((x) => /torn/.test(x))).toBe(true);
+    expect(flags.some((x) => /ZZZ9999/.test(x))).toBe(true);
+    expect(flags.some((x) => /torn/.test(x))).toBe(false);
   });
   it("also silence a motor-number mismatch only on the file where it was accepted", () => {
     const a = file([det("certificate_of_registration", { motorNo: "3A92UMG5024" })]), b = file([det("official_receipt", { motorNo: "3A92UMG5999" })]);

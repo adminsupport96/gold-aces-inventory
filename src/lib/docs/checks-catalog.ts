@@ -17,7 +17,7 @@ export const CHECKS_BY_APP: CheckInfo[] = [
   { title: "Seller is not the owner", detail: "the seller on the deed is not the registered owner on the certificate of registration." },
   { title: "An ID nobody owns", detail: "the name on an ID is not the owner, the secretary, the representative or the buyer on file." },
   { title: "A deed between the wrong people", detail: "the buyer on a deed is neither the dealership nor the buyer of this deal." },
-  { title: "Photocopy where the original is needed", detail: "a photocopy of the official receipt, the certificate of registration, a deed, the chattel mortgage cancellation, the secretary's certificate or the board resolution (a photocopied ID is fine)." },
+  { title: "Original to follow", detail: "a photocopy of the official receipt, the certificate of registration, a deed, the chattel mortgage cancellation, the secretary's certificate or the board resolution is accepted; the checklist says the original is to follow until it is added (a photocopied ID is fine)." },
   { title: "Damage", detail: "any damage the bot saw on a paper." },
   { title: "Two photos of one document", detail: "the same document number, or the same person's ID, twice." },
   { title: "Not read", detail: "a photo that failed, or is too unclear to read." },

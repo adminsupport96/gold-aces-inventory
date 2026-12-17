@@ -104,7 +104,6 @@ export function secondOrs(caseType: CaseType, ownerNo: number | null): DocType[]
   return [...(ownerNo !== null && ownerNo >= 2 ? ["or_transfer" as const] : []), ...(isEncumbered(caseType) ? ["or_cancellation" as const] : [])];
 }
 /** A photocopy of the OR or CR is accepted only for an encumbered or company car (the bank or the company keeps the original). */
-export const acceptsCopyOrcr = (c: CaseType | null): boolean => !!c && (isEncumbered(c) || c === "company");
 
 /** Added for every case when the car is sold. Sales uploads the signed acknowledgement of payment (the AR) with the buyer's ID and the deed. */
 export const SOLD_EXTRAS: DocType[] = ["buyer_id", "deed_to_buyer"];

@@ -134,7 +134,7 @@ export function PapersCard({ approved = false, data, rules, readOnly = false, lo
             {groups.map(([title, list]) => list.length > 0 && (
               <div key={title} className="space-y-1.5">
                 <p className="text-xs font-medium tracking-wide text-muted-foreground uppercase">{title}</p>
-                <ul className="divide-y rounded-lg ring-1 ring-foreground/10">{list.map((i) => row(i.key, i.label, i.present, i.fileIds, i.present ? "In the folder" : unchecked ? "Not checked yet" : i.optional ? "Optional" : "Missing"))}</ul>
+                <ul className="divide-y rounded-lg ring-1 ring-foreground/10">{list.map((i) => row(i.key, i.label, i.present, i.fileIds, i.toFollow ? "Photocopy: original to follow" : i.present ? "In the folder" : unchecked ? "Not checked yet" : i.optional ? "Optional" : "Missing"))}</ul>
               </div>
             ))}
             {others.length > 0 && (

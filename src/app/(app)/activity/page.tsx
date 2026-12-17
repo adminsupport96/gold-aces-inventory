@@ -39,6 +39,7 @@ function describe(e: ActivityEntry): string {
     case "user.role": return `Changed the role of ${obj(e.after).full_name} to ${obj(e.after).role}.`;
     case "user.reset_password": return "Reset a password.";
     case "user.change_password": return "Changed their own password.";
+    case "user.username": return `Set the username ${obj(e.after).username}.`;
     case "user.access": return `Changed the module access of ${obj(e.after).full_name}.`;
     case "user.disable": return `Disabled the account of ${obj(e.after).full_name}.`;
     case "user.enable": return `Enabled the account of ${obj(e.after).full_name}.`;

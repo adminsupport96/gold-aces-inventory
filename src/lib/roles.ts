@@ -36,7 +36,7 @@ export const editsOut = (r: Role): boolean => r !== "buying";
 export const approvesOut = (r: Role): boolean => r === "super_admin" || r === "admin" || isSalesRole(r);
 /** Moves a car's folder to Sold (from the OUT documents): Sales and Documentation, and the Admins. */
 export const movesToSold = (r: Role): boolean => r === "super_admin" || r === "admin" || isSalesRole(r) || r === "documentation";
-/** Changes the Sale and transfer tab: hands the originals to Sir Jep, takes them back, releases them to the buyer. Everyone else who sees the sale only looks. */
+/** Changes the Sale and transfer tab: hands the originals to the transfer liaison, takes them back, releases them to the buyer. Everyone else who sees the sale only looks. */
 export const editsTransfer = (r: Role): boolean => r === "super_admin" || r === "admin" || r === "documentation";
 /** Changes prices and states in Car Inventory, and decides on repairs. */
 export const editsCars = (r: Role): boolean => r === "super_admin" || r === "admin" || isSalesRole(r);

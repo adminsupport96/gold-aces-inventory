@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { allowed, deriveStage, type StageInput } from "@/lib/docs/stage";
 
-const base: StageInput = { linked: true, location: "available", filesTotal: 6, pending: 0, failed: 0, scanning: false, flaggedFiles: 0, missingBefore: 0, missingSold: 3, hasDeal: false, approved: false, caseChosen: true, handoffAt: null, returnedAt: null, receiver: "Jepthee Ramos" };
+const base: StageInput = { linked: true, location: "available", filesTotal: 6, pending: 0, failed: 0, scanning: false, flaggedFiles: 0, missingBefore: 0, missingSold: 3, hasDeal: false, approved: false, caseChosen: true, handoffAt: null, returnedAt: null, receiver: "Maria Santos" };
 const at = (over: Partial<StageInput>) => deriveStage({ ...base, ...over });
 
 describe("where a car is in the workflow", () => {
@@ -30,8 +30,8 @@ describe("where a car is in the workflow", () => {
   it("tells the staff what to do, in the receiver's name", () => {
     expect(at({ pending: 3 }).next.title).toMatch(/Scan the 3 waiting photos/);
     expect(at({ scanning: true }).next.title).toMatch(/scanning/);
-    expect(at({ location: "sold" }).next.title).toBe("Hand the papers to Jepthee Ramos");
-    expect(at({ location: "sold", handoffAt: "2026-11-10T01:00:00Z" }).next.title).toBe("With Jepthee Ramos");
+    expect(at({ location: "sold" }).next.title).toBe("Hand the papers to Maria Santos");
+    expect(at({ location: "sold", handoffAt: "2026-11-10T01:00:00Z" }).next.title).toBe("With Maria Santos");
   });
 });
 

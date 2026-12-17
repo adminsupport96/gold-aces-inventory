@@ -97,7 +97,7 @@ export function statusesDisagree(sale: string | null, vehicle: string | null): b
 export type HandoffEvent = { event: "submitted" | "received" | "note"; date: string | null; person: string | null; original: string };
 
 /**
- * The free typing in REMARKS and UPDATES: "SUBMITTED TO JEP 9/15", "ORIG DOCS RECEIVED FROM JEP 10/21/2026", "JEP RECEIVED DOCS 09/18".
+ * The free typing in REMARKS and UPDATES: "SUBMITTED TO <NAME> 9/15", "ORIG DOCS RECEIVED FROM <NAME> 10/21/2026", "<NAME> RECEIVED DOCS 09/18" (the receiver's short name).
  * A year is added from the tab when the text has none. Text that is neither is kept whole as a note: never dropped.
  */
 export function handoffEvent(raw: unknown, defaultYear: number): HandoffEvent | null {

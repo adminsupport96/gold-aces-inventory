@@ -54,9 +54,9 @@ export const DEFAULT_SETTINGS = {
     buyerLabel: "Buyer",
     receiverLabel: "Payment Received by:",
     /** who the transmittal receipt names as the receiver; staff can change it on each transmittal */
-    transmittalReceiver: "Jepthee Ramos",
-    /** how the Docs Bible writes the receiver in its notes ("SUBMITTED TO JEP 9/28") */
-    sheetReceiverName: "JEP",
+    transmittalReceiver: "", // set in Settings: the screens say "the receiver" until then
+    /** how the Docs Bible writes the receiver in its notes ("SUBMITTED TO LIAISON 9/28") */
+    sheetReceiverName: "LIAISON",
     numberColor: "#b91c1c",
     /** the sheet the receipts are printed on: A4, short bond (Letter), long bond (Folio) or Legal */
     paper: "a4" as "a4" | "letter" | "folio" | "legal",

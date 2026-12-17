@@ -4,7 +4,7 @@ import { ArrowDown, Check } from "lucide-react";
 import type { StageModel } from "@/lib/docs/stage";
 
 /** Where the car is, and the one thing to do next. The same on every visit, so a new person always knows what comes next. */
-/** `inOnly`: this person does only the IN documents (Buying): the steps after the approval (Sold folder, handoff to Sir Jep) are Sales' and Documentation's, so they are not shown as theirs. */
+/** `inOnly`: this person does only the IN documents (Buying): the steps after the approval (Sold folder, handoff to the transfer liaison) are Sales' and Documentation's, so they are not shown as theirs. */
 export function StageCard({ stage, plate, inOnly = false }: { stage: StageModel; plate: string; inOnly?: boolean }) {
   const { steps } = stage;
   const pastIn = steps.find((s) => s.state === "current")?.group === "out" || steps.every((s) => s.state === "done");

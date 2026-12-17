@@ -249,7 +249,7 @@ export function forChecking(units: SheetUnit[], tabsWithHeader: Set<string>, sol
  *  PRICELIST (`listed`: normalized plates), whether the docs officer has checked it or not; newest arrival first. */
 export function toMove(units: SheetUnit[], sold: Map<string, string>, listed: Set<string>): SheetUnit[] {
   const latest = new Map(units.map((u) => [u.plate, u]));
-  // sold or reserved on the sold units sheet (cancelled rows are not in the map): off PRICELIST on purpose
+  // sold or reserved on the sold units sheet (cancelled rows are not in the map): never asked for, whether or not it is still on PRICELIST
   return [...latest.values()].filter((u) => !sold.has(u.plate) && !listed.has(u.plate))
     .sort((a, b) => (b.arrived ?? "").localeCompare(a.arrived ?? "") || b.row - a.row);
 }

@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { ALL_MODULE_IDS, NAV_ITEMS, effectiveModules, isActivePath, navFor, navGroups, roleModules, tabBarItems } from "@/lib/navigation";
+import { ALL_MODULE_IDS, NAV_ITEMS, effectiveModules, addCarButton, isActivePath, navFor, navGroups, roleModules, tabBarItems } from "@/lib/navigation";
 import { editsCars, editsOut, editsPapers, editsTransfer, isAdmin, isSuper, roleFromDb, ROLES, seesSales } from "@/lib/roles";
 import { tabHint } from "@/app/(app)/documents/[plate]/tabs";
 
@@ -38,15 +38,31 @@ describe("navigation", () => {
     expect(navGroups("super_admin").map((g) => [g.label, g.items.length])).toEqual([["Overview", 3], ["Receipts", 3], ["Cars", 6], ["Administration", 3]]);
     expect(navGroups("admin").map((g) => g.label)).toEqual(["Overview", "Receipts", "Cars"]);
     expect(navGroups("sales").map((g) => g.label)).toEqual(["Overview", "Receipts", "Cars"]); // Home is first for everyone
-    expect(navGroups("marketing").map((g) => g.label)).toEqual(["Overview", "Receipts", "Cars"]);
+    expect(navGroups("marketing").map((g) => g.label)).toEqual(["Overview", "Cars", "Receipts"]); // Cars first for the roles that rarely make receipts
+    expect(navGroups("buying").map((g) => g.label)).toEqual(["Overview", "Cars", "Receipts"]);
+    expect(navGroups("documentation").map((g) => g.label)).toEqual(["Overview", "Cars", "Receipts"]);
   });
 
   it("the phone tab bar shows four items and puts the rest in More", () => {
-    expect(tabBarItems("marketing").more.map((i) => i.label)).toEqual(["Car documents", "Repairs"]);
+    expect(tabBarItems("marketing").tabs.map((i) => i.label)).toEqual(["Home", "Car Inventory", "Car documents", "Repairs"]);
+    expect(tabBarItems("marketing").more.map((i) => i.label)).toEqual(["New receipt", "Transactions"]);
+    // Buying: the cars first; Add a car is the floating button, not a tab
+    expect(tabBarItems("buying").tabs.map((i) => i.label)).toEqual(["Home", "Car Inventory", "Car documents", "Repairs"]);
+    expect(tabBarItems("buying").more.map((i) => i.label)).toEqual(["New receipt", "Transactions"]);
     expect(tabBarItems("sales").tabs.map((i) => i.label)).toEqual(["Home", "New receipt", "Transactions", "Car Inventory"]); // the rest is in More
     const admin = tabBarItems("super_admin");
     expect(admin.tabs.map((i) => i.label)).toEqual(["Home", "Dashboard", "Activity log", "New receipt"]);
-    expect(admin.more.map((i) => i.label)).toEqual(["Transactions", "Reminders", "Car Inventory", "New cars to price", "Car documents", "Add a car", "Repairs", "Sold units", "Settings", "Users", "Sync jobs"]);
+    expect(admin.more.map((i) => i.label)).toEqual(["Transactions", "Reminders", "Car Inventory", "New cars to price", "Car documents", "Repairs", "Sold units", "Settings", "Users", "Sync jobs"]);
+  });
+
+  it("the floating Add a car button: for whoever may add a car, not on the Add a car page itself", () => {
+    expect(addCarButton("buying", roleModules("buying"), "/cars")).toBe(true);
+    expect(addCarButton("documentation", roleModules("documentation"), "/home")).toBe(true);
+    expect(addCarButton("super_admin", roleModules("super_admin"), "/documents/ABC123")).toBe(true);
+    expect(addCarButton("buying", roleModules("buying"), "/documents/add")).toBe(false);
+    expect(addCarButton("sales", roleModules("sales"), "/cars")).toBe(false);
+    expect(addCarButton("marketing", roleModules("marketing"), "/cars")).toBe(false);
+    expect(addCarButton("sales", ["documents"], "/cars")).toBe(true); // a personal grant counts
   });
 
   it("marks the current page", () => {

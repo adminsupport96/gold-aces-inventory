@@ -19,7 +19,7 @@ import {
   type LucideIcon,
 } from "lucide-react";
 
-import type { Role } from "@/lib/roles";
+import { carsFirst, type Role } from "@/lib/roles";
 export { ROLE_LABELS, type Role } from "@/lib/roles";
 
 export type ModuleId = "home" | "dashboard" | "dash_buy" | "cars" | "register" | "new" | "deals" | "reminders" | "documents" | "repairs" | "upload" | "activity" | "settings" | "users" | "sync" | "add" | "pricing" | "transfer" | "soldinfo";
@@ -107,16 +107,21 @@ export const navFor = (role: Role, modules: readonly ModuleId[] = roleModules(ro
 /** The nav groups for the sidebar, in order, each with its items. */
 export function navGroups(role: Role, modules?: readonly ModuleId[]): { label: NavItem["group"]; items: NavItem[] }[] {
   const items = navFor(role, modules);
-  return (["Overview", "Receipts", "Cars", "Administration"] as const)
+  return (carsFirst(role) ? (["Overview", "Cars", "Receipts", "Administration"] as const) : (["Overview", "Receipts", "Cars", "Administration"] as const))
     .map((label) => ({ label, items: items.filter((i) => i.group === label) }))
     .filter((group) => group.items.length > 0);
 }
 
 /** Phone tab bar: the first four items; anything beyond goes in the "More" sheet. */
 export function tabBarItems(role: Role, modules?: readonly ModuleId[]): { tabs: NavItem[]; more: NavItem[] } {
-  const items = navFor(role, modules);
+  // in the sidebar's order; Add a car is the floating button instead (addCarButton)
+  const items = navGroups(role, modules).flatMap((g) => g.items).filter((i) => i.id !== "add");
   return { tabs: items.slice(0, 4), more: items.slice(4) };
 }
+
+/** Whether the floating Add a car button shows: for whoever may add a car, everywhere but the Add a car page. */
+export const addCarButton = (role: Role, modules: readonly ModuleId[], pathname: string | null): boolean =>
+  navFor(role, modules).some((i) => i.id === "add") && !isActivePath("/documents/add", pathname);
 
 /** Whether a menu item is the current page. */
 export function isActivePath(href: string, pathname: string | null): boolean {

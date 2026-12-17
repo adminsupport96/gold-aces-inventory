@@ -1,12 +1,13 @@
 import { LiveRefresh } from "@/components/layout/live-refresh";
 import { Brand } from "@/components/layout/brand";
+import { AddCarButton } from "@/components/layout/add-car-button";
 import { BottomTabBar } from "@/components/layout/bottom-tab-bar";
 import { SidebarNav } from "@/components/layout/sidebar-nav";
 import { ThemeToggle } from "@/components/theme/theme-toggle";
 import { Badge } from "@/components/ui/badge";
 import type { CurrentUser } from "@/lib/auth";
 import { countAwaitingPrice } from "@/lib/cars/read";
-import { ROLE_LABELS, type ModuleId } from "@/lib/navigation";
+import { ROLE_LABELS, addCarButton, type ModuleId } from "@/lib/navigation";
 import { isAdmin } from "@/lib/roles";
 
 /**
@@ -17,6 +18,8 @@ export async function AppShell({ user, children }: { user: CurrentUser; children
   const name = user.fullName ?? user.email;
   // the number beside a menu entry: how many cars wait for a price
   const badges: Partial<Record<ModuleId, number>> = user.modules.includes("pricing") ? { pricing: await countAwaitingPrice() } : {};
+  // room under the page for the floating Add a car button
+  const fab = addCarButton(user.role, user.modules, null);
 
   return (
     <div className="min-h-svh bg-background">
@@ -34,12 +37,13 @@ export async function AppShell({ user, children }: { user: CurrentUser; children
           </div>
         </header>
 
-        <main className="mx-auto w-full max-w-6xl px-4 py-6 pb-safe-bar sm:px-6 lg:px-8 lg:py-10 lg:pb-10 print:max-w-none print:p-0">
+        <main className={`mx-auto w-full max-w-6xl px-4 py-6 sm:px-6 lg:px-8 lg:py-10 print:max-w-none print:p-0 ${fab ? "pb-[calc(9rem+env(safe-area-inset-bottom))] lg:pb-24" : "pb-safe-bar lg:pb-10"}`}>
           <LiveRefresh />
           {children}
         </main>
       </div>
 
+      <AddCarButton role={user.role} modules={user.modules} />
       <BottomTabBar role={user.role} modules={user.modules} name={name} badges={badges} />
     </div>
   );

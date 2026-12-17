@@ -52,7 +52,7 @@ export function LiveRefresh() {
       <div aria-hidden className={`pointer-events-none fixed inset-x-0 top-0 z-50 h-0.5 overflow-hidden transition-opacity ${pending ? "opacity-100" : "opacity-0"}`}>
         <div className="h-full w-1/3 animate-[live-bar_1s_ease-in-out_infinite] bg-primary" />
       </div>
-      <p role="status" aria-live="polite" className={`pointer-events-none fixed right-4 bottom-24 z-40 flex items-center gap-1.5 rounded-full bg-emerald-50 px-3 py-1.5 text-xs font-medium text-emerald-900 shadow-sm ring-1 ring-emerald-200 transition-opacity lg:bottom-6 ${pending || fresh ? "opacity-100" : "opacity-0"}`}>
+      <p role="status" aria-live="polite" className={`pointer-events-none fixed bottom-24 left-1/2 z-40 -translate-x-1/2 flex items-center gap-1.5 rounded-full bg-emerald-50 px-3 py-1.5 text-xs font-medium text-emerald-900 shadow-sm ring-1 ring-emerald-200 transition-opacity lg:bottom-6 ${pending || fresh ? "opacity-100" : "opacity-0"}`}>
         <Check className="size-3.5" aria-hidden />{pending ? "Updating…" : "Updated"}
       </p>
     </>

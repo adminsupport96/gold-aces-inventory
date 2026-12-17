@@ -86,7 +86,7 @@ test("an edit of a cell somebody else changed is refused, not overwritten", asyn
 });
 
 test("Add a car: a plate that is already in the Docs Bible and was never sold is not added twice", async ({ browser }) => {
-  const docs = await as(browser, "docs");
+  const docs = await as(browser, "buying");
   await docs.goto("/documents/add");
   await docs.getByLabel("Plate number").fill("ZZT 9001");
   await expect(docs.getByText(/This car is already in Gold Aces/)).toBeVisible();
@@ -95,7 +95,11 @@ test("Add a car: a plate that is already in the Docs Bible and was never sold is
   await expect(docs.getByRole("button", { name: /arrived again/ })).toHaveCount(0); // a car that was sold is bought back by itself (tests/bought-back.test.ts)
   const rows = await db().from("docs_units").select("make").eq("plate_no", PLATE);
   expect((rows.data as { make: string }[]).map((r) => r.make)).toEqual(["TESTMAKE"]);
-  // Online Marketing cannot add cars
+  // nobody but Buying adds cars: not Online Marketing, not Documentation (17 Dec 2026)
+  const docsOfficer = await as(browser, "docs");
+  await docsOfficer.goto("/documents/add");
+  await expect(docsOfficer.getByText("You don't have access to this page.")).toBeVisible();
+  await docsOfficer.close();
   const sales = await as(browser, "marketing");
   await sales.goto("/documents/add");
   await expect(sales.getByText("You don't have access to this page.")).toBeVisible();

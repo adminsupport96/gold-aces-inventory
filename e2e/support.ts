@@ -8,6 +8,8 @@ export const credentials = {
   approver: { email: "zzt-e2e-approver@example.test", password: `Zz1-${"e2e-approver-pass"}`, role: "admin" },
   admin: { email: "zzt-e2e-admin@example.test", password: `Zz1-${"e2e-admin-pass"}`, role: "super_admin" },
   docs: { email: "zzt-e2e-docs@example.test", password: `Zz1-${"e2e-docs-pass"}`, role: "documentation" },
+  // Add a car is the Buying team's alone (17 Dec 2026)
+  buying: { email: "zzt-e2e-buying@example.test", password: `Zz1-${"e2e-buying-pass"}`, role: "buying" },
   marketing: { email: "zzt-e2e-marketing@example.test", password: `Zz1-${"e2e-marketing-pass"}`, role: "marketing" },
 } as const;
 

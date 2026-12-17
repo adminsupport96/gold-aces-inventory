@@ -318,7 +318,7 @@ test("an AR finds its car folder; Documentation checks the papers, Sales adds th
 });
 
 test("Add a car: the CR photo fills the empty boxes, saves nothing yet, and waits to be filed with the car", async ({ browser }) => {
-  const docs = await as(browser, "docs");
+  const docs = await as(browser, "buying");
   await docs.goto("/documents/add");
   await docs.getByLabel("Plate number").fill("ZZT 7011");
   await expect(docs.getByText("This plate is not in Gold Aces yet")).toBeVisible();
@@ -342,8 +342,8 @@ test("Add a car: the CR photo fills the empty boxes, saves nothing yet, and wait
   await docs.close();
 });
 
-test("Documentation adds photos by typing only the plate: the folder is made, the photos are read", async ({ browser }) => {
-  const docs = await as(browser, "docs");
+test("Buying adds photos by typing only the plate: the folder is made, the photos are read", async ({ browser }) => {
+  const docs = await as(browser, "buying");
   await docs.goto("/documents/add");
   await expect(docs.getByRole("heading", { name: "Add a car" })).toBeVisible();
   // a plate with no folder: it says a new one will be made

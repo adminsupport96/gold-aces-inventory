@@ -4,7 +4,7 @@ import { revalidatePath } from "next/cache";
 import { after } from "next/server";
 import { z } from "zod";
 import { requireModule, requireModuleFor, requireAdmin, requireAnyModule } from "@/lib/auth";
-import { approvesOut, editsPapers, editsTransfer, isAdmin, movesToSold, seesBuyingPrice, type Role } from "@/lib/roles";
+import { addsCars, approvesOut, editsPapers, editsTransfer, isAdmin, movesToSold, seesBuyingPrice, type Role } from "@/lib/roles";
 import { deleteArchiveFile } from "@/lib/docs/archive";
 import { setTransferTag, removeFile, resetFile, editReading, reviewFlag, chooseFolder, defaultDocsDeps, docsErrorText, ensureCarFolder, linkFolder, previewCarFolder, type FolderPreview, moveToSold, readPending, refreshFolders, scanFolder, setCase, setFileTypes, type MoveResult, type ReadProgress } from "@/lib/docs/service";
 import { CASE_LABELS, CASES, CHOOSABLE, type CaseType, type DocType } from "@/lib/docs/types";
@@ -433,9 +433,9 @@ const detailsSchema = z.object({
 
 const repairsSchema = z.object({ keys: z.array(z.string().refine(isRepairKey)).max(200), other: z.record(z.string(), z.string().max(OTHER_MAX)) }).strict();
 
-/** The car's details are saved: a new car of the Docs Bible. Documentation and Admin. The repairs ticked go to the Repairs page as one report waiting for approval. */
+/** The car's details are saved: a new car of the Docs Bible. The Buying team only (17 Dec 2026). The repairs ticked go to the Repairs page as one report waiting for approval. */
 export async function addUnitAction(plate: string, details: unknown, repairs?: unknown): Promise<AddUnitResult & { repairNote?: string; sheetNote?: string; boughtBackNote?: string }> {
-  const user = await requireModule("documents");
+  const user = await requireModuleFor("documents", addsCars);
   const p = z.string().min(1).max(20).safeParse(plate), d = detailsSchema.safeParse(details), rp = repairsSchema.safeParse(repairs ?? { keys: [], other: {} });
   if (!p.success || !d.success) return { ok: false, message: "Some details are too long or missing." };
   if (!rp.success) return { ok: false, message: "The repairs list has something it does not know. Reload the page and tick them again." };

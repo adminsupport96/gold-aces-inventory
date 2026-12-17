@@ -25,6 +25,8 @@ export const isSuper = (r: Role): boolean => r === "super_admin";
 /** Oversees everything in the modules: prices, decisions, deleting a transaction or a car, the activity log. */
 export const isAdmin = (r: Role): boolean => r === "super_admin" || r === "admin";
 /** The roles that mostly work on the cars and rarely make a receipt (Buying, Documentation, Online Marketing, the Marketing Manager): their menu puts the Cars first. */
+/** Add a car is the Buying team's alone (owner, 17 Dec 2026): not the Admins, not Documentation, and no grant gives it. */
+export const addsCars = (r: Role): boolean => r === "buying";
 export const carsFirst = (r: Role): boolean => !isAdmin(r) && !isSalesRole(r);
 /** Tells the Sales Manager that a car is sold, so it leaves PRICELIST for the sold units sheet (17 Dec 2026). */
 export const reportsSold = (r: Role): boolean => isSalesRole(r) || isMarketingRole(r) || isAdmin(r);

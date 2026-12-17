@@ -19,7 +19,7 @@ import {
   type LucideIcon,
 } from "lucide-react";
 
-import { carsFirst, type Role } from "@/lib/roles";
+import { addsCars, carsFirst, type Role } from "@/lib/roles";
 export { ROLE_LABELS, type Role } from "@/lib/roles";
 
 export type ModuleId = "home" | "dashboard" | "dash_buy" | "cars" | "register" | "new" | "deals" | "reminders" | "documents" | "repairs" | "upload" | "activity" | "settings" | "users" | "sync" | "add" | "pricing" | "transfer" | "soldinfo";
@@ -39,6 +39,8 @@ export interface NavItem {
   to?: string;
   /** a menu entry that is not a module of its own: it is shown to whoever has this other module (so it cannot be given or hidden alone) */
   via?: ModuleId;
+  /** and only for the roles this says (a grant of the module does not give it) */
+  onlyFor?: (role: Role) => boolean;
   /** a menu entry that is not a module of its own: it is shown to whoever has ANY of these modules (the Dashboard and its three tabs) */
   anyOf?: ModuleId[];
 }
@@ -61,7 +63,7 @@ export const NAV_ITEMS: NavItem[] = [
   { id: "pricing", href: "/new-cars", label: "New cars to price", icon: Tag, group: "Cars", roles: [...ADMINS, "marketing_manager"], badge: "pricing" }, // a new car waits here until an Admin sets its price; then it goes into Car Inventory
   { id: "documents", href: "/documents", label: "Car documents (act)", icon: FolderCheck, group: "Cars", roles: ["super_admin", "admin", "buying", "documentation"], menu: false }, // the IN documents: scan, check, approve: the menu entry is "register" below
   { id: "register", href: "/documents", label: "Car documents", icon: BookOpenCheck, group: "Cars", roles: ALL },
-  { id: "add", href: "/documents/add", label: "Add a car", icon: CirclePlus, group: "Cars", roles: [], via: "documents" }, // Buying and the Admins: the way in to add a car and its IN documents
+  { id: "add", href: "/documents/add", label: "Add a car", icon: CirclePlus, group: "Cars", roles: [], via: "documents", onlyFor: addsCars }, // Buying only (17 Dec 2026): the way in to add a car and its IN documents
   { id: "repairs", href: "/repairs", label: "Repairs", icon: Wrench, group: "Cars", roles: ALL },
   // the sold units sheet, read only (15 Dec 2026): buyers, prices and payments; Online Marketing only if given on the Users page
   { id: "soldinfo", href: "/sold", label: "Sold units", icon: BadgeCheck, group: "Cars", roles: [...ADMINS, "sales_manager"] },
@@ -102,7 +104,7 @@ export function effectiveModules(role: Role, grants: readonly string[] = [], den
 
 /** The menu items this role may see. (The pages and the database enforce access too.) */
 export const navFor = (role: Role, modules: readonly ModuleId[] = roleModules(role)): NavItem[] =>
-  NAV_ITEMS.filter((item) => item.menu !== false && (item.anyOf ? item.anyOf.some((m) => modules.includes(m)) : modules.includes(item.via ?? item.id)));
+  NAV_ITEMS.filter((item) => item.menu !== false && (!item.onlyFor || item.onlyFor(role)) && (item.anyOf ? item.anyOf.some((m) => modules.includes(m)) : modules.includes(item.via ?? item.id)));
 
 /** The nav groups for the sidebar, in order, each with its items. */
 export function navGroups(role: Role, modules?: readonly ModuleId[]): { label: NavItem["group"]; items: NavItem[] }[] {

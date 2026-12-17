@@ -1,10 +1,10 @@
 import { Suspense } from "react";
 import { PageHeader } from "@/components/layout/page-header";
 import { PageSkeleton } from "@/components/shared/page-skeleton";
-import { requireModule } from "@/lib/auth";
+import { requireModuleFor } from "@/lib/auth";
 import { loadSuggestions } from "@/lib/docsbible/add-unit-server";
 import { featureOn } from "@/lib/features";
-import { seesBuyingPrice } from "@/lib/roles";
+import { addsCars, seesBuyingPrice } from "@/lib/roles";
 import { newUnitOnSheet } from "@/lib/pricelist/send";
 import { AddFlow } from "./add-flow";
 
@@ -18,7 +18,7 @@ export default function AddDocumentsPage({ searchParams }: PageProps<"/documents
 }
 
 async function Content({ searchParams }: { searchParams: PageProps<"/documents/add">["searchParams"] }) {
-  const user = await requireModule("documents");
+  const user = await requireModuleFor("documents", addsCars); // the Buying team only
   const q = await searchParams;
   const initialPlate = typeof q.plate === "string" ? q.plate.toUpperCase().replace(/[^A-Z0-9 ]/g, "").slice(0, 12) : "";
   // opened from a car of the new units tab: the form starts from its row (the person checks it against the OR/CR)

@@ -5,8 +5,8 @@ import { tabHint } from "@/app/(app)/documents/[plate]/tabs";
 
 describe("navigation", () => {
   it("each role sees its own pages", () => {
-    expect(navFor("super_admin").map((i) => i.href)).toEqual(["/home", "/dashboard", "/activity", "/new", "/deals", "/reminders", "/cars", "/new-cars", "/documents", "/documents/add", "/repairs", "/sold", "/settings", "/admin/users", "/admin/sync"]);
-    expect(navFor("admin").map((i) => i.href)).toEqual(["/home", "/activity", "/new", "/deals", "/cars", "/new-cars", "/documents", "/documents/add", "/repairs", "/sold"]); // every module, none of the administration tools; receipts, transactions and reminders are hidden for now
+    expect(navFor("super_admin").map((i) => i.href)).toEqual(["/home", "/dashboard", "/activity", "/new", "/deals", "/reminders", "/cars", "/new-cars", "/documents", "/repairs", "/sold", "/settings", "/admin/users", "/admin/sync"]);
+    expect(navFor("admin").map((i) => i.href)).toEqual(["/home", "/activity", "/new", "/deals", "/cars", "/new-cars", "/documents", "/repairs", "/sold"]); // every module, none of the administration tools; receipts, transactions and reminders are hidden for now
     expect(navFor("buying").map((i) => i.href)).toEqual(["/home", "/new", "/deals", "/cars", "/documents", "/documents/add", "/repairs"]); // Add a car is in the menu for Buying
     expect(navFor("marketing").map((i) => i.href)).toEqual(["/home", "/new", "/deals", "/cars", "/documents", "/repairs"]); // the same pages, looking only (Sold units only if given)
     expect(navFor("sales").map((i) => i.href)).toEqual(["/home", "/new", "/deals", "/cars", "/documents", "/repairs"]);
@@ -35,7 +35,7 @@ describe("navigation", () => {
   });
 
   it("groups the sidebar into Overview, Receipts, Cars and Administration (everyone has Receipts since 17 Dec 2026)", () => {
-    expect(navGroups("super_admin").map((g) => [g.label, g.items.length])).toEqual([["Overview", 3], ["Receipts", 3], ["Cars", 6], ["Administration", 3]]);
+    expect(navGroups("super_admin").map((g) => [g.label, g.items.length])).toEqual([["Overview", 3], ["Receipts", 3], ["Cars", 5], ["Administration", 3]]);
     expect(navGroups("admin").map((g) => g.label)).toEqual(["Overview", "Receipts", "Cars"]);
     expect(navGroups("sales").map((g) => g.label)).toEqual(["Overview", "Receipts", "Cars"]); // Home is first for everyone
     expect(navGroups("marketing").map((g) => g.label)).toEqual(["Overview", "Cars", "Receipts"]); // Cars first for the roles that rarely make receipts
@@ -57,12 +57,13 @@ describe("navigation", () => {
 
   it("the floating Add a car button: for whoever may add a car, not on the Add a car page itself", () => {
     expect(addCarButton("buying", roleModules("buying"), "/cars")).toBe(true);
-    expect(addCarButton("documentation", roleModules("documentation"), "/home")).toBe(true);
-    expect(addCarButton("super_admin", roleModules("super_admin"), "/documents/ABC123")).toBe(true);
+    expect(addCarButton("documentation", roleModules("documentation"), "/home")).toBe(false); // Buying only (17 Dec 2026)
+    expect(addCarButton("super_admin", roleModules("super_admin"), "/documents/ABC123")).toBe(false);
+    expect(addCarButton("admin", roleModules("admin"), "/cars")).toBe(false);
     expect(addCarButton("buying", roleModules("buying"), "/documents/add")).toBe(false);
     expect(addCarButton("sales", roleModules("sales"), "/cars")).toBe(false);
     expect(addCarButton("marketing", roleModules("marketing"), "/cars")).toBe(false);
-    expect(addCarButton("sales", ["documents"], "/cars")).toBe(true); // a personal grant counts
+    expect(addCarButton("sales", ["documents"], "/cars")).toBe(false); // a grant of Car documents does not give it
   });
 
   it("marks the current page", () => {
@@ -77,10 +78,11 @@ describe("navigation", () => {
     expect(isActivePath("/documents", "/documents/ABC1234")).toBe(true);
   });
 
-  it("Add a car follows the Car documents module: it cannot be given or hidden on its own", () => {
+  it("Add a car is the Buying team's only: it follows the Car documents module and cannot be given to another role", () => {
     expect(ALL_MODULE_IDS).not.toContain("add");
     expect(roleModules("buying")).not.toContain("add");
-    expect(navFor("sales", effectiveModules("sales", ["documents"])).map((i) => i.href)).toContain("/documents/add");
+    expect(navFor("sales", effectiveModules("sales", ["documents"])).map((i) => i.href)).not.toContain("/documents/add");
+    for (const role of ["super_admin", "admin", "documentation"] as const) expect(navFor(role).map((i) => i.href)).not.toContain("/documents/add");
     expect(navFor("buying", effectiveModules("buying", [], ["documents"])).map((i) => i.href)).not.toContain("/documents/add");
   });
 

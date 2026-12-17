@@ -1,5 +1,4 @@
 import { Suspense } from "react";
-import Link from "next/link";
 import { PageSkeleton } from "@/components/shared/page-skeleton";
 import { requireModule } from "@/lib/auth";
 import { formatDate, manilaToday } from "@/lib/dates";
@@ -43,7 +42,7 @@ async function Content() {
       </div>
 
       <Section id="this-month" title={`Bought in ${monthName(d.month)}`} count={n} hint={buying ? `By the date each car arrived. Buying price typed for ${paidTyped} of ${n}${paidTyped ? `: ${peso(d.spentThisMonth)} paid` : ""}.` : "By the date each car arrived."}>
-        {n === 0 ? <Empty>No car arrived this month yet. Cars come in through <Link className="underline underline-offset-2" href="/documents/add">Add a car</Link>.</Empty> : (
+        {n === 0 ? <Empty>No car arrived this month yet. The Buying team adds cars with Add a car.</Empty> : (
           <Grid head={["Arrived", "Car", "Plate", "Bought from", ...(buying ? ["Buying price"] : []), "Asking price", "State"]} right={buying ? [4, 5] : [4]}
             rows={d.boughtThisMonth.map((c) => [c.arrived ? formatDate(c.arrived) : "—", c.name || "—", <span key="p" className="font-mono text-xs">{c.plate}</span>, c.source ?? "—", ...(buying ? [peso(c.bought)] : []), peso(c.price), stateName(c.state ?? "Onhand")])} />
         )}

@@ -247,10 +247,10 @@ export function forChecking(units: SheetUnit[], tabsWithHeader: Set<string>, sol
 }
 /** "To move to PRICELIST": every unit of the NEW UNITS tabs (its latest row) that is not SOLD on the sold units sheet and whose plate is not on
  *  PRICELIST (`listed`: normalized plates), whether the docs officer has checked it or not; newest arrival first. */
-export function toMove(units: SheetUnit[], sold: Map<string, string>, listed: Set<string>): (SheetUnit & { reserved: boolean })[] {
+export function toMove(units: SheetUnit[], sold: Map<string, string>, listed: Set<string>): SheetUnit[] {
   const latest = new Map(units.map((u) => [u.plate, u]));
-  return [...latest.values()].filter((u) => sold.get(u.plate) !== "SOLD" && !listed.has(u.plate))
-    .map((u) => ({ ...u, reserved: sold.get(u.plate) === "RESERVATION" }))
+  // sold or reserved on the sold units sheet (cancelled rows are not in the map): off PRICELIST on purpose
+  return [...latest.values()].filter((u) => !sold.has(u.plate) && !listed.has(u.plate))
     .sort((a, b) => (b.arrived ?? "").localeCompare(a.arrived ?? "") || b.row - a.row);
 }
 export const layoutOk = (values: string[][]) => values.slice(0, 4).some((r) => /date\s*arrived/i.test(t(r[0])) && /plate/i.test(t(r[8])));

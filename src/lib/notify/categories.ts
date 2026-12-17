@@ -27,7 +27,6 @@ export const NOTIFY_CATEGORIES: readonly NotifyCategory[] = [
   { id: "car_added", label: "Someone else added a new car", detail: "", when: "right away", roles: ["buying", "documentation"] },
   // The new units handover (17 Dec 2026): the NEW UNITS tab, the docs officer's DOCS CHECK (column P) and PRICELIST
   { id: "new_unit", label: "A new unit is on the NEW UNITS tab", detail: "The docs officer checks its row (column P); Marketing adds it to PRICELIST.", when: "right away, once per unit", roles: ["documentation", "marketing_manager"] },
-  { id: "ready_to_market", label: "A car's documents are approved: ready to market", detail: "Take the photos and videos and post it.", when: "right away", roles: ["marketing_manager"] },
   { id: "pricelist_waiting", label: "New units not on PRICELIST yet", detail: "Unsold units of the NEW UNITS tab that are still not on PRICELIST.", when: "every morning at 9:00, when there are some", roles: ["marketing_manager"] },
   { id: "sold_reported", label: "Someone says a car is sold", detail: "Take it off PRICELIST and put it on the sold units sheet; the message says who told and when.", when: "right away", roles: ["sales_manager"] },
   // Admins

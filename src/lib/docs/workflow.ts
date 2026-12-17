@@ -14,7 +14,7 @@ import { adminChange, carsOut, handoffOf, isSoldCar, markBack, sendOut, setCheck
 import { getSettings } from "@/lib/data";
 import { cleanDetails, missingDetails, type UnitDetails } from "./details";
 
-// What happens after the reading: the details checklist, approval (ready to market), and the Handoff of a sold car's papers.
+// What happens after the reading: the details checklist, approval, and the Handoff of a sold car's papers.
 
 type Admin = ReturnType<typeof createAdminClient>;
 export interface WorkflowDeps { admin: Admin; notify: (text: string) => Promise<void> }
@@ -88,7 +88,7 @@ export async function saveDetails(plate: string, data: unknown, actor: string, d
   await Promise.resolve(log(deps.admin, actor, "docs.save_details", key, {})).catch(() => undefined);
 }
 
-export type StepResult = { ok: true; notified?: boolean } | { ok: false; needsConfirm: true; missing: string[] } | { ok: false; error: string };
+export type StepResult = { ok: true } | { ok: false; needsConfirm: true; missing: string[] } | { ok: false; error: string };
 
 /** The staff checked everything: the documents are OK. Anything still open needs the person to say so; marketing is told on Telegram. */
 export async function approveUnit(plate: string, actor: string, confirmIncomplete: boolean, deps: WorkflowDeps = defaultWorkflowDeps()): Promise<StepResult> {
@@ -106,11 +106,7 @@ export async function approveUnit(plate: string, actor: string, confirmIncomplet
   if (missing.length && !confirmIncomplete) return { ok: false, needsConfirm: true, missing };
   await upsertWorkflow(deps.admin, key, { docs_approved_at: new Date().toISOString(), docs_approved_by: actor });
   await log(deps.admin, actor, "docs.approve", key, { complete: missing.length === 0, missing });
-  let notified = false;
-  try { await deps.notify(`✅ Documents OK, ready to market\n${carName(car)}\nTake the photos and videos and post it.`); notified = true; } catch { /* the approval stands; the screen says it was not sent */ }
-  await tell({ category: "ready_to_market", dedupe: `market:${key}`, text: `✅ Documents OK, ready to market\n${carName(car)}\nTake the photos and videos and post it.\n${appUrl(`/documents/${key}`)}` });
-  if (notified) await upsertWorkflow(deps.admin, key, { marketing_notified_at: new Date().toISOString() });
-  return { ok: true, notified };
+  return { ok: true }; // no Telegram message (the owner, 17 Dec 2026): the sheet's DOCS CHECK tells Marketing
 }
 
 /** Right after photos are read: tell the staff once that the scan is finished, and tell them once when a sold car's papers are complete. */

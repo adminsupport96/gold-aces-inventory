@@ -337,7 +337,7 @@ export async function moveToSoldAction(plate: string, confirmIncomplete: boolean
 // ---------------- details, approval and handoff ----------------
 
 export type StepOutcome = { ok: true; message: string } | { ok: false; needsConfirm: true; missing: string[] } | { ok: false; message: string };
-const outcome = (r: StepResult, message: string): StepOutcome => (r.ok ? { ok: true, message: r.notified === false ? `${message} Telegram could not be reached: tell marketing yourself.` : message } : "needsConfirm" in r ? r : { ok: false, message: r.error });
+const outcome = (r: StepResult, message: string): StepOutcome => (r.ok ? { ok: true, message } : "needsConfirm" in r ? r : { ok: false, message: r.error });
 
 export async function saveDetailsAction(plate: string, data: unknown): Promise<Done> {
   const user = await requireModule("documents");

@@ -5,7 +5,7 @@ import { categoriesForRole } from "@/lib/notify/categories";
 
 // The owner, 17 Dec 2026: a Marketing Manager is Online Marketing plus the pricing page and the new-unit messages; a Sales Manager is Sales plus
 // the Reminders page and every due or overdue deal. Everywhere else each behaves as its base role.
-const HELPERS = ["isSuper", "isAdmin", "editsPapers", "editsOut", "approvesOut", "movesToSold", "editsTransfer", "editsCars", "seesPrivateDocs", "marketsCars", "seesSales", "seesBuyingPrice"] as const;
+const HELPERS = ["isSuper", "isAdmin", "editsPapers", "editsOut", "approvesOut", "movesToSold", "editsTransfer", "editsCars", "marketsCars", "seesSales", "seesBuyingPrice"] as const;
 
 describe("the two manager roles", () => {
   it("exist, with their names", () => {

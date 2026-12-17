@@ -20,7 +20,7 @@ export const DOC_TYPES = [
   // extra papers some cars come with: they show on the checklist when one is in the folder and are never missing
   "spa", "ex_oficio_sheriff", "voluntary_documents", "secretary_certificate_jfp", "notarized_undertaking", "sec_document",
   "pnp_clearance", "macro_etching",
-  // a deed with the buyer named and notarized: kept private from Sales and Online Marketing
+  // a deed with the buyer named and notarized: seen by everyone since 17 Dec 2026
   "deed_closed",
   // seen but not tied to anyone yet: a person decides
   "id_unmatched", "deed_unmatched", "other",
@@ -71,7 +71,6 @@ export const OPTIONAL_DOCS: DocType[] = ["stencil"];
 /** Extra papers: listed on the checklist only when one is in the folder, never missing. */
 export const EXTRA_DOCS: DocType[] = ["spa", "ex_oficio_sheriff", "voluntary_documents", "secretary_certificate_jfp", "notarized_undertaking", "sec_document", "deed_closed"];
 /** Papers Sales and Online Marketing do not see: not on the checklist, and their photos are not shown or downloaded. */
-export const PRIVATE_DOCS: DocType[] = ["deed_closed"];
 
 export const CASES = ["clean", "encumbered", "encumbered_bank", "encumbered_financing", "repo_bank", "company", "company_encumbered"] as const;
 export type CaseType = (typeof CASES)[number];

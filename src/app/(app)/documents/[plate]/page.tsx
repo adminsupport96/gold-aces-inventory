@@ -7,12 +7,11 @@ import { Pill } from "@/components/shared/status-badge";
 import { Button } from "@/components/ui/button";
 import { PageSkeleton } from "@/components/shared/page-skeleton";
 import { requireModule } from "@/lib/auth";
-import { PRIVATE_DOCS } from "@/lib/docs/types";
 import { archiveTotal, type ArchiveFile } from "@/lib/docs/payments";
 import { ActivityList } from "./activity-list";
 import { loadCarActivity } from "@/lib/docs/activity";
 import type { ActivityEntry } from "@/lib/docs/activity-text";
-import { approvesOut, editsTransfer, isAdmin, movesToSold, seesPrivateDocs, seesSales, type Role } from "@/lib/roles";
+import { approvesOut, editsTransfer, isAdmin, movesToSold, seesSales, type Role } from "@/lib/roles";
 import { loadStageApprovals } from "@/lib/docs/stage-approval";
 import { hasWarning, stageApprovalRule } from "@/lib/docs/stage";
 import { getSettings } from "@/lib/data";
@@ -109,9 +108,8 @@ async function Content({ params, searchParams }: { params: PageProps<"/documents
   const uploaderIds = [...new Set([...car.files, ...car.archive].flatMap((f) => [f.uploaded_by, f.checked_by]).filter((x): x is string => !!x))];
   const { data: uploaders } = uploaderIds.length ? await admin.from("profiles").select("id, full_name").in("id", uploaderIds) : { data: [] };
   const uploaderName = new Map((uploaders ?? []).map((p) => [p.id as string, (p.full_name as string | null) ?? "Someone"]));
-  const seesPrivate = seesPrivateDocs(user.role); // the notarized closed deed is kept from Sales and Online Marketing: not on the checklist, no photo, no download
-  const isPrivate = (types: string[]) => types.some((t) => (PRIVATE_DOCS as string[]).includes(t));
-  const items = car.checklist.items.filter((i) => seesPrivate || !(PRIVATE_DOCS as string[]).includes(i.type)).map((i) => ({ key: i.key, label: i.label, stage: i.stage, present: i.present, fileIds: i.fileIds, optional: !!i.optional, toFollow: !!i.toFollow }));
+  // every IN paper, the notarized closed deed included, is seen and downloaded by everyone (17 Dec 2026)
+  const items = car.checklist.items.map((i) => ({ key: i.key, label: i.label, stage: i.stage, present: i.present, fileIds: i.fileIds, optional: !!i.optional, toFollow: !!i.toFollow }));
   /** An OR or CR waiting to be checked: what OCR read (details.ocr), for the check form. */
   const checkOf = (f: (typeof car.files)[number]): FileView["check"] => {
     const kind = kindOfFile(f);
@@ -136,7 +134,7 @@ async function Content({ params, searchParams }: { params: PageProps<"/documents
     caseType: car.caseType, suggestedCase: car.suggestedCase, caseReason: car.caseReason, caseSource: car.folder.case_source as "auto" | "manual",
     deal: deal ? { id: deal.id, dealNo: deal.dealNo, buyerName: deal.buyerName, hasReceipt: deal.hasReceipt } : null,
     items,
-    files: car.files.filter((f) => seesPrivate || !isPrivate(f.doc_types)).map(fileView),
+    files: car.files.map(fileView),
     botMode: false /* nothing is scanned by a bot any more: the OR and CR are read by OCR and checked by a person */, scanning, orExpiry: orDate, orState: orStatus(orDate, manilaToday()),
     lastScan: lastScanRow ? { at: lastScanRow.completed_at ?? lastScanRow.created_at, seconds: lastScanRow.completed_at ? Math.round((Date.parse(lastScanRow.completed_at) - Date.parse(lastScanRow.created_at)) / 1000) : null, photos: Array.isArray((lastScanRow.request as { files?: unknown[] } | null)?.files) ? ((lastScanRow.request as { files: unknown[] }).files.length) : 0, ok: lastScanRow.status === "done", error: lastScanRow.error } : null,
     botWork: botWork.map((w) => ({ label: workLabel(w.action, w.status, w.position), waiting: w.status === "queued" })),

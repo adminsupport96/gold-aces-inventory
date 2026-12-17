@@ -2,8 +2,7 @@ import { getCurrentUser } from "@/lib/auth";
 import { docsBridge } from "@/lib/docs/bridge";
 import { cachedPreview, oneAtATime } from "@/lib/docs/preview-cache";
 import { thumbnail } from "@/lib/docs/thumbs";
-import { PRIVATE_DOCS } from "@/lib/docs/types";
-import { seesPrivateDocs, seesSales } from "@/lib/roles";
+import { seesSales } from "@/lib/roles";
 import { createAdminClient } from "@/lib/supabase/admin";
 
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
@@ -11,7 +10,7 @@ const EXT: Record<string, string> = { "image/jpeg": "jpg", "image/png": "png", "
 
 /**
  * A document photo for the Car documents page, as a picture the browser can show (HEIC and PDF pages come as JPEG). Drive is never changed.
- * `?download=1` sends the larger picture as a file to save; `?size=thumb` a small one for the lists (kept in storage, see thumbs.ts). A private paper (the notarized closed deed) is not found for Sales and Online Marketing.
+ * `?download=1` sends the larger picture as a file to save; `?size=thumb` a small one for the lists (kept in storage, see thumbs.ts).
  */
 export async function GET(request: Request, ctx: RouteContext<"/api/docs/file/[id]">) {
   const user = await getCurrentUser();
@@ -20,7 +19,6 @@ export async function GET(request: Request, ctx: RouteContext<"/api/docs/file/[i
   if (!UUID.test(id)) return new Response("Not found", { status: 404 });
   const { data: file } = await createAdminClient().from("folder_files").select("drive_file_id, filename, doc_types, archive").eq("id", id).maybeSingle();
   if (!file) return new Response("Not found", { status: 404 });
-  if (!seesPrivateDocs(user.role) && ((file.doc_types as string[] | null) ?? []).some((t) => (PRIVATE_DOCS as string[]).includes(t))) return new Response("Not found", { status: 404 });
   if (file.archive && !seesSales(user.role)) return new Response("Not found", { status: 404 }); // payment papers are money: not for Online Marketing
   const download = new URL(request.url).searchParams.get("download") === "1";
   try {

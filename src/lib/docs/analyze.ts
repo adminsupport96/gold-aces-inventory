@@ -104,7 +104,7 @@ export function analyze(files: FileInput[], folder: FolderContext, deal: DealCon
     return "id_unmatched";
   };
   const resolveDeed = (d: Detection): DocType => {
-    if (isDealer(d.buyerName)) return d.deedKind === "closed" ? "deed_closed" : "deed_owner_to_dealer"; // a notarized deed with the dealership named is the closed one, kept private
+    if (isDealer(d.buyerName)) return d.deedKind === "closed" ? "deed_closed" : "deed_owner_to_dealer"; // a notarized deed with the dealership named is the closed one
     if (!d.buyerName) return "deed_owner_to_dealer"; // an open deed: the owner signed it and the buyer's line is blank, as dealers usually receive it
     if (deal.buyerName ? sameName(deal.buyerName, d.buyerName) : !!d.buyerName) return "deed_to_buyer"; // no AR: any deed to a person is the buyer's
     return "deed_unmatched";

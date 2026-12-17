@@ -36,8 +36,6 @@ export const movesToSold = (r: Role): boolean => r === "super_admin" || r === "a
 export const editsTransfer = (r: Role): boolean => r === "super_admin" || r === "admin" || r === "documentation";
 /** Changes prices and states in Car Inventory, and decides on repairs. */
 export const editsCars = (r: Role): boolean => r === "super_admin" || r === "admin" || isSalesRole(r);
-/** Sees the papers that are kept private from Sales and Online Marketing (the notarized closed deed of sale). */
-export const seesPrivateDocs = (r: Role): boolean => r === "super_admin" || r === "admin" || r === "buying" || r === "documentation";
 /** Posts the cars that are ready to sell, and hears when one is: Online Marketing (and the Admins). */
 export const marketsCars = (r: Role): boolean => isMarketingRole(r) || isAdmin(r);
 /** Sees the sale and transfer records of cars (buyer names, agreed prices). */

@@ -5,14 +5,14 @@ import { Badge } from "@/components/ui/badge";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { requireUser } from "@/lib/auth";
 import { isSuper, roleFromDb } from "@/lib/roles";
-import { botToken, webhookInfoCached } from "@/lib/notify/bot";
+import { botName, botToken } from "@/lib/notify/bot";
 import { categoriesForRole } from "@/lib/notify/categories";
 import { allLinks, getLink, mutedCategories, notifyDb } from "@/lib/notify/store";
 import { ROLE_LABELS } from "@/lib/navigation";
 import { loadChain } from "@/lib/repairs/approval-chain";
 import { loadChainChoices } from "@/lib/repairs/chain-choices";
 import { ChainPanel } from "../repairs/chain-panel";
-import { AdminBot, Connect, Toggle } from "./telegram-parts";
+import { Connect, Toggle } from "./telegram-parts";
 
 export default function TelegramPage() {
   return <Suspense fallback={<PageSkeleton />}><Content /></Suspense>;
@@ -24,10 +24,10 @@ async function Content() {
   const configured = !!botToken();
   const sup = isSuper(user.role);
   // everything is asked at the same time (it used to be one thing after the other)
-  const [link, muted, hook, everyone, chainRows, candidates] = await Promise.all([
+  const [link, muted, bot, everyone, chainRows, candidates] = await Promise.all([
     getLink(user.id).catch(() => null),
     mutedCategories(user.id).catch(() => new Set<string>()),
-    sup && configured ? webhookInfoCached().catch(() => null) : null,
+    configured ? botName().catch(() => null) : null,
     sup ? Promise.all([allLinks().catch(() => []), notifyDb().from("profiles").select("id, full_name, role").order("full_name")]) : null,
     sup ? loadChain().catch(() => []) : null,
     sup ? loadChainChoices().catch(() => []) : null,
@@ -44,14 +44,14 @@ async function Content() {
 
   return (
     <div className="space-y-6">
-      <PageHeader title="My Telegram" description="Get the messages meant for you in Telegram, one by one. Messages for everyone still go to the team chats." />
+      <PageHeader title="My Telegram" description="Get the messages meant for you in Telegram, one by one. The repairs group chat gets only the new units for repairs and the system problems." />
       <div className="max-w-3xl space-y-6">
         <Card>
           <CardHeader><CardTitle className="flex items-center gap-2">Connection {link ? <Badge>Connected</Badge> : <Badge variant="secondary">Not connected</Badge>}</CardTitle></CardHeader>
           <CardContent className="space-y-3 text-sm">
             {!configured && <p className="text-muted-foreground">Telegram is not set up on the server yet. Tell the Admin.</p>}
-            {configured && <Connect connected={!!link} username={link?.username ?? null} problem={link?.lastError ?? null} />}
-            <p className="text-xs text-muted-foreground"><b>On a phone:</b> install Telegram first, then open Gold Aces on the same phone, press Connect, tap &quot;Open Telegram and press Start&quot; and press Start. <b>On a computer:</b> press Connect, tap the button (Telegram opens, or the web version), press Start. Use the same Telegram account you use on your phone. Quiet hours: nothing is sent from 9 PM to 7 AM Manila time; it waits until 7 AM (a problem alert for the Admin is the only exception).</p>
+            {configured && <Connect connected={!!link} username={link?.username ?? null} problem={link?.lastError ?? null} bot={bot} />}
+            <p className="text-xs text-muted-foreground">Use the Telegram account you use on your phone. Quiet hours: nothing is sent from 9 PM to 7 AM Manila time; it waits until 7 AM (a problem alert for the Admin is the only exception).</p>
           </CardContent>
         </Card>
 
@@ -71,10 +71,7 @@ async function Content() {
           <>
             <Card>
               <CardHeader><CardTitle>Admin: the bot</CardTitle></CardHeader>
-              <CardContent className="space-y-3 text-sm">
-                <p className="text-muted-foreground">{!configured ? "TELEGRAM_BOT_TOKEN is not set on the server." : hook?.url ? `The bot is set up and sends what people write to it to this app (${new URL(hook.url).host}).${hook.last_error_message ? ` Telegram's last problem: ${hook.last_error_message}` : ""}` : "The bot is not set up yet. Press the button once."}</p>
-                {configured && <AdminBot done={!!hook?.url} />}
-              </CardContent>
+              <CardContent className="text-sm text-muted-foreground">{!configured ? "TELEGRAM_BOT_TOKEN is not set on the server." : `The app only sends with ${bot ? `@${bot}` : "the bot"}: it never reads what people write to it, so the other programs that use the same bot keep working. People connect with a code (above). The group chat (TELEGRAM_CHAT_ID) gets only the new units for repairs and the system problems.`}</CardContent>
             </Card>
             {chain && <ChainPanel open candidates={chain.candidates} initial={chain.initial} />}
             <Card>

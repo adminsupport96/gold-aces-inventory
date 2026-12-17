@@ -31,7 +31,7 @@ function memo<T>(make: () => T): () => T {
 /** Real clients, created on first use so one missing config only fails its own target. */
 export function defaultSyncDeps(): SyncDeps {
   return {
-    telegram: memo(createTelegramClient), inventory,
+    telegram: memo(() => createTelegramClient(process.env.TELEGRAM_RECEIPTS_CHAT_ID)), inventory,
     docsLink: (plate, dealId) => linkFolder(plate, dealId),
     auditCopy: saveAuditCopy,
     saleRecords: ensureSaleRecords,

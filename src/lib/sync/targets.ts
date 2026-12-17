@@ -65,7 +65,7 @@ export function unitStatusFor(status: DealStatusKey): "Available" | "Reserved" |
   return status === "settled" ? "Sold" : status === "cancelled" ? "Available" : "Reserved";
 }
 
-/** Receipts, voids and cancelled deals are posted in the shared Telegram group. Off since the group was deleted; set `on` to true (with a new TELEGRAM_CHAT_ID) to bring it back. */
+/** Receipts, voids and cancelled deals are posted in the shared Telegram group. Off since the group was deleted; set `on` to true (with TELEGRAM_RECEIPTS_CHAT_ID, a chat of their own: TELEGRAM_CHAT_ID is the repairs group) to bring it back. */
 export const groupFeed = { on: false };
 
 /**

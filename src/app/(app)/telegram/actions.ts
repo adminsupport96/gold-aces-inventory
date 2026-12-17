@@ -1,29 +1,47 @@
 "use server";
 
 import { revalidatePath } from "next/cache";
-import { headers } from "next/headers";
-import { requireSuper, requireUser } from "@/lib/auth";
-import { botName, botToken, sendTo, setWebhook, webhookInfo } from "@/lib/notify/bot";
+import { requireUser } from "@/lib/auth";
+import { botName, botToken, sendTo, TelegramError } from "@/lib/notify/bot";
 import { categoriesForRole } from "@/lib/notify/categories";
 import { appUrl } from "@/lib/notify";
-import { makeLinkToken, webhookSecret } from "@/lib/notify/link";
-import { getLink, removeLink, setCategory } from "@/lib/notify/store";
+import { checkConnectCode, makeConnectCode } from "@/lib/notify/link";
+import { getLink, removeLink, saveLink, setCategory } from "@/lib/notify/store";
 
-export type Result = { ok: true; message: string; url?: string; bot?: string; command?: string } | { ok: false; error: string };
+export type Result = { ok: true; message: string } | { ok: false; error: string };
 const fail = (e: unknown): Result => ({ ok: false, error: e instanceof Error ? e.message : "Something went wrong." });
 
-/** The link that opens the bot with this person's one-time token. */
-export async function connectLinkAction(): Promise<Result> {
+const telegramId = (raw: string): string | null => (/^\d{5,15}$/.test(raw.trim()) ? raw.trim() : null);
+
+/** Step 1: the bot sends a 6-digit code to the Telegram ID the person typed (they pressed Start on the bot first, or Telegram refuses). */
+export async function sendCodeAction(rawId: string): Promise<Result> {
   const user = await requireUser();
   const token = botToken();
   if (!token) return { ok: false, error: "Telegram is not set up on the server yet. Tell the Admin." };
+  const id = telegramId(rawId);
+  if (!id) return { ok: false, error: "Type your Telegram ID: the number only (5 to 15 digits)." };
   try {
-    const info = await webhookInfo();
-    if (!info.url) return { ok: false, error: "The Admin has to press “Set up the bot” first (below, Admin only)." };
-    const bot = await botName(), code = makeLinkToken(token, user.id);
-    // the link opens the bot with the code; the same code typed by hand (/start <code>) works when a phone or a browser does not open the link
-    return { ok: true, message: "Open Telegram and press Start.", url: `https://t.me/${bot}?start=${code}`, bot, command: `/start ${code}` };
-  } catch (e) { return fail(e); }
+    await sendTo(id, `Your Gold Aces code: ${makeConnectCode(token, user.id, id)}\nType it in Gold Aces → My Telegram. It works for 15 minutes. If you did not ask for it, ignore this message.`);
+  } catch (e) {
+    if (e instanceof TelegramError && e.gone) {
+      const bot = await botName().catch(() => null);
+      return { ok: false, error: `The bot cannot write to that ID yet. Open ${bot ? `@${bot}` : "the bot"} in Telegram, press Start, then try again. Check the ID too.` };
+    }
+    return fail(e);
+  }
+  return { ok: true, message: "Code sent. Look at Telegram." };
+}
+
+/** Step 2: the code the bot sent. Right: this Telegram ID is the person's from now on. */
+export async function confirmCodeAction(rawId: string, code: string): Promise<Result> {
+  const user = await requireUser();
+  const token = botToken(), id = telegramId(rawId);
+  if (!token || !id) return { ok: false, error: "Send the code first." };
+  if (!checkConnectCode(token, user.id, id, code)) return { ok: false, error: "That code is not right, or it is too old. Send a new one." };
+  try { await saveLink(user.id, Number(id), null); } catch (e) { return fail(e); }
+  await sendTo(id, "✅ Connected to Gold Aces. Your messages will come here. Choose what you get in Gold Aces → My Telegram.").catch(() => undefined);
+  revalidatePath("/telegram");
+  return { ok: true, message: "Connected." };
 }
 
 export async function disconnectAction(): Promise<Result> {
@@ -47,21 +65,4 @@ export async function sendTestAction(): Promise<Result> {
   if (!link) return { ok: false, error: "Connect Telegram first." };
   try { await sendTo(link.chatId, `✅ Test from Gold Aces. This is how your messages will look.\n${appUrl("/")}`); } catch (e) { return fail(e); }
   return { ok: true, message: "Sent. Look at Telegram." };
-}
-
-/** Admin: tells Telegram to send the bot's messages to this app. Refuses when the bot already feeds another program. */
-export async function setUpBotAction(): Promise<Result> {
-  await requireSuper();
-  const token = botToken();
-  if (!token) return { ok: false, error: "TELEGRAM_BOT_TOKEN is not set on the server." };
-  const h = await headers();
-  const host = h.get("x-forwarded-host") ?? h.get("host");
-  const url = `${host && !host.startsWith("localhost") ? `https://${host}` : appUrl()}/api/telegram/webhook`;
-  try {
-    const now = await webhookInfo();
-    if (now.url && now.url !== url) return { ok: false, error: `This bot already sends its messages to another address (${new URL(now.url).host}). Setting it here would stop that. Create a second bot in BotFather for Gold Aces and put its token in TELEGRAM_USER_BOT_TOKEN on the server.` };
-    await setWebhook(url, webhookSecret(token));
-  } catch (e) { return fail(e); }
-  revalidatePath("/telegram");
-  return { ok: true, message: "The bot is set up. Everyone can connect now." };
 }

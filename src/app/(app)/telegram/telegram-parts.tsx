@@ -1,47 +1,43 @@
 "use client";
 
-import { useEffect, useState, useTransition } from "react";
+import { useState, useTransition } from "react";
 import { useRouter } from "next/navigation";
 import { Loader2, Send } from "lucide-react";
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
-import { connectLinkAction, disconnectAction, sendTestAction, setCategoryAction, setUpBotAction, type Result } from "./actions";
+import { Input } from "@/components/ui/input";
+import { confirmCodeAction, disconnectAction, sendCodeAction, sendTestAction, setCategoryAction, type Result } from "./actions";
 
 const say = (r: Result): void => { if (r.ok) toast.success(r.message); else toast.error(r.error); };
 
-export function Connect({ connected, username, problem }: { connected: boolean; username: string | null; problem: string | null }) {
+export function Connect({ connected, username, problem, bot }: { connected: boolean; username: string | null; problem: string | null; bot: string | null }) {
   const router = useRouter();
   const [pending, start] = useTransition();
-  const [link, setLink] = useState<{ url: string; bot: string; command: string } | null>(null);
-  // after the link is shown, the page checks by itself every 4 seconds (for 3 minutes) and turns to "Connected" when Start was pressed
-  useEffect(() => {
-    if (!link || connected) return;
-    const every = setInterval(() => router.refresh(), 4000), stop = setTimeout(() => clearInterval(every), 180_000);
-    return () => { clearInterval(every); clearTimeout(stop); };
-  }, [link, connected, router]);
-  const copy = (text: string, what: string) => navigator.clipboard?.writeText(text).then(() => toast.success(`${what} copied.`), () => toast.error("Could not copy: select the text and copy it."));
+  const [open, setOpen] = useState(!connected);
+  const [id, setId] = useState(""), [code, setCode] = useState(""), [sent, setSent] = useState(false);
   return (
     <div className="space-y-3">
       {connected && <p>{problem ? <span className="text-destructive">{problem}</span> : `Connected${username ? ` as @${username}` : ""}.`}</p>}
       <div className="flex flex-wrap gap-2">
-        <Button disabled={pending} onClick={() => start(async () => {
-          const r = await connectLinkAction();
-          if (!r.ok) return say(r);
-          if (r.url && r.bot && r.command) setLink({ url: r.url, bot: r.bot, command: r.command });
-        })}>{pending ? <Loader2 className="animate-spin" /> : <Send />} {connected ? "Connect again" : "Connect Telegram"}</Button>
+        {connected && !open && <Button variant="outline" disabled={pending} onClick={() => setOpen(true)}><Send /> Connect another Telegram</Button>}
         {connected && <Button variant="outline" disabled={pending} onClick={() => start(async () => say(await sendTestAction()))}>Send me a test</Button>}
         {connected && <Button variant="outline" disabled={pending} onClick={() => start(async () => { say(await disconnectAction()); router.refresh(); })}>Disconnect</Button>}
-        <Button variant="ghost" disabled={pending} onClick={() => router.refresh()}>I pressed Start: check</Button>
       </div>
-      {link && !connected && (
+      {open && (
         <div className="space-y-3 rounded-lg bg-muted/50 p-3">
-          <p className="font-medium">Step 1: tap the button below. Telegram opens. Step 2: press <b>Start</b> at the bottom of the chat.</p>
-          <a href={link.url} target="_blank" rel="noopener noreferrer" className="inline-flex h-10 items-center gap-2 rounded-lg bg-primary px-4 text-sm font-medium text-primary-foreground"><Send className="size-4" /> Open Telegram and press Start</a>
-          <div className="space-y-1 text-xs text-muted-foreground">
-            <p>If Telegram does not open: open the Telegram app, search <b>@{link.bot}</b>, open it, and send this message (the code works for 30 minutes):</p>
-            <p className="break-all rounded bg-background p-2 font-mono text-foreground">{link.command}</p>
-            <div className="flex gap-2"><Button size="sm" variant="outline" onClick={() => copy(link.command, "The message")}>Copy the message</Button><Button size="sm" variant="outline" onClick={() => copy(link.url, "The link")}>Copy the link</Button></div>
-          </div>
+          <p><b>1.</b> In Telegram, open {bot ? <a className="font-medium underline" href={`https://t.me/${bot}`} target="_blank" rel="noopener noreferrer">@{bot}</a> : "the Gold Aces bot"} and press <b>Start</b> (once).</p>
+          <p><b>2.</b> Your Telegram ID: in Telegram, open <a className="font-medium underline" href="https://t.me/userinfobot" target="_blank" rel="noopener noreferrer">@userinfobot</a> and press Start; it answers with your ID (a number). Type it here:</p>
+          <form className="flex flex-wrap gap-2" onSubmit={(e) => { e.preventDefault(); start(async () => { const r = await sendCodeAction(id); say(r); if (r.ok) setSent(true); }); }}>
+            <Input aria-label="Telegram ID" inputMode="numeric" placeholder="e.g. 123456789" className="w-48" value={id} onChange={(e) => { setId(e.target.value); setSent(false); }} />
+            <Button type="submit" disabled={pending || !id.trim()}>{pending && !sent ? <Loader2 className="animate-spin" /> : <Send />} Send me a code</Button>
+          </form>
+          {sent && (
+            <form className="flex flex-wrap items-center gap-2" onSubmit={(e) => { e.preventDefault(); start(async () => { const r = await confirmCodeAction(id, code); say(r); if (r.ok) { setOpen(false); setCode(""); router.refresh(); } }); }}>
+              <span><b>3.</b> The code the bot sent you:</span>
+              <Input aria-label="Code" inputMode="numeric" autoComplete="one-time-code" maxLength={6} placeholder="6 digits" className="w-32" value={code} onChange={(e) => setCode(e.target.value)} />
+              <Button type="submit" disabled={pending || code.trim().length !== 6}>{pending && <Loader2 className="animate-spin" />} Connect</Button>
+            </form>
+          )}
         </div>
       )}
     </div>
@@ -60,10 +56,4 @@ export function Toggle({ category, label, on }: { category: string; label: strin
       {value ? "On" : "Off"}
     </label>
   );
-}
-
-export function AdminBot({ done }: { done: boolean }) {
-  const router = useRouter();
-  const [pending, start] = useTransition();
-  return <Button variant={done ? "outline" : "default"} disabled={pending} onClick={() => start(async () => { say(await setUpBotAction()); router.refresh(); })}>{pending && <Loader2 className="animate-spin" />} {done ? "Set up the bot again" : "Set up the bot"}</Button>;
 }

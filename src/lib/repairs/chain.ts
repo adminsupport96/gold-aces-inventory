@@ -40,31 +40,11 @@ export function askText(r: AskReport, level: number, waitMinutes: number, who: s
   return [head, `${r.plate}${r.vehicle ? ` · ${r.vehicle}` : ""}`, ...r.problems.slice(0, 8).map((p) => `• ${p}`), `While repaired: ${r.canDisplay === true ? "can be displayed" : r.canDisplay === false ? "cannot be displayed" : "Unstated (off display until someone says)"}`, r.reportedBy ? `Reported by ${r.reportedBy}` : "", level === 1 ? `If you do not decide in ${hours}, the next person in line is asked.` : ""].filter(Boolean).join("\n");
 }
 
-export const askButtons = (askId: string, openUrl: string) => ({
-  inline_keyboard: [
-    [{ text: "✅ Approve", callback_data: `ra:${askId}:ok` }, { text: "❌ Reject", callback_data: `ra:${askId}:no` }],
-    [{ text: "Open in Gold Aces", url: openUrl }],
-  ],
-});
+/** Only a link to the app: the bot is shared with other programs that read its messages, so the app never gets a button press. */
+export const askButtons = (openUrl: string) => ({ inline_keyboard: [[{ text: "Open in Gold Aces to approve or reject", url: openUrl }]] });
 
-/** The usual reasons for rejecting a repair, one tap each (the last button asks for it in words). */
+/** The usual reasons for rejecting a repair (one tap each on the Repairs page). */
 export const REJECT_REASONS = ["Too costly", "Not needed now", "Already fixed", "Sell it as is"] as const;
-export const rejectReasonButtons = (askId: string) => ({
-  inline_keyboard: [
-    REJECT_REASONS.slice(0, 2).map((r, i) => ({ text: r, callback_data: `ra:${askId}:r${i}` })),
-    REJECT_REASONS.slice(2).map((r, i) => ({ text: r, callback_data: `ra:${askId}:r${i + 2}` })),
-    [{ text: "Other (type it)", callback_data: `ra:${askId}:rx` }],
-  ],
-});
-
-export type AskAction = "ok" | "no" | "reason" | "other";
-export function parseAskCallback(data: string | undefined): { askId: string; action: AskAction; reason?: string } | null {
-  const m = /^ra:([0-9a-f-]{36}):(ok|okd|no|r[0-3]|rx)$/.exec(data ?? "");
-  if (!m) return null;
-  if (m[2] === "rx") return { askId: m[1], action: "other" };
-  if (m[2].startsWith("r")) return { askId: m[1], action: "reason", reason: REJECT_REASONS[Number(m[2].slice(1))] };
-  return { askId: m[1], action: m[2] === "okd" ? "ok" : (m[2] as AskAction) }; // okd: an older ask's "Approve · can display", now a plain approve
-}
 
 export const decidedText = (original: string, approve: boolean, by: string, reason: string): string =>
   `${original}\n\n${approve ? `✅ Approved by ${by}` : `❌ Rejected by ${by}${reason ? `: ${reason}` : ""}`}`;

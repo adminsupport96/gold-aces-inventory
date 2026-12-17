@@ -5,11 +5,14 @@ export interface TelegramClient {
   sendMessage(text: string): Promise<void>;
 }
 
-/** Telegram Bot API with plain fetch. Env: TELEGRAM_BOT_TOKEN, TELEGRAM_CHAT_ID (or the given chat, e.g. TELEGRAM_DOCS_CHAT_ID for the documents team). */
-export function createTelegramClient(chat?: string): TelegramClient {
+/**
+ * Telegram Bot API with plain fetch, to one chat. Env: TELEGRAM_BOT_TOKEN. The chat is always named by the caller: TELEGRAM_CHAT_ID is the
+ * repairs group, which gets only the new units for repairs and the system problems (notify/group.ts, 17 Dec 2026), nothing else.
+ */
+export function createTelegramClient(chat: string | undefined): TelegramClient {
   const token = process.env.TELEGRAM_BOT_TOKEN;
-  const chatId = chat || process.env.TELEGRAM_CHAT_ID;
-  if (!token || !chatId) throw new Error("Telegram is not configured (TELEGRAM_BOT_TOKEN, TELEGRAM_CHAT_ID)");
+  const chatId = chat;
+  if (!token || !chatId) throw new Error("Telegram is not configured (TELEGRAM_BOT_TOKEN and the chat)");
 
   async function call(method: string, body: FormData) {
     const res = await fetch(`https://api.telegram.org/bot${token}/${method}`, { method: "POST", body });

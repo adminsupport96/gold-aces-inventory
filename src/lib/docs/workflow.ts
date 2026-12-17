@@ -19,10 +19,11 @@ import { cleanDetails, missingDetails, type UnitDetails } from "./details";
 type Admin = ReturnType<typeof createAdminClient>;
 export interface WorkflowDeps { admin: Admin; notify: (text: string) => Promise<void> }
 
-/** Telegram to the documents team (TELEGRAM_DOCS_CHAT_ID, else the main chat). A message that cannot be sent never stops the work. */
+/** Telegram to the documents team's own chat (TELEGRAM_DOCS_CHAT_ID), when there is one: never the repairs group (17 Dec 2026). The people get theirs one by one (tell). */
 export const defaultWorkflowDeps = (): WorkflowDeps => ({
   admin: createAdminClient(),
   notify: async (text) => {
+    if (!process.env.TELEGRAM_DOCS_CHAT_ID) return;
     try { await createTelegramClient(process.env.TELEGRAM_DOCS_CHAT_ID).sendMessage(text); }
     catch (e) { console.warn(`[docs] telegram not sent: ${e instanceof Error ? e.message : "unknown"}`); throw e; }
   },
@@ -107,6 +108,7 @@ export async function approveUnit(plate: string, actor: string, confirmIncomplet
   await log(deps.admin, actor, "docs.approve", key, { complete: missing.length === 0, missing });
   let notified = false;
   try { await deps.notify(`✅ Documents OK, ready to market\n${carName(car)}\nTake the photos and videos and post it.`); notified = true; } catch { /* the approval stands; the screen says it was not sent */ }
+  await tell({ category: "ready_to_market", dedupe: `market:${key}`, text: `✅ Documents OK, ready to market\n${carName(car)}\nTake the photos and videos and post it.\n${appUrl(`/documents/${key}`)}` });
   if (notified) await upsertWorkflow(deps.admin, key, { marketing_notified_at: new Date().toISOString() });
   return { ok: true, notified };
 }

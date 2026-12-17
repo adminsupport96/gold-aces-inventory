@@ -46,8 +46,8 @@ async function Content() {
   const list = await remindersFor();
   return (
     <div className="space-y-6">
-      <PageHeader title="Reminders" description={`What needs a nudge, for ${user.fullName ?? user.email} (${ROLE_LABELS[user.role]}). Reminders also go to Telegram every morning at 8:00.`}
-        actions={list.length > 0 ? <SendReminderButton label="Send all to Telegram" /> : undefined} />
+      <PageHeader title="Reminders" description={`What needs a nudge, for ${user.fullName ?? user.email} (${ROLE_LABELS[user.role]}). Connected to Telegram (More → My Telegram)? They also come to you there every morning at 8:00.`}
+        actions={list.length > 0 ? <SendReminderButton label="Send all to my Telegram" /> : undefined} />
       <div className="max-w-4xl space-y-6">
         {list.length === 0 ? <EmptyState icon={CircleCheck} title="Nothing needs attention" description="Sales with a balance past due, due soon, or a loan waiting too long show up here." /> : (
           <>

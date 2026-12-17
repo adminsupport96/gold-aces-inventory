@@ -1,27 +1,20 @@
 import { createHmac, timingSafeEqual } from "node:crypto";
 
-/** The one-time link a person follows to connect their Telegram: signed with a key made from the bot token, valid 30 minutes. Nothing is stored. */
-const key = (token: string, purpose: string) => createHmac("sha256", token).update(`mad-notify:${purpose}`).digest();
+// Connecting a person's Telegram without reading the bot's messages (17 Dec 2026): the bot is shared with the owner's other programs,
+// which poll it, so the app only ever sends. The person types their Telegram ID, the bot sends them a code, they type it back.
+// The code is signed with a key made from the bot token, for this person and this ID, valid 15 to 30 minutes. Nothing is stored.
+const key = (token: string) => createHmac("sha256", token).update("mad-notify:connect-code").digest();
+const WINDOW_MS = 15 * 60_000;
 
-export const LINK_MINUTES = 30;
+const codeFor = (botToken: string, userId: string, chatId: string, window: number) =>
+  String(createHmac("sha256", key(botToken)).update(`${userId}:${chatId.trim()}:${window}`).digest().readUInt32BE(0) % 1_000_000).padStart(6, "0");
 
-export function makeLinkToken(botToken: string, userId: string, now = Date.now()): string {
-  const id = userId.replace(/-/g, "");
-  const exp = Math.floor(now / 60_000 + LINK_MINUTES).toString(36);
-  const sig = createHmac("sha256", key(botToken, "link")).update(`${id}_${exp}`).digest("hex").slice(0, 16);
-  return `${id}_${exp}_${sig}`; // letters, digits and "_" only: what Telegram allows after /start
+export const makeConnectCode = (botToken: string, userId: string, chatId: string, now = Date.now()): string => codeFor(botToken, userId, chatId, Math.floor(now / WINDOW_MS));
+
+/** True when the code was made for this person and this Telegram ID in this window or the one before. */
+export function checkConnectCode(botToken: string, userId: string, chatId: string, code: string, now = Date.now()): boolean {
+  const typed = code.trim();
+  if (!/^\d{6}$/.test(typed)) return false;
+  const w = Math.floor(now / WINDOW_MS);
+  return [w, w - 1].some((x) => timingSafeEqual(Buffer.from(codeFor(botToken, userId, chatId, x)), Buffer.from(typed)));
 }
-
-/** The user the token was made for, or null when it is wrong, altered or expired. */
-export function readLinkToken(botToken: string, token: string, now = Date.now()): string | null {
-  const m = /^([0-9a-f]{32})_([0-9a-z]{1,8})_([0-9a-f]{16})$/.exec(token);
-  if (!m) return null;
-  const want = createHmac("sha256", key(botToken, "link")).update(`${m[1]}_${m[2]}`).digest("hex").slice(0, 16);
-  if (!timingSafeEqual(Buffer.from(want), Buffer.from(m[3]))) return null;
-  if (parseInt(m[2], 36) * 60_000 < now) return null;
-  const h = m[1];
-  return `${h.slice(0, 8)}-${h.slice(8, 12)}-${h.slice(12, 16)}-${h.slice(16, 20)}-${h.slice(20)}`;
-}
-
-/** The secret Telegram sends back with every webhook call, so only Telegram can reach the webhook. */
-export const webhookSecret = (botToken: string): string => createHmac("sha256", key(botToken, "webhook")).digest("hex").slice(0, 48);

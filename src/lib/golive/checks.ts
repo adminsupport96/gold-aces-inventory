@@ -27,7 +27,7 @@ function settings(): Check[] {
   out.push(e.CRON_SECRET ? ok(A, "Scheduled jobs key", "set") : fail(A, "Scheduled jobs key", "CRON_SECRET is not set"));
   out.push(info(A, "Who reads the photos", (e.DOCS_READER ?? "").toLowerCase() === "grokbot" ? "the grokbot scanner" : "a picture API (Groq or Grok)"));
   out.push(info(A, "Receipt audit copies in Drive", "saved by the app when a receipt is saved (the Apps Script needs the RECEIPTS_FOLDER_ID property). Google Sheets are not written any more."));
-  out.push(e.TELEGRAM_BOT_TOKEN && (e.TELEGRAM_DOCS_CHAT_ID || e.TELEGRAM_CHAT_ID) ? ok(A, "Telegram", e.TELEGRAM_DOCS_CHAT_ID ? "a separate chat for the documents team" : "the main chat") : warn(A, "Telegram", "not configured: no scan, approval or handoff messages will be sent"));
+  out.push(e.TELEGRAM_BOT_TOKEN && e.TELEGRAM_CHAT_ID ? ok(A, "Telegram", `the group chat gets the new units for repairs and the system problems${e.TELEGRAM_DOCS_CHAT_ID ? "; the documents team has a chat of its own" : ""}`) : warn(A, "Telegram", "not configured (TELEGRAM_BOT_TOKEN, TELEGRAM_CHAT_ID): no group messages and no personal messages"));
   return out;
 }
 

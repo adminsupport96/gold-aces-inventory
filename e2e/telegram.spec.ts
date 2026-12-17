@@ -32,13 +32,14 @@ test("each role sees the messages meant for it, and only the Admin sees the bot 
 
   const admin = await as(browser, "admin");
   await admin.goto("/telegram");
-  await expect(admin.getByText("Something is broken")).toBeVisible();
+  await expect(admin.getByText("Something is broken")).toHaveCount(0); // system problems go to the repairs group chat, not one by one
+  await expect(admin.getByLabel("Telegram ID")).toBeVisible(); // connecting is by a code: the app never reads the shared bot's messages
   await expect(admin.getByText("Admin: the bot")).toBeVisible();
   await expect(admin.getByText("Who is connected")).toBeVisible();
   await admin.close();
 });
 
-test("Telegram's webhook refuses a caller without the secret", async ({ request }) => {
+test("the app has no Telegram webhook: it never takes the shared bot's messages", async ({ request }) => {
   const res = await request.post("/api/telegram/webhook", { data: { message: { text: "/start x", chat: { id: 1, type: "private" } } } });
-  expect([401, 503]).toContain(res.status()); // 401 with a bot set up, 503 when this environment has no bot token
+  expect([401, 404]).toContain(res.status()); // no route, so a caller without a login is simply turned away
 });

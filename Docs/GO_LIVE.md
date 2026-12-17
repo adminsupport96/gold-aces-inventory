@@ -35,7 +35,7 @@ The Docs Bible in the database is the one place to work. The old Google Sheet is
 ## Personal Telegram messages
 1. Run migration `20261118000034_telegram_notifications.sql` (Supabase → SQL Editor).
 2. Push. Nothing else changes on the server: the bot token is the one already used for the team chats.
-3. As Admin: **My Telegram → Set up the bot** (once). If it says the bot already sends its messages to another address, make a second bot in BotFather and put its token in `TELEGRAM_USER_BOT_TOKEN` in `/opt/mad-receipts/.env`, restart the app, then press Set up the bot again.
+3. Telegram needs no set-up in the app: it only sends with `TELEGRAM_BOT_TOKEN` (shared with other programs, so it never sets a webhook). The bot must be in the group of `TELEGRAM_CHAT_ID`; each person connects on My Telegram with a code.
 4. Each person: **My Telegram → Connect Telegram → Start** in Telegram, then **Send me a test**.
 5. Admin sees who is connected on the same page.
 

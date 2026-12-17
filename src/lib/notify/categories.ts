@@ -5,7 +5,7 @@ import type { Role } from "@/lib/roles";
  * Every kind of personal Telegram message. `roles` who may get it, `urgent` messages ignore quiet hours,
  * `when` is only text for the settings page (the schedule itself lives in schedule.ts and the places that send).
  */
-export interface NotifyCategory { id: string; label: string; detail: string; when: string; roles: readonly Role[]; /** also everyone who has this module (given to them on the Users page) */ module?: ModuleId; urgent?: boolean }
+export interface NotifyCategory { id: string; label: string; detail: string; when: string; roles: readonly Role[]; /** also everyone who has this module (given to them on the Users page) */ module?: ModuleId; urgent?: boolean; /** posted in the group chat (TELEGRAM_CHAT_ID) instead of to people one by one */ group?: boolean }
 
 export const NOTIFY_CATEGORIES: readonly NotifyCategory[] = [
   // Sales
@@ -27,14 +27,15 @@ export const NOTIFY_CATEGORIES: readonly NotifyCategory[] = [
   { id: "car_added", label: "Someone else added a new car", detail: "", when: "right away", roles: ["buying", "documentation"] },
   // The new units handover (17 Dec 2026): the NEW UNITS tab, the docs officer's DOCS CHECK (column P) and PRICELIST
   { id: "new_unit", label: "A new unit is on the NEW UNITS tab", detail: "The docs officer checks its row (column P); Marketing adds it to PRICELIST.", when: "right away, once per unit", roles: ["documentation", "marketing_manager"] },
+  { id: "ready_to_market", label: "A car's documents are approved: ready to market", detail: "Take the photos and videos and post it.", when: "right away", roles: ["marketing_manager"] },
   { id: "pricelist_waiting", label: "New units not on PRICELIST yet", detail: "Unsold units of the NEW UNITS tab that are still not on PRICELIST.", when: "every morning at 9:00, when there are some", roles: ["marketing_manager"] },
   { id: "sold_reported", label: "Someone says a car is sold", detail: "Take it off PRICELIST and put it on the sold units sheet; the message says who told and when.", when: "right away", roles: ["sales_manager"] },
   // Admins
-  { id: "system_alert", label: "Something is broken", detail: "The scanner is stuck, a Drive upload failed, sync jobs keep failing, or the daily backup is missing.", when: "right away, at most once an hour per problem", roles: ["super_admin"], urgent: true },
+  { id: "system_alert", label: "Something is broken", detail: "The scanner is stuck, a Drive upload failed, sync jobs keep failing, or the daily backup is missing.", when: "right away, at most once an hour per problem", roles: ["super_admin"], urgent: true, group: true },
   { id: "void_cancel", label: "A receipt was voided, a deal cancelled or deleted", detail: "And who did it.", when: "right away", roles: ["super_admin", "admin"] },
   { id: "user_change", label: "A user was added or changed role", detail: "", when: "right away", roles: ["super_admin"] },
   { id: "weekly_summary", label: "Weekly summary", detail: "Receipts, overdue deals and documents stuck.", when: "Mondays at 8:00", roles: ["super_admin", "admin"] },
 ];
 
 export const categoryById = (id: string): NotifyCategory | undefined => NOTIFY_CATEGORIES.find((c) => c.id === id);
-export const categoriesForRole = (role: Role, modules: readonly ModuleId[] = []): NotifyCategory[] => NOTIFY_CATEGORIES.filter((c) => c.roles.includes(role) || (!!c.module && modules.includes(c.module)));
+export const categoriesForRole = (role: Role, modules: readonly ModuleId[] = []): NotifyCategory[] => NOTIFY_CATEGORIES.filter((c) => !c.group && (c.roles.includes(role) || (!!c.module && modules.includes(c.module))));

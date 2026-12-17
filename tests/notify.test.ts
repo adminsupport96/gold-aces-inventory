@@ -1,7 +1,8 @@
 import { describe, expect, it } from "vitest";
 import { categoriesForRole, NOTIFY_CATEGORIES } from "@/lib/notify/categories";
 import { digestText, weeklyText } from "@/lib/notify/digests";
-import { makeLinkToken, readLinkToken, webhookSecret } from "@/lib/notify/link";
+import { checkConnectCode, makeConnectCode } from "@/lib/notify/link";
+import { repairsAddedText } from "@/lib/notify/group-text";
 import { isQuiet, sendAfter } from "@/lib/notify/quiet";
 
 const manila = (iso: string) => new Date(`${iso}+08:00`);
@@ -22,25 +23,34 @@ describe("quiet hours (Manila)", () => {
   });
 });
 
-describe("the connect link", () => {
+describe("the connect code (the app only sends: it never reads the bot's messages)", () => {
   const token = "123456:test-bot-token";
   const user = "0b1c2d3e-4f50-6172-8394-a5b6c7d8e9f0";
-  it("gives back the user it was made for", () => {
-    const t = makeLinkToken(token, user, 1_000_000);
-    expect(t).toMatch(/^[0-9a-z_]+$/);
-    expect(t.length).toBeLessThanOrEqual(64);
-    expect(readLinkToken(token, t, 1_000_000 + 60_000)).toBe(user);
+  const at = 1_800_000_000_000;
+  it("is six digits, for this person and this Telegram ID", () => {
+    const code = makeConnectCode(token, user, "123456789", at);
+    expect(code).toMatch(/^\d{6}$/);
+    expect(checkConnectCode(token, user, "123456789", code, at + 5 * 60_000)).toBe(true);
+    expect(checkConnectCode(token, user, " 123456789 ", ` ${code} `, at)).toBe(true);
   });
-  it("expires after 30 minutes and cannot be altered or used with another bot", () => {
-    const t = makeLinkToken(token, user, 1_000_000);
-    expect(readLinkToken(token, t, 1_000_000 + 31 * 60_000)).toBeNull();
-    expect(readLinkToken(token, t.replace(/.$/, (c) => (c === "0" ? "1" : "0")), 1_000_000)).toBeNull();
-    expect(readLinkToken("other-token", t, 1_000_000)).toBeNull();
-    expect(readLinkToken(token, "garbage", 1_000_000)).toBeNull();
+  it("is refused for another ID, another person, another bot, a wrong code or after 15 minutes", () => {
+    const code = makeConnectCode(token, user, "123456789", at);
+    expect(checkConnectCode(token, user, "987654321", code, at)).toBe(false);
+    expect(checkConnectCode(token, "1b1c2d3e-4f50-6172-8394-a5b6c7d8e9f0", "123456789", code, at)).toBe(false);
+    expect(checkConnectCode("other", user, "123456789", code, at)).toBe(false);
+    expect(checkConnectCode(token, user, "123456789", code === "000000" ? "000001" : "000000", at)).toBe(false);
+    expect(checkConnectCode(token, user, "123456789", code, at + 31 * 60_000)).toBe(false);
   });
-  it("makes a webhook secret Telegram accepts", () => {
-    expect(webhookSecret(token)).toMatch(/^[A-Za-z0-9_-]{1,256}$/);
-    expect(webhookSecret(token)).not.toBe(webhookSecret("other"));
+});
+
+describe("the group chat", () => {
+  it("gets the system problems, and nobody gets them one by one", () => {
+    expect(NOTIFY_CATEGORIES.find((c) => c.id === "system_alert")?.group).toBe(true);
+    expect(categoriesForRole("super_admin").map((c) => c.id)).not.toContain("system_alert");
+  });
+  it("is told about a new unit for repairs: plate, car, every repair line and who added it", () => {
+    const t = repairsAddedText({ plate: "NAS3571", car: "2019 Toyota Vios", lines: ["Flat tire", "Aircon weak"], by: "Franceska" }, "https://x/repairs");
+    expect(t).toBe("🔧 New unit for repairs: NAS3571\n2019 Toyota Vios\n• Flat tire\n• Aircon weak\nAdded by Franceska. Waiting for approval: https://x/repairs");
   });
 });
 

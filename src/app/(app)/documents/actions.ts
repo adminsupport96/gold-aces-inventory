@@ -18,6 +18,9 @@ import { allowed } from "@/lib/docs/stage";
 import { stageFor } from "@/lib/docs/stage-server";
 import { fileCarReceipts, fileDealReceipts } from "@/lib/docs/receipts-drive";
 import { carAdded } from "@/lib/notify/events";
+import { appUrl } from "@/lib/notify";
+import { tellGroup } from "@/lib/notify/group";
+import { repairsAddedText } from "@/lib/notify/group-text";
 import { unitForFolder } from "@/lib/docsbible/unit-lookup";
 import { removeUnit } from "@/lib/docsbible/remove-unit-server";
 import { addUnit, unitStatus, type AddUnitResult, type UnitStatus } from "@/lib/docsbible/add-unit-server";
@@ -476,6 +479,8 @@ export async function addUnitAction(plate: string, details: unknown, repairs?: u
   // the car is saved either way: a report that fails is said, and can be sent from the Repairs page
   const rep = await reportRepairs({ plate: r.plate, ym: d.data.year_model, items, source: "app", reportedBy: user.fullName ?? undefined }, { name: user.fullName ?? "Buying", userId: user.id }).catch((e) => ({ ok: false as const, error: e instanceof Error ? e.message : "unknown" }));
   revalidatePath("/repairs");
+  // the repairs group chat hears of every unit added for repairs (17 Dec 2026)
+  if (rep.ok) after(() => tellGroup(repairsAddedText({ plate: r.plate, car: [d.data.year_model, d.data.make, d.data.model_variant].filter(Boolean).join(" "), lines: items.map((i) => i.problem), by: user.fullName ?? "Buying" }, appUrl("/repairs")), `repairs-added:${r.plate}:${new Date().toISOString().slice(0, 10)}`));
   return { ...r, repairNote: rep.ok ? `${items.length} repair ${items.length === 1 ? "line was" : "lines were"} sent to Repairs, waiting for approval.` : `The car is saved, but the repairs were not sent (${rep.error}). Report them on the Repairs page.` };
 }
 

@@ -80,7 +80,6 @@ cat > /etc/cron.d/mad-receipts <<CRON
 # Background sync every 5 minutes; balance reminder daily at 8:00 AM Manila time (00:00 UTC).
 CRON_TZ=UTC
 */5 * * * * root $PWD/deploy/run-cron.sh /api/sync/run
-0 0 * * * root $PWD/deploy/run-cron.sh /api/reminders/run
 5 0 * * * root $PWD/deploy/run-cron.sh /api/docs/handoff-reminders
 CRON
 chmod 644 /etc/cron.d/mad-receipts

@@ -5,6 +5,7 @@ import { roleFromDb, type Role } from "@/lib/roles";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { sendTo, TelegramError } from "./bot";
 import { categoryById } from "./categories";
+import { tellGroup } from "./group";
 import { sendAfter } from "./quiet";
 import { allLinks, noteLinkError, notifyDb } from "./store";
 
@@ -69,6 +70,8 @@ async function deliver(row: { id: string; user_id: string; body: string; attempt
 export async function notify(input: NotifyInput): Promise<NotifyResult> {
   const cat = categoryById(input.category);
   if (!cat) throw new Error(`Unknown notification category: ${input.category}`);
+  // the group chat's messages (system problems); a browser test's message never goes there
+  if (cat.group) return isTestMessage(input.text) ? { sent: 0, held: 0, skipped: 1 } : (await tellGroup(input.text, input.dedupe)) ? { sent: 1, held: 0, skipped: 0 } : { sent: 0, held: 0, skipped: 1 };
   const now = input.now ?? new Date();
   const people = (await recipients(cat.id, cat.roles, input.userIds, cat.module, isTestMessage(input.text))).filter((p) => p.userId !== input.except);
   const out: NotifyResult = { sent: 0, held: 0, skipped: 0 };

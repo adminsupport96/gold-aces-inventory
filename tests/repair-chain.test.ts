@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { askButtons, askText, decidedText, isDue, parseAskCallback, pickNext, rejectReasonButtons, waitFor, type ChainPerson } from "@/lib/repairs/chain";
+import { askButtons, askText, decidedText, isDue, pickNext, waitFor, type ChainPerson } from "@/lib/repairs/chain";
 
 const p = (userId: string, chatId: number | null, waitMinutes = 120): ChainPerson => ({ userId, name: userId.toUpperCase(), position: 1, waitMinutes, chatId });
 const chain = [p("a", 1), p("b", 2, 60), p("c", 3)];
@@ -41,14 +41,8 @@ describe("the repair approval chain", () => {
     expect(second).toContain("Still waiting");
     expect(second).not.toContain("the next person in line is asked");
   });
-  it("the buttons carry the ask and read back", () => {
-    const id = "0b1c2d3e-4f50-6172-8394-a5b6c7d8e9f0";
-    const kb = askButtons(id, "https://x/repairs").inline_keyboard;
-    const data = kb.flat().flatMap((b) => ("callback_data" in b ? [b.callback_data] : []));
-    expect(data.every((d) => d.length <= 64)).toBe(true);
-    expect(data.map((d) => parseAskCallback(d)?.action)).toEqual(["ok", "no"]);
-    expect(parseAskCallback("ra:nope:ok")).toBeNull();
-    expect(parseAskCallback(undefined)).toBeNull();
+  it("has only a button that opens the app: the app never reads the bot's messages, so no Approve or Reject buttons", () => {
+    expect(askButtons("https://x/repairs")).toEqual({ inline_keyboard: [[{ text: "Open in Gold Aces to approve or reject", url: "https://x/repairs" }]] });
   });
   it("the decision is written under the message", () => {
     expect(decidedText("X", true, "Aaron", "")).toBe("X\n\n✅ Approved by Aaron");
@@ -56,22 +50,10 @@ describe("the repair approval chain", () => {
   });
 });
 
-describe("rejecting in one tap", () => {
-  const id = "0b9a2f1e-1c2d-4e5f-8a9b-0c1d2e3f4a5b";
-  it("offers the usual reasons and Other, and reads them back", () => {
-    const keys = rejectReasonButtons(id).inline_keyboard.flat().map((b) => b.callback_data);
-    expect(keys).toEqual([`ra:${id}:r0`, `ra:${id}:r1`, `ra:${id}:r2`, `ra:${id}:r3`, `ra:${id}:rx`]);
-    expect(parseAskCallback(`ra:${id}:r0`)).toEqual({ askId: id, action: "reason", reason: "Too costly" });
-    expect(parseAskCallback(`ra:${id}:rx`)).toEqual({ askId: id, action: "other" });
-    expect(parseAskCallback(`ra:${id}:r9`)).toBeNull();
-  });
+describe("the ask", () => {
   it("the closed ask says who decided; the display is the repairman's answer, not the Approver's", () => {
     expect(decidedText("🔧 Report", true, "Ella", "")).toBe("🔧 Report\n\n✅ Approved by Ella");
     expect(decidedText("🔧 Report", false, "Ella", "Too costly")).toContain("Rejected by Ella: Too costly");
-  });
-  it("asks with one Approve; an older ask's \"Approve · can display\" is a plain approve", () => {
-    expect(askButtons(id, "https://x").inline_keyboard[0].map((b) => b.text)).toEqual(["✅ Approve", "❌ Reject"]);
-    expect(parseAskCallback(`ra:${id}:okd`)).toEqual({ askId: id, action: "ok" });
   });
   it("tells the Approver what the repairman said about the display, or that he did not", () => {
     const r = { plate: "NAS3571", vehicle: "Mazda 3", problems: ["Flat tire"], reportedBy: "Noel" };

@@ -8,7 +8,7 @@ import { editsCars, roleFromDb } from "@/lib/roles";
 import { askButtons, askText, decidedText, DEFAULT_WAIT_MINUTES, isDue, MAX_ASKS, pickNext, REPAIR_TOPIC, waitFor, type ChainPerson } from "./chain";
 
 // Who is asked to approve a repair report on Telegram, in what order, and when the next person is asked (the Super Admin sets it on the Repairs page).
-// The ask is a message from the Gold Aces Notification bot with Approve / Reject buttons. Every 5 minutes the scheduled job asks the next person for any report still waiting.
+// The ask is a message from the Gold Aces bot with a button that opens the Repairs page (the bot is shared, so the app never reads button presses). Every 5 minutes the scheduled job asks the next person for any report still waiting.
 
 export async function loadChain(): Promise<ChainPerson[]> {
   const db = notifyDb();
@@ -74,7 +74,7 @@ export async function escalateRepairApprovals(now = new Date()): Promise<Record<
     const claim = await db.from("repair_approval_asks").insert({ report_id: rep.reportId, level, user_id: next.userId, chat_id: next.chatId, body: text }).select("id").single();
     if (claim.error || !claim.data) continue;
     try {
-      const messageId = await sendWithButtons(next.chatId, text, askButtons(String(claim.data.id), appUrl("/repairs")));
+      const messageId = await sendWithButtons(next.chatId, text, askButtons(appUrl("/repairs")));
       await db.from("repair_approval_asks").update({ message_id: messageId }).eq("id", claim.data.id);
       asked++;
     } catch (e) {

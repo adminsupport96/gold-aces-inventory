@@ -37,9 +37,9 @@ export const DEFAULT_SETTINGS = {
   minDownPct: "20",
   copyNames: ["Customer's copy", "Office copy", "Accounting copy", "File copy", "Extra copy"],
   company: {
-    name: "Gold Aces",
+    name: "Gold Aces Car Display Center",
     tagline: "Acknowledgement of Payment",
-    address: "Doing Business under the Name and Style of MAD Parking and Management Solutions Inc.,\n#29 A San Rafael cor. San Clemente St., Brgy. Kapitolyo, Pasig City",
+    address: "SRP BRANCH - Cebu South Coastal Road, South Road Properties (SRP), Brgy. Cansojong, Talisay City, Cebu 6045 (Beside 7 Eleven)\nMANDAUE BRANCH - Jamestown, Mantawi Avenue, Tipolo, Mandaue City, Cebu",
     /** Gold Aces as the seller on the deed of sale to a buyer: its name, address and the signer's ID for the notary, and where deeds are signed */
     deedName: "", deedAddress: "", deedId: "", deedPlace: "",
   },

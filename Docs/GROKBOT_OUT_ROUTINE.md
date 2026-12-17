@@ -39,7 +39,7 @@ Return ONLY a JSON object:
 "type" is exactly one of:
 - "government_id": a driver's license, passport, UMID, PhilID, SSS, voter's ID, PRC, postal ID, company ID or any ID card with a photo. In this job it is the BUYER's ID: put the name on it in "holder_name".
 - "deed_of_sale": a Deed of Sale or Deed of Absolute Sale of a motor vehicle, between a seller and a buyer. Tell open from closed in "deed_kind". In this job it is the deed signed WITH the buyer: put the buyer in "buyer_name", the seller in "seller_name", and the car's "plate", "motor_no" and "chassis_no" when printed.
-- "acknowledgement_receipt": the dealership's own yellow "ACKNOWLEDGEMENT OF PAYMENT" form (Manila Auto Display), with a red number, "Received from", the sum of pesos and the vehicle described. It is mostly handwritten. Put the buyer on it in "buyer_name", its red number in "document_number", the sum of money received in "amount" and its date in "document_date". In this job it is the physical AR of the sale: read it very carefully (the amount and the date matter).
+- "acknowledgement_receipt": the dealership's own yellow "ACKNOWLEDGEMENT OF PAYMENT" form (Gold Aces Car Display Center; older forms say Manila Auto Display), with a red number, "Received from", the sum of pesos and the vehicle described. It is mostly handwritten. Put the buyer on it in "buyer_name", its red number in "document_number", the sum of money received in "amount" and its date in "document_date". In this job it is the physical AR of the sale: read it very carefully (the amount and the date matter).
 - "other": anything else, or a picture that is not one of the three papers above (a payment slip, a screenshot, an LTO paper...).
 
 Rules:

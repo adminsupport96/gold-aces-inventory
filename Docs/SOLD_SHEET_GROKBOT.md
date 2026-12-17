@@ -1,27 +1,27 @@
-# The sheet grokbot and MAD: how a sold car gets into SOLD INFORMATION
+# The sheet grokbot and the app: how a sold car gets into SOLD INFORMATION
 
 Today staff send photos to the sheet grokbot in Telegram and it writes the **SOLD - FOR TRANSFER** tab of the SOLD INFORMATION sheet
-(`1wL7-ZeCPwu_BXRg16nhlODwNKIhDTa7Q5xq1GY5Tyo4`). From now on **MAD sends them by itself**, from what staff already do in MAD, with nothing to type:
+(`1wL7-ZeCPwu_BXRg16nhlODwNKIhDTa7Q5xq1GY5Tyo4`). From now on **The app sends them by itself**, from what staff already do in the app, with nothing to type:
 
-| In MAD | The job (`kind`) | What it carries |
+| In the app | The job (`kind`) | What it carries |
 |---|---|---|
-| Sales approve a car's **OUT documents** | `new_sale` | the car's own OR and CR (its IN documents), the buyer's ID and the deed (OUT), and the sale from MAD's records (the 2026 Sales Passbook): date sold, agreed price, sales agent, buyer address; the transmission from the car record |
+| Sales approve a car's **OUT documents** | `new_sale` | the car's own OR and CR (its IN documents), the buyer's ID and the deed (OUT), and the sale from the app's records (the 2026 Sales Passbook): date sold, agreed price, sales agent, buyer address; the transmission from the car record |
 | The transfer scanner has read the **papers back from the transfer** (Sale and transfer tab) | `transferred_orcr` (the new OR and CR) or `transferred_cr` (the new CR alone) | the new OR and/or CR |
 | Documentation marks the **originals released** | `release` | `released_on` and `released_to`; no photo |
-| Documentation (or an Admin) **writes to you** on the car's Sale and transfer tab | `message` | `note`: what they ask, in their own words; `row`: the car's row as MAD last copied it; no photo |
-| Documentation sets the **sales agent**, or settles a difference between the sheet and MAD | `correction` | `set`: the cells to write and their values; `note`: the same in words; `row` |
+| Documentation (or an Admin) **writes to you** on the car's Sale and transfer tab | `message` | `note`: what they ask, in their own words; `row`: the car's row as the app last copied it; no photo |
+| Documentation sets the **sales agent**, or settles a difference between the sheet and the app | `correction` | `set`: the cells to write and their values; `note`: the same in words; `row` |
 
 The same photos for the same event, or the same release day, are never sent twice. The grokbot writes the sheet exactly as it does now
-(the row rules, the CHANGELOG tab, the colours) and answers MAD with what it did. MAD then copies the tab again and shows the answer on the car's
+(the row rules, the CHANGELOG tab, the colours) and answers the app with what it did. The app then copies the tab again and shows the answer on the car's
 Sale and transfer tab.
 
-MAD never writes the sheet. The grokbot never writes MAD's database.
+The app never writes the sheet. The grokbot never writes the app's database.
 
-This uses the same protocol as MAD's scanner bots (`src/lib/grokbot/client.ts`), so nothing new is needed on MAD's side except the bot's address.
+This uses the same protocol as the app's scanner bots (`src/lib/grokbot/client.ts`), so nothing new is needed on the app's side except the bot's address.
 
 ## Setup
 
-On MAD's server, in `/opt/mad-receipts/.env` (this project only):
+On the app's server, in `/opt/mad-receipts/.env` (this project only):
 
 ```bash
 GROKBOT_SOLD_SHEET_WEBHOOK_URL=https://…   # the grokbot's webhook for this job
@@ -31,13 +31,13 @@ GROKBOT_SOLD_SHEET_WEBHOOK_SECRET=…        # a long random secret both sides k
 `GROKBOT_CALLBACK_SECRET` and `APP_BASE_URL` (already set for the scanners) sign and address the answers. Until the two lines above are set,
 uploads are kept and the job waits.
 
-## 1. MAD → grokbot: the job
+## 1. The app → grokbot: the job
 
 `POST <GROKBOT_SOLD_SHEET_WEBHOOK_URL>`
 
 Headers: `Content-Type: application/json`, `Authorization: Bearer <GROKBOT_SOLD_SHEET_WEBHOOK_SECRET>`. Check the secret; refuse anything else.
-Answer this request at once with `200` (or `202`) and do the work after: MAD waits at most 30 seconds for this first answer. A `5xx` or no answer
-makes MAD try again later; a `4xx` fails the job.
+Answer this request at once with `200` (or `202`) and do the work after: the app waits at most 30 seconds for this first answer. A `5xx` or no answer
+makes the app try again later; a `4xx` fails the job.
 
 ```json
 {
@@ -73,28 +73,28 @@ makes MAD try again later; a `4xx` fails the job.
 | Field | Meaning |
 |---|---|
 | `kind` | What happened, the same events staff send in Telegram today: `new_sale` (a sold car: fill A–K, P–S, V, W, X, Z), `transferred_cr` (the transferred CR is back: check its owner against X, highlight yellow or flag), `transferred_orcr` (write "MM/DD/YYYY DOCS ON HAND BY HAN" in AH), `release` (write "MM/DD/YYYY RELEASE TO CLIENT" in AI and highlight green). |
-| `plate` | The car, letters and digits only. For `new_sale` it is the plate MAD knows; read the CR's own plate too and flag a difference. |
-| `row`, `between`, `replace` | For the events: null / false, follow your rules (the next empty row of the month, never overwrite, never delete). For `message` and `correction`: `row` is the car's row as MAD last copied it (check the plate in E before writing). |
-| `sales_agent`, `date_sold`, `transmission`, `agreed_price`, `buyer_address` | What staff told you in the chat, now from MAD's records (null when MAD does not know it). `date_sold` is `YYYY-MM-DD` (write it as MM/DD/YYYY). `agreed_price` is a number of pesos or null (then use the amount written on the CR/OR, or flag it). `buyer_address` null means: use the buyer's ID. |
+| `plate` | The car, letters and digits only. For `new_sale` it is the plate the app knows; read the CR's own plate too and flag a difference. |
+| `row`, `between`, `replace` | For the events: null / false, follow your rules (the next empty row of the month, never overwrite, never delete). For `message` and `correction`: `row` is the car's row as the app last copied it (check the plate in E before writing). |
+| `sales_agent`, `date_sold`, `transmission`, `agreed_price`, `buyer_address` | What staff told you in the chat, now from the app's records (null when the app does not know it). `date_sold` is `YYYY-MM-DD` (write it as MM/DD/YYYY). `agreed_price` is a number of pesos or null (then use the amount written on the CR/OR, or flag it). `buyer_address` null means: use the buyer's ID. |
 | `note` | `message`: what the person asks, in their words: do it, or say plainly why not. `correction`: the same request in words. Null for the other kinds. |
 | `set` | `correction` only: `{ "sales_agent": "SWEET", "date_sold": "2026-11-26", "agreed_price": 1000000, "buyer": "EDGAR ARSONADO BUTON" }` (any of the four). Write each in the car's row (`row`; find the plate when it is null): A the sales agent, W the date sold (MM/DD/YYYY), V the agreed price (₱x,xxx.00), X the buyer. Answer `did: "updated"` with the cells in `changes`. |
 | `released_on`, `released_to` | `release` only: the day the originals went out (`YYYY-MM-DD`) and to whom (the buyer, or the financing company). |
-| `files[].doc` | What MAD's scanner found the photo to be: `cr`, `or`, `buyer_id`, `deed`, `secretary_certificate`. Read every photo anyway. |
+| `files[].doc` | What the app's scanner found the photo to be: `cr`, `or`, `buyer_id`, `deed`, `secretary_certificate`. Read every photo anyway. |
 | `files[].url` | A signed link to the photo as a JPEG (Google's preview of the file in the car's Drive folder, at most 1600 px). No login or header is needed; each link works for **90 minutes**, so download them early. A job that waited longer than that has stale links: answer `ok: false` with "links expired". |
 
 ### The test ping
 
-The **Test: Sheet grokbot** button on MAD's Sync jobs page sends a job with `"action": "ping"` and no sheet fields. Do not touch the sheet:
+The **Test: Sheet grokbot** button on the app's Sync jobs page sends a job with `"action": "ping"` and no sheet fields. Do not touch the sheet:
 answer the callback at once with exactly
 
 ```json
 { "job_id": "<the job's job_id>", "ok": true, "action": "ping", "pong": true }
 ```
 
-MAD shows the test as passed only when `pong` is `true`. Any other answer (for example `"ok": false, "error": "unknown action"`) shows as
+The app shows the test as passed only when `pong` is `true`. Any other answer (for example `"ok": false, "error": "unknown action"`) shows as
 "The bot answered, but not with a pong".
 
-## 2. grokbot → MAD: the answer
+## 2. grokbot → the app: the answer
 
 When the sheet is written (or when you stop), `POST <callback_url>` with `Authorization: Bearer <callback_token>` (the token of this job, not the
 webhook secret) and a JSON body. Answer once per job: a second answer gets `409`.
@@ -112,7 +112,7 @@ Done:
     "changes": [
       { "cell": "E377", "before": "", "after": "NKF4771", "source": "CR" },
       { "cell": "X377", "before": "", "after": "JUAN DELA CRUZ", "source": "buyer's ID" },
-      { "cell": "V377", "before": "", "after": "₱460,000.00", "source": "agreed price from MAD" }
+      { "cell": "V377", "before": "", "after": "₱460,000.00", "source": "agreed price from the app" }
     ],
     "flags": ["The chassis number on the CR is hard to read: check J377 (\"MR2B…\")."],
     "summary": "Added NKF4771 in row 377 (November 2026), sold by DAVID to JUAN DELA CRUZ for ₱460,000.00 on 11/28/2026. One thing to check: the chassis number."
@@ -123,7 +123,7 @@ Done:
 `did` is `added` (an empty row), `inserted` (a new row between two), `updated` (cells of an existing row: `transferred_cr`, `transferred_orcr`,
 `release`, or `replace`) or `nothing` (with a flag saying why). `changes` lists every cell you wrote, the same as the CHANGELOG lines.
 `flags` are the things for a person to check (an unclear digit, a CR owner that does not match the buyer, a missing price). `summary` is
-one or two plain sentences for the staff member; MAD shows it as it is.
+one or two plain sentences for the staff member; the app shows it as it is.
 
 Could not do it:
 
@@ -131,10 +131,10 @@ Could not do it:
 { "job_id": "sold_sheet_update-3f9c1a2b7d", "ok": false, "error": "The CR photo is too blurry to read the plate. Send a clearer photo.", "result": { "flags": ["CR: plate unreadable"] } }
 ```
 
-MAD's answers to your callback: `200` received; `401` the token does not match this job; `404` unknown job; `409` already answered;
+The app's answers to your callback: `200` received; `401` the token does not match this job; `404` unknown job; `409` already answered;
 `413` over 512 KB; `400` not valid JSON.
 
-## 3. What MAD does with the answer
+## 3. What the app does with the answer
 
 It stores the answer on the request, copies the SOLD - FOR TRANSFER tab again (so Sold information and the car's Sale and transfer tab show the new
 row), and shows the `summary` and the `flags` to the person who uploaded. A failed job is shown with its `error`; a job with no answer after 30 minutes is closed as failed.
@@ -144,4 +144,4 @@ The person sends it again from the same form.
 
 Everything in the sheet stays as the grokbot does it today: which row, inserting instead of overwriting, never deleting, the column formats
 (₱x,xxx.00, MM/DD/YYYY), AA–AF untouched, the CHANGELOG, the yellow and green highlights, and leaving hand edits alone.
-MAD reads the tab **by column letter (A–AI)** and the row colour (yellow: transferred CR back; green: released), so please keep those places.
+The app reads the tab **by column letter (A–AI)** and the row colour (yellow: transferred CR back; green: released), so please keep those places.

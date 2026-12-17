@@ -45,7 +45,7 @@ Return ONLY a JSON object:
 - "promissory_note": a Promissory Note.
 - "secretary_certificate": a Secretary's Certificate (a company's secretary certifies a board resolution and names who may sign).
 - "board_resolution": a Board Resolution.
-- "acknowledgement_receipt": the dealership's own yellow "ACKNOWLEDGEMENT OF PAYMENT" form (Manila Auto Display), with a red number, "Received from", the sum of pesos and the vehicle described. It is mostly handwritten. Put the buyer on it in "buyer_name", its red number in "document_number", the sum of money received in "amount" and its date in "document_date".
+- "acknowledgement_receipt": the dealership's own yellow "ACKNOWLEDGEMENT OF PAYMENT" form (Gold Aces Car Display Center; older forms say Manila Auto Display), with a red number, "Received from", the sum of pesos and the vehicle described. It is mostly handwritten. Put the buyer on it in "buyer_name", its red number in "document_number", the sum of money received in "amount" and its date in "document_date".
 - "transmittal_receipt": a "Transmittal Receipt" or acknowledgement of the papers handed over with a car, a checklist of documents (CR, OR, deed...).
 - "stencil": a stencil: the chassis number or engine number copied by rubbing or tracing it from the car onto a paper (or a photo of the stamped number on the car). It shows a long number of letters and digits, usually with a car-sized frame or tape marks. Put the number in "chassis_no" or "motor_no" as printed, and the plate if one is written.
 - "spa": a Special Power of Attorney (SPA): a notarized paper in which one person authorises another to sign or sell for them.

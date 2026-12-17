@@ -1,4 +1,4 @@
-# MAD App: how each part works
+# Gold Aces app: how each part works
 
 The details of every feature, moved out of the README so the README stays short. Contents:
 
@@ -151,7 +151,7 @@ A fourth role, **Documentation**, watches each car's papers. Every car has a Dri
 
 - **Who sees it:** the Super Admin, and anyone given **Dashboard: Buy** on the Users page (an old grant of the whole Dashboard is that tab; old grants of the removed Sell and Payments tabs are ignored). Transactions and Reminders are given the same way, and whoever has Reminders also gets the morning message "Every deal that is due or overdue" (`overdue_digest`, 8:00, all deals; each person can mute it in Telegram settings).
 - **Targets:** 14/60 compares with the buy target the Admin sets in Settings → Fields and rules → Dashboard targets (60 by default); any month can have its own.
-- **The Sell and Payments tabs, Sold information and the sheet copies were removed on 7 Dec 2026:** they read MAD's Google Sheets. Their old tables (`sheet_*`, `sold_sheet_requests`, `unit_sheet_sync`, `dashboard_snapshots`) are dropped by migration 100 (they were empty).
+- **The Sell and Payments tabs, Sold information and the sheet copies were removed on 7 Dec 2026:** they read the old Google Sheets. Their old tables (`sheet_*`, `sold_sheet_requests`, `unit_sheet_sync`, `dashboard_snapshots`) are dropped by migration 100 (they were empty).
 - **Car Inventory opens as a list** (the cards are one click away): price and, for Sales and the Admins only, the target price, side by side. Buying,
   Documentation and Online Marketing never receive the target (`hiddenFields` in `src/lib/cars/model.ts`).
 
@@ -328,7 +328,7 @@ Users, roles and settings are never deleted here, and nothing in Google Drive is
 
 ## Small changes, 1 Dec 2026
 - **OUT documents:** the next step comes from the OUT checklist itself (the buyer's ID, the deed, the physical AR), then "Approve the OUT documents" for Sales and the Admins. A car whose sale is not in the passbook yet says so in a note; it is not a step. The page and the server count the warnings the same way (`hasWarning` in `src/lib/docs/stage.ts`). Home shows Sales and the Admins **OUT documents waiting for your approval**.
-- **Handoff:** ticking a paper never makes a sale record; the ticks are saved with **Handed off**. "Papers are back at MAD", **Released** and **Delivered** are refused by the server out of order or on a car with no sale record. The 3-day reminder links each car to its handoff. Approving transfer papers with something missing is for the Admins only.
+- **Handoff:** ticking a paper never makes a sale record; the ticks are saved with **Handed off**. "Papers are back at Gold Aces", **Released** and **Delivered** are refused by the server out of order or on a car with no sale record. The 3-day reminder links each car to its handoff. Approving transfer papers with something missing is for the Admins only.
 - **Thumbnails:** the small pictures of a car's photos are made once (240 px) and kept in the `doc-thumbs` bucket (migration 89); at most 5 pictures are fetched from Google at once.
 - **Long lists** are read in pages (`allRows` in `src/lib/supabase/select-all.ts`): the database answers at most 1000 rows per request.
 - **The car page's live check** reads one number per car (`car_versions`, migration 90, raised by triggers) instead of six tables; without the migration it reads the tables as before.

@@ -84,7 +84,7 @@ export function PrintEditor({ company, print, onSave, today }: { company: Compan
 
         <Card><CardHeader><CardTitle>Deed of sale</CardTitle><p className="text-sm text-muted-foreground">Gold Aces as the seller (vendor) on the deed to a buyer, filled on each car&apos;s Sale and transfer tab</p></CardHeader>
           <CardContent className="space-y-4">
-            {([["deedName", "Seller name, as it prints", 160, "e.g. MAD Parking and Management Solutions Inc., represented by Juan Dela Cruz"], ["deedAddress", "Seller address", 200, "the address on the signer's ID or the business address"], ["deedId", "Signer's ID for the notary", 160, "ID type, number, expiry: Driver's License No. N00-00-000000, exp. 01/01/2030"], ["deedPlace", "Place of signing", 80, "e.g. Pasig City"]] as const).map(([k, label, max, hint]) => (
+            {([["deedName", "Seller name, as it prints", 160, "e.g. Gold Aces Car Display Center, represented by Juan Dela Cruz"], ["deedAddress", "Seller address", 200, "the address on the signer's ID or the business address"], ["deedId", "Signer's ID for the notary", 160, "ID type, number, expiry: Driver's License No. N00-00-000000, exp. 01/01/2030"], ["deedPlace", "Place of signing", 80, "e.g. Pasig City"]] as const).map(([k, label, max, hint]) => (
               <div key={k} className="space-y-1.5"><Label htmlFor={`co-${k}`}>{label}</Label><Input id={`co-${k}`} value={co[k]} maxLength={max} placeholder={hint} onChange={(e) => setCo({ ...co, [k]: e.target.value })} onBlur={() => saveCo({ ...co, [k]: co[k].trim() })} /></div>
             ))}
           </CardContent>

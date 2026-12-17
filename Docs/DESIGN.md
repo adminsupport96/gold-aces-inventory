@@ -1,6 +1,6 @@
 # Design guide
 
-How this app (MAD Receipts: receipts, deals and car documents) looks, how it adapts to screens, and where new code belongs.
+How this app (Gold Aces, formerly MAD Receipts: receipts, deals and car documents) looks, how it adapts to screens, and where new code belongs.
 Read this before adding a page or component so it matches what is already here.
 
 Contents
@@ -290,7 +290,7 @@ scripts/  apps-script/     one-off helpers and the Google Apps Script bridge
 
 ## 10. PWA and branding
 
-- **Name:** "MAD Receipts" (short "Receipts"), start URL `/`, theme colour `#171717`, `display: standalone` (`src/app/manifest.ts`).
+- **Name:** "Gold Aces" (short "Gold Aces"), start URL `/`, theme colour `#171717`, `display: standalone` (`src/app/manifest.ts`).
 - The service worker caches only the shell and static assets and never caches private data. The install button is in the user menu.
 
 ## 11. Rules of thumb

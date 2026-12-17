@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { isOrcrPick, isPick, photoNoteOf, picksFor, readyToSend, sendsByItself } from "@/lib/docs/picks";
+import { asksCopy, isOrcrPick, isPick, photoNoteOf, picksFor, readyToSend, sendsByItself } from "@/lib/docs/picks";
 import { TRANSFER_TAGS } from "@/lib/docs/transfer-papers";
 
 const values = (s: Parameters<typeof picksFor>[0]) => picksFor(s).map((p) => p.value);
@@ -26,6 +26,12 @@ describe("what an uploader can say a paper is", () => {
     expect(isOrcrPick("transfer", "OR")).toBe("or");
     expect(isOrcrPick("transfer", "CR")).toBe("cr");
     expect(isOrcrPick("in", "owner_id")).toBeNull();
+  });
+  it("asks Original or Photocopy for every paper whose original is wanted, not for an ID (17 Dec 2026)", () => {
+    for (const p of ["official_receipt", "certificate_of_registration", "or_transfer", "deed_owner_to_dealer", "chattel_cancellation", "board_resolution", "secretary_certificate"]) expect([p, asksCopy("in", p)]).toEqual([p, true]);
+    for (const p of ["owner_id", "representative_id", "stencil", "other"]) expect([p, asksCopy("in", p)]).toEqual([p, false]);
+    expect(asksCopy("transfer", "OR")).toBe(true);
+    expect(readyToSend({ pick: "deed_owner_to_dealer" }, "in")).toBe(true); // asked, but only the OR and CR wait for the answer
   });
   it("refuses a pick from another screen", () => {
     expect(isPick("out", "owner_id")).toBe(false);

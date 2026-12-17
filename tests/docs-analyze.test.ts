@@ -319,6 +319,23 @@ describe("copies and defects", () => {
     const a = analyze([file([det("certificate_of_registration", { copy: "photocopy", ownerName: OWNER })]), file([det("certificate_of_registration", { copy: "original", ownerName: OWNER })])], folder, deal);
     expect(checklist("clean", a.files).items.find((i) => i.key === "certificate_of_registration")?.toFollow).toBeUndefined();
   });
+  it("marks any original-only paper the uploader ticked Photocopy, though it is never read (a deed, a second OR, a board resolution)", () => {
+    const a = analyze([
+      file(null, { readStatus: "done", manualTypes: ["deed_owner_to_dealer"], copyChosen: "photocopy" }),
+      file(null, { readStatus: "done", manualTypes: ["or_transfer"], copyChosen: "photocopy" }),
+      file(null, { readStatus: "done", manualTypes: ["board_resolution"], copyChosen: "original" }),
+      file(null, { readStatus: "done", manualTypes: ["owner_id"], copyChosen: "photocopy" }),
+    ], folder, deal);
+    const items = checklist("company", a.files, 2).items;
+    expect(items.find((i) => i.key === "deed_owner_to_dealer")?.toFollow).toBe(true);
+    expect(items.find((i) => i.key === "or_transfer")?.toFollow).toBe(true);
+    expect(items.find((i) => i.key === "board_resolution")?.toFollow).toBeUndefined();
+    expect(items.find((i) => i.key === "owner_id")?.toFollow).toBeUndefined(); // a copy of an ID is normal
+  });
+  it("keeps the copy mark when a person re-types a photocopied OR by hand as the OR for the transfer", () => {
+    const a = analyze([file([det("official_receipt", { copy: "photocopy" })], { manualTypes: ["or_transfer"] })], folder, deal);
+    expect(checklist("clean", a.files, 2).items.find((i) => i.key === "or_transfer")?.toFollow).toBe(true);
+  });
   it("keeps the copy mark when a person chose the paper's type by hand", () => {
     const a = analyze([file([det("official_receipt", { copy: "photocopy" })], { manualTypes: ["official_receipt"] })], folder, deal);
     expect(checklist("clean", a.files).items.find((i) => i.key === "official_receipt")?.toFollow).toBe(true);

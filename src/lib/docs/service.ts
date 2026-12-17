@@ -454,9 +454,10 @@ export async function uploadPhoto(input: {
   const filename = `${stamp}_${input.label ?? "upload"}.${pdf ? "pdf" : "jpg"}`;
   const uploaded = await deps.bridge.upload(folder.folder_id, filename, input.bytes, input.mime);
   const read = !!input.type && isReadPaper([input.type]);
+  // copy_chosen: the uploader's Original or Photocopy, for any paper whose original is wanted (17 Dec 2026)
   const record = {
     plate_no: key, drive_file_id: uploaded.id, filename, mime_type: input.mime, size_bytes: input.bytes.length, drive_url: uploaded.url, source: "upload", uploaded_by: input.actor, stage: input.area === "out" ? "out" : "in",
-    doc_types: input.type ? [input.type] : [], doc_types_source: input.type ? "manual" : "auto", read_status: read || !input.type ? "pending" : "done", copy_chosen: read ? input.copy ?? null : null, photo_note: input.photoNote ?? null,
+    doc_types: input.type ? [input.type] : [], doc_types_source: input.type ? "manual" : "auto", read_status: read || !input.type ? "pending" : "done", copy_chosen: input.type ? input.copy ?? null : null, photo_note: input.photoNote ?? null,
   };
   // the folder check may have listed this very file a moment ago: then that row is the one (marked as an upload), never a second one
   let saved = await deps.admin.from("folder_files").upsert(record, { onConflict: "plate_no,drive_file_id" }).select("*").single();

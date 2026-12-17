@@ -45,6 +45,7 @@ export const toInput = (f: FileRow): FileInput => ({
   readStatus: f.read_status as FileInput["readStatus"],
   reviewedFlags: reviewedOf(f.details), lookalike: lookalikeOf(f.details),
   manualTypes: f.doc_types_source === "manual" ? f.doc_types.filter(isDocType) : null,
+  copyChosen: f.copy_chosen === "original" || f.copy_chosen === "photocopy" ? f.copy_chosen : null,
   checked: f.read_by === "person",
 });
 

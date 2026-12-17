@@ -106,3 +106,11 @@ describe("a paper whose type changes is never stuck", () => {
   });
 });
 
+
+describe("Original or Photocopy on a paper that is not read (17 Dec 2026)", () => {
+  it("keeps the uploader's Photocopy on a deed", async () => {
+    const { db, deps } = setup();
+    await uploadPhoto({ ...photo, type: "deed_owner_to_dealer", copy: "photocopy" }, deps);
+    expect(saved(db)).toMatchObject({ read_status: "done", copy_chosen: "photocopy" });
+  });
+});

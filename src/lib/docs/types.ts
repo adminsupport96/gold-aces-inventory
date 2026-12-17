@@ -70,7 +70,6 @@ export const CHOOSABLE: DocType[] = [
 export const OPTIONAL_DOCS: DocType[] = ["stencil"];
 /** Extra papers: listed on the checklist only when one is in the folder, never missing. */
 export const EXTRA_DOCS: DocType[] = ["spa", "ex_oficio_sheriff", "voluntary_documents", "secretary_certificate_jfp", "notarized_undertaking", "sec_document", "deed_closed"];
-/** Papers Sales and Online Marketing do not see: not on the checklist, and their photos are not shown or downloaded. */
 
 export const CASES = ["clean", "encumbered", "encumbered_bank", "encumbered_financing", "repo_bank", "company", "company_encumbered"] as const;
 export type CaseType = (typeof CASES)[number];
@@ -102,7 +101,6 @@ export const REQUIRED_BY_CASE: Record<CaseType, DocType[]> = {
 export function secondOrs(caseType: CaseType, ownerNo: number | null): DocType[] {
   return [...(ownerNo !== null && ownerNo >= 2 ? ["or_transfer" as const] : []), ...(isEncumbered(caseType) ? ["or_cancellation" as const] : [])];
 }
-/** A photocopy of the OR or CR is accepted only for an encumbered or company car (the bank or the company keeps the original). */
 
 /** Added for every case when the car is sold. Sales uploads the signed acknowledgement of payment (the AR) with the buyer's ID and the deed. */
 export const SOLD_EXTRAS: DocType[] = ["buyer_id", "deed_to_buyer"];

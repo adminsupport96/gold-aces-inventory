@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { soldToMove, type SoldReport } from "@/lib/sold/to-move";
+import { soldSince, soldToMove, type SoldReport } from "@/lib/sold/to-move";
 
 const report = (plate: string, over: Partial<SoldReport> = {}): SoldReport => ({ id: `r-${plate}`, plate, note: null, reportedAt: "2026-12-17T03:00:00Z", reportedBy: "Ana Sales", ...over });
 
@@ -24,5 +24,20 @@ describe("the Sales Manager's sold units to move", () => {
   it("puts the reports first, newest first", () => {
     const rows = soldToMove([report("OLD1111", { reportedAt: "2026-12-10T00:00:00Z" }), report("NEW2222", { reportedAt: "2026-12-16T00:00:00Z" })], new Set(["SOLD333", "OLD1111", "NEW2222"]), new Map([["SOLD333", "SOLD"]]), new Set());
     expect(rows.map((r) => r.plate)).toEqual(["NEW2222", "OLD1111", "SOLD333"]);
+  });
+});
+
+describe("a car sold before, bought back and on sale again", () => {
+  it("counts only the sold sheet's rows from the car's current arrival on", () => {
+    const rows = [{ plate: "RBY0001", status: "SOLD", on: "2026-03-10" }, { plate: "NEW0002", status: "SOLD", on: "2026-12-05" }, { plate: "NOD0003", status: "SOLD", on: null }];
+    const sold = soldSince(rows, new Map([["RBY0001", "2026-11-20"], ["NEW0002", "2026-11-01"]]));
+    expect(sold.get("RBY0001")).toBeUndefined(); // sold in March, back since November: on sale
+    expect(sold.get("NEW0002")).toBe("SOLD");
+    expect(sold.get("NOD0003")).toBe("SOLD"); // no date or no arrival known: as the sheet says
+  });
+  it("leaves out a report made before the car's current arrival", () => {
+    const old = report("RBY0001", { reportedAt: "2026-03-11T00:00:00Z" });
+    expect(soldToMove([old], new Set(["RBY0001"]), new Map(), new Set(), new Map([["RBY0001", "2026-11-20"]]))).toEqual([]);
+    expect(soldToMove([old], new Set(["RBY0001"]), new Map(), new Set())).toHaveLength(1); // no arrival known: kept
   });
 });

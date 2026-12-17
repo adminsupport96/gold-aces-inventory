@@ -8,8 +8,8 @@ import { movesSoldUnits, type Role } from "@/lib/roles";
 import { normalizePlate } from "@/lib/rules/plate";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { allRows } from "@/lib/supabase/select-all";
-import { soldStatusByPlate } from "./sheet";
-import { soldToMove, type SoldReport, type SoldToMove } from "./to-move";
+import { loadSoldRows, soldSheetOn } from "./sheet";
+import { soldSince, soldToMove, type SoldReport, type SoldToMove } from "./to-move";
 
 type Actor = { id: string; fullName: string | null; email: string; role: Role };
 const nameOf = (a: Actor) => a.fullName || a.email;
@@ -27,9 +27,18 @@ async function openReports(plate?: string): Promise<SoldReport[]> {
   return (data ?? []).map((r) => ({ id: r.id as string, plate: r.plate as string, note: (r.note as string | null) ?? null, reportedAt: r.reported_at as string, reportedBy: name.get(r.reported_by as string) ?? "Someone", reportedById: r.reported_by as string }));
 }
 
-/** The car's open report, for its page: who told the Sales Manager, and when. */
+/** The car's current arrival (YYYY-MM-DD): a sale or report before it is from an earlier time with Gold Aces (sold, then bought back). */
+async function arrivalOf(plate: string): Promise<string | undefined> {
+  const db = createAdminClient() as unknown as SupabaseClient;
+  const { data } = await db.from("docs_units_current").select("arrival_date").eq("plate_no", plate).maybeSingle();
+  return (data?.arrival_date as string | null) ?? undefined;
+}
+
+/** The car's open report, for its page: who told the Sales Manager, and when (none from before the car came back, if it did). */
 export async function openReportOf(plate: string): Promise<SoldReport | null> {
-  return (await openReports(normalizePlate(plate)))[0] ?? null;
+  const key = normalizePlate(plate);
+  const [reports, arrival] = await Promise.all([openReports(key), arrivalOf(key)]);
+  return reports.find((r) => !arrival || r.reportedAt.slice(0, 10) >= arrival) ?? null;
 }
 
 export type SoldToMoveRow = SoldToMove & { car: string };
@@ -37,16 +46,18 @@ export type SoldToMoveRow = SoldToMove & { car: string };
 /** The Sales Manager's list: reported cars until they are off PRICELIST and SOLD on the sold sheet, and sold cars still on PRICELIST. */
 export async function loadSoldToMove(): Promise<SoldToMoveRow[]> {
   const db = createAdminClient() as unknown as SupabaseClient; // sold_reports and docs_units_current are not in the generated types
-  const [reports, sold, priceList, units] = await Promise.all([
+  const [reports, soldRows, priceList, units] = await Promise.all([
     openReports(),
-    soldStatusByPlate(),
+    soldSheetOn() ? loadSoldRows() : Promise.resolve([]),
     priceListSheetOn() ? readPriceListValues() : Promise.resolve([] as string[][]),
-    allRows<Record<string, unknown>>((from, to) => db.from("docs_units_current").select("plate_no, year_model, make, model_variant, color, stock_state").order("id").range(from, to)),
+    allRows<Record<string, unknown>>((from, to) => db.from("docs_units_current").select("plate_no, year_model, make, model_variant, color, stock_state, arrival_date").order("id").range(from, to)),
   ]);
   const listed = new Set(priceList.map((r) => normalizePlate(r[8] || r[7] || "")).filter(Boolean));
   const byPlate = new Map((units.data ?? []).map((u) => [normalizePlate(u.plate_no), u]));
   const appSold = new Set([...byPlate].filter(([, u]) => u.stock_state === "Sold").map(([p]) => p));
-  return soldToMove(reports, listed, sold, appSold).map((r) => ({ ...r, car: carText(byPlate.get(r.plate)) }));
+  const arrived = new Map([...byPlate].filter(([, u]) => u.arrival_date).map(([p, u]) => [p, String(u.arrival_date)]));
+  const sold = soldSince(soldRows.map((r) => ({ plate: r.plate, status: r.status, on: r.fullPaidOn ?? r.reservedOn ?? `${r.monthKey}-01` })), arrived);
+  return soldToMove(reports, listed, sold, appSold, arrived).map((r) => ({ ...r, car: carText(byPlate.get(r.plate)) }));
 }
 
 /** "Tell the Sales Manager it's sold": kept with who and when, and sent to the Sales Manager on Telegram. A car already reported is not reported twice. */
@@ -56,7 +67,10 @@ export async function reportSold(plateIn: string, noteIn: string, actor: Actor):
   const already = await openReportOf(plate);
   if (already) return { ok: true, report: already };
   const db = createAdminClient() as unknown as SupabaseClient; // sold_reports and docs_units_current are not in the generated types
+  // a report left open from the car's earlier time (sold, bought back) is closed, so the one open report per car is this one
+  await db.from("sold_reports").update({ withdrawn_at: new Date().toISOString() }).eq("plate", plate).is("withdrawn_at", null);
   const { data, error } = await db.from("sold_reports").insert({ plate, note, reported_by: actor.id }).select("id, reported_at").single();
+  if (error?.code === "23505") { const now = await openReportOf(plate); if (now) return { ok: true, report: now }; } // two people pressed at once
   if (error || !data) return { ok: false, error: "The report could not be saved. Try again." };
   const report: SoldReport = { id: data.id as string, plate, note, reportedAt: data.reported_at as string, reportedBy: nameOf(actor), reportedById: actor.id };
   const { data: unit } = await db.from("docs_units_current").select("year_model, make, model_variant, color").eq("plate_no", plate).maybeSingle();

@@ -18,6 +18,12 @@ describe("sold reports", () => {
     await expect(db.query("insert into public.sold_reports (plate) values ('ABC1236')")).rejects.toThrow(); // who told is required
     await db.query("update public.sold_reports set withdrawn_at = now(), withdrawn_by = $1 where id = $2", [who, r.id]);
   });
+  it("keeps one open report per car; a taken-back one does not count", async () => {
+    await db.query("insert into public.sold_reports (plate, reported_by) values ('ONE0001', $1)", [who]);
+    await expect(db.query("insert into public.sold_reports (plate, reported_by) values ('ONE0001', $1)", [who])).rejects.toThrow();
+    await db.query("update public.sold_reports set withdrawn_at = now() where plate = 'ONE0001'");
+    await db.query("insert into public.sold_reports (plate, reported_by) values ('ONE0001', $1)", [who]);
+  });
   it("can be applied twice", async () => {
     await db.exec(readFileSync("supabase/migrations/20261217000200_sold_reports.sql", "utf8"));
   });

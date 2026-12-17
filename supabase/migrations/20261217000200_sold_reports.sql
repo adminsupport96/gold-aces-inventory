@@ -11,7 +11,7 @@ create table if not exists public.sold_reports (
   withdrawn_at timestamptz,
   withdrawn_by uuid references public.profiles (id) on delete set null
 );
-create index if not exists sold_reports_open on public.sold_reports (plate) where withdrawn_at is null;
+create unique index if not exists sold_reports_open on public.sold_reports (plate) where withdrawn_at is null; -- one open report per car
 
 alter table public.sold_reports enable row level security;
 revoke all on public.sold_reports from anon, authenticated;

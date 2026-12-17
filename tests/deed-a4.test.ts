@@ -46,3 +46,24 @@ describe("punctuation after a detail", () => {
     expect(comma.x).toBeCloseTo(name.x + width(name.t, name.size, true));
   });
 });
+
+describe("the signature names, measured with the real Times fonts", () => {
+  it("wrap a long buyer's name inside its own column, never into the seller's", async () => {
+    const { PDFDocument, StandardFonts } = await import("pdf-lib");
+    const doc = await PDFDocument.create();
+    const reg = await doc.embedFont(StandardFonts.TimesRoman), bold = await doc.embedFont(StandardFonts.TimesRomanBold);
+    const real = (t: string, s: number, b?: boolean) => (b ? bold : reg).widthOfTextAtSize(t, s);
+    const r = deedA4({ ...D, vendee_name: "Juan Dela Cruz and Maria Clara Dela Cruz-Santos", vendor_name: "Gold Aces Trading Corporation" }, real);
+    const vendeeLabel = r.lines.find((l) => l.t === "VENDEE")!;
+    const block = r.lines.filter((l) => l.y >= vendeeLabel.y - 4 * vendeeLabel.size * 1.4 && l.y <= vendeeLabel.y);
+    const middle = A4.width / 2;
+    for (const l of block) {
+      expect(l.x).toBeGreaterThanOrEqual(72 - 0.01);
+      expect(l.x + real(l.t, l.size, l.bold)).toBeLessThanOrEqual(A4.width - 72 + 0.01);
+      const left = l.x < middle - 1;
+      if (left) expect(l.x + real(l.t, l.size, l.bold)).toBeLessThanOrEqual(middle + 0.01); // a left-column line ends before the middle
+    }
+    expect(block.map((l) => l.t).join(" ")).toContain("SANTOS");
+    expect(r.overflow).toBe(false);
+  });
+});

@@ -6,7 +6,7 @@ import { ImageViewer } from "@/components/shared/image-viewer";
 import { Button } from "@/components/ui/button";
 import { NativeSelect } from "@/components/ui/native-select";
 import { PHOTO_PROBLEM_TEXT, type PhotoProblem } from "@/lib/docs/photo-check";
-import { isOrcrPick, picksFor, readyToSend, sendsByItself, type Screen } from "@/lib/docs/picks";
+import { asksCopy, picksFor, readyToSend, sendsByItself, type Screen } from "@/lib/docs/picks";
 export { photoNoteOf } from "@/lib/docs/picks";
 import { checkPhoto } from "../photo-check-browser";
 import { PAPER_ACCEPT, prepareImage } from "../upload-photos";
@@ -130,7 +130,7 @@ export function useUploadQueue({ process, concurrency = 2, onFinished, screen }:
 /** For one photo waiting to be sent: what paper it is, Original or Photocopy for an OR or CR, and what the photo check found. */
 function PickControls({ item, queue, onRetake }: { item: QueueItem; queue: ReturnType<typeof useUploadQueue>; onRetake: () => void }) {
   const screen = queue.screen!;
-  const orcr = item.pick ? isOrcrPick(screen, item.pick) : null;
+  const orcr = item.pick ? asksCopy(screen, item.pick) : false;
   const ready = readyToSend(item, screen);
   return (
     <div className="mt-2 space-y-2">

@@ -30,6 +30,8 @@ export interface FileInput {
   lookalike?: string | null;
   /** Types a person chose by hand; these win. */
   manualTypes: DocType[] | null;
+  /** the uploader's (or checker's) word: the paper itself or a photocopy; it wins over the reading */
+  copyChosen?: "original" | "photocopy" | null;
 }
 
 /** `differences`: a checked OR/CR value that is not what Car Inventory has (settled with "Use the paper's value" or "Keep Car Inventory's"). */
@@ -63,6 +65,8 @@ const allowedEdits = (v: string) => (v.length >= 12 ? Math.floor(v.length * 0.25
 const looksLikePlate = (v: string) => /^[A-Z]{3}\d{3,4}$/.test(v);
 /** Papers that must be the original, not a xerox. IDs are not on this list: a copy of an ID is normal. */
 const ORIGINAL_ONLY = new Set(["official_receipt", "certificate_of_registration", "deed_of_sale", "chattel_cancellation", "secretary_certificate", "board_resolution"]);
+/** The same papers as the checklist names them: a photocopy of one of these is accepted, the original to follow. */
+const ORIGINAL_ONLY_TYPES = new Set<DocType>(["official_receipt", "certificate_of_registration", "or_transfer", "or_cancellation", "deed_owner_to_dealer", "deed_closed", "deed_to_buyer", "deed_unmatched", "chattel_cancellation", "secretary_certificate", "board_resolution"]);
 const VEHICLE_PAPERS = new Set(["official_receipt", "certificate_of_registration", "deed_of_sale", "stencil"]); // the stencil carries the chassis or motor number, so it is compared with the papers too
 /** The same person written in any order gives the same key. */
 const nameKey = (n: string | null | undefined) => normName(n).split(" ").filter(Boolean).sort().join(" ");
@@ -114,11 +118,9 @@ export function analyze(files: FileInput[], folder: FolderContext, deal: DealCon
   const results: FileResult[] = files.map((f) => {
     const types = f.manualTypes ?? [...new Set((f.detections ?? []).map(resolve))];
     const flags: string[] = [];
-    const copies: DocType[] = [];
     for (const d of f.detections ?? []) {
       if (d.confidence < 0.6 && d.type !== "other") flags.push(`Not sure this is a ${labelOf(resolve(d)).toLowerCase()}. Please check.`);
       const t = resolve(d);
-      if (d.copy === "photocopy" && ORIGINAL_ONLY.has(d.type)) copies.push(t); // accepted for any car (17 Dec 2026): the checklist says the original is to follow
       if (d.defects?.length) flags.push(`The ${labelOf(t).toLowerCase()} shows a problem: ${d.defects.join(", ")}.`);
       if (d.plate) { // any paper with a clearly different plate may belong to another car
         const seen = squash(d.plate);
@@ -128,6 +130,9 @@ export function analyze(files: FileInput[], folder: FolderContext, deal: DealCon
       if (t === "id_unmatched" && d.holderName) flags.push(`${d.holderName} is not the owner, the secretary, the representative or the buyer on file. Choose whose ID this is.`);
       if (t === "deed_unmatched") flags.push("The buyer on this deed is neither the dealership nor the buyer of this deal. Choose what it is.");
     }
+    // a photocopy is accepted for any car (17 Dec 2026): the checklist says the original is to follow. The person's word wins over the reading.
+    const photocopy = f.copyChosen ? f.copyChosen === "photocopy" : (f.detections ?? []).some((d) => d.copy === "photocopy" && ORIGINAL_ONLY.has(d.type));
+    const copies = photocopy ? types.filter((t) => ORIGINAL_ONLY_TYPES.has(t)) : [];
     if (f.lookalike) flags.push(`The names or numbers on this photo are exactly the same as on a photo in ${f.lookalike}'s folder. The paper may belong to that car, or the bot may have mixed the photos up. Scan this photo again, or check it yourself.`);
     if (f.readStatus === "failed") flags.push("Could not read this file. Try reading it again, or choose what it is.");
     if (f.readStatus === "unreadable") flags.push("The picture is too unclear to read. Retake it, or choose what it is.");

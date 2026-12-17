@@ -33,7 +33,7 @@ export async function POST(request: Request) {
   const found = await lookupForSales(plate, { allowNoSale: true }).catch((e) => ({ ok: false as const, message: docsErrorText(e) }));
   if (!found.ok) return fail(found.message, 409);
   try {
-    const result = await uploadPhoto({ area: "out", plate: found.view.plate, actor: user.id, bytes: new Uint8Array(await file.arrayBuffer()), mime: file.type, label: String(form.get("label") ?? "").replace(/[^\w-]+/g, "").slice(0, 20) || undefined, type: type as DocType, photoNote });
+    const result = await uploadPhoto({ area: "out", plate: found.view.plate, actor: user.id, bytes: new Uint8Array(await file.arrayBuffer()), mime: file.type, label: String(form.get("label") ?? "").replace(/[^\w-]+/g, "").slice(0, 20) || undefined, type: type as DocType, photoNote, copy: form.get("copy") === "original" || form.get("copy") === "photocopy" ? (form.get("copy") as "original" | "photocopy") : null });
     const car = await loadCar(found.view.plate);
     console.info(`[docs] upload status=${result.readStatus}`);
     after(() => soldPapersAdded(found.view.plate, car?.folder.folder_name ?? found.view.plate, user.id));

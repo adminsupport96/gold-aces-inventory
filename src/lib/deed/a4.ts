@@ -58,13 +58,22 @@ export function deedA4(d: DeedInput, width: A4Width, open: (keyof DeedInput)[] =
     gap(0.5);
     para([{ t: "The VENDOR further warrants that the said motor vehicle is free and clear from all liens, encumbrances, or claims, and the VENDOR undertakes to defend the VENDEE against any claims or demands from third parties concerning the same." }], size * 3); gap(0.5);
     para([{ t: "IN WITNESS WHEREOF,", b: true }, { t: "the parties have hereunto signed this document on the date and at the place first above written." }], size * 3); gap(1.6);
-    const col = full / 2, sign = (name: Run, label: string, x: number) => {
-      const mid = (t: string, bold = false) => x + (col - width(t, size, bold)) / 2;
+    const col = full / 2;
+    /** One signer: the line to sign on, the name under it (wrapped inside its own half of the page, each line centred), the role. Returns its height in lines. */
+    const sign = (name: Run, label: string, x: number): number => {
+      const room = col - 12, mid = (t: string, bold = false) => x + (col - width(t, size, bold)) / 2;
+      const rows: string[] = [];
+      if (name.b) for (const w of name.t.split(/\s+/).filter(Boolean)) {
+        const last = rows[rows.length - 1];
+        if (last && width(`${last} ${w}`, size, true) <= room) rows[rows.length - 1] = `${last} ${w}`; else rows.push(w);
+      }
       lines.push({ t: BLANK + "____", x: mid(BLANK + "____"), y, size }); // the line to sign on
-      if (name.b) lines.push({ t: name.t, x: mid(name.t, true), y: y + lead, size, bold: true });
-      lines.push({ t: label, x: mid(label), y: y + lead * (name.b ? 2 : 1), size });
+      rows.forEach((t, i) => lines.push({ t, x: Math.max(x, mid(t, true)), y: y + lead * (i + 1), size, bold: true }));
+      lines.push({ t: label, x: mid(label), y: y + lead * (rows.length + 1), size });
+      return rows.length + 2;
     };
-    sign(val("vendee_name"), "VENDEE", M.left); sign(val("vendor_name"), "VENDOR", M.left + col); gap(3.4);
+    const tall = Math.max(sign(val("vendee_name"), "VENDEE", M.left), sign(val("vendor_name"), "VENDOR", M.left + col));
+    gap(tall + 1.4);
     center("SIGNED IN THE PRESENCE OF:"); gap(1.4);
     at(BLANK, M.left + (col - width(BLANK, size)) / 2); at(BLANK, M.left + col + (col - width(BLANK, size)) / 2); gap(2);
     at("REPUBLIC OF THE PHILIPPINES)", M.left); gap(); at(")s.s", M.left + width("REPUBLIC OF THE PHILIPPINES", size)); gap(1.2);

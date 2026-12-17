@@ -88,7 +88,7 @@ async function Content({ params, searchParams }: { params: PageProps<"/documents
     admin.from("grokbot_jobs").select("status, created_at, completed_at, request, error").eq("plate_no", key0).eq("action", "docs_scan").in("status", ["done", "failed"]).order("created_at", { ascending: false }).limit(1).maybeSingle().then((r) => r.data, () => null),
     loadStageApprovals(key0).catch(() => ({ out: null, transfer: null })), isScanning(key0, admin, undefined, "out").catch(() => false), isScanning(key0, admin, undefined, "transfer").catch(() => false),
     docsDb().from("docs_units_current").select("or_expiry").eq("plate_no", key0).maybeSingle(),
-    loadTransfers(key0), // everyone makes the deed (17 Dec 2026); the sale's own tab stays with the roles that see sales
+    loadTransfers(key0).catch(() => null), // everyone makes the deed (17 Dec 2026); the sale's own tab stays with the roles that see sales
     handoffOf(key0).catch(() => null), // the steps of the transfer are kept on the car's sale record
     loadRegisterRow(key0).catch(() => null), // every tab comes with the page (switching is instant), so the Docs Bible row is always read
     canUpload ? listCarReceipts(key0, { checkDrive: wanted === "receipts" }).catch(() => []) : Promise.resolve([]),

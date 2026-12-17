@@ -4,7 +4,7 @@ import { credentials } from "./support";
 test("Users: adding a person is behind a button, and the page offers disable and access controls", async ({ browser }) => {
   const page = await (await browser.newContext()).newPage();
   await page.goto("/login");
-  await page.getByLabel("Email").fill(credentials.admin.email);
+  await page.getByLabel("Username").fill(credentials.admin.email);
   await page.getByLabel("Password").fill(credentials.admin.password);
   await page.getByRole("button", { name: "Log in" }).click();
   await page.waitForURL("**/home");
@@ -32,7 +32,7 @@ test("Users: adding a person is behind a button, and the page offers disable and
 test("Settings → Delete data: each button needs its exact words (nothing is deleted here)", async ({ browser }) => {
   const page = await (await browser.newContext()).newPage();
   await page.goto("/login");
-  await page.getByLabel("Email").fill(credentials.admin.email);
+  await page.getByLabel("Username").fill(credentials.admin.email);
   await page.getByLabel("Password").fill(credentials.admin.password);
   await page.getByRole("button", { name: "Log in" }).click();
   await page.waitForURL("**/home");
@@ -52,7 +52,7 @@ test("Settings → Delete data: each button needs its exact words (nothing is de
 test("Sync jobs: the page lists the jobs of the app, and there is no sheet replay any more", async ({ browser }) => {
   const page = await (await browser.newContext()).newPage();
   await page.goto("/login");
-  await page.getByLabel("Email").fill(credentials.admin.email);
+  await page.getByLabel("Username").fill(credentials.admin.email);
   await page.getByLabel("Password").fill(credentials.admin.password);
   await page.getByRole("button", { name: "Log in" }).click();
   await page.waitForURL("**/home");
@@ -66,7 +66,7 @@ test("Sync jobs: the page lists the jobs of the app, and there is no sheet repla
 test("Settings → Print and company: the print layout editor shows the real paper and updates as you type", async ({ browser }) => {
   const page = await (await browser.newContext()).newPage();
   await page.goto("/login");
-  await page.getByLabel("Email").fill(credentials.admin.email);
+  await page.getByLabel("Username").fill(credentials.admin.email);
   await page.getByLabel("Password").fill(credentials.admin.password);
   await page.getByRole("button", { name: "Log in" }).click();
   await page.waitForURL("**/home");
@@ -83,10 +83,10 @@ test("Settings → Print and company: the print layout editor shows the real pap
 });
 
 test("Users: a new person needs the password twice (with an eye to check it), and a person with no history can be removed", async ({ browser }) => {
-  const email = "zzt-e2e-newhire@example.test";
+  const email = "zzt-e2e-newhire";
   const page = await (await browser.newContext()).newPage();
   await page.goto("/login");
-  await page.getByLabel("Email").fill(credentials.admin.email);
+  await page.getByLabel("Username").fill(credentials.admin.email);
   await page.getByLabel("Password").fill(credentials.admin.password);
   await page.getByRole("button", { name: "Log in" }).click();
   await page.waitForURL("**/home");
@@ -95,7 +95,7 @@ test("Users: a new person needs the password twice (with an eye to check it), an
   await page.getByRole("button", { name: "Add a user" }).click();
   const dialog = page.getByRole("dialog");
   await dialog.getByLabel("Full name").fill("ZZT E2E New Hire");
-  await dialog.getByLabel("Email").fill(email);
+  await dialog.getByLabel("Username").fill(email);
   await dialog.getByLabel("Temporary password").fill("Newhire-pass-1");
   await dialog.getByLabel("Confirm password").fill("Newhire-pass-2");
   // the eye shows what was typed

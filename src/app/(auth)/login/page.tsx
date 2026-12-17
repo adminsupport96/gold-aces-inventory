@@ -11,9 +11,10 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { loginSchema } from "@/lib/forms";
 import { createClient } from "@/lib/supabase/client";
+import { loginEmail } from "@/lib/username";
 
 function friendlyError(message: string): string {
-  if (/invalid login credentials/i.test(message)) return "Wrong email or password.";
+  if (/invalid login credentials/i.test(message)) return "Wrong username or password.";
   if (/email not confirmed/i.test(message)) return "This account is not activated yet. Ask an admin.";
   if (/fetch|network/i.test(message)) return "Can't reach the server. Check your internet connection.";
   return "Could not log in. Please try again.";
@@ -34,15 +35,15 @@ export default function LoginPage() {
     register,
     handleSubmit,
     formState: { errors },
-  } = useForm<{ email: string; password: string }>({
+  } = useForm<{ username: string; password: string }>({
     resolver: zodResolver(loginSchema),
-    defaultValues: { email: "", password: "" },
+    defaultValues: { username: "", password: "" },
   });
 
-  const onSubmit = handleSubmit(async ({ email, password }) => {
+  const onSubmit = handleSubmit(async ({ username, password }) => {
     setError(null);
     setPending(true);
-    const { error } = await createClient().auth.signInWithPassword({ email: email.trim(), password });
+    const { error } = await createClient().auth.signInWithPassword({ email: loginEmail(username), password });
     if (error) {
       setError(friendlyError(error.message));
       setPending(false);
@@ -89,8 +90,8 @@ export default function LoginPage() {
 
           {/* post: pressed before the page's script has loaded, the browser sends the form itself, and a get would put the password in the address */}
           <form onSubmit={onSubmit} method="post" noValidate className="space-y-4">
-            <FormField id="email" label="Email" error={errors.email?.message}>
-              <Input id="email" type="email" autoComplete="email" inputMode="email" aria-invalid={!!errors.email} {...register("email")} />
+            <FormField id="username" label="Username" error={errors.username?.message}>
+              <Input id="username" autoComplete="username" autoCapitalize="none" spellCheck={false} aria-invalid={!!errors.username} {...register("username")} />
             </FormField>
             <FormField id="password" label="Password" error={errors.password?.message}>
               <Input id="password" type="password" autoComplete="current-password" aria-invalid={!!errors.password} {...register("password")} />

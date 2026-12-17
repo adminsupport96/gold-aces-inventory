@@ -6,7 +6,7 @@ import { credentials } from "./support";
 async function as(browser: Browser, who: keyof typeof credentials) {
   const page = await (await browser.newContext()).newPage();
   await page.goto("/login");
-  await page.getByLabel("Email").fill(credentials[who].email);
+  await page.getByLabel("Username").fill(credentials[who].email);
   await page.getByLabel("Password").fill(credentials[who].password);
   await page.getByRole("button", { name: "Log in" }).click();
   await page.waitForURL("**/home");

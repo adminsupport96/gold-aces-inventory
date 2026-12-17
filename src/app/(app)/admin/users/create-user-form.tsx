@@ -13,7 +13,7 @@ import { createUser } from "./actions";
 export function CreateUserForm({ onDone, canMakeAdmin = true }: { onDone?: () => void; canMakeAdmin?: boolean } = {}) {
   const { form, onSubmit, serverError, pending } = useActionForm({
     schema: createUserSchema,
-    defaultValues: { fullName: "", email: "", password: "", confirm: "", role: "sales" as const },
+    defaultValues: { fullName: "", username: "", password: "", confirm: "", role: "sales" as const },
     run: (body) => createUser(null, body),
     onSuccess: (message) => {
       toast.success(message);
@@ -28,8 +28,8 @@ export function CreateUserForm({ onDone, canMakeAdmin = true }: { onDone?: () =>
       <FormField id="fullName" label="Full name" error={errors.fullName?.message}>
         <Input id="fullName" aria-invalid={!!errors.fullName} {...register("fullName")} />
       </FormField>
-      <FormField id="email" label="Email" error={errors.email?.message}>
-        <Input id="email" type="email" inputMode="email" aria-invalid={!!errors.email} {...register("email")} />
+      <FormField id="username" label="Username" error={errors.username?.message} hint="What they type to log in, e.g. jade. Small letters, no spaces.">
+        <Input id="username" autoComplete="off" autoCapitalize="none" spellCheck={false} aria-invalid={!!errors.username} {...register("username")} />
       </FormField>
       <FormField id="role" label="Role" hint="Sales, Buying and Documentation work on the cars, Online Marketing only looks (its Manager also moves new units into PRICELIST and prices them), a Sales Manager also sees every due deal, the Admin oversees every module, the Super Admin also runs Settings, Users and Sync jobs.">
         <NativeSelect id="role" {...register("role")}>

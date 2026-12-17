@@ -14,6 +14,7 @@ import { AccessDialog } from "./access-dialog";
 import { ActiveToggle } from "./active-toggle";
 import { AddUserButton } from "./add-user-button";
 import { ResetPasswordDialog } from "./reset-password-dialog";
+import { usernameOf } from "@/lib/username";
 import { RoleSelect } from "./role-select";
 
 export default function UsersPage() {
@@ -66,7 +67,7 @@ async function UsersContent() {
             <li key={u.id} className="flex flex-wrap items-center justify-between gap-3 py-3">
               <div className="min-w-0">
                 <p className="truncate font-medium">{u.name}</p>
-                <p className="truncate text-sm text-muted-foreground">{u.email}</p>
+                <p className="truncate text-sm text-muted-foreground">{usernameOf(u.email)}</p>
                 <div className="mt-1 flex flex-wrap gap-1.5">
                   {isSuper(u.role) ? <Badge>Super Admin</Badge> : adminRole(u.role) ? <Badge variant="secondary">Admin</Badge> : <Pill tone={PILL_TONE[u.role] ?? "grey"}>{ROLE_LABELS[u.role]}</Pill>}
                   {u.disabled && <Pill tone="red">Disabled</Pill>}

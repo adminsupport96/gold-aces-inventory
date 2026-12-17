@@ -11,7 +11,7 @@ const PHOTO = resolve(process.cwd(), "e2e/fixtures/sample-receipt.jpg");
 
 async function login(page: Page) {
   await page.goto("/login");
-  await page.getByLabel("Email").fill(credentials.docs.email);
+  await page.getByLabel("Username").fill(credentials.docs.email);
   await page.getByLabel("Password").fill(credentials.docs.password);
   await page.getByRole("button", { name: "Log in" }).click();
   await page.waitForURL("**/home");

@@ -8,6 +8,7 @@ import { canAssignRole, canManageUser } from "@/lib/user-rules";
 import { ADMIN_FLOOR, GRANTABLE, isModuleId, SENSITIVE, type ModuleId } from "@/lib/navigation";
 import { userChanged } from "@/lib/notify/events";
 import { createAdminClient } from "@/lib/supabase/admin";
+import { loginEmail, usernameSchema } from "@/lib/username";
 
 export type ActionResult = { ok: boolean; message: string } | null;
 
@@ -15,7 +16,7 @@ const password = z.string().min(8, "Password must be at least 8 characters.").ma
 
 const createUserSchema = z.object({
   fullName: z.string().trim().min(1, "Enter the person's name.").max(100),
-  email: z.email("Enter a valid email.").max(254),
+  username: usernameSchema,
   password,
   role: z.enum(["sales", "sales_manager", "buying", "documentation", "marketing", "marketing_manager", "admin", "super_admin"]),
 });
@@ -26,13 +27,14 @@ export async function createUser(_prev: ActionResult, form: FormData): Promise<A
 
   const parsed = createUserSchema.safeParse({
     fullName: form.get("fullName"),
-    email: String(form.get("email") ?? "").trim().toLowerCase(),
+    username: form.get("username"),
     password: form.get("password"),
     role: form.get("role"),
   });
   if (!parsed.success) return { ok: false, message: parsed.error.issues[0].message };
   if (form.get("confirm") !== null && form.get("confirm") !== parsed.data.password) return { ok: false, message: "The two passwords are not the same." };
-  const { fullName, email, role } = parsed.data;
+  const { fullName, username, role } = parsed.data;
+  const email = loginEmail(username);
   if (!canAssignRole(actor.role, role)) return { ok: false, message: "Only a Super Admin can create an Admin or a Super Admin." };
 
   const admin = createAdminClient();
@@ -44,7 +46,7 @@ export async function createUser(_prev: ActionResult, form: FormData): Promise<A
   });
   if (error) {
     const taken = /already|registered|exists/i.test(error.message);
-    return { ok: false, message: taken ? "That email already has an account." : "Could not create the user." };
+    return { ok: false, message: taken ? "That username is taken. Choose another." : "Could not create the user." };
   }
 
   if (role !== "sales") await admin.from("profiles").update({ role }).eq("id", data.user.id);
@@ -53,7 +55,7 @@ export async function createUser(_prev: ActionResult, form: FormData): Promise<A
     action: "user.create",
     entity: "user",
     entity_id: data.user.id,
-    after: { email, full_name: fullName, role },
+    after: { username, full_name: fullName, role },
   });
 
   revalidatePath("/admin/users");

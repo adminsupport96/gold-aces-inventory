@@ -4,7 +4,7 @@ import { revalidatePath } from "next/cache";
 import { after } from "next/server";
 import { requireModule } from "@/lib/auth";
 import { firstNameOf, salespeopleNames } from "@/lib/deal/salespeople";
-import { isAdmin } from "@/lib/roles";
+import { isAdmin, isSalesRole } from "@/lib/roles";
 import { getSettings } from "@/lib/data";
 import { friendlyError } from "@/lib/deal/errors";
 import { formStateSchema } from "@/lib/deal/form-schema";
@@ -32,9 +32,10 @@ export async function submitReceipt(input: unknown, dealId: string | null): Prom
   if (!parsed.success) return { ok: false, error: "The form could not be read. Reload the page and try again." };
   const state = parsed.data as FormState;
   const admin = isAdmin(user.role);
-  // who sold the car: Sales are themselves; an Admin chooses one of the people with the Sales role (needed when a new deal starts)
+  // who sold the car: Sales are themselves; anyone else (an Admin, Buying, Marketing...) chooses one of the people with the Sales role (needed when a new deal starts)
+  const picksSeller = !isSalesRole(user.role);
   if (!dealId) {
-    if (admin) {
+    if (picksSeller) {
       const people = await salespeopleNames();
       if (state.soldBy && !people.includes(state.soldBy.toUpperCase())) return { ok: false, error: "Choose who sold it from the list (people with the Sales role)." };
       state.soldBy = state.soldBy.toUpperCase();
@@ -44,7 +45,7 @@ export async function submitReceipt(input: unknown, dealId: string | null): Prom
   const settings = await getSettings();
   const effective = state.skipProofs ? { ...settings, required: { ...settings.required, proofs: false } } : settings;
 
-  const missing = missingFields(state, totalsOf(state), effective, { continuing: !!dealId, needsSoldBy: admin && !dealId });
+  const missing = missingFields(state, totalsOf(state), effective, { continuing: !!dealId, needsSoldBy: picksSeller && !dealId });
   if (missing.length) return { ok: false, error: "Fill in the missing fields first.", missing: missing.map((m) => m.label) };
 
   const payload = buildSubmitPayload(state, dealId);

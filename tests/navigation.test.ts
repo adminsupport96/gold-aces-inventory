@@ -1,19 +1,20 @@
 import { describe, expect, it } from "vitest";
 import { ALL_MODULE_IDS, NAV_ITEMS, effectiveModules, isActivePath, navFor, navGroups, roleModules, tabBarItems } from "@/lib/navigation";
-import { editsCars, editsOut, editsPapers, editsTransfer, isAdmin, isSuper, roleFromDb, seesSales } from "@/lib/roles";
+import { editsCars, editsOut, editsPapers, editsTransfer, isAdmin, isSuper, roleFromDb, ROLES, seesSales } from "@/lib/roles";
 import { tabHint } from "@/app/(app)/documents/[plate]/tabs";
 
 describe("navigation", () => {
   it("each role sees its own pages", () => {
     expect(navFor("super_admin").map((i) => i.href)).toEqual(["/home", "/dashboard", "/activity", "/new", "/deals", "/reminders", "/cars", "/new-cars", "/documents", "/documents/add", "/repairs", "/sold", "/settings", "/admin/users", "/admin/sync"]);
-    expect(navFor("admin").map((i) => i.href)).toEqual(["/home", "/activity", "/cars", "/new-cars", "/documents", "/documents/add", "/repairs", "/sold"]); // every module, none of the administration tools; receipts, transactions and reminders are hidden for now
-    expect(navFor("buying").map((i) => i.href)).toEqual(["/home", "/cars", "/documents", "/documents/add", "/repairs", "/sold"]); // Add a car is in the menu for Buying
-    expect(navFor("marketing").map((i) => i.href)).toEqual(["/home", "/cars", "/documents", "/repairs"]); // the same pages, looking only (Sold units only if given)
-    expect(navFor("sales").map((i) => i.href)).toEqual(["/home", "/cars", "/documents", "/repairs", "/sold"]);
+    expect(navFor("admin").map((i) => i.href)).toEqual(["/home", "/activity", "/new", "/deals", "/cars", "/new-cars", "/documents", "/documents/add", "/repairs", "/sold"]); // every module, none of the administration tools; receipts, transactions and reminders are hidden for now
+    expect(navFor("buying").map((i) => i.href)).toEqual(["/home", "/new", "/deals", "/cars", "/documents", "/documents/add", "/repairs", "/sold"]); // Add a car is in the menu for Buying
+    expect(navFor("marketing").map((i) => i.href)).toEqual(["/home", "/new", "/deals", "/cars", "/documents", "/repairs"]); // the same pages, looking only (Sold units only if given)
+    expect(navFor("sales").map((i) => i.href)).toEqual(["/home", "/new", "/deals", "/cars", "/documents", "/repairs", "/sold"]);
   });
 
-  it("new receipt, transactions and reminders are for the Super Admin only, the Dashboard tab too (each is given to a person on the Users page)", () => {
-    for (const id of ["new", "deals", "dash_buy"]) expect(NAV_ITEMS.find((i) => i.id === id)?.roles).toEqual(["super_admin"]);
+  it("new receipt and transactions are for every role (17 Dec 2026: everyone makes the AR); the Dashboard tab is the Super Admin's", () => {
+    for (const r of ROLES) for (const id of ["new", "deals"] as const) expect(roleModules(r)).toContain(id);
+    expect(NAV_ITEMS.find((i) => i.id === "dash_buy")?.roles).toEqual(["super_admin"]);
     expect(NAV_ITEMS.find((i) => i.id === "reminders")?.roles).toEqual(["super_admin", "sales_manager"]); // the Sales Manager sees every due deal (17 Dec 2026)
     expect(ALL_MODULE_IDS).not.toContain("dashboard"); // the menu entry is not a module of its own: its tabs are
   });
@@ -33,16 +34,16 @@ describe("navigation", () => {
     for (const item of NAV_ITEMS.filter((i) => ["/settings", "/admin/users", "/admin/sync"].includes(i.href))) expect(item.roles).toEqual(["super_admin"]);
   });
 
-  it("groups the sidebar into Overview, Receipts, Cars and Administration (only the Super Admin has Receipts)", () => {
+  it("groups the sidebar into Overview, Receipts, Cars and Administration (everyone has Receipts since 17 Dec 2026)", () => {
     expect(navGroups("super_admin").map((g) => [g.label, g.items.length])).toEqual([["Overview", 3], ["Receipts", 3], ["Cars", 6], ["Administration", 3]]);
-    expect(navGroups("admin").map((g) => g.label)).toEqual(["Overview", "Cars"]);
-    expect(navGroups("sales").map((g) => g.label)).toEqual(["Overview", "Cars"]); // Home is first for everyone
-    expect(navGroups("marketing").map((g) => g.label)).toEqual(["Overview", "Cars"]);
+    expect(navGroups("admin").map((g) => g.label)).toEqual(["Overview", "Receipts", "Cars"]);
+    expect(navGroups("sales").map((g) => g.label)).toEqual(["Overview", "Receipts", "Cars"]); // Home is first for everyone
+    expect(navGroups("marketing").map((g) => g.label)).toEqual(["Overview", "Receipts", "Cars"]);
   });
 
   it("the phone tab bar shows four items and puts the rest in More", () => {
-    expect(tabBarItems("marketing")).toMatchObject({ more: [] });
-    expect(tabBarItems("sales").tabs.map((i) => i.label)).toEqual(["Home", "Car Inventory", "Car documents", "Repairs"]); // Sold units is in More
+    expect(tabBarItems("marketing").more.map((i) => i.label)).toEqual(["Car documents", "Repairs"]);
+    expect(tabBarItems("sales").tabs.map((i) => i.label)).toEqual(["Home", "New receipt", "Transactions", "Car Inventory"]); // the rest is in More
     const admin = tabBarItems("super_admin");
     expect(admin.tabs.map((i) => i.label)).toEqual(["Home", "Dashboard", "Activity log", "New receipt"]);
     expect(admin.more.map((i) => i.label)).toEqual(["Transactions", "Reminders", "Car Inventory", "New cars to price", "Car documents", "Add a car", "Repairs", "Sold units", "Settings", "Users", "Sync jobs"]);
@@ -86,7 +87,7 @@ describe("navigation", () => {
 
   it("the menu follows the modules a person has", () => {
     const mods = effectiveModules("sales", ["dashboard"], ["reminders"]);
-    expect(navFor("sales", mods).map((i) => i.href)).toEqual(["/home", "/dashboard", "/cars", "/documents", "/repairs", "/sold"]);
+    expect(navFor("sales", mods).map((i) => i.href)).toEqual(["/home", "/dashboard", "/new", "/deals", "/cars", "/documents", "/repairs", "/sold"]);
   });
 });
 

@@ -54,8 +54,8 @@ export const NAV_ITEMS: NavItem[] = [
   // the Dashboard's tab, given or hidden on the Users page (Sell and Payments read Google Sheets and were removed, 7 Dec 2026)
   { id: "dash_buy", href: "/dashboard/buy", label: "Dashboard: Buy", icon: LayoutDashboard, group: "Overview", roles: SUPER, menu: false },
   { id: "activity", href: "/activity", label: "Activity log", icon: History, group: "Overview", roles: ADMINS },
-  { id: "new", href: "/new", label: "New receipt", icon: Receipt, group: "Receipts", roles: SUPER },
-  { id: "deals", href: "/deals", label: "Transactions", icon: Car, group: "Receipts", roles: SUPER },
+  { id: "new", href: "/new", label: "New receipt", icon: Receipt, group: "Receipts", roles: ALL }, // every role makes the AR (17 Dec 2026)
+  { id: "deals", href: "/deals", label: "Transactions", icon: Car, group: "Receipts", roles: ALL },
   { id: "reminders", href: "/reminders", label: "Reminders", icon: Bell, group: "Receipts", roles: [...SUPER, "sales_manager"], badge: "reminders" },
   { id: "cars", href: "/cars", label: "Car Inventory", icon: CarFront, group: "Cars", roles: ALL },
   { id: "pricing", href: "/new-cars", label: "New cars to price", icon: Tag, group: "Cars", roles: [...ADMINS, "marketing_manager"], badge: "pricing" }, // a new car waits here until an Admin sets its price; then it goes into Car Inventory

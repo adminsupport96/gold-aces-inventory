@@ -8,6 +8,8 @@ import type { AppSettings } from "@/lib/deal/settings";
 
 const PAPER_KEY = "mad-print-paper", PAPER_EVENT = "mad-paper";
 const subscribePaper = (cb: () => void) => { window.addEventListener(PAPER_EVENT, cb); window.addEventListener("storage", cb); return () => { window.removeEventListener(PAPER_EVENT, cb); window.removeEventListener("storage", cb); }; };
+const LAYOUT_KEY = "mad-print-layout"; // "full": one receipt on a whole sheet (the default since 17 Dec 2026); "half": two to a sheet, cut in the middle
+const readFull = (): boolean => { try { return localStorage.getItem(LAYOUT_KEY) !== "half"; } catch { return true; } };
 const readPaper = (): PaperKey | null => { try { const v = localStorage.getItem(PAPER_KEY); return isPaper(v) ? v : null; } catch { return null; } };
 
 /** Shows a fixed-size sheet shrunk to fit a narrow screen (a phone), and at full size on paper. */
@@ -31,21 +33,24 @@ function ScaleToFit({ widthMm, heightMm, children }: { widthMm: number; heightMm
  * The printable copies of one half-page paper: two to a sheet (or one per half sheet), on the paper the printer uses, as many copies as staff pick.
  * `paper` draws one copy; it is given the copy's name, the chosen paper, and a function that hears how much it had to shrink.
  */
-export function PrintShell({ print, copyNames, notice, backHref, backLabel = "Back", paper: drawPaper, defaultCopies }: { print: AppSettings["print"]; copyNames: string[]; notice?: React.ReactNode; backHref: string; backLabel?: string; defaultCopies?: number; paper: (copyName: string, paperKey: PaperKey, onFit: (scale: number) => void) => React.ReactNode }) {
+export function PrintShell({ print, copyNames, notice, backHref, backLabel = "Back", paper: drawPaper, defaultCopies, fullPageChoice = false }: { print: AppSettings["print"]; copyNames: string[]; notice?: React.ReactNode; backHref: string; backLabel?: string; defaultCopies?: number; /** the paper can also be drawn on a whole sheet: offer One per sheet / Two per sheet */ fullPageChoice?: boolean; paper: (copyName: string, paperKey: PaperKey, onFit: (scale: number) => void, full: boolean) => React.ReactNode }) {
   const [copies, setCopies] = useState(defaultCopies ?? print.defaultCopies);
   // each computer remembers the paper its printer uses
   const saved = useSyncExternalStore(subscribePaper, readPaper, () => null);
   const paperKey: PaperKey = saved ?? print.paper;
   const choosePaper = (k: PaperKey) => { try { localStorage.setItem(PAPER_KEY, k); } catch { /* private window: not remembered */ } window.dispatchEvent(new Event(PAPER_EVENT)); };
-  const sheet = PAPERS[paperKey], half = halfOf(paperKey);
+  const full = useSyncExternalStore(subscribePaper, () => fullPageChoice && readFull(), () => fullPageChoice);
+  const chooseFull = (f: boolean) => { try { localStorage.setItem(LAYOUT_KEY, f ? "full" : "half"); } catch { /* private window */ } window.dispatchEvent(new Event(PAPER_EVENT)); };
+  const sheet = PAPERS[paperKey], half = full ? { w: sheet.w, h: sheet.h } : halfOf(paperKey);
   const [names, setNames] = useState<string[]>([]);
   const [small, setSmall] = useState(false); // the writing had to shrink a lot to fit
   const nameOf = (i: number) => names[i]?.trim() || copyNames[i % copyNames.length] || `Copy ${i + 1}`;
 
   const page = `${sheet.w}mm ${sheet.h}mm`; // always the whole sheet: two copies on it, cut in the middle
-  const paper = (i: number) => drawPaper(nameOf(i), paperKey, (s) => setSmall(s < MIN_FIT));
+  const paper = (i: number) => drawPaper(nameOf(i), paperKey, (s) => setSmall(s < MIN_FIT), full);
   // two copies to a sheet, always: three copies are one full sheet and a second sheet with one copy
-  const sheets = Array.from({ length: Math.ceil(copies / 2) }, (_, k) => [k * 2, k * 2 + 1].filter((i) => i < copies));
+  const per = full ? 1 : 2; // or one per sheet, on the whole page
+  const sheets = Array.from({ length: Math.ceil(copies / per) }, (_, k) => Array.from({ length: per }, (_, j) => k * per + j).filter((i) => i < copies));
 
   return (
     <div className="min-h-svh bg-neutral-200 print:bg-white">
@@ -62,6 +67,7 @@ export function PrintShell({ print, copyNames, notice, backHref, backLabel = "Ba
       <div className="sticky top-0 z-10 flex flex-wrap items-center gap-3 border-b bg-background px-4 py-2.5 text-sm print:hidden">
         <strong>Print</strong>
         <label className="flex items-center gap-1.5">Paper <select aria-label="Paper" value={paperKey} onChange={(e) => choosePaper(e.target.value as PaperKey)} className="h-8 rounded-md border bg-background px-2 text-sm">{(Object.keys(PAPERS) as PaperKey[]).map((k) => <option key={k} value={k}>{PAPERS[k].name}</option>)}</select></label>
+        {fullPageChoice && <label className="flex items-center gap-1.5">Per sheet <select aria-label="Per sheet" value={full ? "full" : "half"} onChange={(e) => chooseFull(e.target.value === "full")} className="h-8 rounded-md border bg-background px-2 text-sm"><option value="full">One, on the whole page</option><option value="half">Two, cut in half</option></select></label>}
         <div className="flex items-center gap-1" role="group" aria-label="Copies">
           <Button size="icon-sm" variant="outline" onClick={() => setCopies((c) => Math.max(1, c - 1))} aria-label="Fewer copies">−</Button>
           <span className="min-w-20 text-center font-medium">{copies} {copies === 1 ? "copy" : "copies"}</span>
@@ -73,7 +79,7 @@ export function PrintShell({ print, copyNames, notice, backHref, backLabel = "Ba
         {notice}
         <div className="ml-auto flex gap-2"><Button variant="outline" nativeButton={false} render={<a href={backHref} />}>{backLabel}</Button><Button onClick={() => window.print()}>Print {copies} {copies === 1 ? "copy" : "copies"}</Button></div>
       </div>
-      {small && <p role="status" className="bg-amber-50 px-4 py-2 text-sm text-amber-950 print:hidden">This receipt has a lot on it, so the writing is printed smaller to fit the half page. Everything is still on the paper.</p>}
+      {small && <p role="status" className="bg-amber-50 px-4 py-2 text-sm text-amber-950 print:hidden">This receipt has a lot on it, so the writing is printed smaller to fit the page. Everything is still on the paper.</p>}
       <div className="grid justify-center gap-8 py-8 print:block print:p-0">
         {sheets.map((idx, k) => (
           <div key={k} className="print-sheet">

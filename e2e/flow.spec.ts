@@ -108,14 +108,16 @@ test("the whole flow: Sales fills in and saves, it is final at once, the numbers
   await expect(sales.getByText("Waiting for approval")).toHaveCount(0);
   await expect(sales.getByText("Adds up").first()).toBeVisible();
   await expect(sales.getByText("Waiting for lender").first()).not.toBeVisible().catch(() => undefined);
-  // the printed receipt is the half page of the booklet, two to an A4 sheet, and fits a phone screen
+  // the printed receipt: one to a whole A4 page by default (17 Dec 2026), or the booklet's half page, two to a sheet; it fits a phone screen
   await sales.goto(printHref!);
-  await expect(sales.locator(".paper.ack")).toHaveCount(3); // three copies by default: two on the first sheet, one on the second
-  await expect(sales.locator(".print-a4")).toHaveCount(2);
+  await expect(sales.locator(".paper.ack")).toHaveCount(3); // three copies by default, one per page
+  await expect(sales.locator(".print-a4")).toHaveCount(3);
+  await expect(sales.locator(".print-a4 .cut")).toHaveCount(0);
+  await sales.getByLabel("Per sheet").selectOption("half");
+  await expect(sales.locator(".print-a4")).toHaveCount(2); // two on the first sheet, one on the second
   await expect(sales.locator(".paper .wm")).toHaveCount(0); // no stamp on the paper, approved or not
   expect(await sales.locator(".paper.ack").first().evaluate((el) => getComputedStyle(el).fontFamily)).toMatch(/Arial/);
   expect(await sales.locator(".paper.ack .ul").first().evaluate((el) => getComputedStyle(el).fontFamily)).toMatch(/Arial/);
-  await expect(sales.getByRole("button", { name: /1 per half sheet/ })).toHaveCount(0); // always two to a sheet
   await expect(sales.getByText("ACKNOWLEDGEMENT OF PAYMENT", { exact: false }).first()).toBeVisible();
   await expect(sales.locator(".print-a4 .cut")).toHaveCount(1); // the cut line is on the sheet that has two
   await expect(sales.getByRole("button", { name: /Full A4|Receipt slip/ })).toHaveCount(0); // one layout only

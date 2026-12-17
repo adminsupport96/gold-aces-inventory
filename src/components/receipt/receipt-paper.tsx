@@ -1,7 +1,7 @@
 import { Fragment } from "react";
 import "./paper.css";
 import { FitBox } from "./fit-box";
-import { halfOf, type PaperKey } from "@/lib/paper";
+import { halfOf, PAPERS, type PaperKey } from "@/lib/paper";
 import { balanceInfo, totalsFromForm, words } from "@/lib/deal/math";
 import { DEFAULT_SETTINGS, type AppSettings } from "@/lib/deal/settings";
 import { KIND_LABELS, type FormState, type PaymentKind } from "@/lib/deal/types";
@@ -41,6 +41,8 @@ function payRows(s: FormState) {
 const dueTextOf = (s: FormState) => (s.dueMode === "date" ? (s.dueDate ? formatDate(s.dueDate) : "") : s.dueText.trim());
 
 interface Props {
+  /** one receipt on the whole sheet (17 Dec 2026), larger writing; otherwise half the sheet */
+  full?: boolean;
   state: FormState;
   company: AppSettings["company"];
   /** how the Admin set the printed receipt up (logo, wording, colours) */
@@ -54,7 +56,7 @@ interface Props {
 
 const lines = (text: string) => text.split("\n").map((l) => l.trim()).filter(Boolean);
 
-export function ReceiptPaper({ state: s, company: co, print: pr = DEFAULT_SETTINGS.print, paper, copy, onFit }: Props) {
+export function ReceiptPaper({ state: s, company: co, print: pr = DEFAULT_SETTINGS.print, paper, copy, onFit, full = false }: Props) {
   const t = totalsFromForm(s);
   const rows = payRows(s);
   const bi = balanceInfo(t);
@@ -91,8 +93,9 @@ export function ReceiptPaper({ state: s, company: co, print: pr = DEFAULT_SETTIN
     n > 1 && ["Units on this receipt", String(n)],
   ].filter(Boolean) as [string, string][]);
   const termLines = lines(pr.terms);
+  const size = full ? PAPERS[paper ?? pr.paper] : halfOf(paper ?? pr.paper);
   return (
-    <article className="paper ack" style={{ ["--no" as string]: pr.numberColor, ["--pw" as string]: `${halfOf(paper ?? pr.paper).w}mm`, ["--ph" as string]: `${halfOf(paper ?? pr.paper).h}mm` }}>
+    <article className="paper ack" style={{ ["--no" as string]: pr.numberColor, ["--pw" as string]: `${size.w}mm`, ["--ph" as string]: `${size.h}mm`, ...(full ? { fontSize: "13.5px", padding: "12mm 14mm 10mm" } : {}) }}>
       <FitBox onFit={onFit}>
         <header className="ah">
           {pr.showLogo && pr.logo && (

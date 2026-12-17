@@ -8,7 +8,7 @@ import type { FormState } from "@/lib/deal/types";
 /** The printable copies of one receipt. */
 export function PrintView({ state, company, print, copyNames, backHref }: { state: FormState; company: AppSettings["company"]; print: AppSettings["print"]; copyNames: string[]; backHref: string }) {
   return (
-    <PrintShell print={print} copyNames={copyNames} backHref={backHref} backLabel="Back to the deal"
-      paper={(copy, paper, onFit) => <ReceiptPaper state={state} company={company} print={print} paper={paper} copy={copy} onFit={onFit} />} />
+    <PrintShell print={print} copyNames={copyNames} backHref={backHref} backLabel="Back to the deal" fullPageChoice
+      paper={(copy, paper, onFit, full) => <ReceiptPaper state={state} company={company} print={print} paper={paper} copy={copy} onFit={onFit} full={full} />} />
   );
 }

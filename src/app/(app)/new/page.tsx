@@ -4,7 +4,7 @@ import { PageHeader } from "@/components/layout/page-header";
 import { PageSkeleton } from "@/components/shared/page-skeleton";
 import { requireModule } from "@/lib/auth";
 import { salespeopleNames } from "@/lib/deal/salespeople";
-import { isAdmin } from "@/lib/roles";
+import { isAdmin, isSalesRole } from "@/lib/roles";
 import { getDeal, getSettings, listDeals } from "@/lib/data";
 import { manilaToday } from "@/lib/dates";
 import { registerCarsOffTheList } from "@/lib/deal/cars";
@@ -42,5 +42,5 @@ async function Content({ searchParams }: { searchParams: PageProps<"/new">["sear
     ...units.map((u) => ({ plate: u.plate, makeType: withYear(u.year, u.makeType), color: u.color, status: u.status })),
     ...others.map((u) => ({ plate: u.plate, makeType: withYear(u.year, u.makeType), color: u.color || undefined, status: u.status })), // the cars of Car documents that are not on the sale list
   ];
-  return <ReceiptForm key={cont?.id ?? "new"} userId={user.id} today={manilaToday()} settings={settings} inventory={invUnits} liveDeals={live} continueDeal={cont} isAdmin={isAdmin(user.role)} salespeople={salespeople} voice={featureOn("VOICE_RECEIPT")} />;
+  return <ReceiptForm key={cont?.id ?? "new"} userId={user.id} today={manilaToday()} settings={settings} inventory={invUnits} liveDeals={live} continueDeal={cont} isAdmin={isAdmin(user.role)} picksSeller={!isSalesRole(user.role)} salespeople={salespeople} voice={featureOn("VOICE_RECEIPT")} />;
 }

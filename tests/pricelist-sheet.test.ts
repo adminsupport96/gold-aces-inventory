@@ -238,7 +238,7 @@ describe("column P, DOCS CHECK (17 Dec 2026)", () => {
   const row = (date: string, plate: string, p = "") => [date, "1", "19", "TOYOTA VIOS", "RED", "62", "AT", "", plate, "GAS", "", "", "", "", "", p];
   it("reads the docs officer's value from column P", async () => {
     const { sheetUnits } = await import("@/lib/pricelist/sheet-rows");
-    expect(sheetUnits([...head, row("12/17/2026", "AAA1111", "checked ")]).map((u) => u.docsCheck)).toEqual(["CHECKED"]);
+    expect(sheetUnits([...head, row("12/17/2026", "AAA1111", "validated ")]).map((u) => u.docsCheck)).toEqual(["VALIDATED"]);
     expect(sheetUnits([...head, row("12/17/2026", "AAA1111").slice(0, 9)]).map((u) => u.docsCheck)).toEqual([""]);
   });
   it("knows a tab whose P has a header", async () => {
@@ -249,7 +249,7 @@ describe("column P, DOCS CHECK (17 Dec 2026)", () => {
   });
   it("marks FOR CHECKING only new rows (from 17 Dec 2026) with P blank, on a tab with the header, not SOLD", async () => {
     const { forChecking, sheetUnits } = await import("@/lib/pricelist/sheet-rows");
-    const units = sheetUnits([...head, row("12/17/2026", "AAA1111"), row("12/16/2026", "BBB2222"), row("12/18/2026", "CCC3333", "CHECKED"), row("12/18/2026", "DDD4444", "TO FIX"), row("12/18/2026", "EEE5555"), row("", "FFF6666")], "2026 NEW UNITS");
+    const units = sheetUnits([...head, row("12/17/2026", "AAA1111"), row("12/16/2026", "BBB2222"), row("12/18/2026", "CCC3333", "VALIDATED"), row("12/18/2026", "DDD4444", "TO FIX"), row("12/18/2026", "EEE5555"), row("", "FFF6666")], "2026 NEW UNITS");
     const sold = new Map([["EEE5555", "SOLD"]]);
     expect(forChecking(units, new Set(["2026 NEW UNITS"]), sold).map((u) => u.plate)).toEqual(["AAA1111"]);
     expect(forChecking(units, new Set(), sold)).toEqual([]);

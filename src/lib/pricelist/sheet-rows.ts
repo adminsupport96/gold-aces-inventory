@@ -100,7 +100,7 @@ export function nextEmptyRow(values: string[][]): number {
 
 /** A car of the new units tab, with the details Add a car can start from, and its cells that are not in the tab's format. */
 export interface SheetUnit { tab: string; row: number; plate: string; arrived: string | null; name: string; color: string; owner: string; origin: string; remarks: string; details: Record<string, string>; problems: SheetProblem[];
-  /** column P, DOCS CHECK: the docs officer's FOR CHECKING, CHECKED or TO FIX (upper case; "" when blank) */
+  /** column P, DOCS CHECK: FOR CHECKING (the app's), VALIDATED or TRANSFERRED (the owner's dropdown; upper case, "" when blank) */
   docsCheck: string }
 /** A cell of the new units tab not in its column's format: the app does not take its value and warns the docs officer. */
 export interface SheetProblem { tab: string; cell: string; heading: string; value: string; expected: string }

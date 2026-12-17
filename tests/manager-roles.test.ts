@@ -21,7 +21,7 @@ describe("the two manager roles", () => {
   });
   it("open their base role's pages, plus their own", () => {
     expect(roleModules("marketing_manager").sort()).toEqual([...roleModules("marketing"), "pricing"].sort());
-    expect(roleModules("sales_manager").sort()).toEqual([...roleModules("sales"), "reminders"].sort());
+    expect(roleModules("sales_manager").sort()).toEqual([...roleModules("sales"), "reminders", "soldinfo"].sort()); // Sold units: the Sales Manager and the Admins (17 Dec 2026)
   });
   it("get their base role's messages, plus their own", () => {
     const ids = (r: R.Role) => categoriesForRole(r).map((c) => c.id);

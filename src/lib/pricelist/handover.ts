@@ -9,7 +9,7 @@ import { loadToMove } from "./to-move";
 
 /**
  * After every change of the sheets (with the mirror): a new unit's blank DOCS CHECK (P) gets FOR CHECKING, the docs officer and the Marketing
- * Manager hear of it once. CHECKED and TO FIX are the docs officer's marks on the sheet: no message. Only units from DOCS_CHECK_FROM on, not SOLD.
+ * Manager hear of it once. VALIDATED and TRANSFERRED are marks on the sheet: no message. Only units from DOCS_CHECK_FROM on, not SOLD.
  */
 export async function handoverPass(): Promise<{ marked: number; told: number }> {
   const [tabs, units, sold] = await Promise.all([readNewUnitTabs(), readNewUnits(), soldStatusByPlate()]);

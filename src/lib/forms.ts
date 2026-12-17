@@ -26,3 +26,10 @@ export const createUserSchema = z.object({
 }).refine(sameAs, SAME);
 
 export const resetPasswordSchema = z.object({ password: passwordSchema, confirm: z.string().min(1, "Type the password again.") }).refine(sameAs, SAME);
+
+/** A person changing their own password: the current one first, so an open phone left lying around cannot be taken over. */
+export const changePasswordSchema = z.object({
+  current: z.string().min(1, "Enter your current password."),
+  password: passwordSchema,
+  confirm: z.string().min(1, "Type the password again."),
+}).refine(sameAs, SAME).refine((d) => d.password !== d.current, { path: ["password"], message: "Choose a password different from the current one." });

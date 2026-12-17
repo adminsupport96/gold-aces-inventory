@@ -5,6 +5,7 @@ import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { Ellipsis, LogOut, Send } from "lucide-react";
 import { InstallButton } from "@/components/pwa/install-button";
+import { ChangePasswordButton } from "@/components/layout/change-password-button";
 import { ResponsiveDialog } from "@/components/shared/responsive-dialog";
 import { Button } from "@/components/ui/button";
 import { logout } from "@/lib/auth-actions";
@@ -101,6 +102,7 @@ function View({ role, modules, name, badges = {}, pathname }: Props & { pathname
             </ul>
           )}
           <Button variant="outline" className="w-full" nativeButton={false} onClick={() => setMoreOpen(false)} render={<Link href="/telegram" />}><Send /> My Telegram</Button>
+          <ChangePasswordButton className="w-full" />
           <InstallButton className="w-full" />
           <form action={logout}>
             <Button type="submit" variant="outline" className="w-full">

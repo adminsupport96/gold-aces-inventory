@@ -6,6 +6,7 @@ import { usePathname } from "next/navigation";
 import { LogOut, Send } from "lucide-react";
 import { Brand } from "@/components/layout/brand";
 import { InstallButton } from "@/components/pwa/install-button";
+import { ChangePasswordButton } from "@/components/layout/change-password-button";
 import { ThemeToggle } from "@/components/theme/theme-toggle";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
@@ -89,6 +90,7 @@ function View({ role, modules, name, badges = {}, pathname }: Props & { pathname
           <div className="flex items-center">
             <ThemeToggle />
             <Button variant="ghost" size="icon" aria-label="My Telegram notifications" nativeButton={false} render={<Link href="/telegram" />}><Send /></Button>
+            <ChangePasswordButton icon />
             <form action={logout}>
               <Button type="submit" variant="ghost" size="icon" aria-label="Log out">
                 <LogOut />

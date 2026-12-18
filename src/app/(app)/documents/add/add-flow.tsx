@@ -225,9 +225,10 @@ export function AddFlow({ suggestions, initialPlate = "", fromSheet = null, buyi
               <div className="space-y-3 rounded-lg border border-dashed p-3 text-sm">
                 <p className="font-medium">CR and OR</p>
                 <p className="text-xs text-muted-foreground">Add a photo of the CR and of the OR, and say whether each is the original or a photocopy. Each one is read to fill the empty boxes below (check them), and both are uploaded to the car&apos;s folder as its CR and OR when you save the car.</p>
-                <div className="grid gap-3 sm:grid-cols-2">
+                {/* one under the other: each holds the paper's whole check (a side-by-side pair was cut off on a phone) */}
+                <div className="grid min-w-0 grid-cols-1 gap-3">
                   {ORCR.map(([pick, short, long]) => (
-                    <div key={pick} className="space-y-2 rounded-md bg-muted/50 p-2.5">
+                    <div key={pick} className="min-w-0 space-y-2 rounded-md bg-muted/50 p-2.5">
                       <p className="font-medium">{short} <span className="font-normal text-muted-foreground">({long})</span></p>
                       <input type="file" accept={IMAGE_ACCEPT} className="sr-only" id={`paper-${short.toLowerCase()}`} aria-label={`Choose a photo of the ${short}`} onChange={(e) => { const f = e.target.files?.[0]; e.target.value = ""; if (f) choosePaper(pick, f); }} />
                       <div className="flex flex-wrap items-center gap-2">

@@ -47,7 +47,7 @@ export function OrcrCheck({ fileId, kind, values: read, unsure, unavailable, cop
   });
 
   return (
-    <section aria-label={`Check the ${kind.toUpperCase()}`} className="space-y-4 rounded-lg border-2 border-primary/30 p-3">
+    <section aria-label={`Check the ${kind.toUpperCase()}`} className="min-w-0 space-y-4 rounded-lg border-2 border-primary/30 p-3">
       <div className="space-y-1">
         <h3 className="flex items-center gap-2 font-medium"><ShieldCheck className="size-4 text-primary" aria-hidden /> Check the {kind === "cr" ? "CR" : "OR"} against the paper</h3>
         <p className="text-sm text-muted-foreground">
@@ -94,7 +94,7 @@ export function OrcrCheck({ fileId, kind, values: read, unsure, unavailable, cop
         </div>
       </div>}
 
-      <Button className="w-full" disabled={busy} onClick={confirm}>{busy ? <Loader2 className="animate-spin" /> : <ShieldCheck />} Confirm: these details match the paper</Button>
+      <Button className="h-auto min-h-9 w-full py-2 whitespace-normal" disabled={busy} onClick={confirm}>{busy ? <Loader2 className="animate-spin" /> : <ShieldCheck />} Confirm: these details match the paper</Button>
     </section>
   );
 }

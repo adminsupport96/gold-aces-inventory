@@ -80,14 +80,11 @@ describe("Add a car: the seller's contact and email (16 Dec 2026)", () => {
     const none = checkNewUnit(base, "2026-12-17");
     expect(none.ok && none.fields).toMatchObject({ seller_email: null });
   });
-  it("the form asks for how the car is held, the owner, the contact and the email", () => {
+  it("the form asks for how the car is held and the owner; the seller's contact and email are on the seller's form (19 Dec 2026)", () => {
     expect(askedOnAddACar("", {})).toEqual({
       bought_as: "Choose how the car is held: Regular, Encumbered, Company, or Company + financed.",
       owner_no: "Choose the owner: first, second, third or later.",
-      seller_contact: "Type the seller's contact number.",
-      seller_email: "Type the seller's email.",
     });
-    expect(askedOnAddACar("clean", { owner_no: "1", seller_contact: "0917 123 4567", seller_email: "a@b.c" })).toEqual({});
-    expect(askedOnAddACar("clean", { owner_no: "1", seller_contact: "  ", seller_email: "a@b.c" })).toEqual({ seller_contact: "Type the seller's contact number." });
+    expect(askedOnAddACar("clean", { owner_no: "1" })).toEqual({});
   });
 });

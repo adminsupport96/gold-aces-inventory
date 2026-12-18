@@ -10,14 +10,12 @@ export const CONTACT_ERROR = "Type a phone number, like 0917 123 4567.";
 /** An email, loosely: something@something, 120 at most. */
 export const emailOk = (v: string) => v.length <= 120 && /^[^\s@]+@[^\s@]+$/.test(v);
 
-/** What the Add a car form must have besides the details (the DocsBot upload does not ask these): how the car is held, which owner sells it,
- *  and how to reach the seller. */
-export function askedOnAddACar(boughtAs: string | undefined, fields: Pick<UnitDetailsInput, "owner_no" | "seller_contact" | "seller_email">): Record<string, string> {
+/** What the Add a car form must have besides the details (the DocsBot upload does not ask these): how the car is held and which owner sells it.
+ *  The seller's contact and email are the seller's to give, on the seller's form (19 Dec 2026): Buying does not know them. */
+export function askedOnAddACar(boughtAs: string | undefined, fields: Pick<UnitDetailsInput, "owner_no">): Record<string, string> {
   return {
     ...(boughtAs ? {} : { bought_as: "Choose how the car is held: Regular, Encumbered, Company, or Company + financed." }),
     ...(fields.owner_no?.trim() ? {} : { owner_no: "Choose the owner: first, second, third or later." }),
-    ...(fields.seller_contact?.trim() ? {} : { seller_contact: "Type the seller's contact number." }),
-    ...(fields.seller_email?.trim() ? {} : { seller_email: "Type the seller's email." }),
   };
 }
 

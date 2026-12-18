@@ -273,8 +273,8 @@ export function AddFlow({ suggestions, initialPlate = "", fromSheet = null, buyi
                 <div className="grid gap-4 sm:grid-cols-2">{field("body_type")}{field("trans")}{field("fuel")}{field("mileage")}{field("spare_key")}</div>
               </fieldset>
               <BuyingCase errors={errors}
-                value={{ boughtAs, owner_no: details.owner_no ?? "", or_expiry: details.or_expiry ?? "", seller_contact: details.seller_contact ?? "", seller_email: details.seller_email ?? "", encumbrance: details.encumbrance ?? "" }}
-                onChange={(n) => { setBoughtAs(n.boughtAs); setDetails({ ...details, owner_no: n.owner_no, or_expiry: n.or_expiry, seller_contact: n.seller_contact, seller_email: n.seller_email, encumbrance: n.encumbrance }); }} />
+                value={{ boughtAs, owner_no: details.owner_no ?? "", or_expiry: details.or_expiry ?? "", encumbrance: details.encumbrance ?? "" }}
+                onChange={(n) => { setBoughtAs(n.boughtAs); setDetails({ ...details, owner_no: n.owner_no, or_expiry: n.or_expiry, encumbrance: n.encumbrance }); }} />
               <div className="space-y-2 rounded-lg border p-3 text-sm">
                 <p className="font-medium">Other papers (photos)</p>
                 <p className="text-xs text-muted-foreground">Choose them now and they go into the car&apos;s Google Drive folder, and are scanned, as soon as you save the car. Or add them after saving.</p>

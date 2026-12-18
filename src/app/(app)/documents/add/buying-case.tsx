@@ -11,7 +11,7 @@ const HELD: [BoughtAs, string, string][] = [
 ];
 const OWNERS: [string, string][] = [["1", "First owner"], ["2", "Second owner"], ["3", "Third or later"]];
 
-export interface BuyingAnswers { boughtAs: BoughtAs | ""; owner_no: string; or_expiry: string; seller_contact: string; seller_email: string; encumbrance: string }
+export interface BuyingAnswers { boughtAs: BoughtAs | ""; owner_no: string; or_expiry: string; encumbrance: string }
 
 /** How Gold Aces buys the car (the owner's rules, 15 Dec 2026): it decides the papers to ask the seller for, shown as they are chosen. */
 export function BuyingCase({ value, errors, onChange }: { value: BuyingAnswers; errors: Record<string, string>; onChange: (next: BuyingAnswers) => void }) {
@@ -47,8 +47,6 @@ export function BuyingCase({ value, errors, onChange }: { value: BuyingAnswers; 
         {err("owner_no")}
       </div>
       <div className="grid gap-4 sm:grid-cols-2">
-        <div className="space-y-1.5"><Label htmlFor="u-seller_contact">Seller&apos;s contact *</Label><Input id="u-seller_contact" inputMode="tel" placeholder="e.g. 0917 123 4567" value={value.seller_contact} onChange={(e) => set("seller_contact", e.target.value)} />{err("seller_contact")}</div>
-        <div className="space-y-1.5"><Label htmlFor="u-seller_email">Seller&apos;s email *</Label><Input id="u-seller_email" type="email" inputMode="email" autoComplete="off" maxLength={120} placeholder="e.g. juan@gmail.com" value={value.seller_email} onChange={(e) => set("seller_email", e.target.value)} />{err("seller_email")}</div>
         <div className="space-y-1.5"><Label htmlFor="u-or_expiry">Renewal date <span className="font-normal text-muted-foreground">(OR valid until)</span></Label><Input id="u-or_expiry" type="date" value={value.or_expiry} onChange={(e) => set("or_expiry", e.target.value)} />{err("or_expiry")}</div>
         {financed && <div className="space-y-1.5"><Label htmlFor="u-encumbrance">Encumbered to <span className="font-normal text-muted-foreground">(bank or financing company)</span></Label><Input id="u-encumbrance" value={value.encumbrance} onChange={(e) => set("encumbrance", e.target.value)} />{err("encumbrance")}</div>}
       </div>

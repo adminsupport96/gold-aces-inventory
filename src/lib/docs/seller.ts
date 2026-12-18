@@ -58,3 +58,16 @@ export function checkSeller(input: Partial<Record<SellerKey, string>>): { ok: tr
   }
   return Object.keys(errors).length ? { ok: false, errors } : { ok: true, value };
 }
+
+/** The seller's link asks only the boxes still empty on the Seller card (18 Dec 2026); the name is never asked (it comes from the checked CR). */
+export const askedKeys = (start: Seller): SellerKey[] => (Object.keys(SELLER_COLUMN) as SellerKey[]).filter((k) => !s(start[k]));
+
+/** What the seller sent through the link: only the boxes asked, at least one filled, checked as the Seller card checks them. */
+export function checkAnswers(asked: SellerKey[], input: unknown): { ok: true; value: Partial<Record<SellerKey, string>> } | { ok: false; errors: Partial<Record<SellerKey, string>> } {
+  const raw = (input && typeof input === "object" ? input : {}) as Record<string, unknown>;
+  const picked = Object.fromEntries(asked.map((k) => [k, typeof raw[k] === "string" ? raw[k] : ""])) as Partial<Record<SellerKey, string>>;
+  const checked = checkSeller(picked);
+  if (!checked.ok) return checked;
+  const value = Object.fromEntries(asked.filter((k) => checked.value[k]).map((k) => [k, checked.value[k] as string])) as Partial<Record<SellerKey, string>>;
+  return Object.keys(value).length ? { ok: true, value } : { ok: false, errors: { [asked[0] ?? "email"]: "Fill in at least one box." } };
+}

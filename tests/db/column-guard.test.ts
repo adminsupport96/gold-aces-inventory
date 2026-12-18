@@ -15,6 +15,8 @@ const CAR_NAMED = new Set(Object.keys(FIELD_NAME));
 const CAR_INTERNAL = [
   "id", "plate_no", "source", "import_run_id", "source_row", "raw", "arrival_raw", "created_by", "updated_by", "last_change_source", "created_at", "updated_at", "archived_at", "archived_by",
   "in_stock", "body_group", "stock_order", "state_for", "state_on",
+  // what the seller sent through the seller's link, waiting for Buying (18 Dec 2026)
+  "seller_answers", "seller_answered_at",
   // the About-the-car answers, named on the About card
   "owner_no", "casa_maintained", "casa_when", "casa_where", "battery_when", "bought_from", "ev_type", "wall_charger", "portable_charger", "key_card", "charging_card", "condition_note",
 ];

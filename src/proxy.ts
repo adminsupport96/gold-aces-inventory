@@ -1,11 +1,16 @@
 import { createServerClient } from "@supabase/ssr";
 import { NextResponse, type NextRequest } from "next/server";
+import { sellerLinkBase } from "@/lib/docs/seller-link";
 
 // These endpoints authenticate inside the route, not with a session: the scheduled jobs with CRON_SECRET, the grokbot's answers with the token of the job they answer,
 // the repairs bot with REPAIRS_BOT_TOKEN, and DocsBot with DOCSBOT_API_TOKEN (POST /api/bot/docs/add only).
 const CRON_PATHS = ["/api/sync/run", "/api/docs/handoff-reminders", "/api/grokbot/callback", "/api/repairs", "/api/repairs/telegram", "/api/bot/docs/add"];
-// The grokbot opens a photo with a signed, short-lived link instead of a login.
-const PUBLIC_PREFIXES = ["/api/docs/scan-file/"];
+// The grokbot opens a photo with a signed, short-lived link instead of a login; the seller opens the seller's page (/f/) the same way.
+const PUBLIC_PREFIXES = ["/api/docs/scan-file/", "/f/"];
+/** The seller's neutral address serves the seller's page only: anything else there is "not found", so the app cannot be reached through it. */
+export function neutralHostBlocks(host: string, pathname: string): boolean {
+  return host.split(":")[0].toLowerCase() === new URL(sellerLinkBase()).hostname && !pathname.startsWith("/f/");
+}
 
 /** True when this path checks its own secret and must not be turned away for lack of a login. Exact paths only, except the signed photo links. */
 export function sessionNotRequired(pathname: string): boolean {
@@ -17,6 +22,7 @@ export function sessionNotRequired(pathname: string): boolean {
 // This is an optimistic check only; pages and routes still verify the user.
 export async function proxy(request: NextRequest) {
   const { pathname } = request.nextUrl;
+  if (neutralHostBlocks(request.headers.get("host") ?? "", pathname)) return new NextResponse("Not found", { status: 404 });
   if (sessionNotRequired(pathname)) return NextResponse.next();
 
   let response = NextResponse.next({ request });

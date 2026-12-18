@@ -1,0 +1,36 @@
+import type { Metadata } from "next";
+import { askedKeys } from "@/lib/docs/seller";
+import { plateOfSellerToken } from "@/lib/docs/seller-link";
+import { loadSeller } from "@/lib/docs/seller-server";
+import { loadCar } from "@/lib/docs/service";
+import { SellerAnswersForm } from "./form";
+
+// The seller's page (18 Dec 2026): opened from the seller's link, no login, and nothing on it names the company or the app.
+export const metadata: Metadata = { title: { absolute: "Your details" }, description: null, applicationName: null, icons: null, manifest: null, appleWebApp: null, robots: { index: false, follow: false } };
+
+function Note({ title, text }: { title: string; text: string }) {
+  return <Shell><h1 className="text-xl font-semibold">{title}</h1><p className="text-sm text-muted-foreground">{text}</p></Shell>;
+}
+function Shell({ children }: { children: React.ReactNode }) {
+  return <main className="mx-auto w-full max-w-md space-y-4 px-5 py-10">{children}</main>;
+}
+
+export default async function SellerPage({ params }: { params: Promise<{ token: string }> }) {
+  const { token } = await params;
+  const plate = plateOfSellerToken(token, process.env.GROKBOT_CALLBACK_SECRET?.trim() ?? "");
+  const car = plate ? await loadCar(plate).catch(() => null) : null;
+  if (!car) return <Note title="Link not valid" text="This link has expired or is not valid. Ask for a new one." />;
+  const view = await loadSeller(car);
+  const asked = askedKeys(view.start);
+  if (!asked.length || !view.hasRecord) return <Note title="Thank you" text="Nothing more is needed from you." />;
+  const carLine = [view.car.make_type, view.car.plate_no].filter(Boolean).join(" · ");
+  return (
+    <Shell>
+      <div className="space-y-1">
+        <h1 className="text-xl font-semibold">Your details</h1>
+        <p className="text-sm text-muted-foreground">For the sale of your car{carLine ? `: ${carLine}` : ""}. Please fill in the details below.</p>
+      </div>
+      <SellerAnswersForm token={token} asked={asked} start={view.answers ?? {}} />
+    </Shell>
+  );
+}

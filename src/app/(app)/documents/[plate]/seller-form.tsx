@@ -1,7 +1,7 @@
 "use client";
 
 import { useState } from "react";
-import { FileDown, Loader2, Save } from "lucide-react";
+import { Copy, FileDown, Loader2, Save } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
@@ -25,7 +25,7 @@ const BOXES: [SellerKey, string, string, React.InputHTMLAttributes<HTMLInputElem
 
 /** The seller's details, as the papers give them, checked and saved by a person. */
 /** `saved`: what is saved (the PDF prints it); `start`: what the boxes begin with (the ID's reading, unsaved, until the ID is saved once). */
-export function SellerForm({ plate, saved, start: begin, car, readOnly }: { plate: string; saved: Seller; start: Seller; car: CarLines; readOnly: boolean }) {
+export function SellerForm({ plate, saved, start: begin, car, readOnly, link, answers, answeredAt }: { plate: string; saved: Seller; start: Seller; car: CarLines; readOnly: boolean; link: { url: string | null; why: string | null } | null; answers: Partial<Record<SellerKey, string>> | null; answeredAt: string | null }) {
   const { busy, start, done } = useStep();
   const [d, setD] = useState(begin);
   const [errors, setErrors] = useState<Partial<Record<SellerKey, string>>>({});
@@ -41,6 +41,12 @@ export function SellerForm({ plate, saved, start: begin, car, readOnly }: { plat
       setTimeout(() => URL.revokeObjectURL(url), 10_000);
     } catch (e) { toast.error(`Could not make the file. ${e instanceof Error ? e.message : ""}`); }
   };
+  const copyLink = async () => {
+    try { await navigator.clipboard.writeText(link!.url!); toast.success("Link copied. Send it to the seller: it works for 7 days."); }
+    catch { toast.error("Could not copy. Hold the link to copy it: " + link!.url); }
+  };
+  // what the seller sent goes into the empty boxes only, unsaved: Buying checks it against the papers and saves
+  const useAnswers = () => setD({ ...d, ...Object.fromEntries(BOXES.filter(([k]) => answers?.[k] && !d[k].trim()).map(([k]) => [k, answers![k]!])) });
   const save = () => start(async () => {
     const r = await saveSellerAction(plate, Object.fromEntries(BOXES.map(([k]) => [k, d[k]])));
     setErrors(("errors" in r && r.errors) || {});
@@ -48,6 +54,14 @@ export function SellerForm({ plate, saved, start: begin, car, readOnly }: { plat
   });
   return (
     <fieldset disabled={readOnly || busy} className="m-0 min-w-0 space-y-4 border-0 p-0 text-sm">
+      {answers && !readOnly && (
+        <div className="space-y-2 rounded-lg bg-sky-50 p-3 text-sky-950 dark:bg-sky-500/10 dark:text-sky-100">
+          <p className="font-medium">The seller sent{answeredAt ? ` (${new Date(answeredAt).toLocaleString("en-PH", { timeZone: "Asia/Manila", dateStyle: "medium", timeStyle: "short" })})` : ""}:</p>
+          <ul className="space-y-0.5">{BOXES.filter(([k]) => answers[k]).map(([k, label]) => <li key={k}>{label}: <b>{answers[k]}</b></li>)}</ul>
+          <Button type="button" size="sm" variant="outline" onClick={useAnswers}>Use these</Button>
+          <p className="text-xs">They fill the empty boxes below, not saved: check them against the CR and the ID, then save.</p>
+        </div>
+      )}
       <div className="space-y-1">
         <p className="text-xs text-muted-foreground">Registered owner <span className="text-muted-foreground">(from the checked CR)</span></p>
         <p className="font-medium">{d.name || <span className="text-muted-foreground">Not yet: check the CR first.</span>}</p>
@@ -64,7 +78,9 @@ export function SellerForm({ plate, saved, start: begin, car, readOnly }: { plat
       <div className="flex flex-wrap items-center gap-2">
         {!readOnly && <Button onClick={save} disabled={busy || !unsaved}>{busy ? <Loader2 className="size-4 animate-spin" aria-hidden /> : <Save className="size-4" aria-hidden />} Save the seller&apos;s details</Button>}
         <Button type="button" variant="outline" onClick={download} disabled={unsaved}><FileDown className="size-4" aria-hidden /> Download details for the seller</Button>
+        {link && <Button type="button" variant="outline" onClick={copyLink} disabled={!link.url}><Copy className="size-4" aria-hidden /> Copy link for the seller</Button>}
       </div>
+      {link && <p className="text-xs text-muted-foreground">{link.why ?? "The seller opens a plain page (no company or app name) that asks only the boxes still empty. What they send shows here for you to check and save."}</p>}
       <p className="text-xs text-muted-foreground">{unsaved ? "Not saved yet: check each box against the CR and the ID, then save. The seller's sheet and the open deed show only what is saved." : "A plain PDF with the seller's and the car's details only: no company name, no buyer, no price. Send it or show it to the seller to check."}</p>
     </fieldset>
   );

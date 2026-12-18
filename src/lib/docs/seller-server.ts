@@ -9,18 +9,26 @@ import { checkSeller, SELLER_COLUMN, sellerStart, sellerWarnings, type Seller, t
 
 type Admin = ReturnType<typeof createAdminClient>;
 export type CarLines = Pick<DeedInput, "make_type" | "motor_no" | "serial_no" | "color" | "plate_no">;
-export interface SellerView { saved: Seller; start: Seller; warnings: string[]; car: CarLines; hasRecord: boolean }
+export type Answers = Partial<Record<SellerKey, string>>;
+/** `answers`: what the seller sent through the seller's link, waiting for Buying to use and save (null when none). */
+export interface SellerView { saved: Seller; start: Seller; warnings: string[]; car: CarLines; hasRecord: boolean; answers: Answers | null; answeredAt: string | null }
 
 /** The seller's details for the Seller card: the car record's saved columns, else the checked CR's and the owner's ID's readings. */
 export async function loadSeller(car: Car, admin: Admin = createAdminClient()): Promise<SellerView> {
   const plate = car.folder.plate_no;
   const record = await carRecordOf(admin, plate).catch(() => null);
-  const { data } = record ? await carRecords(admin).select(Object.values(SELLER_COLUMN).join(", ")).eq("id", record.id).maybeSingle() : { data: null };
+  // the seller's link's two columns are read on their own: before migration 20261218000100 is applied, the card still shows the saved details
+  const [{ data }, { data: sent }] = record ? await Promise.all([
+    carRecords(admin).select(Object.values(SELLER_COLUMN).join(", ")).eq("id", record.id).maybeSingle(),
+    carRecords(admin).select("seller_answers, seller_answered_at").eq("id", record.id).maybeSingle(),
+  ]) : [{ data: null }, { data: null }];
+  const extra = (sent ?? {}) as Record<string, unknown>;
   const unit = { ...(record?.values ?? {}), ...((data as Record<string, string | null> | null) ?? {}) };
+  const answers = extra.seller_answers && typeof extra.seller_answers === "object" ? extra.seller_answers as Answers : null;
   const ids = car.files.flatMap((f) => f.doc_types.filter((t) => t === "owner_id" || t === "representative_id")
     .flatMap((type) => (detectionsOf(f.details) ?? []).filter((d) => d.type === "government_id").slice(0, 1).map((detection) => ({ type, detection }))));
   const { saved, start } = sellerStart(unit, ids, car.caseType);
-  return { saved, start, warnings: sellerWarnings(start, manilaToday()), car: deedCarLines(unit, formatPlate(plate)), hasRecord: !!record };
+  return { saved, start, warnings: sellerWarnings(start, manilaToday()), car: deedCarLines(unit, formatPlate(plate)), hasRecord: !!record, answers, answeredAt: answers ? (extra.seller_answered_at as string | null) ?? null : null };
 }
 
 /** A person saves the seller's details on the car record (never the name: it comes from the checked CR). */
@@ -32,5 +40,16 @@ export async function saveSeller(plate: string, input: Partial<Record<SellerKey,
   const patch = Object.fromEntries((Object.keys(SELLER_COLUMN) as SellerKey[]).map((k) => [SELLER_COLUMN[k], checked.value[k]]));
   const { error } = await carRecords(admin).update({ ...patch, updated_by: actor, last_change_source: "app" }).eq("id", record.id);
   if (error) return { ok: false, message: `Could not save: ${error.message}` };
+  // saving is Buying's answer to what the seller sent: it no longer waits (on its own, so a database without migration 20261218000100 still saves)
+  await carRecords(admin).update({ seller_answers: null, seller_answered_at: null, updated_by: actor, last_change_source: "app" }).eq("id", record.id).not("seller_answers", "is", null);
   return { ok: true };
+}
+
+/** What the seller sent through the seller's link: kept apart from the saved details (only these two columns), no person's name on it. */
+export async function saveSellerAnswers(plate: string, answers: Answers, admin: Admin = createAdminClient()): Promise<boolean> {
+  const record = await carRecordOf(admin, plate);
+  if (!record) return false;
+  const { error } = await carRecords(admin).update({ seller_answers: answers, seller_answered_at: new Date().toISOString(), updated_by: null, last_change_source: "seller link" }).eq("id", record.id);
+  if (error) throw new Error(error.message);
+  return true;
 }

@@ -18,7 +18,7 @@ export default function AddDocumentsPage({ searchParams }: PageProps<"/documents
 }
 
 async function Content({ searchParams }: { searchParams: PageProps<"/documents/add">["searchParams"] }) {
-  const user = await requireModuleFor("documents", addsCars); // the Buying team only
+  const user = await requireModuleFor("documents", addsCars); // the Buying team and the Admins
   const q = await searchParams;
   const initialPlate = typeof q.plate === "string" ? q.plate.toUpperCase().replace(/[^A-Z0-9 ]/g, "").slice(0, 12) : "";
   // opened from a car of the new units tab: the form starts from its row (the person checks it against the OR/CR)

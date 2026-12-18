@@ -63,7 +63,7 @@ export const NAV_ITEMS: NavItem[] = [
   { id: "pricing", href: "/new-cars", label: "New cars to price", icon: Tag, group: "Cars", roles: [...ADMINS, "marketing_manager"], badge: "pricing" }, // a new car waits here until an Admin sets its price; then it goes into Car Inventory
   { id: "documents", href: "/documents", label: "Car documents (act)", icon: FolderCheck, group: "Cars", roles: ["super_admin", "admin", "buying", "documentation"], menu: false }, // the IN documents: scan, check, approve: the menu entry is "register" below
   { id: "register", href: "/documents", label: "Car documents", icon: BookOpenCheck, group: "Cars", roles: ALL },
-  { id: "add", href: "/documents/add", label: "Add a car", icon: CirclePlus, group: "Cars", roles: [], via: "documents", onlyFor: addsCars }, // Buying only (17 Dec 2026): the way in to add a car and its IN documents
+  { id: "add", href: "/documents/add", label: "Add a car", icon: CirclePlus, group: "Cars", roles: [], via: "documents", onlyFor: addsCars }, // Buying and the Admins (19 Dec 2026): the way in to add a car and its IN documents
   { id: "repairs", href: "/repairs", label: "Repairs", icon: Wrench, group: "Cars", roles: ALL },
   // the sold units sheet, read only (15 Dec 2026): buyers, prices and payments; Online Marketing only if given on the Users page
   { id: "soldinfo", href: "/sold", label: "Sold units", icon: BadgeCheck, group: "Cars", roles: [...ADMINS, "sales_manager"] },

@@ -5,12 +5,15 @@ import { loadCar } from "@/lib/docs/service";
 import { hasWarning } from "@/lib/docs/stage";
 import { docsDb } from "@/lib/docsbible/review-server";
 import { normalizePlate } from "@/lib/rules/plate";
-import { appendNewUnit, newUnitsTab, priceListSheetOn, readNewUnits, readPriceListValues } from "./sheet";
+import { appendNewUnit, newUnitsTab, priceListSheetOn, readNewUnits, readOlderPlates, readPriceListValues } from "./sheet";
 import { readSheetPicture } from "./mirror";
 import { newUnitRow, sheetBlocker, sheetDifferences, type SheetProblem, type SheetUnit } from "./sheet-rows";
 
 // The new units tab (18 Dec 2026, in place of the "Validated. Save to Sheets" button): a car goes on it by itself, in light red, as soon as its OR and
 // CR are checked against the papers (on Add a car with the papers in hand, or on the car's page). The row is built from the car's record.
+
+/** The automatic row is for cars checked from this moment on (18 Dec 2026, 00:00 in Manila): an older car is never added by itself. */
+export const AUTO_SHEET_FROM = "2026-12-17T16:00:00Z";
 
 const COLUMNS = "arrival_date, year_model, make, model_variant, color, mileage, trans, cs_no, fuel, owner_no, mo_file, reg_owner_name, encumbrance, spare_key";
 
@@ -30,7 +33,11 @@ export async function sheetState(car: Car): Promise<SheetState | null> {
     checked: f.read_by === "person", waiting: ["pending", "reading", "to_check"].includes(f.read_status), warned: warned.has(f.id),
   })));
   const preview = data ? newUnitRow(plate, data as unknown as Record<string, string | number | null>) : null;
-  return { tab: await newUnitsTab(), row: null, blocker: blocker ?? (preview ? null : "This car has no record in Gold Aces yet."), preview };
+  // a car checked before the automatic row began, or one on an older year's tab (2025 NEW UNITS), is left for a person: no duplicate rows
+  const old = !blocker && car.files.some((f) => kindOfFile(f) && f.read_by === "person" && new Date(f.checked_at ?? 0).getTime() < Date.parse(AUTO_SHEET_FROM))
+    ? "Its OR and CR were checked before the app added cars to the sheet by itself (18 Dec 2026): add its row by hand if it belongs there."
+    : !blocker && (await readOlderPlates()).has(normalizePlate(plate)) ? "It is on an older NEW UNITS tab." : null;
+  return { tab: await newUnitsTab(), row: null, blocker: blocker ?? old ?? (preview ? null : "This car has no record in Gold Aces yet."), preview };
 }
 
 const sending = new Set<string>();

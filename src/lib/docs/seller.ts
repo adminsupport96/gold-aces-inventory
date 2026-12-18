@@ -2,6 +2,7 @@
 // owner (a company's representative's), and the contact and email of the person Buying deals with. Pure: the page loads, this decides.
 import { contactOk, CONTACT_ERROR, emailOk } from "@/lib/docsbible/add-unit";
 import type { CaseType, Detection } from "./types";
+import { cleanDetails, type UnitDetails } from "./details";
 
 export interface Seller { name: string; address: string; idType: string; idNo: string; idExpiry: string; contact: string; email: string }
 /** The car record's columns the Seller card saves (the name comes from the checked CR only). */
@@ -63,12 +64,28 @@ export function checkSeller(input: Partial<Record<SellerKey, string>>): { ok: tr
  *  (it comes from the checked CR). */
 export const SELLER_KEYS = Object.keys(SELLER_COLUMN) as SellerKey[];
 
-/** What the seller sent: only the boxes asked, at least one filled, checked as the Seller card checks them. */
-export function checkAnswers(asked: SellerKey[], input: unknown): { ok: true; value: Partial<Record<SellerKey, string>> } | { ok: false; errors: Partial<Record<SellerKey, string>> } {
+/** The About-the-car answers the seller gives on the seller's form (18 Dec 2026): what only the owner knows. */
+export const ABOUT_KEYS = ["casaMaintained", "casaWhen", "casaWhere", "boughtFrom", "evType", "wallCharger", "portableCharger", "keyCard", "chargingCard", "note"] as const;
+export type AboutKey = (typeof ABOUT_KEYS)[number];
+export type AboutAnswers = Partial<Pick<UnitDetails, AboutKey>>;
+/** The seller's About-the-car answers, cleaned as the About card cleans them; only what they filled in. */
+export function cleanAbout(raw: unknown): AboutAnswers {
+  const d = cleanDetails(raw);
+  return Object.fromEntries(ABOUT_KEYS.filter((k) => d[k] !== "").map((k) => [k, d[k]])) as AboutAnswers;
+}
+/** The car's About-the-car answers with the seller's put in (what Buying saves from the Seller card). The seller's note is added to the staff's
+ *  note, never in its place (the staff's note is never shown on the seller's form). */
+export function withAbout(current: UnitDetails, about: AboutAnswers): UnitDetails {
+  const note = about.note ? [current.note, `Seller: ${about.note}`].filter(Boolean).join(" | ") : current.note;
+  return cleanDetails({ ...current, ...about, note });
+}
+
+/** What the seller sent: only the boxes asked, checked as the Seller card checks them; at least one filled unless `needOne` is false. */
+export function checkAnswers(asked: SellerKey[], input: unknown, needOne = true): { ok: true; value: Partial<Record<SellerKey, string>> } | { ok: false; errors: Partial<Record<SellerKey, string>> } {
   const raw = (input && typeof input === "object" ? input : {}) as Record<string, unknown>;
   const picked = Object.fromEntries(asked.map((k) => [k, typeof raw[k] === "string" ? raw[k] : ""])) as Partial<Record<SellerKey, string>>;
   const checked = checkSeller(picked);
   if (!checked.ok) return checked;
   const value = Object.fromEntries(asked.filter((k) => checked.value[k]).map((k) => [k, checked.value[k] as string])) as Partial<Record<SellerKey, string>>;
-  return Object.keys(value).length ? { ok: true, value } : { ok: false, errors: { [asked[0] ?? "email"]: "Fill in at least one box." } };
+  return Object.keys(value).length || !needOne ? { ok: true, value } : { ok: false, errors: { [asked[0] ?? "email"]: "Fill in at least one box." } };
 }

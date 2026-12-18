@@ -45,3 +45,15 @@ describe("the OR/CR check on Add a car (18 Dec 2026)", () => {
     expect(checkOrcrInput("or", { plate: "NKF4771", color: "RED", yearModel: "19", ownerName: "JUAN", validUntil: "2027-05-01" }, ["yearModel"]).values.yearModel).toBe("19");
   });
 });
+
+describe("the seller's About-the-car answers", () => {
+  it("keeps only what the seller filled, and the EV extras only for an electric car", async () => {
+    const { cleanAbout, withAbout } = await import("@/lib/docs/seller");
+    const { EMPTY_DETAILS } = await import("@/lib/docs/details");
+    expect(cleanAbout({ casaMaintained: "yes", casaWhere: " Toyota Cebu ", boughtFrom: "", wallCharger: "yes", spareKey: "no" })).toEqual({ casaMaintained: "yes", casaWhere: "Toyota Cebu" });
+    expect(cleanAbout({ evType: "ev", wallCharger: "yes" })).toEqual({ evType: "ev", wallCharger: "yes" });
+    const merged = withAbout({ ...EMPTY_DETAILS, ownerNo: "2", spareKey: "yes" }, { boughtFrom: "Honda Mandaue" });
+    expect([merged.ownerNo, merged.spareKey, merged.boughtFrom]).toEqual(["2", "yes", "Honda Mandaue"]);
+    expect(withAbout({ ...EMPTY_DETAILS, note: "minor scratch" }, { note: "new tires" }).note).toBe("minor scratch | Seller: new tires");
+  });
+});

@@ -5,11 +5,15 @@ import { formatPlate } from "@/lib/cars/standards";
 import { deedCarLines, type DeedInput } from "@/lib/deed/layout";
 import { detectionsOf, type Car } from "./car";
 import { carRecordOf, carRecords } from "./ocr/car-record";
-import { checkSeller, SELLER_COLUMN, sellerStart, sellerWarnings, type Seller, type SellerKey } from "./seller";
+import { checkSeller, SELLER_COLUMN, sellerStart, sellerWarnings, withAbout, type AboutAnswers, type Seller, type SellerKey } from "./seller";
+import { DETAIL_COLUMNS, detailsFromRow, type DetailColumns } from "./details-record";
+import type { UnitDetails } from "./details";
+import { docsDb } from "@/lib/docsbible/review-server";
 
 type Admin = ReturnType<typeof createAdminClient>;
 export type CarLines = Pick<DeedInput, "make_type" | "motor_no" | "serial_no" | "color" | "plate_no">;
-export type Answers = Partial<Record<SellerKey, string>>;
+/** What the seller sent: their details, and (`about`) what they said about the car. */
+export type Answers = Partial<Record<SellerKey, string>> & { about?: AboutAnswers };
 /** `answers`: what the seller sent through the seller's link, waiting for Buying to use and save (null when none). */
 export interface SellerView { saved: Seller; start: Seller; warnings: string[]; car: CarLines; hasRecord: boolean; answers: Answers | null; answeredAt: string | null }
 
@@ -31,6 +35,12 @@ export async function loadSeller(car: Car, admin: Admin = createAdminClient()): 
   return { saved, start, warnings: sellerWarnings(start, manilaToday()), car: deedCarLines(unit, formatPlate(plate)), hasRecord: !!record, answers, answeredAt: answers ? (extra.seller_answered_at as string | null) ?? null : null };
 }
 
+/** The car's About-the-car answers as saved (the seller's form starts from them). */
+export async function loadAbout(plate: string): Promise<UnitDetails> {
+  const { data } = await docsDb().from("docs_units_current").select(DETAIL_COLUMNS).eq("plate_no", plate).maybeSingle();
+  return detailsFromRow(data as DetailColumns | null);
+}
+
 /** A person saves the seller's details on the car record (never the name: it comes from the checked CR). */
 export async function saveSeller(plate: string, input: Partial<Record<SellerKey, string>>, actor: string, admin: Admin = createAdminClient()): Promise<{ ok: true } | { ok: false; message: string; errors?: Partial<Record<SellerKey, string>> }> {
   const checked = checkSeller(input);
@@ -38,6 +48,13 @@ export async function saveSeller(plate: string, input: Partial<Record<SellerKey,
   const record = await carRecordOf(admin, plate);
   if (!record) return { ok: false, message: "This car is not in Car Inventory yet." };
   const patch = Object.fromEntries((Object.keys(SELLER_COLUMN) as SellerKey[]).map((k) => [SELLER_COLUMN[k], checked.value[k]]));
+  // what the seller said about the car goes into About the car with this save (Buying saw it in the "seller sent" box)
+  const { data: waiting } = await carRecords(admin).select("seller_answers").eq("id", record.id).maybeSingle();
+  const about = ((waiting as { seller_answers?: Answers | null } | null)?.seller_answers ?? {}).about;
+  if (about && Object.keys(about).length) {
+    const { saveDetails } = await import("./workflow");
+    await saveDetails(plate, withAbout(await loadAbout(plate), about), actor);
+  }
   const { error } = await carRecords(admin).update({ ...patch, updated_by: actor, last_change_source: "app" }).eq("id", record.id);
   if (error) return { ok: false, message: `Could not save: ${error.message}` };
   // saving is Buying's answer to what the seller sent: it no longer waits (on its own, so a database without migration 20261218000100 still saves)

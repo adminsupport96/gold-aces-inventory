@@ -5,7 +5,7 @@ import { Copy, FileDown, Loader2, Save } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
-import type { Seller, SellerKey } from "@/lib/docs/seller";
+import type { AboutAnswers, AboutKey, Seller, SellerKey } from "@/lib/docs/seller";
 import type { CarLines } from "@/lib/docs/seller-server";
 import { sellerSheet, sellerSheetFileName } from "@/lib/deed/seller-sheet";
 import { formatPlate } from "@/lib/cars/standards";
@@ -23,14 +23,17 @@ const BOXES: [SellerKey, string, string, React.InputHTMLAttributes<HTMLInputElem
   ["email", "Seller's email", "", { type: "email", inputMode: "email", maxLength: 120, placeholder: "e.g. juan@gmail.com" }],
 ];
 
+const ABOUT_LABEL: Record<AboutKey, string> = { casaMaintained: "Maintained at the casa", casaWhen: "Last casa maintenance", casaWhere: "Casa", boughtFrom: "Bought from", evType: "Electric car", wallCharger: "Wall charger", portableCharger: "Portable charger", keyCard: "Key card", chargingCard: "Charging card", note: "Note" };
+const aboutValue = (v: string | undefined) => ({ yes: "Yes", no: "No", ev: "EV", phev: "PH EV" } as Record<string, string>)[v ?? ""] ?? v ?? "";
+
 /** The seller's details, as the papers give them, checked and saved by a person. */
 /** `saved`: what is saved (the PDF prints it); `start`: what the boxes begin with (the ID's reading, unsaved, until the ID is saved once). */
-export function SellerForm({ plate, saved, start: begin, car, readOnly, link, answers, answeredAt }: { plate: string; saved: Seller; start: Seller; car: CarLines; readOnly: boolean; link: { url: string | null; why: string | null } | null; answers: Partial<Record<SellerKey, string>> | null; answeredAt: string | null }) {
+export function SellerForm({ plate, saved, start: begin, car, readOnly, link, answers, answeredAt }: { plate: string; saved: Seller; start: Seller; car: CarLines; readOnly: boolean; link: { url: string | null; why: string | null } | null; answers: (Partial<Record<SellerKey, string>> & { about?: AboutAnswers }) | null; answeredAt: string | null }) {
   const { busy, start, done } = useStep();
   // what the seller sent fills the boxes by itself, unsaved: Buying checks it against the papers and saves
   const [d, setD] = useState<Seller>(answers ? { ...begin, ...Object.fromEntries(BOXES.filter(([k]) => answers[k]).map(([k]) => [k, answers[k]!])) } : begin);
   const [errors, setErrors] = useState<Partial<Record<SellerKey, string>>>({});
-  const unsaved = BOXES.some(([k]) => d[k] !== saved[k]);
+  const unsaved = BOXES.some(([k]) => d[k] !== saved[k]) || !!answers; // what the seller sent waits until Buying saves
   // the sheet shows what is saved, the same as the open deed: a change is saved first
   const download = async () => {
     try {
@@ -57,7 +60,11 @@ export function SellerForm({ plate, saved, start: begin, car, readOnly, link, an
         <div className="space-y-2 rounded-lg bg-sky-50 p-3 text-sky-950 dark:bg-sky-500/10 dark:text-sky-100">
           <p className="font-medium">The seller sent{answeredAt ? ` (${new Date(answeredAt).toLocaleString("en-PH", { timeZone: "Asia/Manila", dateStyle: "medium", timeStyle: "short" })})` : ""}:</p>
           <ul className="space-y-0.5">{BOXES.filter(([k]) => answers[k]).map(([k, label]) => <li key={k}>{label}: <b>{answers[k]}</b></li>)}</ul>
-          <p className="text-xs">They are in the boxes below, not saved yet: check them against the CR and the ID, then save.</p>
+          {answers.about && Object.keys(answers.about).length > 0 && <>
+            <p className="pt-1 font-medium">About the car:</p>
+            <ul className="space-y-0.5">{(Object.keys(answers.about) as (keyof typeof ABOUT_LABEL)[]).map((k) => <li key={k}>{ABOUT_LABEL[k]}: <b>{aboutValue(answers.about![k])}</b></li>)}</ul>
+          </>}
+          <p className="text-xs">Their details are in the boxes below, not saved yet: check them against the CR and the ID, then save. Saving also puts what they said about the car into About the car (change it there if needed).</p>
         </div>
       )}
       <div className="space-y-1">

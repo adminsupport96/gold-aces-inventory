@@ -5,7 +5,8 @@ import { Loader2 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
-import type { SellerKey } from "@/lib/docs/seller";
+import { NativeSelect } from "@/components/ui/native-select";
+import type { AboutAnswers, SellerKey } from "@/lib/docs/seller";
 import { sendSellerAnswersAction } from "./actions";
 
 // the seller's own words for each box (the Seller card's labels are for staff)
@@ -18,15 +19,27 @@ const BOX: Record<SellerKey, [string, React.InputHTMLAttributes<HTMLInputElement
   email: ["Email address", { type: "email", inputMode: "email", maxLength: 120, autoComplete: "email" }],
 };
 
-export function SellerAnswersForm({ token, asked, start }: { token: string; asked: SellerKey[]; start: Partial<Record<SellerKey, string>> }) {
-  const [d, setD] = useState<Partial<Record<SellerKey, string>>>(start);
+type YesNoKey = "casaMaintained" | "wallCharger" | "portableCharger" | "keyCard" | "chargingCard";
+
+export function SellerAnswersForm({ token, asked, start, about: aboutStart }: { token: string; asked: SellerKey[]; start: Partial<Record<SellerKey, string>>; about: AboutAnswers }) {
+  const [d, setD] = useState<Partial<Record<SellerKey, string>>>(Object.fromEntries(asked.map((k) => [k, start[k] ?? ""])));
+  const [about, setAbout] = useState<AboutAnswers>(aboutStart);
+  const set = (patch: AboutAnswers) => setAbout((a) => ({ ...a, ...patch }));
+  // yes / no questions about the car
+  const yn = (k: YesNoKey, label: string) => (
+    <div className="space-y-1.5"><Label htmlFor={`f-${k}`}>{label}</Label>
+      <NativeSelect id={`f-${k}`} value={about[k] ?? ""} onChange={(e) => set({ [k]: e.target.value as "yes" | "no" | "" })}><option value="">Choose…</option><option value="yes">Yes</option><option value="no">No</option></NativeSelect></div>
+  );
+  const txt = (k: "casaWhen" | "casaWhere" | "boughtFrom" | "note", label: string, max: number, placeholder?: string) => (
+    <div className="space-y-1.5"><Label htmlFor={`f-${k}`}>{label}</Label><Input id={`f-${k}`} value={about[k] ?? ""} maxLength={max} placeholder={placeholder} onChange={(e) => set({ [k]: e.target.value })} /></div>
+  );
   const [errors, setErrors] = useState<Partial<Record<SellerKey, string>>>({});
   const [message, setMessage] = useState("");
   const [sent, setSent] = useState(false);
   const [busy, go] = useTransition();
   if (sent) return <p className="rounded-lg bg-muted p-4 text-sm" role="status">Thank you. We received your details. You can hand the device back now.</p>;
   const send = () => go(async () => {
-    const r = await sendSellerAnswersAction(token, d);
+    const r = await sendSellerAnswersAction(token, { ...d, about });
     if (r.ok) { setSent(true); return; }
     setErrors(r.errors ?? {}); setMessage(r.message);
   });
@@ -40,6 +53,14 @@ export function SellerAnswersForm({ token, asked, start }: { token: string; aske
             {errors[k] && <p id={`f-${k}-err`} className="text-xs text-destructive">{errors[k]}</p>}
           </div>
         ))}
+        <h2 className="pt-4 text-base font-semibold">About the car</h2>
+        {yn("casaMaintained", "Was it maintained at the casa (the dealer)?")}
+        {about.casaMaintained === "yes" && <>{txt("casaWhen", "When was the last casa maintenance?", 60, "e.g. March 2026, 45,000 km")}{txt("casaWhere", "At which casa?", 100, "e.g. Toyota Quezon Ave")}</>}
+        {txt("boughtFrom", "Which dealership was the car bought from?", 120)}
+        <div className="space-y-1.5"><Label htmlFor="f-evType">Is it an electric car?</Label>
+          <NativeSelect id="f-evType" value={about.evType ?? ""} onChange={(e) => set({ evType: e.target.value as "ev" | "phev" | "" })}><option value="">No</option><option value="ev">Yes, electric (EV)</option><option value="phev">Yes, plug-in hybrid (PHEV)</option></NativeSelect></div>
+        {about.evType && <>{yn("wallCharger", "Does it come with a wall charger?")}{yn("portableCharger", "Does it come with a portable charger?")}{yn("keyCard", "Does it come with a key card?")}{yn("chargingCard", "Does it come with a charging card?")}</>}
+        {txt("note", "Anything else about the car?", 300)}
       </fieldset>
       {message && <p className="text-sm text-destructive" role="alert">{message}</p>}
       <Button type="submit" className="w-full" disabled={busy}>{busy && <Loader2 className="size-4 animate-spin" aria-hidden />} Send</Button>

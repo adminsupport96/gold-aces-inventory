@@ -1,7 +1,7 @@
 import type { Metadata } from "next";
 import { Suspense } from "react";
 import { SELLER_KEYS } from "@/lib/docs/seller";
-import { plateOfSellerToken } from "@/lib/docs/seller-link";
+import { plateOfSellerToken, sellerSecret } from "@/lib/docs/seller-link";
 import { loadAbout, loadSeller } from "@/lib/docs/seller-server";
 import { loadCar } from "@/lib/docs/service";
 import { SellerAnswersForm } from "./form";
@@ -23,7 +23,7 @@ export default function SellerPage({ params }: Params) {
 
 async function Content({ params }: Params) {
   const { token } = await params;
-  const plate = plateOfSellerToken(token, process.env.GROKBOT_CALLBACK_SECRET?.trim() ?? "");
+  const plate = plateOfSellerToken(token, sellerSecret());
   const car = plate ? await loadCar(plate).catch(() => null) : null;
   if (!car) return <Note title="Link not valid" text="This link has expired or is not valid. Ask for a new one." />;
   const [view, about] = await Promise.all([loadSeller(car), loadAbout(plate!)]);

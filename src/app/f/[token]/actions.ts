@@ -1,7 +1,7 @@
 "use server";
 
 import { checkAnswers, cleanAbout, SELLER_KEYS, type SellerKey } from "@/lib/docs/seller";
-import { plateOfSellerToken } from "@/lib/docs/seller-link";
+import { plateOfSellerToken, sellerSecret } from "@/lib/docs/seller-link";
 import { loadSeller, saveSellerAnswers } from "@/lib/docs/seller-server";
 import { loadCar } from "@/lib/docs/service";
 
@@ -10,7 +10,7 @@ const GONE = "This link has expired or is not valid. Ask for a new one.";
 
 /** The seller sends their details through the seller's link: no login, so the link is the only key; they wait for Buying to check and save. */
 export async function sendSellerAnswersAction(token: string, input: unknown): Promise<SendResult> {
-  const plate = plateOfSellerToken(String(token), process.env.GROKBOT_CALLBACK_SECRET?.trim() ?? "");
+  const plate = plateOfSellerToken(String(token), sellerSecret());
   if (!plate) return { ok: false, message: GONE };
   try {
     const car = await loadCar(plate);

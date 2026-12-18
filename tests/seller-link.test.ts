@@ -1,6 +1,6 @@
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 import { checkAnswers, SELLER_KEYS } from "@/lib/docs/seller";
-import { plateOfSellerToken, sellerToken, SELLER_LINK_DAYS } from "@/lib/docs/seller-link";
+import { plateOfSellerToken, sellerLinkFor, sellerSecret, sellerToken, SELLER_LINK_DAYS } from "@/lib/docs/seller-link";
 import { signFileToken } from "@/lib/docs/signed-url";
 
 describe("the seller's link (18 Dec 2026)", () => {
@@ -55,5 +55,22 @@ describe("the seller's About-the-car answers", () => {
     const merged = withAbout({ ...EMPTY_DETAILS, ownerNo: "2", spareKey: "yes" }, { boughtFrom: "Honda Mandaue" });
     expect([merged.ownerNo, merged.spareKey, merged.boughtFrom]).toEqual(["2", "yes", "Honda Mandaue"]);
     expect(withAbout({ ...EMPTY_DETAILS, note: "minor scratch" }, { note: "new tires" }).note).toBe("minor scratch | Seller: new tires");
+  });
+});
+
+describe("the seller's link key (19 Dec 2026)", () => {
+  it("works without GrokBot: made from the Supabase key, or its own setting first", () => {
+    vi.stubEnv("GROKBOT_CALLBACK_SECRET", ""); vi.stubEnv("SELLER_LINK_SECRET", ""); vi.stubEnv("SUPABASE_SERVICE_ROLE_KEY", "service-key");
+    const key = sellerSecret();
+    expect(key).toMatch(/^[0-9a-f]{64}$/);
+    expect(key).not.toContain("service-key");
+    const link = sellerLinkFor("GAK 8375", true);
+    expect(link.why).toBeNull();
+    expect(plateOfSellerToken(link.url!.split("/f/")[1], key)).toBe("GAK8375");
+    vi.stubEnv("SELLER_LINK_SECRET", "own");
+    expect(sellerSecret()).toBe("own");
+    vi.stubEnv("SELLER_LINK_SECRET", ""); vi.stubEnv("SUPABASE_SERVICE_ROLE_KEY", "");
+    expect(sellerLinkFor("GAK8375", true).url).toBeNull();
+    vi.unstubAllEnvs();
   });
 });

@@ -250,11 +250,12 @@ export function forChecking(units: SheetUnit[], tabsWithHeader: Set<string>, sol
   return units.filter((u) => tabsWithHeader.has(u.tab) && !u.docsCheck && !!u.arrived && u.arrived >= DOCS_CHECK_FROM && sold.get(u.plate) !== "SOLD");
 }
 /** "To move to PRICELIST": every unit of the NEW UNITS tabs (its latest row) that is not SOLD on the sold units sheet and whose plate is not on
- *  PRICELIST (`listed`: normalized plates), whether the docs officer has checked it or not; newest arrival first. */
+ *  PRICELIST (`listed`: normalized plates) and not marked TRANSFERRED, whether the docs officer has checked it or not; newest arrival first. */
 export function toMove(units: SheetUnit[], sold: Map<string, string>, listed: Set<string>): SheetUnit[] {
   const latest = new Map(units.map((u) => [u.plate, u]));
   // sold or reserved on the sold units sheet (cancelled rows are not in the map): never asked for, whether or not it is still on PRICELIST
-  return [...latest.values()].filter((u) => !sold.has(u.plate) && !listed.has(u.plate))
+  // TRANSFERRED but not on PRICELIST: left without a sale (shipped to Manila or another display centre): ignored (owner, 18 Dec 2026)
+  return [...latest.values()].filter((u) => !sold.has(u.plate) && !listed.has(u.plate) && u.docsCheck !== "TRANSFERRED")
     .sort((a, b) => (b.arrived ?? "").localeCompare(a.arrived ?? "") || b.row - a.row);
 }
 export const layoutOk = (values: string[][]) => values.slice(0, 4).some((r) => /date\s*arrived/i.test(t(r[0])) && /plate/i.test(t(r[8])));

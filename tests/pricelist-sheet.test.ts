@@ -279,4 +279,10 @@ describe("To move to PRICELIST (17 Dec 2026)", () => {
     const list = toMove(units, sold, new Set(["CCC3333"]));
     expect(list.map((u) => [u.plate, u.row])).toEqual([["AAA1111", 7]]);
   });
+  it("leaves out a unit marked TRANSFERRED that is not on PRICELIST (it left without a sale)", async () => {
+    const { sheetUnits, toMove } = await import("@/lib/pricelist/sheet-rows");
+    const p = (date: string, plate: string, mark: string) => [...row(date, plate), "GAS", "", "", "", "", "", mark];
+    const units = sheetUnits([...head, p("12/1/2026", "GAI2078", "TRANSFERRED"), p("12/2/2026", "AAA1111", "VALIDATED")], "2026 NEW UNITS");
+    expect(toMove(units, new Map(), new Set()).map((u) => u.plate)).toEqual(["AAA1111"]);
+  });
 });

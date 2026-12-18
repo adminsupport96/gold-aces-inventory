@@ -26,10 +26,9 @@ describe("the handover messages (17 Dec 2026)", () => {
 });
 
 describe("the docs officer's column P words (FOR CHECKING, VALIDATED, TRANSFERRED: the owner's dropdown, 17 Dec 2026)", () => {
-  it("shows each word on the To move list with its colour, and warns when TRANSFERRED but the plate is not on PRICELIST", () => {
+  it("shows each word on the To move list with its colour", () => {
     expect(docsCheckBadge("FOR CHECKING")).toEqual({ label: "For checking", tone: "amber" });
     expect(docsCheckBadge("VALIDATED")).toEqual({ label: "Validated", tone: "emerald" });
-    expect(docsCheckBadge("TRANSFERRED")).toMatchObject({ label: "Transferred", tone: "red", note: expect.stringMatching(/not on PRICELIST/) });
     expect(docsCheckBadge("")).toEqual({ label: "Not marked", tone: "zinc" });
     expect(docsCheckBadge("SOMETHING ELSE")).toEqual({ label: "Something else", tone: "zinc" });
   });

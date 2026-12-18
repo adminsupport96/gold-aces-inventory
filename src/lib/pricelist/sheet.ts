@@ -1,5 +1,5 @@
 import "server-only";
-import { cells, sheetsCall } from "@/lib/google/sheets";
+import { cells, sharedFor, sheetsCall } from "@/lib/google/sheets";
 import { normalizePlate } from "@/lib/rules/plate";
 import { FIELD_NAME } from "@/lib/cars/sections";
 import { manilaToday } from "@/lib/dates";
@@ -19,10 +19,9 @@ const NEW_CAR_RED = { red: 0.957, green: 0.8, blue: 0.8 };
 
 const call = (path: string, init?: RequestInit) => sheetsCall(env("PRICELIST_SHEET_ID"), path, init);
 
-/** The price list tab as it shows (A to O), read only. */
-export async function readPriceListValues(): Promise<string[][]> {
-  return (await call(`/values/${cells(priceTab(), "A1:O")}?valueRenderOption=FORMATTED_VALUE`)).values ?? [];
-}
+const readPriceListNow = async (): Promise<string[][]> => (await call(`/values/${cells(priceTab(), "A1:O")}?valueRenderOption=FORMATTED_VALUE`)).values ?? [];
+/** The price list tab as it shows (A to O), kept 10 seconds for every screen. Read only. */
+export const readPriceListValues = sharedFor(10_000, readPriceListNow);
 
 let tabList: { at: number; tabs: Promise<{ tab: string; year: number }[]> } | null = null;
 /** The sheet's new units tabs, one per year from 2026 ("2027 NEW UNITS" is found by itself when it is added); kept a minute. Read only. */
@@ -85,6 +84,7 @@ export async function appendNewUnit(row: string[]): Promise<{ colored: boolean; 
   // shortcut: a person typing in that same row in the second between the read and the write is not caught; fine for one office
   const at = nextEmptyRow((await call(`/values/${cells(tab, "A1:N")}`)).values ?? []);
   await call(`/values/${cells(tab, `A${at}:N${at}`)}?valueInputOption=USER_ENTERED`, { method: "PUT", body: JSON.stringify({ values: [row] }) });
+  tabValues = null;
   // the row is in; its colour is a second call, so a failure there is said but never undoes the row
   try {
     const sheetId = (await call("?fields=sheets.properties(sheetId,title)")).sheets?.find((s) => s.properties.title === tab)?.properties.sheetId;
@@ -117,7 +117,7 @@ export async function writeForChecking(tab: string, row: number): Promise<boolea
 export async function writeFirstPrice(plate: string, price: number, target: number | null): Promise<{ row: number; target: boolean }> {
   if (!priceListSheetOn()) throw new Error("The price list sheet is not set up");
   const tab = priceTab();
-  const { row, targetFree } = firstPriceCells(await readPriceListValues(), plate);
+  const { row, targetFree } = firstPriceCells(await readPriceListNow(), plate);
   const rowNow = async () => ((await call(`/values/${cells(tab, `A${row}:O${row}`)}?valueRenderOption=FORMATTED_VALUE`)).values ?? [[]])[0] ?? [];
   const key = normalizePlate(plate);
   const before = await rowNow();
@@ -126,6 +126,7 @@ export async function writeFirstPrice(plate: string, price: number, target: numb
   const data = [{ range: `'${tab.replace(/'/g, "''")}'!G${row}`, values: [[inThousands(price)]] }];
   if (target !== null && targetFree) data.push({ range: `'${tab.replace(/'/g, "''")}'!J${row}`, values: [[inThousands(target)]] });
   await call("/values:batchUpdate", { method: "POST", body: JSON.stringify({ valueInputOption: "USER_ENTERED", data }) });
+  readPriceListValues.clear();
   const after = await rowNow();
   if (normalizePlate(after[8] || after[7] || "") !== key)
     throw new Error(`The price was written to ${tab} cell G${row}, but that row no longer shows ${key} (someone moved rows at the same moment). Check G${row}${data.length > 1 ? ` and J${row}` : ""} in the sheet now.`);

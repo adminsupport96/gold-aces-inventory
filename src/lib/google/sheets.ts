@@ -16,6 +16,21 @@ export async function sheetsCall(spreadsheetId: string, path: string, init?: Req
 /** 'MY TAB'!A1:O, ready for a URL. */
 export const cells = (tab: string, a1: string) => encodeURIComponent(`'${tab.replace(/'/g, "''")}'!${a1}`);
 
+/** One read shared by every screen for `ms` (many people, or other programs editing the sheet, cost Google one read); a failed read is not kept. */
+export function sharedFor<T>(ms: number, load: () => Promise<T>): (() => Promise<T>) & { clear: () => void } {
+  let hit: { at: number; read: Promise<T> } | null = null;
+  const get = () => {
+    if (!hit || Date.now() - hit.at > ms) {
+      const read = load();
+      const mine = { at: Date.now(), read };
+      read.catch(() => { if (hit === mine) hit = null; });
+      hit = mine;
+    }
+    return hit.read;
+  };
+  return Object.assign(get, { clear: () => { hit = null; } });
+}
+
 const modified = new Map<string, { at: number; v: string }>();
 /** When a sheet was last edited (any tab, by anyone), from Drive. Kept 10 seconds, so many open screens ask Google once. */
 export async function sheetModified(id: string): Promise<string> {

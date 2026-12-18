@@ -1,4 +1,5 @@
 import type { Metadata } from "next";
+import { Suspense } from "react";
 import { askedKeys } from "@/lib/docs/seller";
 import { plateOfSellerToken } from "@/lib/docs/seller-link";
 import { loadSeller } from "@/lib/docs/seller-server";
@@ -15,7 +16,12 @@ function Shell({ children }: { children: React.ReactNode }) {
   return <main className="mx-auto w-full max-w-md space-y-4 px-5 py-10">{children}</main>;
 }
 
-export default async function SellerPage({ params }: { params: Promise<{ token: string }> }) {
+type Params = { params: Promise<{ token: string }> };
+export default function SellerPage({ params }: Params) {
+  return <Suspense><Content params={params} /></Suspense>;
+}
+
+async function Content({ params }: Params) {
   const { token } = await params;
   const plate = plateOfSellerToken(token, process.env.GROKBOT_CALLBACK_SECRET?.trim() ?? "");
   const car = plate ? await loadCar(plate).catch(() => null) : null;

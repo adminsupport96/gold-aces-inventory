@@ -20,8 +20,8 @@ describe("the details checklist", () => {
     expect(ownerLabel("")).toBe("");
   });
   it("says what is still blank", () => {
-    expect(missingDetails(EMPTY_DETAILS)).toHaveLength(5);
-    const full = { ...EMPTY_DETAILS, spareKey: "yes" as const, casaMaintained: "yes" as const, casaWhen: "2026", casaWhere: "Toyota", batteryWhen: "2026", boughtFrom: "Auction", ownerNo: "1" };
+    expect(missingDetails(EMPTY_DETAILS)).toHaveLength(4); // the battery date is no longer asked (18 Dec 2026)
+    const full = { ...EMPTY_DETAILS, spareKey: "yes" as const, casaMaintained: "yes" as const, casaWhen: "2026", casaWhere: "Toyota", boughtFrom: "Auction", ownerNo: "1" };
     expect(missingDetails(full)).toEqual([]);
     expect(missingDetails({ ...full, casaWhere: "" })).toEqual(["Casa maintenance: when and where"]);
     expect(missingDetails({ ...full, isEv: true, evType: "ev" })).toEqual(["Wall charger: yes or no", "Portable charger: yes or no", "Key card: yes or no", "Charging card: yes or no"]);

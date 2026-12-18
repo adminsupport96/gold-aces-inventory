@@ -37,7 +37,6 @@ export function AboutCard({ plate, details, missing, readOnly = false, confirmEd
           {yn("ud-key", "Spare key", d.spareKey, (v) => set({ spareKey: v }))}
           {yn("ud-casa", "Maintained at the casa (dealer)", d.casaMaintained, (v) => set({ casaMaintained: v }))}
           {d.casaMaintained === "yes" && <>{txt("ud-casa-when", "Casa maintenance: when", "casaWhen", 60, "e.g. March 2026, 45,000 km")}{txt("ud-casa-where", "Casa maintenance: where", "casaWhere", 100, "e.g. Toyota Quezon Ave")}</>}
-          {txt("ud-battery", "Battery: when it was changed", "batteryWhen", 60, "e.g. June 2026")}
           {txt("ud-bought", "Dealership the car was bought from", "boughtFrom", 120)}
           <div className="space-y-1.5"><Label htmlFor="ud-owner">Which owner is this? (1 = first owner)</Label>
             <Input id="ud-owner" type="number" inputMode="numeric" min={1} max={30} value={d.ownerNo} onChange={(e) => set({ ownerNo: e.target.value.replace(/\D/g, "").slice(0, 2) })} />

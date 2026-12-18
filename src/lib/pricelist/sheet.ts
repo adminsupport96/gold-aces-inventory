@@ -7,7 +7,7 @@ import { DOCS_CHECK_COLUMN, docsHeader, olderYearTabs, FOR_CHECKING, firstPriceC
 
 // The Gold Aces price list sheet (15 Dec 2026). The app READS the price list tab (Car Inventory shows it), writes into it only a first price
 // (PRICE and an empty TARGET of an unpriced car's own row, from New cars to price: writeFirstPrice, 16 Dec 2026), and APPENDS rows to
-// this year's new units tab ("2026 NEW UNITS", found by its name: yearTabs), columns A to N only, by itself once the car's OR and CR are checked (send.ts sendWhenReady), coloured light red as a new car; and FOR CHECKING into the blank DOCS CHECK cell (P) of a new unit's row (writeForChecking, 17 Dec 2026). Nothing else of the sheet is ever written: appendNewUnit and writeFirstPrice
+// this year's new units tab ("2026 NEW UNITS", found by its name: yearTabs), columns A to N only, by itself once the car's OR and CR are checked (send.ts sendWhenReady), coloured light red as a new car; and FOR CHECKING into the blank DOCS CHECK cell (P) of a new unit's row (writeForChecking, 17 Dec 2026), each with the dropdowns of the row above (copyDropdowns). Nothing else of the sheet is ever written: appendNewUnit and writeFirstPrice
 // are the only writes. Env: PRICELIST_SHEET_ID, PRICELIST_TAB (default "PRICELIST").
 // Without PRICELIST_SHEET_ID (local development, the tests) the app keeps its own list and writes nothing.
 
@@ -93,8 +93,27 @@ export async function appendNewUnit(row: string[]): Promise<{ colored: boolean; 
       range: { sheetId, startRowIndex: at - 1, endRowIndex: at, startColumnIndex: 0, endColumnIndex: NEW_UNIT_COLUMNS },
       cell: { userEnteredFormat: { backgroundColor: NEW_CAR_RED } }, fields: "userEnteredFormat.backgroundColor",
     } }] }) });
+    await copyDropdowns(tab, at).catch(() => undefined);
     return { colored: true, row: at, tab };
   } catch { return { colored: false, row: at, tab }; }
+}
+
+/**
+ * The tab's dropdowns (TRANS, FUEL, DOCS CHECK...) onto a row the app wrote, copied from the nearest row above whose DOCS CHECK has one:
+ * only the dropdowns, no value or colour. The tab's own dropdowns stop at some row, and a cell typed below it was plain text (19 Dec 2026).
+ */
+export async function copyDropdowns(tab: string, row: number): Promise<void> {
+  const col = "ABCDEFGHIJKLMNOP"[DOCS_CHECK_COLUMN];
+  const r = await call(`?ranges=${cells(tab, `${col}1:${col}${row}`)}&fields=sheets(properties.sheetId,data(rowData(values(dataValidation))))`) as
+    { sheets?: { properties?: { sheetId?: number }; data?: { rowData?: { values?: { dataValidation?: unknown }[] }[] }[] }[] };
+  const sheet = r.sheets?.[0], rows = sheet?.data?.[0]?.rowData ?? [];
+  const sheetId = sheet?.properties?.sheetId;
+  if (sheetId === undefined || rows[row - 1]?.values?.[0]?.dataValidation) return; // it has its own
+  let from = row - 2;
+  while (from >= 0 && !rows[from]?.values?.[0]?.dataValidation) from--;
+  if (from < 0) return;
+  const span = (i: number) => ({ sheetId, startRowIndex: i, endRowIndex: i + 1, startColumnIndex: 0, endColumnIndex: DOCS_CHECK_COLUMN + 1 });
+  await call(":batchUpdate", { method: "POST", body: JSON.stringify({ requests: [{ copyPaste: { source: span(from), destination: span(row - 1), pasteType: "PASTE_DATA_VALIDATION" } }] }) });
 }
 
 /**
@@ -111,6 +130,7 @@ export async function writeForChecking(tab: string, row: number): Promise<boolea
   if (now) return false;
   await call(`/values/${cell}?valueInputOption=USER_ENTERED`, { method: "PUT", body: JSON.stringify({ values: [[FOR_CHECKING]] }) });
   tabValues = null;
+  await copyDropdowns(tab, row).catch(() => undefined); // the word is in; a missing dropdown is only looks
   return true;
 }
 

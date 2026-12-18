@@ -297,6 +297,7 @@ export function AddFlow({ suggestions, initialPlate = "", fromSheet = null, buyi
               <details className="rounded-lg border p-3 text-sm"><summary className="cursor-pointer font-medium">Buying and papers (optional, can be filled in later)</summary>
                 <div className="mt-3 grid gap-4 sm:grid-cols-2">{field("reg_owner_name")}{field("buying_source")}{field("arrival_date")}{field("cs_no")}{field("mo_file")}{field("awarded_to")}{field("category")}</div></details>
               {formError && <p className="flex gap-2 rounded-lg bg-amber-50 p-3 text-sm text-amber-900 dark:bg-amber-500/10 dark:text-amber-200" role="alert"><CircleAlert className="mt-0.5 size-4 shrink-0" aria-hidden />{formError}</p>}
+              <p className="text-xs text-muted-foreground">After you save, step 3 below opens the seller&apos;s form to hand to the seller.</p>
               <Button type="submit" disabled={saving || plate.replace(/[^A-Za-z0-9]/g, "").length < 5}>{saving ? <Loader2 className="animate-spin" /> : <CarFront />} {waiting ? `Save the car and upload ${waiting} ${waiting === 1 ? "document" : "documents"}` : "Save the car"}</Button>
             </form>
           )}
@@ -320,7 +321,8 @@ export function AddFlow({ suggestions, initialPlate = "", fromSheet = null, buyi
           </CardContent>
         </Card>
       )}
-      {saved && (finished === saved || (preview?.state === "existing" && !queue.busy)) && <SellerStep plate={saved} />}
+      {/* right after saving (the folder is made with the car), even while the photos upload */}
+      {(saved || (unit?.exists && !boughtBack && ready)) && <SellerStep plate={saved ?? plate} />}
     </div>
   );
 }

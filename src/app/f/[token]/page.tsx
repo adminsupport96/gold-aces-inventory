@@ -1,6 +1,6 @@
 import type { Metadata } from "next";
 import { Suspense } from "react";
-import { askedKeys } from "@/lib/docs/seller";
+import { SELLER_KEYS } from "@/lib/docs/seller";
 import { plateOfSellerToken } from "@/lib/docs/seller-link";
 import { loadSeller } from "@/lib/docs/seller-server";
 import { loadCar } from "@/lib/docs/service";
@@ -27,16 +27,16 @@ async function Content({ params }: Params) {
   const car = plate ? await loadCar(plate).catch(() => null) : null;
   if (!car) return <Note title="Link not valid" text="This link has expired or is not valid. Ask for a new one." />;
   const view = await loadSeller(car);
-  const asked = askedKeys(view.start);
-  if (!asked.length || !view.hasRecord) return <Note title="Thank you" text="Nothing more is needed from you." />;
+  if (!view.hasRecord) return <Note title="Link not valid" text="This link has expired or is not valid. Ask for a new one." />;
   const carLine = [view.car.make_type, view.car.plate_no].filter(Boolean).join(" · ");
   return (
     <Shell>
       <div className="space-y-1">
         <h1 className="text-xl font-semibold">Your details</h1>
-        <p className="text-sm text-muted-foreground">For the sale of your car{carLine ? `: ${carLine}` : ""}. Please fill in the details below.</p>
+        <p className="text-sm text-muted-foreground">For the sale of your car{carLine ? `: ${carLine}` : ""}. Please check each detail, correct it if needed, and fill in what is missing.</p>
+        {view.start.name && <p className="pt-2 text-sm">Registered owner: <b>{view.start.name}</b></p>}
       </div>
-      <SellerAnswersForm token={token} asked={asked} start={view.answers ?? {}} />
+      <SellerAnswersForm token={token} asked={SELLER_KEYS} start={{ ...view.start, ...(view.answers ?? {}) }} />
     </Shell>
   );
 }

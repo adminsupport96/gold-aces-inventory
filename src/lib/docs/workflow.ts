@@ -115,6 +115,8 @@ export async function afterReading(plate: string, deps: WorkflowDeps = defaultWo
   const car = await loadCar(key, deps);
   if (!car || car.pending > 0 || !car.files.some((f) => f.read_status === "done")) return;
   await import("@/lib/docsbible/fill-papers").then((m) => m.fillFoundPapers(car)).catch(() => undefined); // empty paper boxes of the car's row say Yes for what the scan found
+  // its OR and CR checked: the car goes on the new units tab by itself (18 Dec 2026); a failure is tried again when its page is opened
+  await import("@/lib/pricelist/send").then((m) => m.sendWhenReady(key)).catch((e) => console.error("new units row:", e instanceof Error ? e.message : e));
   const { workflow } = await loadWorkflow(key, deps.admin);
   if (!workflow.scanNotifiedAt) {
     const flagged = car.analysis.files.filter((r) => r.flags.length).length, missing = car.checklist.items.filter((i) => i.stage === "available" && !i.present && !i.optional).length;

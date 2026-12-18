@@ -131,12 +131,20 @@ export function PapersCard({ approved = false, data, rules, readOnly = false, lo
         </div>
         {data.files.length === 0 && data.items.length === 0 ? <p className="text-sm text-muted-foreground">{data.scanned ? <>No photos in this folder yet. Use <b>Add documents</b>.</> : "Looking at the folder…"}</p> : (
           <>
-            {groups.map(([title, list]) => list.length > 0 && (
-              <div key={title} className="space-y-1.5">
-                <p className="text-xs font-medium tracking-wide text-muted-foreground uppercase">{title}</p>
-                <ul className="divide-y rounded-lg ring-1 ring-foreground/10">{list.map((i) => row(i.key, i.label, i.present, i.fileIds, i.toFollow ? "Photocopy: original to follow" : i.present ? "In the folder" : unchecked ? "Not checked yet" : i.optional ? "Optional" : "Missing"))}</ul>
-              </div>
-            ))}
+            {groups.map(([title, list]) => {
+              // what is left to do shows; the papers already in (and settled) fold away (18 Dec 2026)
+              const state = (i: (typeof list)[number]) => i.toFollow ? "Photocopy: original to follow" : i.present ? "In the folder" : unchecked ? "Not checked yet" : i.optional ? "Optional" : "Missing";
+              const done = list.filter((i) => i.present && !i.toFollow && flagCount(i.fileIds) === 0), todo = list.filter((i) => !done.includes(i));
+              return list.length > 0 && (
+                <div key={title} className="space-y-1.5">
+                  <p className="text-xs font-medium tracking-wide text-muted-foreground uppercase">{title}{done.length ? ": still to add" : ""}</p>
+                  {todo.length > 0 ? <ul className="divide-y rounded-lg ring-1 ring-foreground/10">{todo.map((i) => row(i.key, i.label, i.present, i.fileIds, state(i)))}</ul>
+                    : <p className="rounded-lg bg-emerald-50 p-3 text-sm text-emerald-900 dark:bg-emerald-500/10 dark:text-emerald-200">Every paper is in.</p>}
+                  {done.length > 0 && <details className="group rounded-lg ring-1 ring-foreground/10"><summary className="cursor-pointer px-3 py-2 text-sm text-muted-foreground">In the folder ({done.length})</summary>
+                    <ul className="divide-y border-t">{done.map((i) => row(i.key, i.label, i.present, i.fileIds, state(i)))}</ul></details>}
+                </div>
+              );
+            })}
             {others.length > 0 && (
               <div className="space-y-1.5">
                 <p className="text-xs font-medium tracking-wide text-muted-foreground uppercase">Other photos</p>

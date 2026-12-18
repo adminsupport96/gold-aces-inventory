@@ -25,6 +25,7 @@ export const NOTIFY_CATEGORIES: readonly NotifyCategory[] = [
   { id: "review_digest", label: "Data check has open items", detail: "Same plate twice, statuses that differ, rows to check.", when: "every morning at 9:00, when there are open items", roles: ["buying", "documentation"] },
   { id: "or_renewal", label: "A car's OR is due or late", detail: "Cars whose OR expires within 30 days or has expired. Sold cars are left out.", when: "every morning at 9:00, on 30, 14, 7 and 0 days before the expiry and then every 7 days while it is late", roles: ["buying", "documentation"] },
   { id: "car_added", label: "Someone else added a new car", detail: "", when: "right away", roles: ["buying", "documentation"] },
+  { id: "car_concern", label: "Someone raised a concern about a car's details", detail: "A detail looks wrong: fix it in the app (or on the sheet), then mark it fixed on the car's page.", when: "right away", roles: ["buying"] },
   // The new units handover (17 Dec 2026): the NEW UNITS tab, the docs officer's DOCS CHECK (column P) and PRICELIST
   { id: "new_unit", label: "A new unit is on the NEW UNITS tab", detail: "The docs officer checks its row (column P); Marketing adds it to PRICELIST.", when: "right away, once per unit", roles: ["documentation", "marketing_manager"] },
   { id: "pricelist_waiting", label: "New units not on PRICELIST yet", detail: "Unsold units of the NEW UNITS tab that are still not on PRICELIST.", when: "every morning at 9:00, when there are some", roles: ["marketing_manager"] },

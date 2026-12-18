@@ -1,5 +1,6 @@
 import { OcrUnavailable, readLines, type OcrLine } from "@/lib/docs/ocr/client";
-import { readOrcr } from "@/lib/docs/ocr/orcr";
+import { readOrcr, type OrcrReading } from "@/lib/docs/ocr/orcr";
+import type { OrcrKind } from "@/lib/docs/ocr/fields";
 import { type ScanKey } from "@/lib/cars/scan-keys";
 import { dateOf } from "@/lib/docsbible/normalize";
 import { checkBody, checkFuel, checkMileage, checkTrans, checkWords, checkYear, formatPlate, isStandardPlate } from "@/lib/cars/standards";
@@ -15,7 +16,8 @@ export interface ScanReply {
   valid_until?: string | null;
 }
 
-export interface CarScan { values: Partial<Record<ScanKey, string>>; unread: ScanKey[] }
+/** `paper`: the photo's whole reading as an OR or CR, for the check on Add a car (18 Dec 2026); none when the reader does not know the layout. */
+export interface CarScan { values: Partial<Record<ScanKey, string>>; unread: ScanKey[]; paper?: { kind: OrcrKind } & Pick<OrcrReading, "values" | "unsure"> }
 
 const caps = (s: string) => s.trim().replace(/\s+/g, " ").toUpperCase();
 
@@ -80,7 +82,9 @@ export async function scanCarPhoto(image: { base64: string; mime: string }, line
   }
   const reply = replyOfLines(got);
   if (!reply) throw new CarScanError("This photo is not an OR or CR the reader knows. Take it straight on with the whole paper in view, or type the details.");
-  return scanToForm(reply);
+  const cr = readOrcr("cr", got), or = readOrcr("or", got);
+  const known = cr.layout !== "unknown" ? { kind: "cr" as const, ...cr } : { kind: "or" as const, ...or };
+  return { ...scanToForm(reply), paper: { kind: known.kind, values: known.values, unsure: known.unsure } };
 }
 
 /** A stand-in for local development and the browser tests (DOCS_FAKE_READER=1): decides from the file name. */

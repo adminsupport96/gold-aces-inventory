@@ -16,3 +16,11 @@ export function plateOfSellerToken(token: string, secret: string, now = Date.now
 
 /** The neutral address the seller's link uses (no company or app name in it). */
 export const sellerLinkBase = () => (process.env.SELLER_LINK_URL?.trim() || "https://car-details-form.vercel.app").replace(/\/$/, "");
+
+/** The link Buying opens for the seller, or why there is none. */
+export function sellerLinkFor(plate: string, hasRecord: boolean, now = Date.now()): { url: string | null; why: string | null } {
+  const secret = process.env.GROKBOT_CALLBACK_SECRET?.trim() ?? "";
+  if (!hasRecord) return { url: null, why: "The car is not in Car Inventory yet." };
+  if (!secret) return { url: null, why: "The seller's link is not set up (GROKBOT_CALLBACK_SECRET)." };
+  return { url: `${sellerLinkBase()}/f/${sellerToken(plate, secret, now)}`, why: null };
+}

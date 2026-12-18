@@ -25,6 +25,7 @@ Sale (`buyer`, `address`, `contact`, `sold_on`, `agreed_price`, `sales` = Salesp
 | `unit_workflow` | the car's approval and notification stamps |
 | `car_repairs` | repair job |
 | `sold_reports` | "Tell the Sales Manager it's sold" (17 Dec 2026): plate, optional note, who told (`reported_by`) and when, and who took it back; server only |
+| `car_concerns` | "Raise a concern" (migration 20261218000200): a car's plate, the note, who raised it and when, and who marked it fixed and when; open ones show on the car's IN documents tab. Service key only. |
 | `car_earlier_arrivals` | first time round of a car Gold Aces sold and bought back (migration 101): its renamed folder, its papers, approvals and buyer as they were; the first sale points at it with `car_sales.earlier_arrival_id` |
 | `docs_unit_history` | change of a box of the car record, prices included (the only car change history since migration 98) |
 | `or_renewals` | OR renewal step |

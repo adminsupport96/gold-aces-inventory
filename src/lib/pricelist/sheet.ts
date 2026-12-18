@@ -7,7 +7,7 @@ import { DOCS_CHECK_COLUMN, docsHeader, olderYearTabs, FOR_CHECKING, firstPriceC
 
 // The Gold Aces price list sheet (15 Dec 2026). The app READS the price list tab (Car Inventory shows it), writes into it only a first price
 // (PRICE and an empty TARGET of an unpriced car's own row, from New cars to price: writeFirstPrice, 16 Dec 2026), and APPENDS rows to
-// this year's new units tab ("2026 NEW UNITS", found by its name: yearTabs), columns A to N only, when a person presses "Validated. Save to Sheets" on the car's page, coloured light red as a new car; and FOR CHECKING into the blank DOCS CHECK cell (P) of a new unit's row (writeForChecking, 17 Dec 2026). Nothing else of the sheet is ever written: appendNewUnit and writeFirstPrice
+// this year's new units tab ("2026 NEW UNITS", found by its name: yearTabs), columns A to N only, by itself once the car's OR and CR are checked (send.ts sendWhenReady), coloured light red as a new car; and FOR CHECKING into the blank DOCS CHECK cell (P) of a new unit's row (writeForChecking, 17 Dec 2026). Nothing else of the sheet is ever written: appendNewUnit and writeFirstPrice
 // are the only writes. Env: PRICELIST_SHEET_ID, PRICELIST_TAB (default "PRICELIST").
 // Without PRICELIST_SHEET_ID (local development, the tests) the app keeps its own list and writes nothing.
 

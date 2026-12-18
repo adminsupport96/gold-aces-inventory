@@ -6,7 +6,7 @@ import { z } from "zod";
 import { requireModule, requireModuleFor, requireAdmin, requireAnyModule } from "@/lib/auth";
 import { addsCars, approvesOut, editsPapers, editsTransfer, isAdmin, movesToSold, seesBuyingPrice, type Role } from "@/lib/roles";
 import { deleteArchiveFile } from "@/lib/docs/archive";
-import { setTransferTag, removeFile, resetFile, editReading, reviewFlag, chooseFolder, defaultDocsDeps, docsErrorText, ensureCarFolder, linkFolder, previewCarFolder, type FolderPreview, moveToSold, readPending, refreshFolders, scanFolder, setCase, setFileTypes, type MoveResult, type ReadProgress } from "@/lib/docs/service";
+import { setTransferTag, removeFile, resetFile, editReading, reviewFlag, chooseFolder, defaultDocsDeps, docsErrorText, ensureCarFolder, linkFolder, loadCar, previewCarFolder, type FolderPreview, moveToSold, readPending, refreshFolders, scanFolder, setCase, setFileTypes, type MoveResult, type ReadProgress } from "@/lib/docs/service";
 import { CASE_LABELS, CASES, CHOOSABLE, type CaseType, type DocType } from "@/lib/docs/types";
 import { runOcrQueue, tellUntyped } from "@/lib/docs/ocr/queue";
 import { confirmOrcr, applyPaperValue } from "@/lib/docs/ocr/confirm";
@@ -25,7 +25,6 @@ import { unitForFolder } from "@/lib/docsbible/unit-lookup";
 import { removeUnit } from "@/lib/docsbible/remove-unit-server";
 import { addUnit, unitStatus, type AddUnitResult, type UnitStatus } from "@/lib/docsbible/add-unit-server";
 import { priceListSheetOn } from "@/lib/pricelist/sheet";
-import { sendToSheet } from "@/lib/pricelist/send";
 import { keepEarlierArrival, soldBefore } from "@/lib/docs/rebuy";
 import { askedOnAddACar, checkNewUnit } from "@/lib/docsbible/add-unit";
 import { markRegisterSold, setRegisterClassification, syncRegister } from "@/lib/docsbible/sync";
@@ -39,7 +38,9 @@ import { createAdminClient } from "@/lib/supabase/admin";
 import { isRepairKey, OTHER_MAX, repairProblems } from "@/lib/repairs/checklist";
 import { reportRepairs } from "@/lib/repairs/server";
 import { featureOn } from "@/lib/features";
-import { saveSeller } from "@/lib/docs/seller-server";
+import { loadSeller, saveSeller } from "@/lib/docs/seller-server";
+import { fixConcern, raiseConcern } from "@/lib/docs/concerns";
+import { sellerLinkFor } from "@/lib/docs/seller-link";
 import type { SellerKey } from "@/lib/docs/seller";
 
 export type Done = { ok: true; message: string } | { ok: false; message: string };
@@ -469,8 +470,8 @@ export async function addUnitAction(plate: string, details: unknown, repairs?: u
     const set = folder.ok ? await setCase(added.plate, boughtAs, user.id).then(() => setRegisterClassification(added.plate, boughtAs, user.id).catch(() => undefined)).then(() => true, () => false) : false;
     if (!set) caseNote = `Its case (${CASE_LABELS[boughtAs]}) could not be saved yet: choose it on the car's page (IN documents).`;
   }
-  // nothing goes to the price list sheet yet: a person sends it from the car's page once its OR and CR are checked (src/lib/pricelist/send.ts)
-  const sheetNote = priceListSheetOn() ? "It is not on the price list sheet yet: check its OR and CR, then press \"Validated. Save to Sheets\" on its page (IN documents)." : undefined;
+  // the car goes on the new units tab by itself once its OR and CR are checked (src/lib/pricelist/send.ts, from afterReading)
+  const sheetNote = priceListSheetOn() ? "It goes on the price list sheet's new units tab by itself, in light red, once its OR and CR are checked." : undefined;
   const r = { ...added, sheetNote: [sheetNote, caseNote].filter(Boolean).join(" ") || undefined, boughtBackNote };
   revalidatePath("/documents", "layout");
   after(() => carAdded(r.plate, [d.data.year_model, d.data.make, d.data.model_variant].filter(Boolean).join(" "), user.id));
@@ -482,18 +483,6 @@ export async function addUnitAction(plate: string, details: unknown, repairs?: u
   // the repairs group chat hears of every unit added for repairs (17 Dec 2026)
   if (rep.ok) after(() => tellGroup(repairsAddedText({ plate: r.plate, car: [d.data.year_model, d.data.make, d.data.model_variant].filter(Boolean).join(" "), lines: items.map((i) => i.problem), by: user.fullName ?? "Buying" }, appUrl("/repairs")), `repairs-added:${r.plate}:${new Date().toISOString().slice(0, 10)}`));
   return { ...r, repairNote: rep.ok ? `${items.length} repair ${items.length === 1 ? "line was" : "lines were"} sent to Repairs, waiting for approval.` : `The car is saved, but the repairs were not sent (${rep.error}). Report them on the Repairs page.` };
-}
-
-/** "Validated. Save to Sheets": the car's row goes to the new units tab of the price list sheet (the server checks again that its OR/CR are settled). */
-export async function saveToSheetAction(plate: string): Promise<Done> {
-  await requireModule("documents");
-  const p = plateSchema.safeParse(plate);
-  if (!p.success) return { ok: false, message: "Bad plate." };
-  return guard<Done>(async () => {
-    const message = await sendToSheet(normalizePlate(p.data));
-    revalidatePath(`/documents/${normalizePlate(p.data)}`);
-    return { ok: true as const, message };
-  }, (message) => ({ ok: false as const, message }));
 }
 
 /** The batch is in: the staff get one message that the scan is finished. */
@@ -733,4 +722,34 @@ export async function removeStageFileAction(fileId: string, stage: "out" | "tran
     revalidatePath(`/documents/${file.plate_no}`);
     return { ok: true as const, message: "Removed." };
   }, (message) => ({ ok: false as const, message }));
+}
+
+/** The seller's form for the last step of Add a car (18 Dec 2026): the link Buying opens and hands to the seller on the phone or tablet. */
+export async function sellerLinkAction(plate: string): Promise<{ url: string | null; why: string | null }> {
+  const user = await requireModule("documents");
+  const p = plateSchema.safeParse(plate);
+  if (!p.success || !editsPapers(user.role)) return { url: null, why: "Buying and Documentation open the seller's form." };
+  const key = normalizePlate(p.data);
+  const car = await loadCar(key).catch(() => null);
+  if (!car) return { url: null, why: "The car's folder is not ready yet: add the OR or CR photo first." };
+  return sellerLinkFor(key, (await loadSeller(car)).hasRecord);
+}
+
+/** "Raise a concern" (18 Dec 2026): anyone who sees the car; the Buying team is told on Telegram. */
+export async function raiseConcernAction(plate: string, note: string): Promise<{ ok: boolean; error?: string }> {
+  const user = await requireModule("register");
+  const p = plateSchema.safeParse(plate);
+  if (!p.success || typeof note !== "string" || note.length > 2000) return { ok: false, error: "Reload the page and try again." };
+  const r = await raiseConcern(p.data, note, user);
+  if (r.ok) revalidatePath(`/documents/${normalizePlate(p.data)}`);
+  return r;
+}
+
+/** Buying (or an Admin) marks a concern fixed. */
+export async function fixConcernAction(id: string, plate: string): Promise<{ ok: boolean; error?: string }> {
+  const user = await requireModule("register");
+  if (!z.string().uuid().safeParse(id).success) return { ok: false, error: "Reload the page and try again." };
+  const r = await fixConcern(id, user);
+  if (r.ok) revalidatePath(`/documents/${normalizePlate(plate)}`);
+  return r;
 }

@@ -1,15 +1,16 @@
+import { after } from "next/server";
 import { Sheet } from "lucide-react";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import type { Car } from "@/lib/docs/car";
-import { sheetState } from "@/lib/pricelist/send";
-import { NEW_UNIT_HEADINGS } from "@/lib/pricelist/sheet-rows";
-import { SaveToSheet } from "./save-to-sheet";
+import { sendWhenReady, sheetState } from "@/lib/pricelist/send";
 import { SheetProblems } from "../sheet-problems";
 
-/** The car and the price list sheet's new units tab: on it (which row), or the "Validated. Save to Sheets" button once its OR/CR are settled. */
-export async function SheetCard({ car, canAct }: { car: Car; canAct: boolean }) {
+/** The car and the price list sheet's new units tab: on it (which row), or what it waits for before it goes there by itself. */
+export async function SheetCard({ car }: { car: Car; canAct?: boolean }) {
   const s = await sheetState(car).catch((e: unknown) => ({ error: e instanceof Error ? e.message : "unknown" }));
   if (!s) return null;
+  // ready but not there (the automatic add failed, say the sheet was busy): it is tried again whenever the page is opened
+  if (!("error" in s) && s.row === null && !s.blocker && s.preview) after(() => sendWhenReady(car.folder.plate_no).catch((e) => console.error("new units row:", e instanceof Error ? e.message : e)));
   return (
     <Card id="sheet">
       <CardHeader><CardTitle className="flex items-center gap-2"><Sheet className="size-5" aria-hidden /> Price list sheet</CardTitle></CardHeader>
@@ -27,9 +28,8 @@ export async function SheetCard({ car, canAct }: { car: Car; canAct: boolean }) 
               </div>}
             </>
           : <>
-              <p className="text-muted-foreground">Not on {s.tab} yet. It goes there only when someone checks its OR and CR against its details and presses the button. Nothing else is written to the sheet.</p>
+              <p className="text-muted-foreground">{s.blocker ? `Not on ${s.tab} yet. It goes there by itself, in light red, once its OR and CR are checked.` : `Being added to ${s.tab}, in light red. Reload in a moment.`}</p>
               {s.blocker && <p className="rounded-lg bg-amber-50 p-3 text-amber-900 dark:bg-amber-500/10 dark:text-amber-200">{s.blocker}</p>}
-              {canAct && <SaveToSheet plate={car.folder.plate_no} tab={s.tab} headings={NEW_UNIT_HEADINGS} row={s.preview} ready={!s.blocker} />}
             </>}
       </CardContent>
     </Card>

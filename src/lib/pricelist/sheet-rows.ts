@@ -234,7 +234,7 @@ export function yearTabs(titles: string[]): { tab: string; year: number }[] {
 export function olderYearTabs(titles: string[]): string[] {
   return titles.flatMap((tab) => { const m = /^\s*(\d{4})\s+NEW\s+UNITS\s*$/i.exec(tab); return m && +m[1] < FIRST_YEAR ? [{ tab, year: +m[1] }] : []; }).sort((a, b) => a.year - b.year).map((t) => t.tab);
 }
-/** The tab "Validated. Save to Sheets" writes to: this year's, or the newest one before it (a tab made early for next year waits for its year). */
+/** The tab a new car goes on (by itself once its OR and CR are checked): this year's, or the newest one before it (a tab made early for next year waits for its year). */
 export function writeTabOf(tabs: { tab: string; year: number }[], year: number): string | null {
   return [...tabs].reverse().find((t) => t.year <= year)?.tab ?? null;
 }

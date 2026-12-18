@@ -24,7 +24,7 @@ export function SellerAnswersForm({ token, asked, start }: { token: string; aske
   const [message, setMessage] = useState("");
   const [sent, setSent] = useState(false);
   const [busy, go] = useTransition();
-  if (sent) return <p className="rounded-lg bg-muted p-4 text-sm" role="status">Thank you. We received your details.</p>;
+  if (sent) return <p className="rounded-lg bg-muted p-4 text-sm" role="status">Thank you. We received your details. You can hand the device back now.</p>;
   const send = () => go(async () => {
     const r = await sendSellerAnswersAction(token, d);
     if (r.ok) { setSent(true); return; }

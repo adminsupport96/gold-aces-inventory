@@ -9,8 +9,8 @@ import { appendNewUnit, newUnitsTab, priceListSheetOn, readNewUnits, readPriceLi
 import { readSheetPicture } from "./mirror";
 import { newUnitRow, sheetBlocker, sheetDifferences, type SheetProblem, type SheetUnit } from "./sheet-rows";
 
-// "Validated. Save to Sheets" (15 Dec 2026): a car goes to the new units tab only when a person says its details are validated against its
-// checked OR/CR. Saving a car (Add a car) writes nothing to the sheet. The row is built from the car's record, never from what the browser sends.
+// The new units tab (18 Dec 2026, in place of the "Validated. Save to Sheets" button): a car goes on it by itself, in light red, as soon as its OR and
+// CR are checked against the papers (on Add a car with the papers in hand, or on the car's page). The row is built from the car's record.
 
 const COLUMNS = "arrival_date, year_model, make, model_variant, color, mileage, trans, cs_no, fuel, owner_no, mo_file, reg_owner_name, encumbrance, spare_key";
 
@@ -33,17 +33,20 @@ export async function sheetState(car: Car): Promise<SheetState | null> {
   return { tab: await newUnitsTab(), row: null, blocker: blocker ?? (preview ? null : "This car has no record in Gold Aces yet."), preview };
 }
 
-/** Adds the car's row to the new units tab, after checking again that it is ready and not already there. */
-export async function sendToSheet(plate: string): Promise<string> {
-  const car = await loadCar(plate);
-  if (!car) throw new Error("This car has no folder yet.");
-  const s = await sheetState(car);
-  if (!s) throw new Error("The price list sheet is not set up.");
-  if (s.row !== null) throw new Error(`It is already on ${s.tab}, row ${s.row}.`);
-  if (s.blocker || !s.preview) throw new Error(s.blocker ?? "Nothing to send.");
-  // shortcut: two people pressing at the same second could both pass the "already there" check; the button is one per car page, fine for now
-  const w = await appendNewUnit(s.preview);
-  return `Added to ${w.tab}, row ${w.row}${w.colored ? " in light red" : " (its row could not be coloured red: colour it by hand)"}, ready to move into PRICELIST.`;
+const sending = new Set<string>();
+/** Adds the car's row to the new units tab when it is ready (OR and CR checked) and not already there; null when there is nothing to do. */
+export async function sendWhenReady(plate: string): Promise<string | null> {
+  const key = normalizePlate(plate);
+  // shortcut: one server process; two servers at the same second could both add the row (this app runs one), a database lock if it ever runs two
+  if (!priceListSheetOn() || sending.has(key)) return null;
+  sending.add(key);
+  try {
+    const car = await loadCar(key);
+    const s = car ? await sheetState(car) : null;
+    if (!s || s.row !== null || s.blocker || !s.preview) return null;
+    const w = await appendNewUnit(s.preview);
+    return `Added to ${w.tab}, row ${w.row}${w.colored ? " in light red" : " (its row could not be coloured red: colour it by hand)"}.`;
+  } finally { sending.delete(key); }
 }
 
 /** A car of the new units tabs that is not in the app (yet), for the Car documents page. */

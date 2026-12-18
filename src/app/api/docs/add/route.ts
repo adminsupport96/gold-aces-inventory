@@ -4,6 +4,8 @@ import { driveProblem } from "@/lib/notify/events";
 import { defaultDocsDeps, docsErrorText, ensureCarFolder, staleFolderError, uploadPhoto } from "@/lib/docs/service";
 import { isPick } from "@/lib/docs/picks";
 import { runOcrQueue } from "@/lib/docs/ocr/queue";
+import { confirmOrcr, type ConfirmInput } from "@/lib/docs/ocr/confirm";
+import { FIELDS_OF, type OrcrField } from "@/lib/docs/ocr/fields";
 import type { DocType } from "@/lib/docs/types";
 import { unitForFolder } from "@/lib/docsbible/unit-lookup";
 
@@ -31,6 +33,7 @@ export async function POST(request: Request) {
   if (!isPick(SCREEN, type)) return fail("Say what this paper is.", 400);
   const copy = form.get("copy") === "original" || form.get("copy") === "photocopy" ? (form.get("copy") as "original" | "photocopy") : null;
   const photoNote = String(form.get("photo_note") ?? "").trim().slice(0, 200) || null;
+  const check = checkOf(form.get("check"), copy);
 
   // The staff are told once when the whole batch has been read (finishAddAction), not after every photo.
   const deps = { ...defaultDocsDeps(), after: undefined };
@@ -46,6 +49,13 @@ export async function POST(request: Request) {
       folder = await ensureCarFolder(plate, deps, unitForFolder);
       result = await send(folder);
     }
+    // checked on Add a car with the paper in hand (18 Dec 2026): filed as checked, not read again; a check that does not hold goes back to be read
+    if (check && result.readStatus === "pending") {
+      await deps.admin.from("folder_files").update({ read_status: "to_check" }).eq("id", result.fileId).eq("read_status", "pending");
+      const done = await confirmOrcr(result.fileId, check, user.id, { admin: deps.admin }).catch(() => ({ ok: false as const }));
+      if (done.ok) result = { ...result, readStatus: "done" };
+      else await deps.admin.from("folder_files").update({ read_status: "pending" }).eq("id", result.fileId).eq("read_status", "to_check");
+    }
     console.info(`[docs] add status=${result.readStatus}`);
     if (result.readStatus === "pending") after(() => runOcrQueue()); // the OR or CR is read now; the uploader is asked to check it
     return Response.json({ result, folder: { name: folder.folderName, created: folder.created, location: folder.location } });
@@ -55,4 +65,16 @@ export async function POST(request: Request) {
     after(() => driveProblem(text));
     return fail(text, 422); // not a 5xx: Cloudflare would swap the body for its own error page and the reason would be lost
   }
+}
+
+/** The check Buying confirmed on Add a car, as sent with the photo: only the OR/CR boxes, as text, and the original/photocopy said with the photo. */
+function checkOf(raw: FormDataEntryValue | null, copy: "original" | "photocopy" | null): ConfirmInput | null {
+  if (typeof raw !== "string" || !copy || raw.length > 8000) return null;
+  try {
+    const v = JSON.parse(raw) as { values?: Record<string, unknown>; asPrinted?: unknown };
+    const known = new Set<string>([...FIELDS_OF.cr, ...FIELDS_OF.or]);
+    const values = Object.fromEntries(Object.entries(v.values ?? {}).filter(([k, x]) => known.has(k) && typeof x === "string").map(([k, x]) => [k, (x as string).slice(0, 300)])) as Partial<Record<OrcrField, string>>;
+    const asPrinted = (Array.isArray(v.asPrinted) ? v.asPrinted : []).filter((f): f is OrcrField => typeof f === "string" && known.has(f));
+    return { values, asPrinted, copy };
+  } catch { return null; }
 }

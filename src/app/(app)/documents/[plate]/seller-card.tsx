@@ -2,8 +2,7 @@ import { UserRound } from "lucide-react";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import type { Car } from "@/lib/docs/car";
 import { loadSeller } from "@/lib/docs/seller-server";
-import { askedKeys } from "@/lib/docs/seller";
-import { sellerLinkBase, sellerToken } from "@/lib/docs/seller-link";
+import { sellerLinkFor } from "@/lib/docs/seller-link";
 import { idLine } from "@/lib/deed/seller-sheet";
 import type { DeedInput } from "@/lib/deed/layout";
 import { DeedForm } from "./deed-form";
@@ -15,12 +14,8 @@ const OPEN: (keyof DeedInput)[] = ["vendee_name", "vendee_address", "vendee_cei"
 /** The seller: the registered owner on the CR, their ID, and how to reach the person Buying deals with. Feeds the seller's sheet and the open deed. */
 export async function SellerCard({ car, readOnly }: { car: Car; readOnly: boolean }) {
   const view = await loadSeller(car);
-  const secret = process.env.GROKBOT_CALLBACK_SECRET?.trim() ?? "";
-  // the seller's link (18 Dec 2026): a plain page at a neutral address asking only the boxes still empty
-  const link = !view.hasRecord ? { url: null, why: "The car is not in Car Inventory yet." }
-    : !askedKeys(view.start).length ? { url: null, why: "Every box is filled: nothing to ask the seller." }
-    : !secret ? { url: null, why: "The seller's link is not set up (GROKBOT_CALLBACK_SECRET)." }
-    : { url: `${sellerLinkBase()}/f/${sellerToken(car.folder.plate_no, secret)}`, why: null };
+  // the seller's link (18 Dec 2026): a plain page at a neutral address where the seller checks and fills their details
+  const link = sellerLinkFor(car.folder.plate_no, view.hasRecord);
   const deed: DeedInput = {
     place: "", vendor_name: view.saved.name, vendor_address: view.saved.address, vendor_cei: idLine(view.saved),
     vendee_name: "", vendee_address: "", vendee_cei: "", price: "", ...view.car,

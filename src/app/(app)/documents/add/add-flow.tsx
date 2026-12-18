@@ -18,13 +18,18 @@ import { CameraCapture } from "@/components/shared/camera-capture";
 import { RepairsChecklist } from "./repairs-checklist";
 import { BuyingCase, type BoughtAs } from "./buying-case";
 import type { RepairTicks } from "@/lib/repairs/checklist";
-import { addUnitAction, finishAddAction, previewAddAction, unitStatusAction } from "../actions";
+import { addUnitAction, finishAddAction, previewAddAction, sellerLinkAction, unitStatusAction } from "../actions";
 import { IMAGE_ACCEPT, PAPER_ACCEPT, prepareImage } from "../upload-photos";
 import { photoNoteOf, UploadDropzone, useUploadQueue } from "../[plate]/bulk-upload";
+import { OrcrCheck } from "../[plate]/orcr-check";
+import { checkOrcrInput, type OrcrField } from "@/lib/docs/ocr/fields";
+import type { ConfirmInput } from "@/lib/docs/ocr/confirm";
 
 let photoNo = 0;
 type OrcrPick = "official_receipt" | "certificate_of_registration";
 const ORCR: [OrcrPick, string, string][] = [["certificate_of_registration", "CR", "Certificate of registration"], ["official_receipt", "OR", "Official receipt"]];
+const KIND = { certificate_of_registration: "cr", official_receipt: "or" } as const;
+type Reading = { values: Partial<Record<OrcrField, string>>; unsure: OrcrField[] };
 
 /** The new car: its plate and details in one form, then the documents. Each photo is filed and read; when the batch ends the team is told once. */
 export function AddFlow({ suggestions, initialPlate = "", fromSheet = null, buyingPrices = false, repairsOn = false }: { suggestions: { makes: string[]; colors: string[]; models: string[] }; initialPlate?: string; /** the car's row on the new units tab, to start the form from */ fromSheet?: { row: number; details: Record<string, string>; remarks: string } | null; /** the Repairs module is switched on: ticked repairs have somewhere to go */ repairsOn?: boolean; /** the roles that may see what Gold Aces paid */ buyingPrices?: boolean }) {
@@ -50,22 +55,32 @@ export function AddFlow({ suggestions, initialPlate = "", fromSheet = null, buyi
   const waiting = staged.length + Object.keys(orcr).length;
   const [camera, setCamera] = useState<OrcrPick | "papers" | null>(null);
   const [scan, setScan] = useState<{ busy: boolean; filled: ScanKey[]; unread: ScanKey[]; error: string | null; undo: (() => void) | null }>({ busy: false, filled: [], unread: [], error: null, undo: null });
+  // the OR/CR checked here, with the paper in hand (18 Dec 2026): each photo's reading, and the check Buying confirmed, sent with the photo so the
+  // paper is filed already checked (no second check on the car's page)
+  const [reading, setReading] = useState<Partial<Record<OrcrPick, Reading>>>({});
+  const [checks, setChecks] = useState<Partial<Record<OrcrPick, ConfirmInput>>>({});
+  const checksRef = useRef(checks);
+  useEffect(() => { checksRef.current = checks; }, [checks]);
+  const forget = (pick: OrcrPick) => { setReading(({ [pick]: _r, ...rest }) => { void _r; return rest; }); setChecks(({ [pick]: _c, ...rest }) => { void _c; return rest; }); };
 
   /** The OR or CR photo: kept to be filed with the car, and read now (OCR, no AI) to fill the empty boxes. */
   function choosePaper(pick: OrcrPick, file: File) {
     setOrcr((o) => ({ ...o, [pick]: file }));
     setOrcrCopy(({ [pick]: _was, ...rest }) => { void _was; return rest; }); // a new photo: say again whether it is the original
-    void scanPhoto(file);
+    forget(pick);
+    void scanPhoto(file, pick);
   }
-  async function scanPhoto(original: File) {
+  async function scanPhoto(original: File, pick: OrcrPick) {
     setScan({ busy: true, filled: [], unread: [], error: null, undo: null });
     try {
       const file = await prepareImage(original);
       const body = new FormData(); body.append("file", file, original.name);
       const res = await fetch("/api/docs/scan-car", { method: "POST", body });
       const data = await res.json().catch(() => ({}));
-      if (!res.ok) { setScan({ busy: false, filled: [], unread: [], error: data.error ?? "The photo could not be read. Type the details instead.", undo: null }); return; }
-      const { values, unread } = data as { values: Partial<Record<ScanKey, string>>; unread: ScanKey[] };
+      if (!res.ok) { setReading((r) => ({ ...r, [pick]: { values: {}, unsure: [] } })); setScan({ busy: false, filled: [], unread: [], error: data.error ?? "The photo could not be read. Type the details instead.", undo: null }); return; }
+      const { values, unread, paper } = data as { values: Partial<Record<ScanKey, string>>; unread: ScanKey[]; paper?: { kind: "or" | "cr" } & Reading };
+      // the paper's own boxes, for the check under its photo (none when the photo is the other paper)
+      setReading((r) => ({ ...r, [pick]: paper && paper.kind === KIND[pick] ? { values: paper.values, unsure: paper.unsure } : { values: {}, unsure: [] } }));
       const before = { plate, details };
       const filled: ScanKey[] = [];
       const next = { ...details };
@@ -77,7 +92,7 @@ export function AddFlow({ suggestions, initialPlate = "", fromSheet = null, buyi
       if (values.encumbrance) setBoughtAs((b) => b || "encumbered"); // the CR names a bank: the car is encumbered unless someone chose otherwise
       setScan({ busy: false, filled, unread, error: null, undo: () => { setPlate(before.plate); setDetails(before.details); setScan((x) => ({ ...x, filled: [], unread: [], undo: null })); } });
       if (filled.includes("plate")) void check(values.plate!);
-    } catch { setScan({ busy: false, filled: [], unread: [], error: "The photo could not be read. Type the details instead.", undo: null }); }
+    } catch { setReading((r) => ({ ...r, [pick]: { values: {}, unsure: [] } })); setScan({ busy: false, filled: [], unread: [], error: "The photo could not be read. Type the details instead.", undo: null }); }
   }
 
   async function check(typed: string = plate) {
@@ -100,6 +115,8 @@ export function AddFlow({ suggestions, initialPlate = "", fromSheet = null, buyi
       body.set("label", `doc${++photoNo}`);
       body.set("type", item.pick!);
       if (item.copy) body.set("copy", item.copy);
+      const checked = item.pick === "official_receipt" || item.pick === "certificate_of_registration" ? checksRef.current[item.pick] : undefined;
+      if (checked) { body.set("check", JSON.stringify(checked)); setChecks(({ [item.pick as OrcrPick]: _sent, ...rest }) => { void _sent; return rest; }); checksRef.current = { ...checksRef.current, [item.pick as OrcrPick]: undefined }; }
       const note = photoNoteOf(item);
       if (note) body.set("photo_note", note);
       const res = await fetch("/api/docs/add", { method: "POST", body });
@@ -217,14 +234,25 @@ export function AddFlow({ suggestions, initialPlate = "", fromSheet = null, buyi
                         <Button type="button" size="sm" disabled={scan.busy} onClick={() => setCamera(pick)}><Camera /> Take a photo</Button>
                         <Button type="button" variant="outline" size="sm" disabled={scan.busy} onClick={() => document.getElementById(`paper-${short.toLowerCase()}`)?.click()}><ImageUp /> Choose a photo</Button>
                       </div>
-                      {orcr[pick] && <p className="flex items-center gap-1.5 text-xs text-muted-foreground"><Check className="size-3.5" aria-hidden /> {short} photo added. <button type="button" className="underline underline-offset-2" onClick={() => setOrcr(({ [pick]: _gone, ...rest }) => { void _gone; return rest; })}>Remove</button></p>}
+                      {orcr[pick] && <p className="flex items-center gap-1.5 text-xs text-muted-foreground"><Check className="size-3.5" aria-hidden /> {short} photo added. <button type="button" className="underline underline-offset-2" onClick={() => { setOrcr(({ [pick]: _gone, ...rest }) => { void _gone; return rest; }); forget(pick); }}>Remove</button></p>}
                       {orcr[pick] && (
                         <div className="flex flex-wrap items-center gap-2" role="group" aria-label={`Is the ${short} the original or a photocopy?`}>
                           {(["original", "photocopy"] as const).map((c) => (
-                            <Button key={c} type="button" size="sm" variant={orcrCopy[pick] === c ? "default" : "outline"} aria-pressed={orcrCopy[pick] === c} onClick={() => { setOrcrCopy((x) => ({ ...x, [pick]: c })); setFormError(null); }}>{c === "original" ? "Original" : "Photocopy"}</Button>
+                            <Button key={c} type="button" size="sm" variant={orcrCopy[pick] === c ? "default" : "outline"} aria-pressed={orcrCopy[pick] === c} onClick={() => { setOrcrCopy((x) => ({ ...x, [pick]: c })); setChecks((x) => (x[pick] ? { ...x, [pick]: { ...x[pick]!, copy: c } } : x)); setFormError(null); }}>{c === "original" ? "Original" : "Photocopy"}</Button>
                           ))}
                         </div>
                       )}
+                      {orcr[pick] && reading[pick] && (checks[pick] ? (
+                        <p className="flex flex-wrap items-center gap-1.5 text-xs text-emerald-800 dark:text-emerald-300"><Check className="size-3.5" aria-hidden /> {short} checked against the paper: it is filed as checked. <button type="button" className="underline underline-offset-2" onClick={() => setChecks(({ [pick]: _c, ...rest }) => { void _c; return rest; })}>Change</button></p>
+                      ) : (
+                        <OrcrCheck fileId={`add-${KIND[pick]}`} kind={KIND[pick]} values={reading[pick]!.values} unsure={reading[pick]!.unsure} unavailable={!Object.keys(reading[pick]!.values).length} copy={orcrCopy[pick] ?? null} copyOutside
+                          submit={async (input) => {
+                            const r = checkOrcrInput(KIND[pick], input.values, input.asPrinted);
+                            if (Object.keys(r.fields).length) return { ok: false, message: "Some boxes need a look.", fields: r.fields };
+                            setChecks((x) => ({ ...x, [pick]: input }));
+                            return { ok: true, message: `${short} checked. It is filed as checked when you save the car.` };
+                          }} />
+                      ))}
                     </div>
                   ))}
                 </div>
@@ -280,17 +308,38 @@ export function AddFlow({ suggestions, initialPlate = "", fromSheet = null, buyi
           <CardHeader><CardTitle>2. The documents</CardTitle></CardHeader>
           <CardContent className="space-y-4">
             <UploadDropzone queue={queue} label="photos of the documents" inputId="add-photos" lines={(i) => (
-              <p className="text-muted-foreground">Saved as: {i.pick ? (DOC_LABELS[i.pick as DocType] ?? i.pick) : "?"}{i.pick === "official_receipt" || i.pick === "certificate_of_registration" ? ". Its details are read next; you will be asked to check them on the car's page." : "."}</p>
+              <p className="text-muted-foreground">Saved as: {i.pick ? (DOC_LABELS[i.pick as DocType] ?? i.pick) : "?"}{i.pick === "official_receipt" || i.pick === "certificate_of_registration" ? ". Checked here: filed as checked. Not checked: its details are read and wait on the car's page." : "."}</p>
             )} />
             <div className="space-y-1 rounded-lg bg-muted p-3 text-xs text-muted-foreground">
               <p className="font-medium text-foreground">Add every paper you have, so the car is ready to scan:</p>
               <p>Every car: the official receipt (OR), the certificate of registration (CR), the seller&apos;s ID, the deed of sale from the owner, and the stencil. A bank or financed car: also the chattel mortgage cancellation or the promissory note. A company: also the secretary&apos;s certificate and the IDs.</p>
               <p>One photo for each paper, and say what each one is. Keep each page whole, flat and well lit. You can add more later.</p>
             </div>
-            {finished && <p className="flex flex-wrap items-center gap-3 text-sm">Saved. Open the car to check the OR and CR details when they have been read. <Button size="sm" nativeButton={false} render={<Link href={`/documents/${finished}`} />}>Open this car</Button></p>}
+            {finished && <p className="flex flex-wrap items-center gap-3 text-sm">Saved. An OR or CR checked here is filed as checked; one not checked waits on the car&apos;s page. The other papers can be added there any day. <Button size="sm" nativeButton={false} render={<Link href={`/documents/${finished}`} />}>Open this car</Button></p>}
           </CardContent>
         </Card>
       )}
+      {saved && (finished === saved || (preview?.state === "existing" && !queue.busy)) && <SellerStep plate={saved} />}
     </div>
+  );
+}
+
+/** The last step (18 Dec 2026): the seller checks and fills their details on this phone or tablet, on a plain page; then Buying checks and saves. */
+function SellerStep({ plate }: { plate: string }) {
+  const [link, setLink] = useState<{ url: string | null; why: string | null } | null>(null);
+  useEffect(() => { void sellerLinkAction(plate).then(setLink, () => setLink({ url: null, why: "Could not open the seller's form just now. Use the Seller card on the car's page." })); }, [plate]);
+  return (
+    <Card>
+      <CardHeader><CardTitle>3. The seller&apos;s details</CardTitle></CardHeader>
+      <CardContent className="space-y-3 text-sm">
+        <p className="text-muted-foreground">At the end of the deal: open the seller&apos;s form and hand this phone or tablet to the seller. It is a plain page with no company or app name, where they check and fill their address, ID, contact and email. Then check what they sent against the papers and save it on the car&apos;s Seller card.</p>
+        <div className="flex flex-wrap gap-2">
+          {link?.url ? <Button nativeButton={false} render={<a href={link.url} target="_blank" rel="noopener noreferrer" />}>Open the seller&apos;s form</Button>
+            : <Button disabled>{link ? "Open the seller's form" : <><Loader2 className="animate-spin" /> Getting the form ready</>}</Button>}
+          <Button variant="outline" nativeButton={false} render={<Link href={`/documents/${plate}?tab=documents#seller`} />}>Check and save on the Seller card</Button>
+        </div>
+        {link?.why && <p className="text-amber-800 dark:text-amber-200">{link.why}</p>}
+      </CardContent>
+    </Card>
   );
 }

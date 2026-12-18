@@ -72,3 +72,19 @@ export function kindOfFile(f: { archive: string | null; archive_tag: string | nu
   if (f.archive || f.doc_types_source !== "manual" || f.doc_types.length !== 1) return null;
   return f.doc_types[0] === "official_receipt" ? "or" : f.doc_types[0] === "certificate_of_registration" ? "cr" : null;
 }
+
+/** A person's check of an OR or CR (the car page, or Add a car with the paper in hand): every value in Gold Aces' form, or as printed when the
+ *  person said so, and the required boxes filled. `fields`: what is wrong with each box (empty when the check counts). */
+export function checkOrcrInput(kind: OrcrKind, input: Partial<Record<OrcrField, string>>, asPrinted: readonly OrcrField[]): { values: Partial<Record<OrcrField, string>>; fields: Partial<Record<OrcrField, string>> } {
+  const values: Partial<Record<OrcrField, string>> = {};
+  const fields: Partial<Record<OrcrField, string>> = {};
+  for (const field of FIELDS_OF[kind]) {
+    const raw = String(input[field] ?? "").trim();
+    if (!raw) { if (REQUIRED[kind].includes(field)) fields[field] = "Fill this in from the paper."; continue; }
+    const checked = checkOrcrValue(field, raw);
+    if (checked.ok) values[field] = checked.value;
+    else if (asPrinted.includes(field)) values[field] = raw.replace(/\s+/g, " ").toUpperCase().slice(0, 80);
+    else fields[field] = `${checked.reason} If the paper really says this, tick "This is how it is printed".`;
+  }
+  return { values, fields };
+}

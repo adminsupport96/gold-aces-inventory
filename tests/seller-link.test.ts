@@ -1,14 +1,11 @@
 import { describe, expect, it } from "vitest";
-import { askedKeys, checkAnswers, type Seller } from "@/lib/docs/seller";
+import { checkAnswers, SELLER_KEYS } from "@/lib/docs/seller";
 import { plateOfSellerToken, sellerToken, SELLER_LINK_DAYS } from "@/lib/docs/seller-link";
 import { signFileToken } from "@/lib/docs/signed-url";
 
-const blank: Seller = { name: "JUAN", address: "", idType: "", idNo: "", idExpiry: "", contact: "", email: "" };
-
 describe("the seller's link (18 Dec 2026)", () => {
-  it("asks only the boxes still empty, and nothing once all are filled", () => {
-    expect(askedKeys({ ...blank, address: "CEBU", idNo: "N01" })).toEqual(["idType", "idExpiry", "contact", "email"]);
-    expect(askedKeys({ ...blank, address: "A", idType: "B", idNo: "C", idExpiry: "2030-01-01", contact: "09171234567", email: "a@b.com" })).toEqual([]);
+  it("shows the seller every box but the name", () => {
+    expect(SELLER_KEYS).toEqual(["address", "idType", "idNo", "idExpiry", "contact", "email"]);
   });
   it("keeps only the asked boxes the seller filled, checked like the Seller card", () => {
     expect(checkAnswers(["email"], { email: "A@B.COM", address: "SNEAKED IN" })).toEqual({ ok: true, value: { email: "a@b.com" } });
@@ -35,5 +32,16 @@ describe("the seller's neutral address", () => {
     expect(neutralHostBlocks("CAR-DETAILS-FORM.vercel.app:443", "/f/abc")).toBe(false);
     expect(neutralHostBlocks("gold-aces-inventory-zl3e.vercel.app", "/login")).toBe(false);
     expect(sessionNotRequired("/f/abc")).toBe(true);
+  });
+});
+
+describe("the OR/CR check on Add a car (18 Dec 2026)", () => {
+  it("holds only with the required boxes filled, and keeps a value as printed when told", async () => {
+    const { checkOrcrInput } = await import("@/lib/docs/ocr/fields");
+    expect(Object.keys(checkOrcrInput("or", {}, []).fields).sort()).toEqual(["color", "ownerName", "plate", "validUntil", "yearModel"]);
+    const ok = checkOrcrInput("or", { plate: "NKF 4771", color: "red", yearModel: "2019", ownerName: "Juan Cruz", validUntil: "2027-05-01" }, []);
+    expect(ok.fields).toEqual({});
+    expect(ok.values.plate).toBe("NKF4771");
+    expect(checkOrcrInput("or", { plate: "NKF4771", color: "RED", yearModel: "19", ownerName: "JUAN", validUntil: "2027-05-01" }, ["yearModel"]).values.yearModel).toBe("19");
   });
 });

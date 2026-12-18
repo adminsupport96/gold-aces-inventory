@@ -62,6 +62,7 @@ import { SheetCard } from "./sheet-card";
 import { DeedCard } from "./deed-card";
 import { SoldReportCard } from "./sold-report-card";
 import { SellerCard } from "./seller-card";
+import { ConcernsCard } from "./concerns-card";
 import type { CarViewData, FileView } from "./types";
 import { isStuckRead, kindOfFile } from "@/lib/docs/ocr/fields";
 
@@ -197,6 +198,7 @@ async function Content({ params, searchParams }: { params: PageProps<"/documents
       </div>) },
     { key: "documents", label: "IN documents", badge: linked ? `${before.filter((i) => i.present).length}/${before.length}` : null, tone: linked && before.some((i) => !i.present) ? "amber" : "emerald", node: linked ? (
       <div className="space-y-6">
+        <Suspense fallback={null}><ConcernsCard plate={key} role={user.role} /></Suspense>
         <PapersCard approved={!!flow.workflow.approvedAt} locked={!!flow.workflow.approvedAt && !data.isAdmin} data={data} rules={stage.rules} readOnly={!canAct} confirmEdits={data.isAdmin && data.location === "sold"} register={register ? { id: register.id, values: register.values } : null} canEditRegister={canAct} differs={register && car.folder.case_source === "manual" ? registerDiff(car, register.values) : null} />
         <div className="space-y-6">
           <Suspense fallback={null}><SheetCard car={car} canAct={canAct} /></Suspense>

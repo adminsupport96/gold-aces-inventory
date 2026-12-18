@@ -5,7 +5,7 @@ import { sheetLock } from "@/lib/pricelist/sheet";
 import { recompute, saleOfPlate } from "../service";
 import type { Json } from "@/lib/supabase/database.types";
 import { CAR_COLUMN, carRecordOf, carRecords, carValueOf, fillEmptyCarFields } from "./car-record";
-import { checkOrcrValue, FIELDS_OF, kindOfFile, orcrLabel, REQUIRED, type OrcrField, type OrcrKind } from "./fields";
+import { checkOrcrInput, kindOfFile, orcrLabel, type OrcrField, type OrcrKind } from "./fields";
 
 export { kindOfFile };
 
@@ -47,16 +47,7 @@ export async function confirmOrcr(fileId: string, input: ConfirmInput, actor: st
   if (!kind) return { ok: false, error: "This paper is not an OR or CR." };
 
   // every value: in the form Gold Aces keeps it, or as printed when the person said so; the required boxes filled
-  const values: Partial<Record<OrcrField, string>> = {};
-  const fields: Partial<Record<OrcrField, string>> = {};
-  for (const field of FIELDS_OF[kind]) {
-    const raw = String(input.values[field] ?? "").trim();
-    if (!raw) { if (REQUIRED[kind].includes(field)) fields[field] = "Fill this in from the paper."; continue; }
-    const checked = checkOrcrValue(field, raw);
-    if (checked.ok) values[field] = checked.value;
-    else if (input.asPrinted.includes(field)) values[field] = raw.replace(/\s+/g, " ").toUpperCase().slice(0, 80);
-    else fields[field] = `${checked.reason} If the paper really says this, tick "This is how it is printed".`;
-  }
+  const { values, fields } = checkOrcrInput(kind, input.values, input.asPrinted);
   if (Object.keys(fields).length) return { ok: false, fields };
 
   const details = obj(file.details);

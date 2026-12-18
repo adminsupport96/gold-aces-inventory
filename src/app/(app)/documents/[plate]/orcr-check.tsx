@@ -7,7 +7,10 @@ import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { checkOrcrValue, FIELDS_OF, orcrLabel, REQUIRED, type OrcrField, type OrcrKind } from "@/lib/docs/ocr/fields";
+import type { ConfirmInput } from "@/lib/docs/ocr/confirm";
 import { confirmOrcrAction } from "../actions";
+
+type Submit = (input: ConfirmInput) => Promise<{ ok: true; message: string } | { ok: false; message: string; fields?: Partial<Record<OrcrField, string>> }>;
 
 /** What each box expects, under it, while it is empty. */
 const HINT: Partial<Record<OrcrField, string>> = { plate: "Like NKF4771 (blank on many CRs)", yearModel: "Four digits, like 2017", chassisNo: "17 letters and digits", validUntil: "Like 2027-05-01", documentDate: "Like 2026-05-13", lender: "The bank, if any" };
@@ -16,14 +19,19 @@ const HINT: Partial<Record<OrcrField, string>> = { plate: "Like NKF4771 (blank o
  * The OR/CR check (Docs/OCR_READER_DESIGN.md): every detail OCR read, in a box the person checks against the paper in their hand. A box OCR was
  * unsure of is marked; a value that does not fit Gold Aces' format can still be kept when the paper really says it. Nothing counts until Confirm.
  */
-export function OrcrCheck({ fileId, kind, values: read, unsure, unavailable, copy: copyRead, onDone }: {
+export function OrcrCheck({ fileId, kind, values: read, unsure, unavailable, copy: copyRead, onDone, submit, copyOutside = false }: {
   fileId: string; kind: OrcrKind; values: Partial<Record<OrcrField, string>>; unsure: OrcrField[]; unavailable: boolean; copy: "original" | "photocopy" | null; onDone?: () => void;
+  /** Add a car (18 Dec 2026): the check is kept with the photo and sent when it is uploaded, in place of confirming a filed paper */
+  submit?: Submit;
+  /** the original/photocopy choice is asked beside the photo (Add a car), not in here */
+  copyOutside?: boolean;
 }) {
   const router = useRouter();
   const [busy, start] = useTransition();
   const [values, setValues] = useState<Partial<Record<OrcrField, string>>>(read);
   const [asPrinted, setAsPrinted] = useState<OrcrField[]>([]);
-  const [copy, setCopy] = useState<"original" | "photocopy" | null>(copyRead);
+  const [copyHere, setCopy] = useState<"original" | "photocopy" | null>(copyRead);
+  const copy = copyOutside ? copyRead : copyHere;
   const [errors, setErrors] = useState<Partial<Record<OrcrField, string>>>({});
   const fields = FIELDS_OF[kind];
   const required = REQUIRED[kind];
@@ -32,8 +40,8 @@ export function OrcrCheck({ fileId, kind, values: read, unsure, unavailable, cop
   const set = (f: OrcrField, v: string) => { setValues((x) => ({ ...x, [f]: v })); setErrors((e) => { const { [f]: _gone, ...rest } = e; void _gone; return rest; }); };
   const confirm = () => start(async () => {
     if (!copy) { toast.error("Say whether it is the original or a photocopy."); return; }
-    const r = await confirmOrcrAction(fileId, { values, asPrinted, copy });
-    if (r.ok) { toast.success(r.message); onDone?.(); router.refresh(); return; }
+    const r = await (submit ?? ((input: ConfirmInput) => confirmOrcrAction(fileId, input)))({ values, asPrinted, copy });
+    if (r.ok) { toast.success(r.message); onDone?.(); if (!submit) router.refresh(); return; }
     if (r.fields) setErrors(r.fields);
     toast.error(r.message);
   });
@@ -79,12 +87,12 @@ export function OrcrCheck({ fileId, kind, values: read, unsure, unavailable, cop
         })}
       </div>
 
-      <div className="space-y-1.5">
+      {!copyOutside && <div className="space-y-1.5">
         <p className="text-sm font-medium">The paper is <span className="text-destructive" aria-hidden>*</span></p>
         <div className="flex flex-wrap gap-2" role="group" aria-label="Original or photocopy">
           {(["original", "photocopy"] as const).map((c) => <Button key={c} type="button" size="sm" variant={copy === c ? "default" : "outline"} aria-pressed={copy === c} onClick={() => setCopy(c)}>{c === "original" ? "The original" : "A photocopy"}</Button>)}
         </div>
-      </div>
+      </div>}
 
       <Button className="w-full" disabled={busy} onClick={confirm}>{busy ? <Loader2 className="animate-spin" /> : <ShieldCheck />} Confirm: these details match the paper</Button>
     </section>

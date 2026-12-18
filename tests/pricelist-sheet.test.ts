@@ -76,7 +76,7 @@ describe("a car from Add a car as a row of the new units tab", () => {
   });
 });
 
-describe("Validated. Save to Sheets", () => {
+describe("The new units row, sent by itself once the OR and CR are checked", () => {
   it("is ready only with a checked OR/CR, none waiting and no warning left", async () => {
     const { sheetBlocker } = await import("@/lib/pricelist/sheet-rows");
     const ok = { checked: true, waiting: false, warned: false };

@@ -8,7 +8,7 @@ import { docsDb } from "@/lib/docsbible/review-server";
 import { manilaToday } from "@/lib/dates";
 import { normalizePlate } from "@/lib/rules/plate";
 import { editsCars } from "@/lib/roles";
-import { priceListSheetOn, sheetLock } from "@/lib/pricelist/sheet";
+import { priceListSheetOn, sheetLock, writeRemarks } from "@/lib/pricelist/sheet";
 
 export type StockResult = { ok: true; message: string } | { ok: false; error: string };
 const SHEET_ONLY: StockResult = { ok: false, error: "Car Inventory is read from the price list sheet: change the price or status there." };
@@ -121,4 +121,17 @@ export async function applyTidyAction(raw: { unitId: string; field: string; valu
   }
   revalidatePath("/cars"); revalidatePath("/cars/tidy"); revalidatePath("/documents");
   return { ok: true, message: `${done} ${done === 1 ? "value was" : "values were"} tidied.` };
+}
+
+/** The car's status on the price list sheet, typed as the team types it ("RESERVED - MAFI 12/19"): written into its PRICELIST row's REMARKS (19 Dec 2026). */
+export async function updateRemarksAction(raw: { plate: string; remarks: string }): Promise<StockResult> {
+  await requireModuleFor("cars", editsCars);
+  if (!priceListSheetOn()) return { ok: false, error: "The price list sheet is not connected: use Edit status and price." };
+  const p = z.object({ plate: z.string().min(2).max(20), remarks: z.string().max(200) }).strict().safeParse(raw);
+  if (!p.success) return { ok: false, error: "The status is too long (200 characters at most)." };
+  const text = p.data.remarks.replace(/\s+/g, " ").trim();
+  const r = await writeRemarks(p.data.plate, text).then(() => null, (e: unknown) => (e instanceof Error ? e.message : "The sheet could not be written."));
+  if (r) return { ok: false, error: r };
+  revalidatePath("/cars");
+  return { ok: true, message: text ? `Status saved on PRICELIST: ${text}` : "Status cleared on PRICELIST." };
 }

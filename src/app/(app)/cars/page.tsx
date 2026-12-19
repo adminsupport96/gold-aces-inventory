@@ -76,7 +76,7 @@ async function Content() {
           <Button variant="outline" size="sm" nativeButton={false} render={<a href="/api/cars/export" download />}><Download /> Download Excel</Button>
         </div>
       )}
-      <CarsBoard cars={data.cars.map((c) => forRole(c, user.role))} role={user.role} docs={docs} canEdit={canOpenSheet} canEditDetails={isAdmin(user.role) && !sheet} canOpenDocs={user.modules.includes("register")} fromSheet={sheet} />
+      <CarsBoard cars={data.cars.map((c) => forRole(c, user.role))} role={user.role} docs={docs} canEdit={canOpenSheet} canEditRemarks={editsCars(user.role) && sheet} canEditDetails={isAdmin(user.role) && !sheet} canOpenDocs={user.modules.includes("register")} fromSheet={sheet} />
     </>
   );
 }

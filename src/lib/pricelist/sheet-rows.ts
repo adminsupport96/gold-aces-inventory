@@ -184,6 +184,17 @@ export function firstPriceCells(values: string[][], plate: string): { row: numbe
   return { row, targetFree: !t(r[9]) };
 }
 
+/** The PRICELIST row whose REMARKS cell (N) holds the car's status ("RESERVED - MAFI 12/19"): the one row of the plate, columns checked first. */
+export function remarksRow(values: string[][], plate: string): number {
+  const head = (values[0] ?? []).map((c) => t(c).toUpperCase());
+  if (!/^PLATE/.test(head[8] ?? "") || !/^REMARKS/.test(head[13] ?? "")) throw new Error("PRICELIST's columns moved (the app expects PLATE # in I and REMARKS in N): nothing was written. Change it in the sheet.");
+  const key = normalizePlate(plate);
+  const rows = values.map((r, i) => ({ r, row: i + 1 })).filter(({ r, row }) => row > 1 && normalizePlate(r[8] || r[7]) === key);
+  if (rows.length === 0) throw new Error(`${key} is not on PRICELIST: nothing was written.`);
+  if (rows.length > 1) throw new Error(`${key} is on PRICELIST ${rows.length} times (rows ${rows.map((x) => x.row).join(", ")}): nothing was written. Fix the sheet first.`);
+  return rows[0].row;
+}
+
 /** Pesos as PRICELIST writes them: in thousands (458,000 → "458", 1,150,500 → "1150.5"). */
 export const inThousands = (pesos: number) => String(Math.round(pesos) / 1000);
 

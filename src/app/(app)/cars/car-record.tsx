@@ -18,6 +18,7 @@ import { DETAIL_FIELDS, FIELD_BY_KEY, tidyOf, type Checked, type DetailKey } fro
 import { FIELD_NAME, SECTION_TITLE } from "@/lib/cars/sections";
 import { updateCarDetailsAction } from "./actions";
 import { EditStock } from "./edit-stock";
+import { EditRemarks } from "./edit-remarks";
 import { pesoAmount } from "@/lib/rules/money";
 
 const TONE: Record<Availability, Tone> = { available: "emerald", asis: "amber", reserved: "blue", sold: "zinc", repair: "red", notforsale: "zinc" };
@@ -45,8 +46,8 @@ const Section = ({ title, action, children }: { title: string; action?: React.Re
  * One car, the same way every time: summary on top, then Car details, Status and price, Where it is, and Papers. Reading and editing happen here, in a window
  * about half the screen wide (the whole screen on a phone). The Admins edit the details; whoever changes the price list edits status, price and location.
  */
-export function CarRecord({ car, onClose, canEditStatus, canEditDetails, canOpenDocs, showTarget, role, docs, locations, suggestions }: {
-  car: CarRow; onClose: () => void; canEditStatus: boolean; canEditDetails: boolean; canOpenDocs: boolean; showTarget: boolean; role: Role;
+export function CarRecord({ car, onClose, canEditStatus, canEditRemarks = false, canEditDetails, canOpenDocs, showTarget, role, docs, locations, suggestions }: {
+  car: CarRow; onClose: () => void; canEditStatus: boolean; /** the price list sheet is connected: the status is typed into its REMARKS */ canEditRemarks?: boolean; canEditDetails: boolean; canOpenDocs: boolean; showTarget: boolean; role: Role;
   docs: { label: string; tone: Tone } | undefined; locations: string[]; suggestions: Partial<Record<DetailKey, string[]>>;
 }) {
   const [mode, setMode] = useState<"view" | "details" | "status">("view");
@@ -101,7 +102,8 @@ export function CarRecord({ car, onClose, canEditStatus, canEditDetails, canOpen
                 {showTarget && !isMarketingRole(role) && <Row k={FIELD_NAME.target_price} v={peso(car.target)} />}
                 <Row k={FIELD_NAME.arrival_date} v={nice(car.arrived)} /><Row k="Days in stock" v={car.daysInStock !== null ? String(car.daysInStock) : "—"} />
               </dl>
-              {car.remarks && <div><p className="text-xs text-muted-foreground">Notes</p><p className="rounded-lg bg-muted p-2.5">{car.remarks}</p></div>}
+              {canEditRemarks ? <EditRemarks plate={car.plate} remarks={car.remarks} />
+                : car.remarks && <div><p className="text-xs text-muted-foreground">Notes</p><p className="rounded-lg bg-muted p-2.5">{car.remarks}</p></div>}
             </Section>
             <Section title="Where it is">
               <dl className="grid grid-cols-2 gap-x-4 gap-y-3 sm:grid-cols-3">

@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { firstPriceCells, inThousands, newUnitRow, NEW_UNIT_COLUMNS, nextEmptyRow, originOf, sheetCars, sheetUnits, unpricedRows } from "@/lib/pricelist/sheet-rows";
+import { firstPriceCells, inThousands, newUnitRow, NEW_UNIT_COLUMNS, nextEmptyRow, originOf, remarksRow, sheetCars, sheetUnits, unpricedRows } from "@/lib/pricelist/sheet-rows";
 import type { CarRow } from "@/lib/cars/model";
 
 const HEAD = ["", "YM", "MAKE", "COLOR", "MILEAGE", "TRANS", "PRICE", "CONDUCTION", "PLATE #", "TARGET", "SALE", "ORIGIN", "Date arrived", "", "LOCATION"];
@@ -289,5 +289,18 @@ describe("To move to PRICELIST (17 Dec 2026)", () => {
     const p = (date: string, plate: string, mark: string) => [...row(date, plate), "GAS", "", "", "", "", "", mark];
     const units = sheetUnits([...head, p("12/1/2026", "GAI2078", "TRANSFERRED"), p("12/2/2026", "AAA1111", "VALIDATED")], "2026 NEW UNITS");
     expect(toMove(units, new Map(), new Set()).map((u) => u.plate)).toEqual(["AAA1111"]);
+  });
+});
+
+describe("the status box writes PRICELIST's REMARKS", () => {
+  const head = ["", "", "", "", "", "", "PRICE", "", "PLATE #", "TARGET", "SALE", "", "", "REMARKS", "LOCATION"];
+  const row = (plate: string, remarks = "") => ["", "", "", "", "", "", "458", "", plate, "", "", "", "", remarks, ""];
+  it("finds the one row of the plate", () => {
+    expect(remarksRow([head, row("NKF4771"), row("ABC 123", "RESERVED - MAFI 12/19")], "ABC123")).toBe(3);
+  });
+  it("refuses when the columns moved, the plate is missing or twice", () => {
+    expect(() => remarksRow([["PLATE"], row("NKF4771")], "NKF4771")).toThrow(/columns moved/);
+    expect(() => remarksRow([head, row("NKF4771")], "ZZZ999")).toThrow(/not on PRICELIST/);
+    expect(() => remarksRow([head, row("NKF4771"), row("NKF 4771")], "NKF4771")).toThrow(/2 times/);
   });
 });

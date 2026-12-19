@@ -14,7 +14,7 @@ const TONE: Record<Availability, Tone> = { available: "emerald", asis: "amber", 
 const unique = (cars: CarRow[], pick: (c: CarRow) => string) => [...new Set(cars.map(pick).filter(Boolean))].sort((a, b) => a.localeCompare(b));
 const title = (c: CarRow) => [c.year, c.brand, c.make].filter(Boolean).join(" ");
 
-export function CarsBoard({ cars, role, canEdit, canEditDetails, canOpenDocs, docs, fromSheet = false }: { cars: CarRow[]; role: Role; canEdit: boolean; fromSheet?: boolean; canEditDetails: boolean; canOpenDocs: boolean; docs: Record<string, { label: string; tone: Tone; case: string | null }> }) {
+export function CarsBoard({ cars, role, canEdit, canEditRemarks = false, canEditDetails, canOpenDocs, docs, fromSheet = false }: { cars: CarRow[]; role: Role; canEdit: boolean; canEditRemarks?: boolean; fromSheet?: boolean; canEditDetails: boolean; canOpenDocs: boolean; docs: Record<string, { label: string; tone: Tone; case: string | null }> }) {
   const [f, setF] = useState<CarFilter>(EMPTY_FILTER);
   const [sort, setSort] = useState<SortKey>("newest");
   const [view, setView] = useState<"cards" | "table">("table"); // a list first: price and target at a glance; the cards are one click away
@@ -150,7 +150,7 @@ export function CarsBoard({ cars, role, canEdit, canEditDetails, canOpenDocs, do
         </div>
       )}
 
-      {open && <CarRecord key={open.plate} car={open} onClose={() => setOpen(null)} canEditStatus={canEdit} canEditDetails={canEditDetails} canOpenDocs={canOpenDocs} showTarget={showTarget} role={role} docs={docs[open.plate]} locations={locations} suggestions={suggestions} />}
+      {open && <CarRecord key={open.plate} car={open} onClose={() => setOpen(null)} canEditStatus={canEdit} canEditRemarks={canEditRemarks} canEditDetails={canEditDetails} canOpenDocs={canOpenDocs} showTarget={showTarget} role={role} docs={docs[open.plate]} locations={locations} suggestions={suggestions} />}
     </div>
   );
 }

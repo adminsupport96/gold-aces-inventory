@@ -3,7 +3,7 @@ import { cells, sharedFor, sheetsCall } from "@/lib/google/sheets";
 import { normalizePlate } from "@/lib/rules/plate";
 import { FIELD_NAME } from "@/lib/cars/sections";
 import { manilaToday } from "@/lib/dates";
-import { DOCS_CHECK_COLUMN, docsHeader, olderYearTabs, FOR_CHECKING, firstPriceCells, inThousands, isSheetOwned, layoutOk, NEW_UNIT_COLUMNS, nextEmptyRow, sheetUnits, writeTabOf, yearTabs, type SheetUnit } from "./sheet-rows";
+import { DOCS_CHECK_COLUMN, docsHeader, olderYearTabs, FOR_CHECKING, firstPriceCells, inThousands, isSheetOwned, layoutOk, NEW_UNIT_COLUMNS, nextEmptyRow, remarksRow, sheetUnits, writeTabOf, yearTabs, type SheetUnit } from "./sheet-rows";
 
 // The Gold Aces price list sheet (15 Dec 2026). The app READS the price list tab (Car Inventory shows it), writes into it only a first price
 // (PRICE and an empty TARGET of an unpriced car's own row, from New cars to price: writeFirstPrice, 16 Dec 2026), and APPENDS rows to
@@ -154,6 +154,19 @@ export async function writeFirstPrice(plate: string, price: number, target: numb
   if (normalizePlate(after[8] || after[7] || "") !== key)
     throw new Error(`The price was written to ${tab} cell G${row}, but that row no longer shows ${key} (someone moved rows at the same moment). Check G${row}${data.length > 1 ? ` and J${row}` : ""} in the sheet now.`);
   return { row, target: data.length > 1 };
+}
+
+/** Writes the car's status as typed ("RESERVED - MAFI 12/19") into its PRICELIST row's REMARKS cell (N), the way the team types it in the sheet (19 Dec 2026). */
+export async function writeRemarks(plate: string, text: string): Promise<{ row: number }> {
+  if (!priceListSheetOn()) throw new Error("The price list sheet is not set up");
+  const tab = priceTab(), key = normalizePlate(plate);
+  const row = remarksRow(await readPriceListNow(), plate);
+  const plateAt = async () => { const r = ((await call(`/values/${cells(tab, `H${row}:I${row}`)}?valueRenderOption=FORMATTED_VALUE`)).values ?? [[]])[0] ?? []; return normalizePlate(r[1] || r[0] || ""); };
+  if ((await plateAt()) !== key) throw new Error(`Row ${row} of ${tab} changed while it was being saved: nothing was written. Try again.`);
+  await call("/values:batchUpdate", { method: "POST", body: JSON.stringify({ valueInputOption: "RAW", data: [{ range: `'${tab.replace(/'/g, "''")}'!N${row}`, values: [[text]] }] }) });
+  readPriceListValues.clear();
+  if ((await plateAt()) !== key) throw new Error(`The status was written to ${tab} cell N${row}, but that row no longer shows ${key} (someone moved rows at the same moment). Check N${row} in the sheet now.`);
+  return { row };
 }
 
 /** The plates on the new units tabs. Read only. */

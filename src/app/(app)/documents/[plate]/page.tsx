@@ -11,7 +11,7 @@ import { archiveTotal, type ArchiveFile } from "@/lib/docs/payments";
 import { ActivityList } from "./activity-list";
 import { loadCarActivity } from "@/lib/docs/activity";
 import type { ActivityEntry } from "@/lib/docs/activity-text";
-import { approvesOut, editsTransfer, isAdmin, movesToSold, reportsSold, seesSales, type Role } from "@/lib/roles";
+import { approvesOut, isAdmin, movesToSold, reportsSold, seesSales, type Role } from "@/lib/roles";
 import { loadStageApprovals } from "@/lib/docs/stage-approval";
 import { hasWarning, stageApprovalRule } from "@/lib/docs/stage";
 import { getSettings } from "@/lib/data";
@@ -34,7 +34,6 @@ import { AboutCard } from "./about-card";
 import { ApprovalCard } from "./approval-card";
 import { CarLive } from "./car-live";
 import { CarTop, FolderBox } from "./car-top";
-import { ChecksHelp } from "./checks-help";
 import { manilaToday } from "@/lib/dates";
 import { orStatus } from "@/lib/docsbible/or-expiry";
 import { docsDb } from "@/lib/docsbible/review-server";
@@ -56,7 +55,6 @@ import { OutUploader, TransferUploader } from "./stage-uploaders";
 import { TRANSFER_PAPERS, transferCounts, transferProgress } from "@/lib/docs/transfer-papers";
 import { RemoveCarCard } from "./remove-car-card";
 import { SoldCard } from "./sold-card";
-import { StageCard } from "./stage-card";
 import { EarlierArrivals } from "./earlier-arrivals";
 import { SheetCard } from "./sheet-card";
 import { DeedCard } from "./deed-card";
@@ -189,7 +187,6 @@ async function Content({ params, searchParams }: { params: PageProps<"/documents
   const panels: Panel[] = [
     { key: "overview", label: "Overview", node: (
       <div className="space-y-4">
-        {linked && canAct && <StageCard stage={stage} plate={key} inOnly={!movesToSold(user.role) && !editsTransfer(user.role)} />}
         {!canAct && <YourPart hint={tabHint("overview", who)} next={next} plate={key} />}
         <Overview buyerPapers={transferProgress(newOwnerFiles.map((f) => f.tag))} data={data} facts={facts} sale={sale} steps={hand ? { ...hand, stage: sale?.stage ?? hand.stage } : sale ? { handedOffAt: null, backAt: null, releasedOn: null, deliveredOn: null, stage: sale.stage } : null} approval={{ at: flow.workflow.approvedAt, by: flow.workflow.approvedByName }} payments={seesSales(user.role) ? { count: archive.length, total: archiveTotal(archive) } : null} canSale={!!transfers} detailsMissing={detailsMissing} carDescription={null} />
         <Suspense fallback={null}><EarlierArrivals plate={key} seesSales={seesSales(user.role)} /></Suspense>
@@ -205,7 +202,6 @@ async function Content({ params, searchParams }: { params: PageProps<"/documents
           {canAct && <Suspense fallback={null}><SellerCard car={car} readOnly={false} /></Suspense>}
           {canAct ? <ApprovalCard isAdmin={data.isAdmin} plate={key} approvedAt={flow.workflow.approvedAt} approvedBy={flow.workflow.approvedByName} rule={stage.rules.approve} activity={inActivity} />
             : <Card id="approval"><CardHeader><CardTitle className="flex flex-wrap items-center gap-3">Approval{flow.workflow.approvedAt ? <Pill tone="emerald">Approved</Pill> : <Pill tone="zinc">Not approved yet</Pill>}</CardTitle></CardHeader><CardContent className="space-y-3 text-sm">{flow.workflow.approvedAt && <p className="font-medium">Approved by {flow.workflow.approvedByName ?? "someone"}.</p>}<div className="space-y-1 border-t pt-3"><p className="text-xs font-medium tracking-wide text-muted-foreground uppercase">Activity on this car</p><ActivityList entries={inActivity} /></div></CardContent></Card>}
-          {canAct && <ChecksHelp />}
         </div>
       </div>) : <NoFolder data={data} canAct={canAct} /> },
     ...((transfers || canUpload) && linked ? [{ key: "payments" as CarTab, label: "OUT documents", badge: `${outStageItems.filter((i) => i.present).length}/${outStageItems.filter((i) => !i.optional).length}`, tone: (outToGo ? "amber" : "emerald") as Tone2, node: (

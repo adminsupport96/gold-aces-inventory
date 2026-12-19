@@ -113,7 +113,7 @@ const FORMAT: { i: number; keys: string[]; ok: (v: string) => boolean; expected:
   { i: 5, keys: ["mileage"], ok: (v) => /^\d{1,3}(\.\d+)?$/.test(v) || /^\d[\d,]*\s*KMS?$/i.test(v), expected: "thousands of km: 62 for 62,000 km (600KMS under a thousand)" },
   { i: 6, keys: ["trans"], ok: (v) => /^(AT|MT|CVT)$/i.test(v), expected: "AT or MT" },
   { i: 9, keys: ["fuel"], ok: (v) => /^(GAS|GASOLINE|DIESEL|HYBRID|EV)$/i.test(v), expected: "GAS, DIESEL, HYBRID or EV" },
-  { i: 10, keys: ["owner_no", "mo_file"], ok: (v) => /^\d(ST|ND|RD|TH)\/\S/i.test(v), expected: "owner order / LTO office: 1ST/CEBU" },
+  { i: 10, keys: ["owner_no", "mo_file"], ok: (v) => /^\d(ST|ND|RD|TH)(\/\S.*)?$/i.test(v), expected: "owner order / LTO office: 1ST/CEBU, or the owner order alone: 2ND" }, // the order alone is what the app writes when the LTO office is not known (19 Dec 2026)
   { i: 13, keys: ["spare_key"], ok: (v) => /^(YES|NO|TO FOLLOW)\b/i.test(v), expected: "YES, NO or TO FOLLOW" },
 ];
 

@@ -170,6 +170,11 @@ describe("the mirror: the new units tab is the truth for its own columns", () =>
     for (const k of ["mileage", "trans", "owner_no", "mo_file", "spare_key"]) expect(u.details[k]).toBeUndefined();
     const [ok] = sheetUnits([...head, ["12/4/2026", "1", "19", "TOYOTA VIOS", "RED", "62", "AT", "", "ABC1234", "DIESEL", "2ND/CEBU", "ANA", "", "YES - NAA SA MAIN KEY"]]);
     expect(ok.problems).toEqual([]);
+    // the owner order alone, as the app writes it when the LTO office is not known (GAK8375, 19 Dec 2026)
+    const [alone] = sheetUnits([...head, ["12/19/2026", "1", "23", "NISSAN TERRA 2.5 SPORT", "WHITE", "20", "AT", "", "GAK8375", "DIESEL", "2ND", "ANA", "", "yes"]]);
+    expect(alone.problems).toEqual([]);
+    expect(alone.details).toMatchObject({ owner_no: "2" });
+    expect(alone.details.mo_file).toBeUndefined();
   });
 });
 

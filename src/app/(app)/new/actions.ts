@@ -6,6 +6,7 @@ import { requireModule } from "@/lib/auth";
 import { firstNameOf, salespeopleNames } from "@/lib/deal/salespeople";
 import { isAdmin, isSalesRole } from "@/lib/roles";
 import { getSettings, upcomingReceiptNo } from "@/lib/data";
+import { isRegisteredBuyer } from "@/lib/buyers/server";
 import { friendlyError } from "@/lib/deal/errors";
 import { formStateSchema } from "@/lib/deal/form-schema";
 import { buildSubmitPayload } from "@/lib/deal/payload";
@@ -47,6 +48,8 @@ export async function submitReceipt(input: unknown, dealId: string | null): Prom
 
   // the app gives the number (19 Dec 2026): whatever the form sent is replaced by the next free one
   state.receiptNo = await upcomingReceiptNo(settings.print.firstReceiptNo);
+  // a new deal's buyer is registered first (19 Dec 2026): their mobile is the receipt's contact
+  if (!dealId && (await isRegisteredBuyer(state.contact)) === false) return { ok: false, error: "Register the buyer first: search them or press New buyer." };
   const missing = missingFields(state, totalsOf(state), effective, { continuing: !!dealId, needsSoldBy: picksSeller && !dealId });
   if (missing.length) return { ok: false, error: "Fill in the missing fields first.", missing: missing.map((m) => m.label) };
 

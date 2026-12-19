@@ -4,6 +4,7 @@ import {
   CirclePlus,
   BookOpenCheck,
   Car,
+  Contact,
   Tag,
   CarFront,
   FolderCheck,
@@ -22,7 +23,7 @@ import {
 import { addsCars, carsFirst, type Role } from "@/lib/roles";
 export { ROLE_LABELS, type Role } from "@/lib/roles";
 
-export type ModuleId = "home" | "dashboard" | "dash_buy" | "cars" | "register" | "new" | "deals" | "reminders" | "documents" | "repairs" | "upload" | "activity" | "settings" | "users" | "sync" | "add" | "pricing" | "transfer" | "soldinfo" | "releasing";
+export type ModuleId = "home" | "dashboard" | "dash_buy" | "cars" | "register" | "new" | "deals" | "reminders" | "documents" | "repairs" | "upload" | "activity" | "settings" | "users" | "sync" | "add" | "pricing" | "transfer" | "soldinfo" | "releasing" | "buyers";
 
 export interface NavItem {
   id: ModuleId;
@@ -58,6 +59,8 @@ export const NAV_ITEMS: NavItem[] = [
   { id: "activity", href: "/activity", label: "Activity log", icon: History, group: "Overview", roles: ADMINS },
   { id: "new", href: "/new", label: "New receipt", icon: Receipt, group: "Receipts", roles: ALL }, // every role makes the AR (17 Dec 2026)
   { id: "deals", href: "/deals", label: "Transactions", icon: Car, group: "Receipts", roles: ALL },
+  // 19 Dec 2026: registered buyers, contact details and promotions consent; Sales only search them from New receipt
+  { id: "buyers", href: "/buyers", label: "Buyers", icon: Contact, group: "Receipts", roles: [...ADMINS, "sales_manager"] },
   { id: "reminders", href: "/reminders", label: "Reminders", icon: Bell, group: "Receipts", roles: [...SUPER, "sales_manager"], badge: "reminders" },
   { id: "cars", href: "/cars", label: "Car Inventory", icon: CarFront, group: "Cars", roles: ALL },
   { id: "pricing", href: "/new-cars", label: "New cars to price", icon: Tag, group: "Cars", roles: [...ADMINS, "marketing_manager"], badge: "pricing" }, // a new car waits here until an Admin sets its price; then it goes into Car Inventory

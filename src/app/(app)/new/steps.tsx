@@ -17,6 +17,8 @@ import { KIND_LABELS, type FormState, type MethodRow, type PaymentKind, type Uni
 import { formatDate } from "@/lib/dates";
 import { formatPeso, toCentavos } from "@/lib/rules/money";
 import { cn } from "@/lib/utils";
+import { BuyerPicker } from "./buyer-picker";
+import { showMobile } from "@/lib/buyers/model";
 import { brandOf, emptyMethod, emptyUnit, prettyPhone, switchDpMode, switchFeeMode, type DpMode, type FeeMode, type FinUi } from "./form-state";
 import { Chip, PickCards, Seg, Switch } from "./form-parts";
 import { InventoryPicker, type InvUnit } from "./inventory-picker";
@@ -61,11 +63,13 @@ export function StepBuyer({ ctx }: { ctx: Ctx }) {
       <CardContent className="grid gap-4 sm:grid-cols-6">
         <div className="sm:col-span-2"><FormField id="receiptNo" label="Receipt No." hint="Given by the app when you save."><Input id="receiptNo" className="font-mono" value={s.receiptNo} readOnly aria-readonly /></FormField></div>
         <div className="sm:col-span-2"><FormField id="date" label="Date"><Input id="date" type="date" value={s.date} onChange={(e) => set({ date: e.target.value })} /></FormField></div>
-        <div className="sm:col-span-4"><FormField id="receivedFrom" label="Received from" error={bad(ctx, "receivedFrom") ? "Required" : undefined}><Input id="receivedFrom" value={s.receivedFrom} onChange={(e) => set({ receivedFrom: e.target.value })} placeholder="Full name of the buyer" autoComplete="off" disabled={ctx.linked} /></FormField></div>
-        <div className="sm:col-span-2"><FormField id="contact" label="Contact no." hint={!digits ? "11 digits, starting with 09" : digits.length !== 11 ? `${digits.length} of 11 digits` : !digits.startsWith("09") ? "Mobile numbers start with 09" : "11 digits ✓"}><Input id="contact" className="font-mono" inputMode="tel" value={s.contact} aria-invalid={bad(ctx, "contact")} onChange={(e) => set({ contact: e.target.value.replace(/[^\d\s]/g, "") })} onBlur={(e) => set({ contact: prettyPhone(e.target.value) })} placeholder="0917 123 4567" /></FormField></div>
+        {!ctx.linked && <div className="sm:col-span-6"><BuyerPicker missing={bad(ctx, "receivedFrom")} chosen={s.receivedFrom.trim() && s.contact.trim() ? { name: s.receivedFrom, contact: s.contact, address: s.address } : null}
+          onPick={(b) => set({ receivedFrom: b.fullName, contact: showMobile(b.mobile), address: b.address })} onClear={() => set({ receivedFrom: "", contact: "", address: "" })} /></div>}
+        {ctx.linked && <div className="sm:col-span-4"><FormField id="receivedFrom" label="Received from"><Input id="receivedFrom" value={s.receivedFrom} disabled /></FormField></div>}
+        {ctx.linked && <div className="sm:col-span-2"><FormField id="contact" label="Contact no." hint={!digits ? "11 digits, starting with 09" : digits.length !== 11 ? `${digits.length} of 11 digits` : !digits.startsWith("09") ? "Mobile numbers start with 09" : "11 digits ✓"}><Input id="contact" className="font-mono" inputMode="tel" value={s.contact} aria-invalid={bad(ctx, "contact")} onChange={(e) => set({ contact: e.target.value.replace(/[^\d\s]/g, "") })} onBlur={(e) => set({ contact: prettyPhone(e.target.value) })} placeholder="0917 123 4567" /></FormField></div>}
         {ctx.picksSeller && !ctx.linked && <div className="sm:col-span-3"><FormField id="soldBy" label="Who sold it" hint="A person with the Sales role: the car says Reserved or Sold by this person." error={bad(ctx, "soldBy") ? "Required" : undefined}>
           <NativeSelect id="soldBy" value={s.soldBy} onChange={(e) => set({ soldBy: e.target.value })}><option value="">Choose…</option>{ctx.salespeople.map((p) => <option key={p}>{p}</option>)}</NativeSelect></FormField></div>}
-        <div className="sm:col-span-6"><FormField id="address" label="Postal address" error={bad(ctx, "address") ? "Required" : undefined}><Input id="address" value={s.address} onChange={(e) => set({ address: e.target.value })} placeholder="Street, barangay, city" /></FormField></div>
+        {ctx.linked && <div className="sm:col-span-6"><FormField id="address" label="Postal address" error={bad(ctx, "address") ? "Required" : undefined}><Input id="address" value={s.address} onChange={(e) => set({ address: e.target.value })} placeholder="Street, barangay, city" /></FormField></div>}
       </CardContent></Card>
   );
 }

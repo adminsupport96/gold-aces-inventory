@@ -22,7 +22,7 @@ import {
 import { addsCars, carsFirst, type Role } from "@/lib/roles";
 export { ROLE_LABELS, type Role } from "@/lib/roles";
 
-export type ModuleId = "home" | "dashboard" | "dash_buy" | "cars" | "register" | "new" | "deals" | "reminders" | "documents" | "repairs" | "upload" | "activity" | "settings" | "users" | "sync" | "add" | "pricing" | "transfer" | "soldinfo";
+export type ModuleId = "home" | "dashboard" | "dash_buy" | "cars" | "register" | "new" | "deals" | "reminders" | "documents" | "repairs" | "upload" | "activity" | "settings" | "users" | "sync" | "add" | "pricing" | "transfer" | "soldinfo" | "releasing";
 
 export interface NavItem {
   id: ModuleId;
@@ -67,6 +67,8 @@ export const NAV_ITEMS: NavItem[] = [
   { id: "repairs", href: "/repairs", label: "Repairs", icon: Wrench, group: "Cars", roles: ALL },
   // the sold units sheet, read only (15 Dec 2026): buyers, prices and payments; Online Marketing only if given on the Users page
   { id: "soldinfo", href: "/sold", label: "Sold units", icon: BadgeCheck, group: "Cars", roles: [...ADMINS, "sales_manager"] },
+  // the document officer's list (19 Dec 2026): sold cars whose releasing docs a salesperson asked for, then the ones given
+  { id: "releasing", href: "/releasing", label: "Releasing docs", icon: FolderCheck, group: "Cars", roles: [], via: "transfer" },
   { id: "upload", href: "/upload-documents", label: "Sold papers (add)", icon: Upload, group: "Cars", roles: ["super_admin", "admin", "documentation", "sales", "sales_manager", "marketing", "marketing_manager"], menu: false }, // the OUT documents: the module that lets someone add the sold papers on a car page of Car documents
   { id: "transfer", href: "/documents", label: "Sale and transfer (act)", icon: FolderCheck, group: "Cars", roles: ["super_admin", "admin", "documentation"], menu: false }, // hand the originals to the transfer liaison, take them back, release them to the buyer
   { id: "settings", href: "/settings", label: "Settings", icon: Settings, group: "Administration", roles: SUPER },

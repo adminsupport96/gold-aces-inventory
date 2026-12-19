@@ -5,11 +5,12 @@ import { tabHint } from "@/app/(app)/documents/[plate]/tabs";
 
 describe("navigation", () => {
   it("each role sees its own pages", () => {
-    expect(navFor("super_admin").map((i) => i.href)).toEqual(["/home", "/dashboard", "/activity", "/new", "/deals", "/reminders", "/cars", "/new-cars", "/documents", "/documents/add", "/repairs", "/sold", "/settings", "/admin/users", "/admin/sync"]);
-    expect(navFor("admin").map((i) => i.href)).toEqual(["/home", "/activity", "/new", "/deals", "/cars", "/new-cars", "/documents", "/documents/add", "/repairs", "/sold"]); // every module, none of the administration tools; receipts, transactions and reminders are hidden for now
+    expect(navFor("super_admin").map((i) => i.href)).toEqual(["/home", "/dashboard", "/activity", "/new", "/deals", "/reminders", "/cars", "/new-cars", "/documents", "/documents/add", "/repairs", "/sold", "/releasing", "/settings", "/admin/users", "/admin/sync"]);
+    expect(navFor("admin").map((i) => i.href)).toEqual(["/home", "/activity", "/new", "/deals", "/cars", "/new-cars", "/documents", "/documents/add", "/repairs", "/sold", "/releasing"]); // every module, none of the administration tools; receipts, transactions and reminders are hidden for now
     expect(navFor("buying").map((i) => i.href)).toEqual(["/home", "/new", "/deals", "/cars", "/documents", "/documents/add", "/repairs"]); // Add a car is in the menu for Buying
     expect(navFor("marketing").map((i) => i.href)).toEqual(["/home", "/new", "/deals", "/cars", "/documents", "/repairs"]); // the same pages, looking only (Sold units only if given)
     expect(navFor("sales").map((i) => i.href)).toEqual(["/home", "/new", "/deals", "/cars", "/documents", "/repairs"]);
+    expect(navFor("documentation").map((i) => i.href)).toContain("/releasing"); // the document officer's list (19 Dec 2026)
   });
 
   it("new receipt and transactions are for every role (17 Dec 2026: everyone makes the AR); the Dashboard tab is the Super Admin's", () => {
@@ -35,7 +36,7 @@ describe("navigation", () => {
   });
 
   it("groups the sidebar into Overview, Receipts, Cars and Administration (everyone has Receipts since 17 Dec 2026)", () => {
-    expect(navGroups("super_admin").map((g) => [g.label, g.items.length])).toEqual([["Overview", 3], ["Receipts", 3], ["Cars", 6], ["Administration", 3]]);
+    expect(navGroups("super_admin").map((g) => [g.label, g.items.length])).toEqual([["Overview", 3], ["Receipts", 3], ["Cars", 7], ["Administration", 3]]);
     expect(navGroups("admin").map((g) => g.label)).toEqual(["Overview", "Receipts", "Cars"]);
     expect(navGroups("sales").map((g) => g.label)).toEqual(["Overview", "Receipts", "Cars"]); // Home is first for everyone
     expect(navGroups("marketing").map((g) => g.label)).toEqual(["Overview", "Cars", "Receipts"]); // Cars first for the roles that rarely make receipts
@@ -52,7 +53,7 @@ describe("navigation", () => {
     expect(tabBarItems("sales").tabs.map((i) => i.label)).toEqual(["Home", "New receipt", "Transactions", "Car Inventory"]); // the rest is in More
     const admin = tabBarItems("super_admin");
     expect(admin.tabs.map((i) => i.label)).toEqual(["Home", "Dashboard", "Activity log", "New receipt"]);
-    expect(admin.more.map((i) => i.label)).toEqual(["Transactions", "Reminders", "Car Inventory", "New cars to price", "Car documents", "Repairs", "Sold units", "Settings", "Users", "Sync jobs"]);
+    expect(admin.more.map((i) => i.label)).toEqual(["Transactions", "Reminders", "Car Inventory", "New cars to price", "Car documents", "Repairs", "Sold units", "Releasing docs", "Settings", "Users", "Sync jobs"]);
   });
 
   it("the floating Add a car button: for whoever may add a car, not on the Add a car page itself", () => {

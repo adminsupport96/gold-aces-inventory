@@ -2,7 +2,8 @@
 // it lists what is left to do. A person's report ("Tell the Sales Manager it's sold") adds a car; the sheets take it off the list.
 import { normalizePlate } from "@/lib/rules/plate";
 
-export interface SoldReport { id: string; plate: string; note: string | null; reportedAt: string; reportedBy: string; /** the reporter's user id */ reportedById?: string }
+export interface SoldReport { id: string; plate: string; note: string | null; reportedAt: string; reportedBy: string; /** the reporter's user id */ reportedById?: string;
+  /** when the document officer gave the releasing docs to the salesperson, and who she is (19 Dec 2026) */ releasedAt?: string | null; releasedBy?: string | null }
 export interface SoldToMove { plate: string; reportId?: string; reportedBy?: string; reportedAt?: string; note?: string | null; onPricelist: boolean; onSoldSheet: boolean }
 
 /** On a date before the car's current arrival (it was sold before and bought back): not about the car on sale now. */

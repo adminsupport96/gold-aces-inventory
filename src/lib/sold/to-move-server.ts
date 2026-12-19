@@ -21,10 +21,17 @@ async function openReports(plate?: string): Promise<SoldReport[]> {
   if (plate) q = q.eq("plate", plate);
   const { data, error } = await q;
   if (error) throw new Error(`The sold reports could not be read: ${error.message}`);
-  const ids = [...new Set((data ?? []).map((r) => r.reported_by as string))];
+  // the releasing docs' two columns are read on their own: before migration 20261219000100 is applied, the reports still show
+  const { data: rel } = data?.length ? await db.from("sold_reports").select("id, released_at, released_by").in("id", data.map((r) => r.id as string)) : { data: [] };
+  const released = new Map((rel ?? []).map((r) => [r.id as string, { at: (r.released_at as string | null) ?? null, by: (r.released_by as string | null) ?? null }]));
+  const ids = [...new Set([...(data ?? []).map((r) => r.reported_by as string), ...[...released.values()].flatMap((r) => (r.by ? [r.by] : []))])];
   const { data: people } = ids.length ? await db.from("profiles").select("id, full_name").in("id", ids) : { data: [] };
   const name = new Map((people ?? []).map((p) => [p.id as string, (p.full_name as string | null) ?? "Someone"]));
-  return (data ?? []).map((r) => ({ id: r.id as string, plate: r.plate as string, note: (r.note as string | null) ?? null, reportedAt: r.reported_at as string, reportedBy: name.get(r.reported_by as string) ?? "Someone", reportedById: r.reported_by as string }));
+  return (data ?? []).map((r) => {
+    const g = released.get(r.id as string);
+    return { id: r.id as string, plate: r.plate as string, note: (r.note as string | null) ?? null, reportedAt: r.reported_at as string, reportedBy: name.get(r.reported_by as string) ?? "Someone", reportedById: r.reported_by as string,
+      releasedAt: g?.at ?? null, releasedBy: g?.by ? name.get(g.by) ?? "Someone" : null };
+  });
 }
 
 /** The car's current arrival (YYYY-MM-DD): a sale or report before it is from an earlier time with Gold Aces (sold, then bought back). */
@@ -76,6 +83,9 @@ export async function reportSold(plateIn: string, noteIn: string, actor: Actor):
   const { data: unit } = await db.from("docs_units_current").select("year_model, make, model_variant, color").eq("plate_no", plate).maybeSingle();
   const text = `🏷️ ${formatPlate(plate)} ${carText(unit ?? undefined)} is sold.\nTold by ${report.reportedBy} on ${formatManilaDateTime(report.reportedAt)}.${note ? `\nNote: ${note}` : ""}\nTake it off PRICELIST and put it on the sold units sheet: ${appUrl("/sold")}`;
   await notify({ category: "sold_reported", dedupe: `sold-report:${report.id}`, text }).catch((e) => console.error("sold report message:", e instanceof Error ? e.message : e));
+  // the same press asks the document officer for the releasing docs (19 Dec 2026)
+  const ask = `🗂️ ${formatPlate(plate)} ${carText(unit ?? undefined)} is sold: ${report.reportedBy} needs the releasing docs.${note ? `\nNote: ${note}` : ""}\nGive them, then mark it: ${appUrl("/releasing")}`;
+  await notify({ category: "release_requested", dedupe: `release-request:${report.id}`, text: ask }).catch((e) => console.error("release request message:", e instanceof Error ? e.message : e));
   return { ok: true, report };
 }
 
@@ -87,4 +97,28 @@ export async function withdrawSoldReport(id: string, actor: Actor): Promise<{ ok
   if (data.reported_by !== actor.id && !movesSoldUnits(actor.role)) return { ok: false, error: "Only the person who reported it, the Sales Manager or an Admin can take it back." };
   const { error } = await db.from("sold_reports").update({ withdrawn_at: new Date().toISOString(), withdrawn_by: actor.id }).eq("id", id).is("withdrawn_at", null);
   return error ? { ok: false, error: "It could not be taken back. Try again." } : { ok: true };
+}
+
+export type ReleasingRow = SoldReport & { car: string };
+
+/** The document officer's page: the requests for the releasing docs, waiting first (oldest on top), then the ones given (newest on top). */
+export async function loadReleasing(): Promise<{ waiting: ReleasingRow[]; given: ReleasingRow[] }> {
+  const db = createAdminClient() as unknown as SupabaseClient; // sold_reports and docs_units_current are not in the generated types
+  const reports = await openReports();
+  const plates = [...new Set(reports.map((r) => r.plate))];
+  const { data: units } = plates.length ? await db.from("docs_units_current").select("plate_no, year_model, make, model_variant, color").in("plate_no", plates) : { data: [] };
+  const byPlate = new Map((units ?? []).map((u) => [normalizePlate(u.plate_no as string), u as Record<string, unknown>]));
+  const rows = reports.map((r) => ({ ...r, car: carText(byPlate.get(r.plate)) }));
+  return {
+    waiting: rows.filter((r) => !r.releasedAt).sort((a, b) => a.reportedAt.localeCompare(b.reportedAt)),
+    given: rows.filter((r) => r.releasedAt).sort((a, b) => b.releasedAt!.localeCompare(a.releasedAt!)),
+  };
+}
+
+/** The document officer gave the releasing docs to the salesperson who asked: kept with when and who. */
+export async function markReleased(id: string, actor: Actor): Promise<{ ok: boolean; error?: string }> {
+  const db = createAdminClient() as unknown as SupabaseClient;
+  const { data, error } = await db.from("sold_reports").update({ released_at: new Date().toISOString(), released_by: actor.id }).eq("id", id).is("withdrawn_at", null).is("released_at", null).select("id");
+  if (error) return { ok: false, error: /released_at/.test(error.message) ? "The database is not updated yet (migration 20261219000100)." : "It could not be saved. Try again." };
+  return data?.length ? { ok: true } : { ok: false, error: "That request is not waiting any more." };
 }

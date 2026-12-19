@@ -8,7 +8,7 @@ import { formatPeso } from "@/lib/rules/money";
 import { PAYMENT_LABEL, type PaymentStatus } from "@/lib/docs/payments";
 import { orLabel } from "@/lib/docsbible/or-expiry";
 import { STAGE_LABEL, type Transfer } from "@/lib/transfers/model";
-import { stepsOf } from "@/lib/transfers/steps";
+import { stepsOf, TRANSFER_STEPS_SHOWN } from "@/lib/transfers/steps";
 import { carHref, type CarTab } from "./tabs";
 import type { CarViewData } from "./types";
 
@@ -98,7 +98,7 @@ export function Overview({ data, facts, sale, steps, approval, canSale, detailsM
           </Block>
         )}
 
-        {canSale && (
+        {canSale && TRANSFER_STEPS_SHOWN && (
           <Block title="Transfer of the originals" plate={data.plate} tab="sale">
             {sale && s ? <>
               <p className="flex flex-wrap items-center gap-2"><Pill tone={sale.stage === "delivered" ? "emerald" : sale.stage === "cancelled" ? "red" : "blue"}>{STAGE_LABEL[sale.stage]}</Pill>{s.next && <span className="text-xs text-muted-foreground">next: {s.steps.find((x) => x.key === s.next)?.label.toLowerCase()}</span>}</p>

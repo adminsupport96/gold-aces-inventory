@@ -1,4 +1,5 @@
 import { Suspense } from "react";
+import { TRANSFER_STEPS_SHOWN } from "@/lib/transfers/steps";
 import Link from "next/link";
 import { PageHeader } from "@/components/layout/page-header";
 import { PageSkeleton } from "@/components/shared/page-skeleton";
@@ -35,7 +36,7 @@ async function Content() {
     <div className="space-y-4">
       <p className="rounded-lg bg-muted px-3 py-2 text-sm text-muted-foreground">{pageNote("documents", role, settings.print.transmittalReceiver || undefined)}</p>
       {(canAct || seesSales(role)) && <div className="flex flex-wrap gap-2">
-        {canAct && <Button variant="outline" nativeButton={false} render={<Link href="/documents/handoff" />}>Documents on handoff</Button>}
+        {canAct && TRANSFER_STEPS_SHOWN && <Button variant="outline" nativeButton={false} render={<Link href="/documents/handoff" />}>Documents on handoff</Button>}
       </div>}
       <Suspense fallback={null}><SheetOnlyCars canAct={canAct && addsCars(role)} /></Suspense>
       <DocumentsBoard rows={rows} role={role} canAct={canAct} openDecisions={open.count ?? 0} />

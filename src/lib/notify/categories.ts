@@ -29,6 +29,7 @@ export const NOTIFY_CATEGORIES: readonly NotifyCategory[] = [
   // The new units handover (17 Dec 2026): the NEW UNITS tab, the docs officer's DOCS CHECK (column P) and PRICELIST
   { id: "new_unit", label: "A new unit is on the NEW UNITS tab", detail: "The docs officer checks its row (column P); Marketing adds it to PRICELIST.", when: "right away, once per unit", roles: ["documentation", "marketing_manager"] },
   { id: "pricelist_waiting", label: "New units not on PRICELIST yet", detail: "Unsold units of the NEW UNITS tab that are still not on PRICELIST.", when: "every morning at 9:00, when there are some", roles: ["marketing_manager"] },
+  { id: "release_requested", label: "A salesperson needs a sold car's releasing docs", detail: "Give the originals to the salesperson, then mark it on Releasing docs.", when: "right away", roles: ["documentation"] },
   { id: "sold_reported", label: "Someone says a car is sold", detail: "Take it off PRICELIST and put it on the sold units sheet; the message says who told and when.", when: "right away", roles: ["sales_manager"] },
   // Admins
   { id: "system_alert", label: "Something is broken", detail: "The scanner is stuck, a Drive upload failed, sync jobs keep failing, or the daily backup is missing.", when: "right away, at most once an hour per problem", roles: ["super_admin"], urgent: true, group: true },

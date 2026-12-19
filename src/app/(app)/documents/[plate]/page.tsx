@@ -25,6 +25,7 @@ import { deriveStage } from "@/lib/docs/stage";
 import { stageInputOf } from "@/lib/docs/stage-server";
 import { loadWorkflow } from "@/lib/docs/workflow";
 import { handoffOf } from "@/lib/transfers/handoff";
+import { TRANSFER_STEPS_SHOWN } from "@/lib/transfers/steps";
 import { workLabel } from "@/lib/grokbot/labels";
 import { workForPlate } from "@/lib/grokbot/store";
 import { createAdminClient } from "@/lib/supabase/admin";
@@ -95,7 +96,7 @@ async function Content({ params, searchParams }: { params: PageProps<"/documents
     loadCarActivity(key0).catch(() => [] as ActivityEntry[]),
     loadCarFacts(key0).catch(() => ({ unit: null, repairs: [] } as CarFacts)),
   ]);
-  if (!detail) return <RegisterOnly plate={plate} role={user.role} modules={user.modules} canAct={canAct} canUpload={canUpload} wanted={wanted} />;
+  if (!detail) return <RegisterOnly plate={plate} userId={user.id} role={user.role} modules={user.modules} canAct={canAct} canUpload={canUpload} wanted={wanted} />;
   const { car, deal } = detail;
   const key = car.folder.plate_no;
   const linked = car.folder.match_status === "linked" && !!car.folder.folder_id;
@@ -192,7 +193,7 @@ async function Content({ params, searchParams }: { params: PageProps<"/documents
         <Overview buyerPapers={transferProgress(newOwnerFiles.map((f) => f.tag))} data={data} facts={facts} sale={sale} steps={hand ? { ...hand, stage: sale?.stage ?? hand.stage } : sale ? { handedOffAt: null, backAt: null, releasedOn: null, deliveredOn: null, stage: sale.stage } : null} approval={{ at: flow.workflow.approvedAt, by: flow.workflow.approvedByName }} payments={seesSales(user.role) ? { count: archive.length, total: archiveTotal(archive) } : null} canSale={!!transfers} detailsMissing={detailsMissing} carDescription={null} />
         <Suspense fallback={null}><EarlierArrivals plate={key} seesSales={seesSales(user.role)} /></Suspense>
         {deedSale && <Suspense fallback={null}><DeedCard car={car} sale={deedSale} /></Suspense>}
-        {reportsSold(user.role) && <Suspense fallback={null}><SoldReportCard plate={key} me={{ id: user.id, role: user.role }} /></Suspense>}
+        {reportsSold(user.role) && !transfers && <Suspense fallback={null}><SoldReportCard plate={key} me={{ id: user.id, role: user.role }} /></Suspense>}
       </div>) },
     { key: "documents", label: "IN documents", badge: linked ? `${before.filter((i) => i.present).length}/${before.length}` : null, tone: linked && before.some((i) => !i.present) ? "amber" : "emerald", node: linked ? (
       <div className="space-y-6">
@@ -216,17 +217,18 @@ async function Content({ params, searchParams }: { params: PageProps<"/documents
         {movesToSold(user.role) && <SoldCard plate={key} location={data.location} items={soldItems} rule={stage.rules.moveToSold} isAdmin={data.isAdmin} openItems={openItems} />}
         <Card id="out-activity"><CardHeader><CardTitle>Activity on the OUT documents</CardTitle></CardHeader><CardContent><ActivityList entries={outActivity} /></CardContent></Card>
       </div>) }] : []),
-    ...(transfers ? [{ key: "sale" as CarTab, label: "Sale and transfer", badge: sale ? STAGE_LABEL[sale.stage].split(" (")[0].split(",")[0].replace("In process at LTO", "In process") : null, tone: (sale?.flags.length ? "amber" : "zinc") as Tone2, node: (
+    ...(transfers ? [{ key: "sale" as CarTab, label: "Sale and transfer", badge: TRANSFER_STEPS_SHOWN && sale ? STAGE_LABEL[sale.stage].split(" (")[0].split(",")[0].replace("In process at LTO", "In process") : null, tone: (sale?.flags.length ? "amber" : "zinc") as Tone2, node: (
       <div className="space-y-6">
-        <HandoffCard isAdmin={data.isAdmin} canEdit={canTransfer} rules={stage.rules} data={handData} />
+        {reportsSold(user.role) && <Suspense fallback={null}><SoldReportCard plate={key} me={{ id: user.id, role: user.role }} /></Suspense>}
+        {TRANSFER_STEPS_SHOWN && <HandoffCard isAdmin={data.isAdmin} canEdit={canTransfer} rules={stage.rules} data={handData} />}
         <Suspense fallback={null}><DeedCard car={car} sale={sale} /></Suspense>
-        {data.botMode && linked ? (
+        {!TRANSFER_STEPS_SHOWN ? null : data.botMode && linked ? (
           <StagePanel stage="transfer" title="Papers back from the transfer" intro={`When ${recipient} gives the originals back: upload the new OR, the new CR, the PNP clearance and the macro-etching. The transfer scanner puts each in its place; Documentation reviews and approves, and the car is ready to release to the buyer.`} plate={key} items={transferStageItems} loose={transferLoose}
             pending={transferCheck.pending} failed={transferCheck.failed} stuck={transferCheck.stuck} scanning={scanningTransfer} botName="The transfer scanner" approval={approvals.transfer} rule={stageApprovalRule(transferCheck)} canEdit={canTransfer} canApprove={canTransfer} isAdmin={data.isAdmin} uploadTitle="Upload the papers back from the transfer" uploadDescription="The new OR, the new CR, the PNP clearance and the macro-etching: photos or PDFs, in any order. The transfer scanner puts each in its place." uploader={<TransferUploader plate={key} />} />
         ) : (
           <TransferPapersCard plate={key} files={newOwnerFiles} canEdit={canTransfer} isAdmin={data.isAdmin} folderLinked={linked} backAtMad={!!flow.workflow.handoffReturnedAt} receiver={recipient} />
         )}
-        <Card id="transfer-activity"><CardHeader><CardTitle>Activity on the transfer</CardTitle></CardHeader><CardContent><ActivityList entries={transferActivity} /></CardContent></Card>
+        {TRANSFER_STEPS_SHOWN && <Card id="transfer-activity"><CardHeader><CardTitle>Activity on the transfer</CardTitle></CardHeader><CardContent><ActivityList entries={transferActivity} /></CardContent></Card>}
       </div>) }] : []),
     ...(canUpload && (receipts.length > 0 || data.deal) ? [{ key: "receipts" as CarTab, label: "Receipts", badge: receipts.length ? String(receipts.length) : null, tone: "zinc" as Tone2, node: wanted !== "receipts" ? null /* it asks Drive: built only when opened, as a real link */ : (
       <div className="space-y-6">
@@ -297,7 +299,7 @@ function RepairsCard({ repairs }: { repairs: CarFacts["repairs"] }) {
 }
 
 /** A car that is in Gold Aces' register but has no folder in Car documents yet: the same page, with what Gold Aces knows (its record, its sale, its repairs) and the way to find its folder. */
-async function RegisterOnly({ plate, role, modules, canAct, canUpload, wanted }: { plate: string; role: Role; modules: string[]; canAct: boolean; canUpload: boolean; wanted: string | string[] | undefined }) {
+async function RegisterOnly({ plate, userId, role, modules, canAct, canUpload, wanted }: { plate: string; userId: string; role: Role; modules: string[]; canAct: boolean; canUpload: boolean; wanted: string | string[] | undefined }) {
   const key = normalizePlate(plate);
   const register = await loadRegisterRow(key).catch(() => null);
   if (!register) notFound();
@@ -316,9 +318,10 @@ async function RegisterOnly({ plate, role, modules, canAct, canUpload, wanted }:
     { key: "overview", label: "Overview", node: <div className="space-y-4"><Overview buyerPapers={null} data={data} facts={facts} sale={sale} steps={hand ? { ...hand, stage: sale?.stage ?? hand.stage } : sale ? { handedOffAt: null, backAt: null, releasedOn: null, deliveredOn: null, stage: sale.stage } : null} approval={{ at: null, by: null }} payments={seesSales(role) ? { count: archive.length, total: archiveTotal(archive) } : null} canSale={!!transfers} detailsMissing={0} carDescription={[register.values.year_model, register.values.make, register.values.model_variant, register.values.color].filter(Boolean).join(" ") || null} /><Suspense fallback={null}><EarlierArrivals plate={key} seesSales={seesSales(role)} /></Suspense></div> },
     { key: "documents", label: "IN documents", node: <NoFolder data={data} canAct={canAct} /> },
     ...(transfers ? [{ key: "payments" as CarTab, label: "OUT documents", tone: "zinc" as Tone2, node: <Empty>This car has no folder in Drive yet, so there are no OUT documents. Documentation adds the car&apos;s folder first.</Empty> }] : []),
-    ...(transfers ? [{ key: "sale" as CarTab, label: "Sale and transfer", badge: sale ? STAGE_LABEL[sale.stage].split(" (")[0].split(",")[0].replace("In process at LTO", "In process") : null, tone: (sale?.flags.length ? "amber" : "zinc") as Tone2, node: (
+    ...(transfers ? [{ key: "sale" as CarTab, label: "Sale and transfer", badge: TRANSFER_STEPS_SHOWN && sale ? STAGE_LABEL[sale.stage].split(" (")[0].split(",")[0].replace("In process at LTO", "In process") : null, tone: (sale?.flags.length ? "amber" : "zinc") as Tone2, node: (
       <div className="space-y-6">
-        <HandoffCard isAdmin={isAdmin(role)} canEdit={modules.includes("transfer")} rules={rules} data={handData} />
+        {reportsSold(role) && <Suspense fallback={null}><SoldReportCard plate={key} me={{ id: userId, role }} /></Suspense>}
+        {TRANSFER_STEPS_SHOWN && <HandoffCard isAdmin={isAdmin(role)} canEdit={modules.includes("transfer")} rules={rules} data={handData} />}
       </div>) }] : []),
     { key: "details", label: "Details", node: (
       <div className="space-y-6">

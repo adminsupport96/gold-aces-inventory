@@ -161,7 +161,7 @@ export function AddFlow({ suggestions, initialPlate = "", fromSheet = null, buyi
     setErrors(r.errors ?? {}); setFormError(r.message);
   }
   // every detail follows its standard format: the pick lists, the capitals, and what will be saved is shown while typing
-  const PLAIN: Record<string, string> = { reg_owner_name: "Registered owner (on the CR)", arrival_date: "Date it arrived", cs_no: "CS no", mo_file: "MO file", awarded_to: "Awarded to", encumbrance: "Encumbrance (bank)", category: "Category", buying_price: "Buying price", buying_below_price: "Below price" };
+  const PLAIN: Record<string, string> = { reg_owner_name: "Registered owner (on the CR)", arrival_date: "Date it arrived", cs_no: "CS no", awarded_to: "Awarded to", encumbrance: "Encumbrance (bank)", category: "Category", buying_price: "Buying price", buying_below_price: "Below price" };
   const LISTS: Record<string, { id: string; items: string[] }> = { make: { id: "dl-make", items: suggestions.makes }, model_variant: { id: "dl-model", items: suggestions.models }, color: { id: "dl-color", items: suggestions.colors } };
   const MONEY = new Set<string>(["buying_price", "buying_below_price"]);
   const field = (k: keyof UnitDetailsInput) => {
@@ -273,8 +273,8 @@ export function AddFlow({ suggestions, initialPlate = "", fromSheet = null, buyi
                 <div className="grid gap-4 sm:grid-cols-2">{field("body_type")}{field("trans")}{field("fuel")}{field("mileage")}{field("spare_key")}</div>
               </fieldset>
               <BuyingCase errors={errors}
-                value={{ boughtAs, owner_no: details.owner_no ?? "", or_expiry: details.or_expiry ?? "", encumbrance: details.encumbrance ?? "" }}
-                onChange={(n) => { setBoughtAs(n.boughtAs); setDetails({ ...details, owner_no: n.owner_no, or_expiry: n.or_expiry, encumbrance: n.encumbrance }); }} />
+                value={{ boughtAs, owner_no: details.owner_no ?? "", mo_file: details.mo_file ?? "", or_expiry: details.or_expiry ?? "", encumbrance: details.encumbrance ?? "" }}
+                onChange={(n) => { setBoughtAs(n.boughtAs); setDetails({ ...details, owner_no: n.owner_no, mo_file: n.mo_file, or_expiry: n.or_expiry, encumbrance: n.encumbrance }); }} />
               <div className="space-y-2 rounded-lg border p-3 text-sm">
                 <p className="font-medium">Other papers (photos)</p>
                 <p className="text-xs text-muted-foreground">Choose them now and they go into the car&apos;s Google Drive folder, and are scanned, as soon as you save the car. Or add them after saving.</p>
@@ -295,7 +295,7 @@ export function AddFlow({ suggestions, initialPlate = "", fromSheet = null, buyi
                 </fieldset>
               )}
               <details className="rounded-lg border p-3 text-sm"><summary className="cursor-pointer font-medium">Buying and papers (optional, can be filled in later)</summary>
-                <div className="mt-3 grid gap-4 sm:grid-cols-2">{field("reg_owner_name")}{field("buying_source")}{field("arrival_date")}{field("cs_no")}{field("mo_file")}{field("awarded_to")}{field("category")}</div></details>
+                <div className="mt-3 grid gap-4 sm:grid-cols-2">{field("reg_owner_name")}{field("buying_source")}{field("arrival_date")}{field("cs_no")}{field("awarded_to")}{field("category")}</div></details>
               {formError && <p className="flex gap-2 rounded-lg bg-amber-50 p-3 text-sm text-amber-900 dark:bg-amber-500/10 dark:text-amber-200" role="alert"><CircleAlert className="mt-0.5 size-4 shrink-0" aria-hidden />{formError}</p>}
               <p className="text-xs text-muted-foreground">After you save, step 3 below opens the seller&apos;s form to hand to the seller.</p>
               <Button type="submit" disabled={saving || plate.replace(/[^A-Za-z0-9]/g, "").length < 5}>{saving ? <Loader2 className="animate-spin" /> : <CarFront />} {waiting ? `Save the car and upload ${waiting} ${waiting === 1 ? "document" : "documents"}` : "Save the car"}</Button>

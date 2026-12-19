@@ -60,6 +60,7 @@ import { SheetCard } from "./sheet-card";
 import { DeedCard } from "./deed-card";
 import { SoldReportCard } from "./sold-report-card";
 import { SellerCard } from "./seller-card";
+import { BuyingArCard } from "./buying-ar-card";
 import { ConcernsCard } from "./concerns-card";
 import type { CarViewData, FileView } from "./types";
 import { isStuckRead, kindOfFile } from "@/lib/docs/ocr/fields";
@@ -200,6 +201,7 @@ async function Content({ params, searchParams }: { params: PageProps<"/documents
         <div className="space-y-6">
           <Suspense fallback={null}><SheetCard car={car} canAct={canAct} /></Suspense>
           {canAct && <Suspense fallback={null}><SellerCard car={car} readOnly={false} /></Suspense>}
+          {canAct && <Suspense fallback={null}><BuyingArCard car={car} /></Suspense>}
           {canAct ? <ApprovalCard isAdmin={data.isAdmin} plate={key} approvedAt={flow.workflow.approvedAt} approvedBy={flow.workflow.approvedByName} rule={stage.rules.approve} activity={inActivity} />
             : <Card id="approval"><CardHeader><CardTitle className="flex flex-wrap items-center gap-3">Approval{flow.workflow.approvedAt ? <Pill tone="emerald">Approved</Pill> : <Pill tone="zinc">Not approved yet</Pill>}</CardTitle></CardHeader><CardContent className="space-y-3 text-sm">{flow.workflow.approvedAt && <p className="font-medium">Approved by {flow.workflow.approvedByName ?? "someone"}.</p>}<div className="space-y-1 border-t pt-3"><p className="text-xs font-medium tracking-wide text-muted-foreground uppercase">Activity on this car</p><ActivityList entries={inActivity} /></div></CardContent></Card>}
         </div>

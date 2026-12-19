@@ -194,3 +194,10 @@ describe("the LTO office (the Field Office printed on both papers, 19 Dec 2026)"
     expect(scanToForm(replyOfLines(or)!).values.mo_file).toBe("LAPU-LAPU");
   });
 });
+
+it("reads an owner's address with brackets in it (GAK8375's CR: CEBU CITY (CAPITAL), 19 Dec 2026)", () => {
+  const lines = (crLtms as OcrLine[]).map((l) => (l.text.startsWith("BLOCK 1 LOT 1") ? { ...l, text: "100, H CABANTAN ST, LUZ, CEBU CITY (CAPITAL), CEBU, 6000" } : l));
+  const r = readOrcr("cr", lines);
+  expect(r.values.ownerAddress).toBe("100, H CABANTAN ST, LUZ, CEBU CITY (CAPITAL), CEBU, 6000");
+  expect(r.unsure).not.toContain("ownerAddress");
+});

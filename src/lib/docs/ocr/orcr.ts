@@ -18,6 +18,8 @@ const yearish = (v: string) => /^(19|20)\d\d$/.test(v.trim());
 const wordish = (v: string) => /[A-Z]/i.test(v) && !/[()]/.test(v);
 const nameish = (v: string) => /^[A-ZÑ][A-ZÑ .,'-]+$/i.test(v.trim());
 const dateish = (v: string) => /\b\d{1,2}\/\d{1,2}\/\d{4}\b/.test(v);
+// an address may hold brackets ("CEBU CITY (CAPITAL)", 19 Dec 2026), but a printed hint starts with one ("(No. Street, Barangay...)")
+const addressish = (v: string) => /[A-Z]/i.test(v) && !/^\s*\(/.test(v);
 const officeish = (v: string) => wordish(v) && /\b(OFFICE|CENTER|CENTRE|UNIT|REGION)\b/i.test(v); // MARIKINA DISTRICT OFFICE, LTO REGION 7 REGISTRATION UNIT
 
 interface Spec { labels: string[]; fits: (v: string) => boolean }
@@ -43,7 +45,7 @@ const LAYOUTS: Record<Exclude<OrcrLayout, "unknown">, Layout> = {
       bodyType: { labels: ["BODY TYPE", "BODYTYPE"], fits: wordish },
       fuel: { labels: ["FUEL"], fits: wordish },
       ownerName: { labels: ["COMPLETE OWNERS NAME", "COMPLETE OWNER'S NAME", "OWNERS NAME", "OWNER'S NAME"], fits: nameish },
-      ownerAddress: { labels: ["OWNER'S ADDRESS", "OWNERS ADDRESS", "COMPLETE ADDRESS"], fits: wordish }, // often on two lines: the person completes it
+      ownerAddress: { labels: ["OWNER'S ADDRESS", "OWNERS ADDRESS", "COMPLETE ADDRESS"], fits: addressish }, // often on two lines: the person completes it
       lender: { labels: ["ENCUMBERED TO"], fits: nameish },
     },
     labelWords: ["MV FILE NO", "PLATE NO", "ENGINE NO", "MOTOR NO", "CHASSIS NO", "PISTON DISPLACEMENT", "CYLINDERS", "FUEL", "DENOMINATION", "BODY TYPE", "BODYTYPE", "BODY NO",

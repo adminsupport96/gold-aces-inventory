@@ -3,7 +3,7 @@ import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import type { Car } from "@/lib/docs/car";
 import { loadSeller } from "@/lib/docs/seller-server";
 import { sellerLinkFor } from "@/lib/docs/seller-link";
-import { SELLER_KEYS } from "@/lib/docs/seller";
+import { withAnswers } from "@/lib/docs/seller";
 import { idLine } from "@/lib/deed/seller-sheet";
 import type { DeedInput } from "@/lib/deed/layout";
 import { DeedForm } from "./deed-form";
@@ -19,7 +19,7 @@ export async function SellerCard({ car, readOnly }: { car: Car; readOnly: boolea
   const link = sellerLinkFor(car.folder.plate_no, view.hasRecord);
   // the deed starts from what the Seller card's boxes show (19 Dec 2026): what the seller sent, else the saved details or the papers' reading,
   // so the ID is never asked twice
-  const shown = { ...view.start, ...Object.fromEntries(SELLER_KEYS.filter((k) => view.answers?.[k]).map((k) => [k, view.answers![k]!])) };
+  const shown = withAnswers(view.start, view.answers);
   const deed: DeedInput = {
     place: "", vendor_name: shown.name, vendor_address: shown.address, vendor_cei: idLine(shown),
     vendee_name: "", vendee_address: "", vendee_cei: "", price: "", ...view.car,

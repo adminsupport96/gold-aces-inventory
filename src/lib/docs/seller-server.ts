@@ -5,7 +5,7 @@ import { formatPlate } from "@/lib/cars/standards";
 import { deedCarLines, type DeedInput } from "@/lib/deed/layout";
 import { detectionsOf, type Car } from "./car";
 import { carRecordOf, carRecords } from "./ocr/car-record";
-import { checkSeller, SELLER_COLUMN, sellerStart, sellerWarnings, withAbout, type AboutAnswers, type Seller, type SellerKey } from "./seller";
+import { checkSeller, SELLER_COLUMN, sellerStart, sellerWarnings, withAbout, withAnswers, type AboutAnswers, type Seller, type SellerKey } from "./seller";
 import { DETAIL_COLUMNS, detailsFromRow, type DetailColumns } from "./details-record";
 import type { UnitDetails } from "./details";
 import { docsDb } from "@/lib/docsbible/review-server";
@@ -32,7 +32,7 @@ export async function loadSeller(car: Car, admin: Admin = createAdminClient()): 
   const ids = car.files.flatMap((f) => f.doc_types.filter((t) => t === "owner_id" || t === "representative_id")
     .flatMap((type) => (detectionsOf(f.details) ?? []).filter((d) => d.type === "government_id").slice(0, 1).map((detection) => ({ type, detection }))));
   const { saved, start } = sellerStart(unit, ids, car.caseType);
-  return { saved, start, warnings: sellerWarnings(start, manilaToday()), car: deedCarLines(unit, formatPlate(plate)), hasRecord: !!record, answers, answeredAt: answers ? (extra.seller_answered_at as string | null) ?? null : null };
+  return { saved, start, warnings: sellerWarnings(withAnswers(start, answers), manilaToday()), car: deedCarLines(unit, formatPlate(plate)), hasRecord: !!record, answers, answeredAt: answers ? (extra.seller_answered_at as string | null) ?? null : null };
 }
 
 /** The car's About-the-car answers as saved (the seller's form starts from them). */

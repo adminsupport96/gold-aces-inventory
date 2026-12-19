@@ -35,6 +35,12 @@ export function sellerStart(unit: Record<string, string | null | undefined>, ids
   return { saved, start: saved.idNo ? saved : sellerOf(unit, ids, caseType) };
 }
 
+/** What the Seller card's boxes show: what the seller sent (still to save) over the saved details or the papers' reading. The open deed and
+ *  the warnings use it too, so nothing the seller already gave is asked again (19 Dec 2026). */
+export function withAnswers(start: Seller, answers: Partial<Record<SellerKey, string>> | null): Seller {
+  return { ...start, ...Object.fromEntries(SELLER_KEYS.filter((k) => answers?.[k]).map((k) => [k, answers![k]!])) };
+}
+
 export function sellerWarnings(seller: Seller, today: string): string[] {
   return [
     ...(seller.idExpiry && seller.idExpiry < today ? [`The owner's ID expired on ${seller.idExpiry}.`] : []),

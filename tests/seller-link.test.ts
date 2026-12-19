@@ -1,5 +1,5 @@
 import { describe, expect, it, vi } from "vitest";
-import { checkAnswers, SELLER_KEYS } from "@/lib/docs/seller";
+import { checkAnswers, SELLER_KEYS, sellerWarnings, withAnswers } from "@/lib/docs/seller";
 import { plateOfSellerToken, sellerLinkFor, sellerSecret, sellerToken, SELLER_LINK_DAYS } from "@/lib/docs/seller-link";
 import { signFileToken } from "@/lib/docs/signed-url";
 
@@ -72,5 +72,15 @@ describe("the seller's link key (19 Dec 2026)", () => {
     vi.stubEnv("SELLER_LINK_SECRET", ""); vi.stubEnv("SUPABASE_SERVICE_ROLE_KEY", "");
     expect(sellerLinkFor("GAK8375", true).url).toBeNull();
     vi.unstubAllEnvs();
+  });
+});
+
+describe("what the seller sent counts before it is saved (19 Dec 2026)", () => {
+  it("fills the boxes, the open deed and the warnings, over the saved details", () => {
+    const start = { name: "GERRYLITO BASA MARTINEZ", address: "OLD", idType: "", idNo: "", idExpiry: "", contact: "", email: "" };
+    const shown = withAnswers(start, { contact: "09670938974", email: "a@b.com", idType: "NATIONAL ID", address: "" });
+    expect(shown).toMatchObject({ name: "GERRYLITO BASA MARTINEZ", address: "OLD", idType: "NATIONAL ID", contact: "09670938974", email: "a@b.com" });
+    expect(sellerWarnings(shown, "2026-12-19")).toEqual([]);
+    expect(sellerWarnings(withAnswers(start, null), "2026-12-19")).toEqual(["No contact number for the seller yet.", "No email for the seller yet."]);
   });
 });

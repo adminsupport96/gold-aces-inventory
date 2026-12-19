@@ -82,13 +82,6 @@ export function PrintEditor({ company, print, onSave, today }: { company: Compan
             </div>
           </CardContent></Card>
 
-        <Card><CardHeader><CardTitle>Deed of sale</CardTitle><p className="text-sm text-muted-foreground">The seller on every deed is the car&apos;s registered owner, from its Seller card (19 Dec 2026). Only the place of signing is set here.</p></CardHeader>
-          <CardContent className="space-y-4">
-            {([["deedPlace", "Place of signing", 80, "e.g. Pasig City"]] as const).map(([k, label, max, hint]) => (
-              <div key={k} className="space-y-1.5"><Label htmlFor={`co-${k}`}>{label}</Label><Input id={`co-${k}`} value={co[k]} maxLength={max} placeholder={hint} onChange={(e) => setCo({ ...co, [k]: e.target.value })} onBlur={() => saveCo({ ...co, [k]: co[k].trim() })} /></div>
-            ))}
-          </CardContent>
-        </Card>
         <Card><CardHeader><CardTitle>Wording and signatures</CardTitle></CardHeader>
           <CardContent className="space-y-4">
             <div className="space-y-1.5"><Label htmlFor="pr-terms">Remarks under the amounts</Label><textarea id="pr-terms" className={area} value={pr.terms} maxLength={600} onChange={(e) => setPr({ ...pr, terms: e.target.value })} onBlur={() => savePr(pr)} /></div>

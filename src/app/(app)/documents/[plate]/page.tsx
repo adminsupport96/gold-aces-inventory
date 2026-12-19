@@ -190,7 +190,7 @@ async function Content({ params, searchParams }: { params: PageProps<"/documents
         {!canAct && <YourPart hint={tabHint("overview", who)} next={next} plate={key} />}
         <Overview buyerPapers={transferProgress(newOwnerFiles.map((f) => f.tag))} data={data} facts={facts} sale={sale} steps={hand ? { ...hand, stage: sale?.stage ?? hand.stage } : sale ? { handedOffAt: null, backAt: null, releasedOn: null, deliveredOn: null, stage: sale.stage } : null} approval={{ at: flow.workflow.approvedAt, by: flow.workflow.approvedByName }} payments={seesSales(user.role) ? { count: archive.length, total: archiveTotal(archive) } : null} canSale={!!transfers} detailsMissing={detailsMissing} carDescription={null} />
         <Suspense fallback={null}><EarlierArrivals plate={key} seesSales={seesSales(user.role)} /></Suspense>
-        {deedSale && <Suspense fallback={null}><DeedCard car={car} sale={deedSale} company={settings.company} /></Suspense>}
+        {deedSale && <Suspense fallback={null}><DeedCard car={car} sale={deedSale} /></Suspense>}
         {reportsSold(user.role) && <Suspense fallback={null}><SoldReportCard plate={key} me={{ id: user.id, role: user.role }} /></Suspense>}
       </div>) },
     { key: "documents", label: "IN documents", badge: linked ? `${before.filter((i) => i.present).length}/${before.length}` : null, tone: linked && before.some((i) => !i.present) ? "amber" : "emerald", node: linked ? (
@@ -217,7 +217,7 @@ async function Content({ params, searchParams }: { params: PageProps<"/documents
     ...(transfers ? [{ key: "sale" as CarTab, label: "Sale and transfer", badge: sale ? STAGE_LABEL[sale.stage].split(" (")[0].split(",")[0].replace("In process at LTO", "In process") : null, tone: (sale?.flags.length ? "amber" : "zinc") as Tone2, node: (
       <div className="space-y-6">
         <HandoffCard isAdmin={data.isAdmin} canEdit={canTransfer} rules={stage.rules} data={handData} />
-        <Suspense fallback={null}><DeedCard car={car} sale={sale} company={settings.company} /></Suspense>
+        <Suspense fallback={null}><DeedCard car={car} sale={sale} /></Suspense>
         {data.botMode && linked ? (
           <StagePanel stage="transfer" title="Papers back from the transfer" intro={`When ${recipient} gives the originals back: upload the new OR, the new CR, the PNP clearance and the macro-etching. The transfer scanner puts each in its place; Documentation reviews and approves, and the car is ready to release to the buyer.`} plate={key} items={transferStageItems} loose={transferLoose}
             pending={transferCheck.pending} failed={transferCheck.failed} stuck={transferCheck.stuck} scanning={scanningTransfer} botName="The transfer scanner" approval={approvals.transfer} rule={stageApprovalRule(transferCheck)} canEdit={canTransfer} canApprove={canTransfer} isAdmin={data.isAdmin} uploadTitle="Upload the papers back from the transfer" uploadDescription="The new OR, the new CR, the PNP clearance and the macro-etching: photos or PDFs, in any order. The transfer scanner puts each in its place." uploader={<TransferUploader plate={key} />} />

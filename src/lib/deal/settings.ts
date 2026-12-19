@@ -40,7 +40,7 @@ export const DEFAULT_SETTINGS = {
     name: "Gold Aces Car Display Center",
     tagline: "Acknowledgement of Payment",
     address: "SRP BRANCH - Cebu South Coastal Road, South Road Properties (SRP), Brgy. Cansojong, Talisay City, Cebu 6045 (Beside 7 Eleven)\nMANDAUE BRANCH - Jamestown, Mantawi Avenue, Tipolo, Mandaue City, Cebu",
-    /** where deeds are signed (deedPlace). deedName, deedAddress, deedId: no longer used since 19 Dec 2026 (the seller is the Seller card's registered owner) */
+    /** deedName, deedAddress, deedId, deedPlace: no longer used since 19 Dec 2026 (the seller is the Seller card's registered owner; the notary writes the place) */
     deedName: "", deedAddress: "", deedId: "", deedPlace: "",
   },
   // How the printed receipt looks: the Admin edits these in Settings → Print and company

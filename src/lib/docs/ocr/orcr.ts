@@ -18,6 +18,7 @@ const yearish = (v: string) => /^(19|20)\d\d$/.test(v.trim());
 const wordish = (v: string) => /[A-Z]/i.test(v) && !/[()]/.test(v);
 const nameish = (v: string) => /^[A-ZÑ][A-ZÑ .,'-]+$/i.test(v.trim());
 const dateish = (v: string) => /\b\d{1,2}\/\d{1,2}\/\d{4}\b/.test(v);
+const officeish = (v: string) => wordish(v) && /\b(OFFICE|CENTER|CENTRE|UNIT|REGION)\b/i.test(v); // MARIKINA DISTRICT OFFICE, LTO REGION 7 REGISTRATION UNIT
 
 interface Spec { labels: string[]; fits: (v: string) => boolean }
 interface Layout { kind: OrcrKind; is: (text: string) => boolean; fields: Partial<Record<OrcrField, Spec>>; labelWords: string[] }
@@ -88,6 +89,16 @@ function validUntil(lines: OcrLine[]): { value: string; score: number } | null {
   return m ? { value: `${m[2]}-${m[1].padStart(2, "0")}-01`, score: Math.min(...near.slice(0, 2).map((l) => l.score)) } : null;
 }
 
+/** The "Field Office" at the top of the OR and the CR. The OCR often glues it to its value ("Field OfficeLTO REGION 7 REGISTRATION UNIT") or misreads
+ *  the label ("Freid Office ..."), so the label is any F-word of 4 or 5 letters before OFFICE; a label alone takes the value beside it. */
+function fieldOffice(lines: OcrLine[], labelWords: string[]): { value: string; score: number } | null {
+  for (const l of lines) {
+    const m = /\bF[A-Z]{3,4}\s*OFFICE\s*:?\s*(.*)$/i.exec(l.text);
+    if (m && officeish(m[1])) return { value: m[1].trim(), score: l.score };
+  }
+  return valueNear(lines, ["FIELD OFFICE"], officeish, labelWords);
+}
+
 export function readOrcr(kind: OrcrKind, lines: OcrLine[]): OrcrReading {
   const all = lines.map((l) => l.text.toUpperCase()).join(" ");
   const name = (Object.keys(LAYOUTS) as (keyof typeof LAYOUTS)[]).find((k) => LAYOUTS[k].kind === kind && LAYOUTS[k].is(all));
@@ -104,6 +115,7 @@ export function readOrcr(kind: OrcrKind, lines: OcrLine[]): OrcrReading {
   };
   for (const [field, spec] of Object.entries(layout.fields) as [OrcrField, Spec][]) put(field, valueNear(lines, spec.labels, spec.fits, layout.labelWords));
   if (kind === "or") put("validUntil", validUntil(lines));
+  put("fieldOffice", fieldOffice(lines, layout.labelWords));
   // one line given to two details (the chassis number also as the engine number, 2026-12-03): at least one is wrong, so both are marked
   const fields = Object.keys(values) as OrcrField[];
   for (const f of fields) if (!unsure.includes(f) && fields.some((g) => g !== f && values[g] === values[f])) unsure.push(f);

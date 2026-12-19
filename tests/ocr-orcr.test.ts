@@ -2,7 +2,7 @@ import { describe, expect, it } from "vitest";
 import crOld from "./fixtures/ocr/cr-old.json";
 import orLtms from "./fixtures/ocr/or-ltms.json";
 import crLtms from "./fixtures/ocr/cr-ltms.json";
-import { replyOfLines, scanToForm, transOf } from "@/lib/cars/car-scan";
+import { ltoOffice, replyOfLines, scanToForm, transOf } from "@/lib/cars/car-scan";
 import type { OcrLine } from "@/lib/docs/ocr/client";
 import { isStuckRead, REQUIRED } from "@/lib/docs/ocr/fields";
 import { valueNear } from "@/lib/docs/ocr/labels";
@@ -26,7 +26,7 @@ describe("reading the CR", () => {
 
   it("fills Add a car from the LTMS CR: SUV from SPORTS UTILITY VEHICLE, and N/A read as NIA is no bank", () => {
     expect(scanToForm(replyOfLines(crLtms as OcrLine[])!)).toEqual({
-      values: { plate: "ABC1234", make: "MAZDA", model_variant: "CX-9 2.5 AWD AT", year_model: "2018", color: "SNOW FLAKE WHITE PEARL", body_type: "SUV", fuel: "GAS", trans: "AT", reg_owner_name: "JUAN P DELA CRUZ" },
+      values: { plate: "ABC1234", make: "MAZDA", model_variant: "CX-9 2.5 AWD AT", year_model: "2018", color: "SNOW FLAKE WHITE PEARL", body_type: "SUV", fuel: "GAS", trans: "AT", reg_owner_name: "JUAN P DELA CRUZ", mo_file: "LAPU-LAPU" },
       unread: [],
     });
   });
@@ -36,7 +36,7 @@ describe("reading the CR", () => {
     expect(r.layout).toBe("cr_old");
     expect(r.values).toEqual({
       documentNumber: "100000001", fileNo: "0701-00000000001", make: "FORD", series: "RANGER DBL 2.2L", yearModel: "2017", bodyType: "PICK-UP",
-      fuel: "DIESEL", chassisNo: "MNCUMFF80HW000001", motorNo: "P4AT0000001", ownerName: "JUAN P DELA CRUZ",
+      fuel: "DIESEL", chassisNo: "MNCUMFF80HW000001", motorNo: "P4AT0000001", ownerName: "JUAN P DELA CRUZ", fieldOffice: "LTO REGION 7 REGISTRATION UNIT",
     });
     expect(r.values.plate).toBeUndefined(); // the plate box is blank on this CR
     expect(r.unsure).toEqual([]);
@@ -176,5 +176,21 @@ describe("the owner's address on the CR (16 Dec 2026)", () => {
     expect(checkOrcrValue("ownerAddress", "A".repeat(200)).ok).toBe(true);
     expect(CAR_COLUMN.ownerAddress).toBe("reg_owner_address");
     expect(carValueOf("ownerAddress", "LAHUG CEBU")).toBe("LAHUG CEBU");
+  });
+});
+
+describe("the LTO office (the Field Office printed on both papers, 19 Dec 2026)", () => {
+  it("reads it from the real OR and both real CRs, even glued to its label or with the label misread", () => {
+    expect(readOrcr("or", or).values.fieldOffice).toBe("LAPU-LAPU CITY EXTENSION OFFICE");
+    expect(readOrcr("cr", cr).values.fieldOffice).toBe("LTO REGION 7 REGISTRATION UNIT"); // "Field OfficeLTO REGION 7 ..."
+    expect(readOrcr("cr", crLtms as OcrLine[]).values.fieldOffice).toBe("LAPU-LAPU CITY EXTENSION OFFICE"); // "Freid Office ..."
+  });
+  it("fills Add a car's LTO office the way the staff write ORIGIN", () => {
+    expect(ltoOffice("MARIKINA DISTRICT OFFICE")).toBe("MARIKINA");
+    expect(ltoOffice("TALISAY CITY EXTENSION OFFICE")).toBe("TALISAY");
+    expect(ltoOffice("LAPU-LAPU CITY EXTENSION OFFICE")).toBe("LAPU-LAPU");
+    expect(ltoOffice("LTO REGION 7 REGISTRATION UNIT")).toBe("REG7");
+    expect(ltoOffice("")).toBe("");
+    expect(scanToForm(replyOfLines(or)!).values.mo_file).toBe("LAPU-LAPU");
   });
 });

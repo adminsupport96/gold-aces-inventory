@@ -14,6 +14,19 @@ export interface ScanReply {
   body_type?: string | null; fuel?: string | null; odometer?: string | number | null; owner_name?: string | null; encumbered_to?: string | null;
   /** the OR's "valid until": the renewal date */
   valid_until?: string | null;
+  /** the "Field Office" of the OR or CR (MARIKINA DISTRICT OFFICE) */
+  field_office?: string | null;
+}
+
+/** The LTO office as the staff write it in the sheet's ORIGIN: the place alone (MARIKINA DISTRICT OFFICE → MARIKINA, TALISAY CITY EXTENSION
+ *  OFFICE → TALISAY), a region's office as REG7 (LTO REGION 7 REGISTRATION UNIT). */
+export function ltoOffice(raw: string | null | undefined): string {
+  const up = String(raw ?? "").toUpperCase();
+  const region = /\bREGION\s*(\d{1,2})\b/.exec(up);
+  if (region) return `REG${region[1]}`;
+  return up.replace(/[^A-ZÑ0-9 -]/g, " ").replace(/^\s*LTO\s+/, "")
+    .replace(/\b((DISTRICT|EXTENSION|REGIONAL|LICENSING|REGISTRATION|NEW REGISTRATION|SATELLITE)\s+)*(OFFICE|CENTER|CENTRE)\b.*$/, "")
+    .replace(/\s+CITY\s*$/, "").replace(/\s+/g, " ").trim();
 }
 
 /** `paper`: the photo's whole reading as an OR or CR, for the check on Add a car (18 Dec 2026); none when the reader does not know the layout. */
@@ -54,6 +67,8 @@ export function scanToForm(r: ScanReply): CarScan {
   if (bank && !/^(none|n\s*[/|1il]?\s*a|-+)$/i.test(bank)) values.encumbrance = caps(bank); // N/A is often read "NIA" or "N1A"
   const renewal = dateOf(r.valid_until).value;
   if (renewal) values.or_expiry = renewal;
+  const office = ltoOffice(r.field_office);
+  if (office) values.mo_file = office;
   return { values, unread: EXPECTED.filter((k) => !values[k]) };
 }
 
@@ -67,6 +82,7 @@ export function replyOfLines(lines: OcrLine[]): ScanReply | null {
   return {
     legible: true, plate: v.plate ?? null, make_brand: v.make ?? null, series: v.series ?? null, year_model: v.yearModel ?? null, color: v.color ?? null,
     body_type: v.bodyType ?? null, fuel: v.fuel ?? null, odometer: null, owner_name: v.ownerName ?? null, encumbered_to: v.lender ?? null, valid_until: v.validUntil ?? null,
+    field_office: v.fieldOffice ?? null,
   };
 }
 

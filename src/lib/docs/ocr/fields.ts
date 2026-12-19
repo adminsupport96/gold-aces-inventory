@@ -6,7 +6,9 @@ import { checkBody, checkChassis, checkFuel, formatPlate, isStandardPlate } from
 export type OrcrKind = "or" | "cr";
 export type OrcrField =
   | "documentNumber" | "fileNo" | "plate" | "make" | "series" | "yearModel" | "bodyType" | "fuel" | "chassisNo" | "motorNo"
-  | "ownerName" | "ownerAddress" | "lender" | "color" | "vehicleType" | "documentDate" | "validUntil";
+  | "ownerName" | "ownerAddress" | "lender" | "color" | "vehicleType" | "documentDate" | "validUntil"
+  /** the "Field Office" printed on both papers: read for Add a car's LTO office box only, never a box of the check (19 Dec 2026) */
+  | "fieldOffice";
 
 export const CR_FIELDS: OrcrField[] = ["documentNumber", "fileNo", "plate", "make", "series", "yearModel", "bodyType", "fuel", "chassisNo", "motorNo", "ownerName", "ownerAddress", "lender"];
 export const OR_FIELDS: OrcrField[] = ["documentNumber", "documentDate", "plate", "fileNo", "color", "yearModel", "fuel", "vehicleType", "ownerName", "validUntil"];
@@ -20,7 +22,7 @@ export const REQUIRED: Record<OrcrKind, OrcrField[]> = {
 export const FIELD_LABEL: Record<OrcrField, string> = {
   documentNumber: "Number", fileNo: "MV file number", plate: "Plate", make: "Make", series: "Series", yearModel: "Year model", bodyType: "Body type",
   fuel: "Fuel", chassisNo: "Chassis number", motorNo: "Engine / motor number", ownerName: "Registered owner", ownerAddress: "Owner's address", lender: "Encumbered to", color: "Colour",
-  vehicleType: "Vehicle type", documentDate: "Date", validUntil: "Valid until",
+  vehicleType: "Vehicle type", documentDate: "Date", validUntil: "Valid until", fieldOffice: "LTO office",
 };
 /** The name of a box on screen: the number box is "CR number" or "OR number". */
 export const orcrLabel = (kind: OrcrKind, field: OrcrField): string => (field === "documentNumber" ? `${kind.toUpperCase()} number` : FIELD_LABEL[field]);

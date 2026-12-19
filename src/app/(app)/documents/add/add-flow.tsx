@@ -50,6 +50,7 @@ export function AddFlow({ suggestions, initialPlate = "", fromSheet = null, buyi
   const [sheetNote, setSheetNote] = useState<string | null>(null);
   const [staged, setStaged] = useState<File[]>([]); // documents chosen in the form: they go to Drive right after the car is saved
   const stagedInput = useRef<HTMLInputElement>(null);
+  const officeFromOr = useRef<string | null>(null); // the LTO office the OR's photo filled: the CR's replaces it (the box is the CR's field office)
   const [orcr, setOrcr] = useState<Partial<Record<OrcrPick, File>>>({}); // the OR and CR photos: read to fill the boxes, filed as the OR and CR with the car
   const [orcrCopy, setOrcrCopy] = useState<Partial<Record<OrcrPick, "original" | "photocopy">>>({}); // said with the photo, so it uploads by itself after saving
   const waiting = staged.length + Object.keys(orcr).length;
@@ -86,8 +87,10 @@ export function AddFlow({ suggestions, initialPlate = "", fromSheet = null, buyi
       const next = { ...details };
       for (const k of Object.keys(values) as ScanKey[]) {
         if (k === "plate") { if (!plate.trim()) { setPlate(values.plate!); filled.push(k); } continue; }
-        if (!String(next[k] ?? "").trim()) { (next as Record<string, string>)[k] = values[k]!; filled.push(k); }
+        const fromOrOnly = k === "mo_file" && paper?.kind === "cr" && !!next.mo_file && next.mo_file === officeFromOr.current;
+        if (!String(next[k] ?? "").trim() || fromOrOnly) { (next as Record<string, string>)[k] = values[k]!; filled.push(k); }
       }
+      if (paper?.kind === "or" && filled.includes("mo_file")) officeFromOr.current = next.mo_file ?? null;
       setDetails(next); setErrors({});
       if (values.encumbrance) setBoughtAs((b) => b || "encumbered"); // the CR names a bank: the car is encumbered unless someone chose otherwise
       setScan({ busy: false, filled, unread, error: null, undo: () => { setPlate(before.plate); setDetails(before.details); setScan((x) => ({ ...x, filled: [], unread: [], undo: null })); } });

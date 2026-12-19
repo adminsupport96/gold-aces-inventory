@@ -201,3 +201,16 @@ it("reads an owner's address with brackets in it (GAK8375's CR: CEBU CITY (CAPIT
   expect(r.values.ownerAddress).toBe("100, H CABANTAN ST, LUZ, CEBU CITY (CAPITAL), CEBU, 6000");
   expect(r.unsure).not.toContain("ownerAddress");
 });
+
+it("gives the OR's colour to Color:, though it is printed a little higher, near Fuel Type: (the positions of GAK8375's OR, 19 Dec 2026)", () => {
+  const box = (text: string, x0: number, y0: number, x1: number, y1: number): OcrLine => ({ text, score: 1, x0, y0, x1, y1 });
+  const lines = [
+    box("Vehicle Type:", 182, 869, 303, 886), box("SPORTS UTILITY VEHICLE SUV", 326, 863, 560, 885),
+    box("Fuel Type:", 212, 899, 303, 916), box("Diesel", 328, 893, 379, 909),
+    box("Color:", 253, 928, 304, 943), box("SAMPLE PEARL WHITE", 327, 917, 505, 940),
+  ];
+  const words = ["VEHICLE TYPE", "FUEL TYPE", "COLOR"];
+  expect(valueNear(lines, ["COLOR"], () => true, words)?.value).toBe("SAMPLE PEARL WHITE");
+  expect(valueNear(lines, ["FUEL TYPE"], () => true, words)?.value).toBe("Diesel");
+  expect(valueNear(lines, ["VEHICLE TYPE"], () => true, words)?.value).toBe("SPORTS UTILITY VEHICLE SUV");
+});

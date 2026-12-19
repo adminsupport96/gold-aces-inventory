@@ -20,7 +20,7 @@ function ownerOf(b: OcrLine, labelLines: OcrLine[]): OcrLine | null {
   let best: OcrLine | null = null, bestD = Infinity;
   for (const l of labelLines) {
     if (l.x0 > b.x0 + tol || l.y0 > b.y0 + tol) continue;
-    const dy = b.y0 - l.y0;
+    const dy = (b.y0 + b.y1) / 2 - (l.y0 + l.y1) / 2; // by their middles: the OR's colour is printed a little higher than "Color:" and closer to the top of "Fuel Type:" (19 Dec 2026)
     const d = Math.max(0, b.x0 - l.x1) ** 2 + ((dy < 0 ? 6 : 3) * dy) ** 2;
     if (d < bestD) { best = l; bestD = d; }
   }

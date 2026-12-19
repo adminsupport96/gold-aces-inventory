@@ -95,7 +95,7 @@ export function DeedForm({ plate, initial, open = NONE, vendorLegend = "Seller (
       a.href = url; a.download = `DOAS_${plate}_${new Date().toISOString().slice(0, 10)}_${withForm ? "PREVIEW" : "PRINT"}.pdf`;
       document.body.appendChild(a); a.click(); a.remove();
       setTimeout(() => URL.revokeObjectURL(url), 10_000);
-      setStatus({ ok: true, text: withForm ? "Preview saved." : "Print file saved. Print at Actual size / 100% on long bond, not Fit to page." });
+      setStatus({ ok: true, text: withForm ? "Preview saved." : "Saved. Print it on the pre-printed long bond form at Actual size / 100%, not Fit to page." });
     } catch (e) { setStatus({ ok: false, text: `Could not make the file. ${e instanceof Error ? e.message : ""}` }); }
   }
 
@@ -123,12 +123,13 @@ export function DeedForm({ plate, initial, open = NONE, vendorLegend = "Seller (
         </fieldset>
         <fieldset className="space-y-3"><legend className="mb-2 text-xs font-medium tracking-wide text-muted-foreground uppercase">Before printing</legend>
           {L.missing.length > 0 ? <p className="rounded-lg bg-red-50 p-3 text-red-900 dark:bg-red-500/10 dark:text-red-200">Still blank: {L.missing.map((k) => DEED_LABELS[k]).join(", ")}.</p>
-            : L.tooLong.length > 0 && <p className="rounded-lg bg-red-50 p-3 text-red-900 dark:bg-red-500/10 dark:text-red-200">Some entries are too long for the long bond form&apos;s blanks (marked in red). Print on A4 is not affected.</p>}
+            : L.tooLong.length > 0 && <p className="rounded-lg bg-red-50 p-3 text-red-900 dark:bg-red-500/10 dark:text-red-200">Some entries are too long for the long bond form&apos;s blanks (marked in red): shorten them. Plain A4 is not affected.</p>}
           <label className="flex items-start gap-2"><input type="checkbox" className="mt-1 size-4" checked={verified} onChange={(e) => setVerified(e.target.checked)} /> I checked the motor, chassis and plate numbers against the original OR/CR, and the names against the IDs.</label>
           <div className="flex flex-wrap gap-2">
-            <Button disabled={!readyA4} onClick={() => void downloadA4()}>Print on A4</Button>
-            <Button variant="outline" disabled={!ready} onClick={() => download(false)}>Long bond print file</Button>
+            {/* the pre-printed long bond form is the deed Gold Aces uses (owner, 19 Dec 2026): its print file comes first; plain A4 only when the form runs out */}
+            <Button disabled={!ready} onClick={() => download(false)}>Print on long bond</Button>
             <Button variant="outline" disabled={!ready} onClick={() => download(true)}>Download preview</Button>
+            <Button variant="outline" disabled={!readyA4} onClick={() => void downloadA4()}>Plain A4 instead</Button>
             <Button variant="ghost" onClick={() => { setD(initial); setVerified(false); setStatus(null); }}>{resetLabel}</Button>
           </div>
           {status && <p className={status.ok ? "text-muted-foreground" : "text-destructive"} role="status">{status.text}</p>}
@@ -143,7 +144,7 @@ export function DeedForm({ plate, initial, open = NONE, vendorLegend = "Seller (
             </g>
           </svg>
         </div>
-        <p className="text-xs text-muted-foreground"><b>Print on A4</b> makes the whole deed on plain A4 paper. The picture shows the pre-printed form: there, blue text is what prints. Print on long bond (8.5 × 13 in) at <b>Actual size / 100%</b>, not &quot;Fit to page&quot;.</p>
+        <p className="text-xs text-muted-foreground">The picture shows the pre-printed long bond form: the blue text is what <b>Print on long bond</b> prints, nothing else. Put the pre-printed form in the printer and print at <b>Actual size / 100%</b>, not &quot;Fit to page&quot;. <b>Plain A4 instead</b> prints the whole deed, wording too, on plain A4 paper, for when there is no form.</p>
         <details className="rounded-lg border p-3 text-sm" onToggle={(e) => { if ((e.target as HTMLDetailsElement).open && !offState) setOff(storedOffset()); }}>
           <summary className="cursor-pointer font-medium">Printer alignment</summary>
           <div className="mt-3 grid grid-cols-2 gap-3">

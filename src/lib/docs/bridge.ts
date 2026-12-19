@@ -25,6 +25,8 @@ export interface DocsBridge {
   renameFolder(folderId: string, name: string): Promise<DriveFolder>;
   /** Puts one file of a car folder into the Drive trash (it can be restored there for 30 days). */
   trashFile(fileId: string): Promise<void>;
+  /** Puts a removed car's whole folder, with every file in it, into the Drive trash (30 days to restore). Only a folder named with that plate. */
+  trashFolder(folderId: string, plate: string): Promise<void>;
 }
 
 const PLATEISH = /^(?=.*[A-Z])(?=.*\d)[A-Z0-9]{5,8}$/;
@@ -55,6 +57,7 @@ export function createAppsScriptDocsBridge(): DocsBridge {
     move: (folderId) => appsScriptCall<DriveFolder>("docs.move", { folderId }),
     renameFolder: (folderId, name) => appsScriptCall<DriveFolder>("docs.renameFolder", { folderId, name }),
     trashFile: async (fileId) => { await appsScriptCall("docs.trashFile", { fileId }); },
+    trashFolder: async (folderId, plate) => { await appsScriptCall("docs.trashFolder", { folderId, plate }); },
   };
 }
 
@@ -113,6 +116,12 @@ export function createMockDocsBridge(): DocsBridge {
       const f = folders.find((x) => x.files.some((y) => y.id === fileId));
       if (!f) throw new Error("That file is not inside the Available or Sold folder");
       f.files = f.files.filter((y) => y.id !== fileId);
+    },
+    async trashFolder(folderId, plate) {
+      const i = folders.findIndex((x) => x.id === folderId);
+      if (i < 0) throw new Error("That folder is not inside the Available or Sold folder");
+      if (plateOfFolderName(folders[i].name) !== normalizePlate(plate)) throw new Error("That folder is not this car's");
+      folders.splice(i, 1);
     },
     async preview() { return { mimeType: "image/jpeg", base64: PIXEL }; },
     async move(folderId) {

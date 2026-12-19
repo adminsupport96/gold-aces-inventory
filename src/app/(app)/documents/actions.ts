@@ -548,9 +548,10 @@ export async function removeUnitAction(plate: string): Promise<Done> {
   const user = await requireAdmin();
   const p = plateSchema.safeParse(plate);
   if (!p.success) return { ok: false, message: "Bad plate." };
-  const r = await guard<Done>(() => removeUnit(p.data, user.id), (message) => ({ ok: false as const, message }));
+  const r = await guard(() => removeUnit(p.data, user.id), (message) => ({ ok: false as const, message }));
   if (!r.ok) return r;
   revalidatePath("/documents", "layout"); revalidatePath("/cars");
+  if ("folderLeft" in r && r.folderLeft) return { ok: true, message: r.message }; // the person must hear that the Drive folder is still there
   // straight to Car documents in the same answer (19 Dec 2026): the removed car's page is not drawn again first, then the list twice
   redirect("/documents");
 }

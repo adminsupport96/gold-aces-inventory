@@ -114,3 +114,19 @@ describe("Google directly with the OAuth credentials (the Apps Script's actions)
     expect(items.find((i) => i.id === items.find((x) => x.id === "car9")!.parents[0])).toMatchObject({ name: YEAR, parents: ["sold"] });
   });
 });
+
+describe("a removed car's Drive folder goes to the trash (19 Dec 2026)", () => {
+  beforeEach(() => { process.env.DOC_AVAILABLE_ID = "avail"; process.env.DOC_SOLD_ID = "sold"; delete process.env.DOC_ROOT_ID; });
+
+  it("trashes only that car's own folder, with its files, never a root, another car's or one outside", async () => {
+    const items = base();
+    const a = directActions(fakeGoogle(items).g);
+    await expect(a["docs.trashFolder"]({ folderId: "avail", plate: "AAX3622" })).rejects.toThrow(/cannot be removed|not inside/);
+    await expect(a["docs.trashFolder"]({ folderId: "car1", plate: "ABC1234" })).rejects.toThrow(/not this car's/);
+    await expect(a["docs.trashFolder"]({ folderId: "other", plate: "ABC1234" })).rejects.toThrow(/not inside/);
+    expect(items.some((i) => i.trashed)).toBe(false);
+    await a["docs.trashFolder"]({ folderId: "car1", plate: "AAX 3622" });
+    expect(items.find((i) => i.id === "car1")?.trashed).toBe(true); // Drive trashes what is inside with it
+    expect(items.filter((i) => i.trashed).map((i) => i.id)).toEqual(["car1"]);
+  });
+});

@@ -182,6 +182,17 @@ export function directActions(g: Google) {
       await trash(meta.id!);
       return { id: meta.id, trashed: true };
     }),
+    // a removed car's whole folder (19 Dec 2026): only a folder inside Available or Sold whose name carries that car's plate, never a root or a year folder
+    "docs.trashFolder": (p) => locked(async () => {
+      const car = await carFolder(p.folderId);
+      if (car.id === await docRoot("available") || car.id === await docRoot("sold")) throw scriptError("The Available or Sold folder itself cannot be removed", 403);
+      const meta = await getMeta(car.id);
+      const plate = normPlate(p.plate);
+      const named = [...String(meta.name ?? "").matchAll(/\(([^()]+)\)/g)].some((m) => normPlate(m[1]) === plate);
+      if (plate.length < 5 || !named) throw scriptError("That folder is not this car's: its name does not end with the plate in brackets", 403);
+      await trash(car.id);
+      return { id: car.id, trashed: true };
+    }),
     "docs.createFolder": (p) => locked(async () => {
       const name = cleanName(p.name);
       const plate = normPlate(/\(([^()]+)\)$/.exec(name)?.[1]);

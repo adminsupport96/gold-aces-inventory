@@ -20,7 +20,7 @@ export const FIELDS: Record<string, [number, number, number, number, number?]> =
 const PRICE_LINES: [number, number, number][] = [[378.7, 542.6, 280.8], [72.0, 311.0, 294.7]];
 const PRICE_MAX = 10.7;
 
-/** What the person fills in. vendor = Gold Aces (from Settings), vendee = the buyer (from the sale). */
+/** What the person fills in. vendor = the registered owner (the Seller card), vendee = the buyer (from the sale, or blank on the open deed). */
 export interface DeedInput {
   place: string; vendor_name: string; vendor_address: string; vendor_cei: string;
   vendee_name: string; vendee_address: string; vendee_cei: string; price: string;

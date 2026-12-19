@@ -1,6 +1,7 @@
 "use server";
 
 import { revalidatePath } from "next/cache";
+import { redirect } from "next/navigation";
 import { after } from "next/server";
 import { z } from "zod";
 import { requireModule, requireModuleFor, requireAdmin, requireAnyModule } from "@/lib/auth";
@@ -547,11 +548,11 @@ export async function removeUnitAction(plate: string): Promise<Done> {
   const user = await requireAdmin();
   const p = plateSchema.safeParse(plate);
   if (!p.success) return { ok: false, message: "Bad plate." };
-  return guard<Done>(async () => {
-    const r = await removeUnit(p.data, user.id);
-    if (r.ok) { revalidatePath("/documents", "layout"); revalidatePath("/cars"); }
-    return r;
-  }, (message) => ({ ok: false as const, message }));
+  const r = await guard<Done>(() => removeUnit(p.data, user.id), (message) => ({ ok: false as const, message }));
+  if (!r.ok) return r;
+  revalidatePath("/documents", "layout"); revalidatePath("/cars");
+  // straight to Car documents in the same answer (19 Dec 2026): the removed car's page is not drawn again first, then the list twice
+  redirect("/documents");
 }
 
 const fixSchema = z.discriminatedUnion("kind", [

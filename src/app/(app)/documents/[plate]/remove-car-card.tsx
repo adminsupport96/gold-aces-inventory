@@ -1,7 +1,6 @@
 "use client";
 
 import { useState } from "react";
-import { useRouter } from "next/navigation";
 import { Trash2 } from "lucide-react";
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
@@ -10,14 +9,13 @@ import { removeUnitAction } from "../actions";
 
 /** Admin only. A car entered by mistake leaves Gold Aces: its record is archived (kept, with who and when), the Drive folder is never touched. */
 export function RemoveCarCard({ plate, name }: { plate: string; name: string }) {
-  const router = useRouter();
   const [sure, setSure] = useState(false);
   const [busy, setBusy] = useState(false);
   async function remove() {
     setBusy(true);
-    const r = await removeUnitAction(plate);
+    const r = await removeUnitAction(plate); // on success the server opens Car documents itself: only a refusal comes back
     setBusy(false);
-    if (r.ok) { toast.success(r.message); router.push("/documents"); router.refresh(); } else { toast.error(r.message); setSure(false); }
+    if (r && !r.ok) { toast.error(r.message); setSure(false); }
   }
   return (
     <Card id="remove-car" className="gap-0 py-0">

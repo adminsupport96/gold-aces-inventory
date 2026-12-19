@@ -4,6 +4,7 @@ import { useEffect, useMemo, useState } from "react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
+import { NativeSelect } from "@/components/ui/native-select";
 import { amountLine, AR_PAGE, arFileName, arLayout, roughArWidth, type ArFont, type ArInput, type ArWidth } from "@/lib/deed/buying-ar";
 
 const LABELS: Record<keyof ArInput, string> = {
@@ -69,7 +70,10 @@ export function BuyingArForm({ plate, initial }: { plate: string; initial: ArInp
       <div className="space-y-5 text-sm">
         <fieldset className="space-y-3"><legend className="mb-2 text-xs font-medium tracking-wide text-muted-foreground uppercase">The payment</legend>
           {box("received_by")}
-          <div className="grid gap-3 sm:grid-cols-2">{box("amount", "pesos")}{box("method", undefined, { placeholder: "Cash, Cheque, bank transfer" })}</div>
+          <div className="grid gap-3 sm:grid-cols-2">{box("amount", "pesos")}<div className="space-y-1">
+            <Label htmlFor="ar-method">{LABELS.method}</Label>
+            <NativeSelect id="ar-method" value={d.method} onChange={(e) => set("method", e.target.value)}>{["Cash", "Cheque"].map((m) => <option key={m}>{m}</option>)}</NativeSelect>
+          </div></div>
           <p className="text-muted-foreground">{words ? <>Prints as <b className="text-foreground">{words}</b></> : "Enter the amount to see it in words."}</p>
           {box("from", "blank to fill in by hand")}{box("paying_for", "e.g. full payment, partial payment & SOA payment")}
         </fieldset>

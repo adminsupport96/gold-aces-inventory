@@ -13,7 +13,7 @@ export async function BuyingArCard({ car }: { car: Car }) {
   const [view, { data }] = await Promise.all([loadSeller(car), docsDb().from("docs_units_current").select("buying_price").eq("plate_no", plate).maybeSingle()]);
   const price = Number((data as { buying_price?: number | string | null } | null)?.buying_price) || null;
   const initial: ArInput = {
-    received_by: withAnswers(view.start, view.answers).name, amount: price ? price.toLocaleString("en-US") : "", method: "", from: "", paying_for: "full payment",
+    received_by: withAnswers(view.start, view.answers).name, amount: price ? price.toLocaleString("en-US") : "", method: "Cash", from: "", paying_for: "full payment",
     ...view.car, date: manilaToday(), place: "Mandaue City, Cebu", breakdown: breakdownStart(price), total: "",
   };
   return (

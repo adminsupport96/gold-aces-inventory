@@ -11,6 +11,8 @@ const texts = (d: ArInput) => arLayout(d).ops.flatMap((o) => ("t" in o ? [o.t] :
 describe("the buying AR", () => {
   it("writes the amount in words and figures, with how it was paid", () => {
     expect(amountLine("640,000", "Cheque")).toBe("SIX HUNDRED FORTY THOUSAND PESOS ONLY (640,000.00) in Cheque");
+    expect(amountLine("1,250,000", "Cheque")).toBe("ONE MILLION TWO HUNDRED FIFTY THOUSAND PESOS ONLY (1,250,000.00) in Cheque");
+    expect(amountLine("1,250,000", "Cash")).toBe("ONE MILLION TWO HUNDRED FIFTY THOUSAND PESOS ONLY (1,250,000.00) in Cash");
     expect(amountLine("", "Cash")).toBe("");
     expect(breakdownStart(700000)).toBe("Agreed price 700,000.00");
   });

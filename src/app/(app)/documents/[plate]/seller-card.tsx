@@ -3,6 +3,7 @@ import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import type { Car } from "@/lib/docs/car";
 import { loadSeller } from "@/lib/docs/seller-server";
 import { sellerLinkFor } from "@/lib/docs/seller-link";
+import { SELLER_KEYS } from "@/lib/docs/seller";
 import { idLine } from "@/lib/deed/seller-sheet";
 import type { DeedInput } from "@/lib/deed/layout";
 import { DeedForm } from "./deed-form";
@@ -16,8 +17,11 @@ export async function SellerCard({ car, readOnly }: { car: Car; readOnly: boolea
   const view = await loadSeller(car);
   // the seller's link (18 Dec 2026): a plain page at a neutral address where the seller checks and fills their details
   const link = sellerLinkFor(car.folder.plate_no, view.hasRecord);
+  // the deed starts from what the Seller card's boxes show (19 Dec 2026): what the seller sent, else the saved details or the papers' reading,
+  // so the ID is never asked twice
+  const shown = { ...view.start, ...Object.fromEntries(SELLER_KEYS.filter((k) => view.answers?.[k]).map((k) => [k, view.answers![k]!])) };
   const deed: DeedInput = {
-    place: "", vendor_name: view.saved.name, vendor_address: view.saved.address, vendor_cei: idLine(view.saved),
+    place: "", vendor_name: shown.name, vendor_address: shown.address, vendor_cei: idLine(shown),
     vendee_name: "", vendee_address: "", vendee_cei: "", price: "", ...view.car,
   };
   return (
@@ -36,7 +40,7 @@ export async function SellerCard({ car, readOnly }: { car: Car; readOnly: boolea
         <summary className="flex cursor-pointer list-none items-center gap-3 p-4 font-heading text-base font-medium">Open deed of sale <span className="text-sm font-normal text-muted-foreground">(the seller signs; the buyer, price and place stay blank)</span>
           <span className="ml-auto text-xs font-normal text-muted-foreground group-open:hidden">Show</span></summary>
         <CardContent className="space-y-4 pb-4">
-          <p className="text-sm text-muted-foreground">Filled from the saved seller&apos;s details and the car&apos;s checked CR. Change the seller&apos;s details above and save to change them here. Nothing here is saved: the deed is the paper.</p>
+          <p className="text-sm text-muted-foreground">Filled from the seller&apos;s details above (what the seller sent, until it is saved) and the car&apos;s checked CR. Save the seller&apos;s details first, so the seller&apos;s sheet matches. Nothing here is saved: the deed is the paper.</p>
           <DeedForm key={JSON.stringify(deed)} plate={car.folder.plate_no} initial={deed} open={OPEN} vendorLegend="Seller (vendor): the registered owner on the CR" resetLabel="Start again from the seller's details" />
         </CardContent>
       </details>

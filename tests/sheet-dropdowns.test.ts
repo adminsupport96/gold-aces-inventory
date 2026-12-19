@@ -14,9 +14,10 @@ vi.mock("@/lib/google/sheets", async (orig) => ({
   },
 }));
 afterEach(() => { sent.length = 0; });
+// imported once up front (vi.mock is hoisted above it): a first import inside a test could pass the time limit on a busy machine
+import { copyDropdowns } from "@/lib/pricelist/sheet";
 
 test("a row the app wrote gets the dropdowns of the nearest car row above, A to P, dropdowns only", async () => {
-  const { copyDropdowns } = await import("@/lib/pricelist/sheet");
   await copyDropdowns("2026 NEW UNITS", 5);
   const paste = (sent.at(-1)?.body as { requests: { copyPaste: Record<string, unknown> }[] }).requests[0].copyPaste;
   expect(paste).toEqual({
@@ -27,7 +28,6 @@ test("a row the app wrote gets the dropdowns of the nearest car row above, A to 
 });
 
 test("a row that has its own dropdown is left alone", async () => {
-  const { copyDropdowns } = await import("@/lib/pricelist/sheet");
   await copyDropdowns("2026 NEW UNITS", 3);
   expect(sent.some((s) => s.path === ":batchUpdate")).toBe(false);
 });

@@ -90,6 +90,7 @@ export function PrintEditor({ company, print, onSave, today }: { company: Compan
             {text("transmittalReceiver", "Transfer liaison: who takes the originals (named on the car pages, Home, reminders and the transmittal receipt)", 100)}
             {text("sheetReceiverName", "Car documents: how the receiver is written in the sheet notes (a short name)", 20)}
             <div className="space-y-1.5"><Label htmlFor="pr-color">Color of the receipt number</Label><div className="flex items-center gap-2"><input id="pr-color" type="color" value={pr.numberColor} onChange={(e) => setPr({ ...pr, numberColor: e.target.value })} onBlur={() => savePr(pr)} className="h-9 w-14 cursor-pointer rounded border bg-transparent" /><code className="text-xs text-muted-foreground">{pr.numberColor}</code></div></div>
+            <div className="space-y-1.5"><Label htmlFor="pr-first">First receipt number</Label><Input id="pr-first" type="number" min={1} className="font-mono" value={pr.firstReceiptNo} onChange={(e) => setPr({ ...pr, firstReceiptNo: Math.max(1, Math.floor(Number(e.target.value)) || 1) })} onBlur={() => savePr(pr)} /><p className="text-xs text-muted-foreground">The app numbers the receipts: the first gets this number, each next one the highest used + 1. Raise it to jump ahead.</p></div>
           </CardContent></Card>
 
         <Card><CardHeader><CardTitle>When printing</CardTitle><p className="text-sm text-muted-foreground">What the Print page starts with. Staff can still change it there.</p></CardHeader>

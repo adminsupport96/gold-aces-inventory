@@ -5,7 +5,7 @@ import { after } from "next/server";
 import { requireModule } from "@/lib/auth";
 import { firstNameOf, salespeopleNames } from "@/lib/deal/salespeople";
 import { isAdmin, isSalesRole } from "@/lib/roles";
-import { getSettings } from "@/lib/data";
+import { getSettings, upcomingReceiptNo } from "@/lib/data";
 import { friendlyError } from "@/lib/deal/errors";
 import { formStateSchema } from "@/lib/deal/form-schema";
 import { buildSubmitPayload } from "@/lib/deal/payload";
@@ -45,6 +45,8 @@ export async function submitReceipt(input: unknown, dealId: string | null): Prom
   const settings = await getSettings();
   const effective = state.skipProofs ? { ...settings, required: { ...settings.required, proofs: false } } : settings;
 
+  // the app gives the number (19 Dec 2026): whatever the form sent is replaced by the next free one
+  state.receiptNo = await upcomingReceiptNo(settings.print.firstReceiptNo);
   const missing = missingFields(state, totalsOf(state), effective, { continuing: !!dealId, needsSoldBy: picksSeller && !dealId });
   if (missing.length) return { ok: false, error: "Fill in the missing fields first.", missing: missing.map((m) => m.label) };
 

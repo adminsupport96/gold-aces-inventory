@@ -32,7 +32,6 @@ export function applyVoice(form: FormState, fin: FinUi, v: VoiceExtraction, o: {
   const money = (current: string, heard: number | null, label: string): string | null => text(current, heard === null ? null : moneyText(heard), label, (a, b) => a.replace(/[^\d.]/g, "") === b.replace(/[^\d.]/g, ""));
 
   // ---- the receipt itself ----
-  f.receiptNo = text(form.receiptNo, v.receipt_no?.replace(/\D/g, "") ?? null, "the receipt number") ?? f.receiptNo;
   if (v.kind && (o.overwrite || form.kind === "partial")) { if (f.kind !== v.kind) mark("the payment type"); f.kind = v.kind; }
   if (v.date && (o.overwrite || form.date === o.today) && v.date !== form.date) { f.date = v.date; mark("the date"); }
 

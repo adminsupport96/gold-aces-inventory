@@ -29,20 +29,20 @@ export interface ContinueDeal { id: string; dealNo: string; buyerName: string; c
 const STEPS = [["Buyer", "Who is paying"], ["Vehicle", "What they buy"], ["Deal", "Price, loan, trade-in"], ["Payment", "Money received"], ["Finish", "Check the math"]] as const;
 const norm = (p: string) => p.replace(/[^A-Za-z0-9]/g, "").toUpperCase();
 
-function initial(settings: AppSettings, today: string, cont: ContinueDeal | null): { form: FormState; fin: FinUi } {
-  const base = emptyForm(settings, today);
+function initial(settings: AppSettings, today: string, cont: ContinueDeal | null, receiptNo: string): { form: FormState; fin: FinUi } {
+  const base = { ...emptyForm(settings, today), receiptNo };
   if (!cont) return { form: base, fin: emptyFin() };
   const t = cont.terms;
   const form: FormState = {
-    ...base, ...t, receiptNo: "", date: today, kind: "partial", earlier: prettyMoney(String(cont.committed / 100)), cash: "", cashProofs: [], methods: [], payout: "", payoutProofs: [],
+    ...base, ...t, receiptNo, date: today, kind: "partial", earlier: prettyMoney(String(cont.committed / 100)), cash: "", cashProofs: [], methods: [], payout: "", payoutProofs: [],
     units: t.units?.length ? t.units : base.units, ti: { ...base.ti, ...t.ti }, notes: t.notes?.length ? t.notes : base.notes,
   };
   return { form, fin: { ...emptyFin(), dpIn: prettyMoney(form.dp), feeMode: "amount", feeIn: prettyMoney(form.fee), feeTouched: true } };
 }
 
-export function ReceiptForm({ userId, today, settings, inventory, liveDeals, continueDeal, isAdmin, picksSeller, salespeople, voice = false }: { /** the fill-it-by-voice panel (off unless VOICE_RECEIPT=on) */ voice?: boolean; isAdmin: boolean; /** not in Sales: chooses who sold the car */ picksSeller: boolean; salespeople: string[]; userId: string; today: string; settings: AppSettings; inventory: InvUnit[]; liveDeals: LiveDeal[]; continueDeal: ContinueDeal | null }) {
+export function ReceiptForm({ receiptNo, userId, today, settings, inventory, liveDeals, continueDeal, isAdmin, picksSeller, salespeople, voice = false }: { /** the number the app will give this receipt (shown; the server gives the real one on saving) */ receiptNo: string; /** the fill-it-by-voice panel (off unless VOICE_RECEIPT=on) */ voice?: boolean; isAdmin: boolean; /** not in Sales: chooses who sold the car */ picksSeller: boolean; salespeople: string[]; userId: string; today: string; settings: AppSettings; inventory: InvUnit[]; liveDeals: LiveDeal[]; continueDeal: ContinueDeal | null }) {
   const router = useRouter();
-  const init = useMemo(() => initial(settings, today, continueDeal), [settings, today, continueDeal]);
+  const init = useMemo(() => initial(settings, today, continueDeal, receiptNo), [settings, today, continueDeal, receiptNo]);
   const [form, setForm] = useState(init.form);
   const [fin, setFin] = useState(init.fin);
   const [step, setStep] = useState(continueDeal ? 4 : 1);

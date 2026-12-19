@@ -5,6 +5,7 @@ import { buildNotifications, centsOf, type Notification } from "@/lib/deal/statu
 import { notifyDealOf, type SaleMoney } from "@/lib/sales/money";
 import { loadSales } from "@/lib/sales/read";
 import { parseSettings, type AppSettings } from "@/lib/deal/settings";
+import { nextReceiptNo } from "@/lib/deal/receipt-no";
 import type { FormState, LoanStatus, SaleType } from "@/lib/deal/types";
 import { createClient } from "@/lib/supabase/server";
 import { createAdminClient } from "@/lib/supabase/admin";
@@ -18,6 +19,13 @@ export const getSettings = cache(async (): Promise<AppSettings> => {
   const { data } = await supabase.from("app_settings").select("config").eq("id", 1).maybeSingle();
   return parseSettings(data?.config);
 });
+
+/** The number the next receipt gets. Read with the admin client: every receipt counts, whoever wrote it. */
+export async function upcomingReceiptNo(start: number): Promise<string> {
+  const { data, error } = await allRows((from, to) => createAdminClient().from("receipts").select("receipt_no").order("id").range(from, to));
+  if (error) throw new Error(error.message);
+  return nextReceiptNo((data ?? []).map((r) => r.receipt_no), start);
+}
 
 export interface UnitView {
   make_type: string;

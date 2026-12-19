@@ -58,6 +58,8 @@ export const DEFAULT_SETTINGS = {
     /** how the Docs Bible writes the receiver in its notes ("SUBMITTED TO LIAISON 9/28") */
     sheetReceiverName: "LIAISON",
     numberColor: "#b91c1c",
+    /** the app numbers the receipts: the first one gets this number, the next ones follow the highest used */
+    firstReceiptNo: 1,
     /** the sheet the receipts are printed on: A4, short bond (Letter), long bond (Folio) or Legal */
     paper: "a4" as "a4" | "letter" | "folio" | "legal",
     defaultCopies: 3,
@@ -104,6 +106,7 @@ export const settingsSchema = z.object({
     transmittalReceiver: z.string().trim().max(100).catch(D.print.transmittalReceiver),
     sheetReceiverName: z.string().trim().min(1).max(20).catch(D.print.sheetReceiverName),
     numberColor: z.string().regex(/^#[0-9a-fA-F]{6}$/).catch(D.print.numberColor),
+    firstReceiptNo: z.number().int().min(1).max(99_999_999).catch(1),
     paper: z.enum(["a4", "letter", "folio", "legal"]).catch("a4"),
     defaultCopies: z.number().int().min(1).max(10).catch(3),
   }).catch(D.print),

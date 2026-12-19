@@ -13,6 +13,9 @@ import { DOCS_CHECK_COLUMN, docsHeader, olderYearTabs, FOR_CHECKING, firstPriceC
 
 const env = (k: string) => process.env[k]?.trim() || "";
 export const priceListSheetOn = () => Boolean(env("PRICELIST_SHEET_ID"));
+/** PRICELIST_TEST_MODE=yes while PRICELIST_SHEET_ID points at a test copy (19 Dec 2026): the app still reads the sheet and writes its rows,
+ *  FOR CHECKING and prices there, but makes, changes or removes no car from it and sends no new unit or 9:00 message. */
+export const priceListTestMode = () => /^(1|yes|true|on)$/i.test(env("PRICELIST_TEST_MODE"));
 const priceTab = () => env("PRICELIST_TAB") || "PRICELIST";
 /** Light red 3 of the Sheets palette (#F4CCCC): a car the app has just added. */
 const NEW_CAR_RED = { red: 0.957, green: 0.8, blue: 0.8 };

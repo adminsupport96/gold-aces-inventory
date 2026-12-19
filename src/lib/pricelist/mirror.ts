@@ -4,7 +4,7 @@ import { docsDb } from "@/lib/docsbible/review-server";
 import { sheetModified } from "@/lib/google/sheets";
 import { soldStatusByPlate } from "@/lib/sold/sheet";
 import { allRows } from "@/lib/supabase/select-all";
-import { priceListSheetOn, readNewUnitTabs, readOlderPlates } from "./sheet";
+import { priceListSheetOn, priceListTestMode, readNewUnitTabs, readOlderPlates } from "./sheet";
 import { mirrorPatch, PAPER_NAMED, planSheetCars, sheetUnits, SHEET_OWNED, type AppCar, type SheetUnit } from "./sheet-rows";
 
 // The sheet is the list of cars (16 Dec 2026). The new units tabs ("2026 NEW UNITS", "2027 NEW UNITS"...) say which cars Gold Aces has; the app
@@ -54,7 +54,7 @@ export async function readSheetPicture() {
 
 /** Makes, updates and removes the car records so the app follows the sheet. */
 export async function mirrorFromSheet(): Promise<{ created: string[]; changed: string[]; removed: string[]; blocked: number }> {
-  if (!priceListSheetOn()) return { created: [], changed: [], removed: [], blocked: 0 };
+  if (!priceListSheetOn() || priceListTestMode()) return { created: [], changed: [], removed: [], blocked: 0 }; // a test sheet changes no car
   const db = docsDb();
   const { units, rows, plan } = await readSheetPicture();
   const latest = new Map<string, SheetUnit>(units.map((u) => [u.plate, u]));

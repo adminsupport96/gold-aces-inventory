@@ -3,7 +3,7 @@ import { appUrl, notify } from "@/lib/notify";
 import { digestText } from "@/lib/notify/digests";
 import { soldStatusByPlate } from "@/lib/sold/sheet";
 import { newUnitText, waitingItems } from "./handover-text";
-import { readNewUnitTabs, readNewUnits, writeForChecking } from "./sheet";
+import { priceListTestMode, readNewUnitTabs, readNewUnits, writeForChecking } from "./sheet";
 import { DOCS_CHECK_FROM, forChecking } from "./sheet-rows";
 import { loadToMove } from "./to-move";
 
@@ -16,6 +16,7 @@ export async function handoverPass(): Promise<{ marked: number; told: number }> 
   const withHeader = new Set(tabs.filter((t) => t.ok && t.docsHeader).map((t) => t.tab));
   let marked = 0, told = 0;
   for (const u of forChecking(units, withHeader, sold)) if (await writeForChecking(u.tab, u.row).catch(() => false)) marked++;
+  if (priceListTestMode()) return { marked, told }; // a test sheet tells no one
   const latest = new Map(units.map((u) => [u.plate, u]));
   for (const u of latest.values()) {
     if (!u.arrived || u.arrived < DOCS_CHECK_FROM || sold.get(u.plate) === "SOLD") continue;
@@ -26,6 +27,7 @@ export async function handoverPass(): Promise<{ marked: number; told: number }> 
 
 /** The Marketing Manager's morning list of units still not on PRICELIST (arrived before today). */
 export async function pricelistWaiting(today: string) {
+  if (priceListTestMode()) return { sent: 0 };
   const units = await loadToMove();
   const text = units && digestText("📋 Not on PRICELIST yet", today, waitingItems(units, today), appUrl("/new-cars"));
   return text ? notify({ category: "pricelist_waiting", dedupe: `pricelist-waiting:${today}`, text }) : { sent: 0 };

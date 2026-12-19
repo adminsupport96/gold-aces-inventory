@@ -23,7 +23,8 @@ export const DEFAULT_SETTINGS = {
   },
   wallets: ["GCash", "Maya", "GoTyme", "ShopeePay", "Bank transfer", "Remittance"],
   banks: ["BDO", "BPI", "Metrobank", "Security Bank", "UnionBank", "RCBC", "PNB", "China Bank", "Maybank"],
-  institutions: ["BDO", "BPI", "Metrobank", "Security Bank", "UnionBank", "RCBC", "PNB", "China Bank", "Maybank", "GDFI", "Toyota Financial Services", "In-house financing"],
+  // the financing institutions Gold Aces works with (the owner, 19 Dec 2026); any other is typed with "Other…"
+  institutions: ["Asialink", "Global Dominion", "Vicson", "JACCS", "Sun Savings Bank", "Dyno"],
   notes: [
     { text: "Unit is sold AS IS, WHERE IS.", on: true },
     { text: "Earnest money and partial payments are NON-REFUNDABLE.", on: true },

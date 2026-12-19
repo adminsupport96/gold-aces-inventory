@@ -22,8 +22,8 @@ const money = (r: ReturnType<typeof run>) => {
 
 describe("filling the form from what was heard", () => {
   it("a financed sale: the standard fee, an earlier payment and cash today give the right balance", () => {
-    const r = run({ buyer_name: "Maria Santos", price: 720000, sale: "financing", institution: "bdo", down_payment: 150000, fee_mode: "standard", earlier_paid: 20000, cash_today: 120000 });
-    expect([r.form.receivedFrom, r.form.sale, r.form.institution, r.form.price, r.form.earlier, r.form.cash]).toEqual(["Maria Santos", "financing", "BDO", "720,000", "20,000", "120,000"]);
+    const r = run({ buyer_name: "Maria Santos", price: 720000, sale: "financing", institution: "jaccs", down_payment: 150000, fee_mode: "standard", earlier_paid: 20000, cash_today: 120000 });
+    expect([r.form.receivedFrom, r.form.sale, r.form.institution, r.form.price, r.form.earlier, r.form.cash]).toEqual(["Maria Santos", "financing", "JACCS", "720,000", "20,000", "120,000"]);
     const t = money(r);
     expect([t.dp, t.loan, t.fee, t.due, t.paid, t.balance]).toEqual([15000000, 57000000, 3990000, 18990000, 14000000, 4990000]); // 49,900 left
   });

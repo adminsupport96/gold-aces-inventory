@@ -477,12 +477,15 @@ export async function addUnitAction(plate: string, details: unknown, repairs?: u
   revalidatePath("/documents", "layout");
   after(() => carAdded(r.plate, [d.data.year_model, d.data.make, d.data.model_variant].filter(Boolean).join(" "), user.id));
   const items = repairProblems(rp.data).map((problem) => ({ problem }));
-  if (!items.length || !featureOn("REPAIRS")) return r; // with Repairs switched off nobody could approve them
+  if (!items.length) return r;
+  const car = [d.data.year_model, d.data.make, d.data.model_variant].filter(Boolean).join(" ");
+  // the repairs group chat is told of every unit added for repairs (17 Dec 2026), with Repairs switched on or not (19 Dec 2026: the team is only informed)
+  const tellRepairs = () => tellGroup(repairsAddedText({ plate: r.plate, car, lines: items.map((i) => i.problem), by: user.fullName ?? "Buying" }, featureOn("REPAIRS") ? appUrl("/repairs") : null), `repairs-added:${r.plate}:${new Date().toISOString().slice(0, 10)}`);
+  if (!featureOn("REPAIRS")) { after(tellRepairs); return { ...r, repairNote: `The repairs group was told of ${items.length} repair ${items.length === 1 ? "line" : "lines"}.` }; }
   // the car is saved either way: a report that fails is said, and can be sent from the Repairs page
   const rep = await reportRepairs({ plate: r.plate, ym: d.data.year_model, items, source: "app", reportedBy: user.fullName ?? undefined }, { name: user.fullName ?? "Buying", userId: user.id }).catch((e) => ({ ok: false as const, error: e instanceof Error ? e.message : "unknown" }));
   revalidatePath("/repairs");
-  // the repairs group chat hears of every unit added for repairs (17 Dec 2026)
-  if (rep.ok) after(() => tellGroup(repairsAddedText({ plate: r.plate, car: [d.data.year_model, d.data.make, d.data.model_variant].filter(Boolean).join(" "), lines: items.map((i) => i.problem), by: user.fullName ?? "Buying" }, appUrl("/repairs")), `repairs-added:${r.plate}:${new Date().toISOString().slice(0, 10)}`));
+  if (rep.ok) after(tellRepairs);
   return { ...r, repairNote: rep.ok ? `${items.length} repair ${items.length === 1 ? "line was" : "lines were"} sent to Repairs, waiting for approval.` : `The car is saved, but the repairs were not sent (${rep.error}). Report them on the Repairs page.` };
 }
 

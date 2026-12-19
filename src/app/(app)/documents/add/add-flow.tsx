@@ -32,7 +32,7 @@ const KIND = { certificate_of_registration: "cr", official_receipt: "or" } as co
 type Reading = { values: Partial<Record<OrcrField, string>>; unsure: OrcrField[] };
 
 /** The new car: its plate and details in one form, then the documents. Each photo is filed and read; when the batch ends the team is told once. */
-export function AddFlow({ suggestions, initialPlate = "", fromSheet = null, buyingPrices = false, repairsOn = false }: { suggestions: { makes: string[]; colors: string[]; models: string[] }; initialPlate?: string; /** the car's row on the new units tab, to start the form from */ fromSheet?: { row: number; details: Record<string, string>; remarks: string } | null; /** the Repairs module is switched on: ticked repairs have somewhere to go */ repairsOn?: boolean; /** the roles that may see what Gold Aces paid */ buyingPrices?: boolean }) {
+export function AddFlow({ suggestions, initialPlate = "", fromSheet = null, buyingPrices = false }: { suggestions: { makes: string[]; colors: string[]; models: string[] }; initialPlate?: string; /** the car's row on the new units tab, to start the form from */ fromSheet?: { row: number; details: Record<string, string>; remarks: string } | null; /** the roles that may see what Gold Aces paid */ buyingPrices?: boolean }) {
   const [plate, setPlate] = useState(initialPlate);
   const [preview, setPreview] = useState<FolderPreview | null>(null);
   const [looking, setLooking] = useState(false);
@@ -297,7 +297,7 @@ export function AddFlow({ suggestions, initialPlate = "", fromSheet = null, buyi
                   {staged.length > 0 && <button type="button" className="text-xs underline underline-offset-2" onClick={() => setStaged([])}>Clear</button>}
                 </div>
               </div>
-              {repairsOn && <RepairsChecklist ticks={repairs} onChange={setRepairs} />}
+              <RepairsChecklist ticks={repairs} onChange={setRepairs} />{/* always: the repairs group is told even with Repairs switched off (19 Dec 2026) */}
               {buyingPrices && (
                 <fieldset className="rounded-lg border p-3 text-sm">
                   <legend className="px-1 font-medium">Buying price</legend>

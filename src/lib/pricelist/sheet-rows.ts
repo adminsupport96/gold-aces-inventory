@@ -123,7 +123,8 @@ export function sheetUnits(values: string[][], tab = ""): SheetUnit[] {
   values.forEach((r, i) => {
     const plate = normalizePlate(t(r[8]));
     if (!/^[A-Z0-9]{5,8}$/.test(plate) || /PLATE/i.test(t(r[8]))) return;
-    if (r.slice(0, NEW_UNIT_COLUMNS).some((c) => /DUPLICATE\s+ENTRY/i.test(t(c)))) return; // the staff's mark for a row typed twice: not a car
+    // the staff's marks for a row that is not a car: typed twice (DUPLICATE ENTRY), or put in but never bought (UNIT NOT BOUGHT-NA INPUT, 21 Dec 2026)
+    if (r.some((c) => /DUPLICATE\s+ENTRY|NOT\s+BOUGHT/i.test(t(c)))) return;
     const arrived = parseDate(r[0]);
     const name = t(r[3]).toUpperCase(), [make = "", ...rest] = name.split(" ");
     const odo = Number(t(r[5]).replace(/[^\d.]/g, "")) / (/KM/i.test(t(r[5])) ? 1000 : 1); // ODO is in thousands, unless the cell says KM ("600KMS")

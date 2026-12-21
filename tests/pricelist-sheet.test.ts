@@ -208,6 +208,11 @@ describe("the app follows the NEW UNITS tabs by itself", () => {
     const one = [...car("ABC1234")]; one[2] = "8";
     expect(sheetUnits([...head, dup, one]).map((u) => [u.plate, u.details.year_model])).toEqual([["ABC1234", "08"]]);
   });
+  it("skips a row the staff marked UNIT NOT BOUGHT-NA INPUT", async () => {
+    const { sheetUnits } = await import("@/lib/pricelist/sheet-rows");
+    const gone = [...car("GAI2078")]; gone[12] = "UNIT NOT BOUGHT-NA INPUT";
+    expect(sheetUnits([...head, gone, car("ABC1234")]).map((u) => u.plate)).toEqual(["ABC1234"]);
+  });
   it("makes the cars on a tab that are not in the app and not SOLD, and not one a person removed", async () => {
     const { planSheetCars } = await import("@/lib/pricelist/sheet-rows");
     const units = sheetUnits([...head, car("AAA1111"), car("BBB2222"), car("CCC3333"), car("DDD4444")], "2026 NEW UNITS");

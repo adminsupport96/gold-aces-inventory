@@ -7,12 +7,14 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { NativeSelect } from "@/components/ui/native-select";
 import type { AboutAnswers, SellerKey } from "@/lib/docs/seller";
+import { idExpires } from "@/lib/docs/seller-id";
+import { IdTypeField } from "@/app/(app)/documents/add/seller-id";
 import { sendSellerAnswersAction } from "./actions";
 
 // the seller's own words for each box (the Seller card's labels are for staff)
 const BOX: Record<SellerKey, [string, React.InputHTMLAttributes<HTMLInputElement>]> = {
   address: ["Your home address", { maxLength: 300, autoComplete: "street-address" }],
-  idType: ["Type of valid ID", { maxLength: 60, placeholder: "e.g. Driver's license" }],
+  idType: ["Type of valid ID", {}], // a list (IdTypeField)
   idNo: ["ID number", { maxLength: 60 }],
   idExpiry: ["ID expiry date", { type: "date" }],
   contact: ["Mobile number", { inputMode: "tel", maxLength: 60, autoComplete: "tel", placeholder: "e.g. 0917 123 4567" }],
@@ -46,7 +48,9 @@ export function SellerAnswersForm({ token, asked, start, about: aboutStart }: { 
   return (
     <form className="space-y-4" onSubmit={(e) => { e.preventDefault(); send(); }}>
       <fieldset disabled={busy} className="m-0 space-y-4 border-0 p-0">
-        {asked.map((k) => (
+        {asked.map((k) => k === "idType" ? (
+          <IdTypeField key={k} idPrefix="f" label={BOX[k][0]} value={d[k] ?? ""} error={errors[k]} onChange={(t) => setD({ ...d, idType: t })} />
+        ) : k === "idExpiry" && !idExpires(d.idType || "Others") ? null : (
           <div key={k} className="space-y-1.5">
             <Label htmlFor={`f-${k}`}>{BOX[k][0]}</Label>
             <Input id={`f-${k}`} value={d[k] ?? ""} onChange={(e) => setD({ ...d, [k]: e.target.value })} aria-invalid={!!errors[k] || undefined} aria-describedby={errors[k] ? `f-${k}-err` : undefined} {...BOX[k][1]} />

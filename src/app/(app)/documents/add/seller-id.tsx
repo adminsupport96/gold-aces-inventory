@@ -7,23 +7,42 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { NativeSelect } from "@/components/ui/native-select";
 import { CameraCapture } from "@/components/shared/camera-capture";
-import { idExpires, OTHER_ID, SELLER_IDS, type SellerIdReading } from "@/lib/docs/seller-id";
+import { idExpires, listedId, OTHER_ID, SELLER_IDS, type SellerIdReading } from "@/lib/docs/seller-id";
 import { IMAGE_ACCEPT, prepareImage } from "../upload-photos";
 
 export interface SellerIdValue { seller_id_type: string; seller_id_no: string; seller_id_expiry: string }
 export type IdSide = "front" | "back";
 const SIDES: [IdSide, string][] = [["front", "Front"], ["back", "Back (if it has one)"]];
 
-/**
- * The seller's ID (the owner, 21 Dec 2026): a photo of its front, and of its back when it has one; a Philippine primary ID or Others typed by
- * hand, its number and its expiry. The front's photo is read to fill the empty boxes and to say whether it names the CR's owner.
- */
-export function SellerId({ value, onChange, photos, onPhotos, crOwner }: { value: SellerIdValue; onChange: (v: SellerIdValue) => void; photos: Partial<Record<IdSide, File>>; onPhotos: (p: Partial<Record<IdSide, File>>) => void; crOwner: string }) {
-  const [camera, setCamera] = useState<IdSide | null>(null);
+/** The ID's type: a listed one, or Others with its name typed. Also on the seller's own form. `label`: the seller's words for it. */
+export function IdTypeField({ idPrefix, value, onChange, label = "ID type", error }: { idPrefix: string; value: string; onChange: (type: string, picked: boolean) => void; label?: string; error?: string }) {
   const [others, setOthers] = useState(false);
-  const [read, setRead] = useState<{ busy: boolean; note: string | null; nameMatches: boolean | null }>({ busy: false, note: null, nameMatches: null });
-  const listed = SELLER_IDS.some((i) => i.name === value.seller_id_type);
-  const choice = listed ? value.seller_id_type : others || value.seller_id_type ? OTHER_ID : "";
+  const choice = listedId(value)?.name ?? (others || value ? OTHER_ID : "");
+  return (
+    <>
+      <div className="space-y-1.5">
+        <Label htmlFor={`${idPrefix}-id_type`}>{label}</Label>
+        <NativeSelect id={`${idPrefix}-id_type`} value={choice} aria-invalid={!!error || undefined} onChange={(e) => { const v = e.target.value; setOthers(v === OTHER_ID); onChange(v === OTHER_ID ? "" : v, v !== ""); }}>
+          <option value="">Choose…</option>
+          {SELLER_IDS.map((i) => <option key={i.name} value={i.name}>{i.name}</option>)}
+          <option value={OTHER_ID}>Others (type it)</option>
+        </NativeSelect>
+      </div>
+      {choice === OTHER_ID && <div className="space-y-1.5"><Label htmlFor={`${idPrefix}-id_other`}>Which ID</Label><Input id={`${idPrefix}-id_other`} maxLength={60} autoComplete="off" placeholder="e.g. Barangay ID" value={value} onChange={(e) => onChange(e.target.value, true)} /></div>}
+      {error && <p className="text-xs text-destructive">{error}</p>}
+    </>
+  );
+}
+
+/**
+ * The seller's ID (the owner, 21 Dec 2026): its type is chosen first, then a photo of its front, and of its back when it has one; its number and
+ * its expiry. The front's photo is read for that type to fill the empty boxes, to give the holder's name (into the CR owner's box when empty)
+ * and to say whether it names the CR's owner.
+ */
+export function SellerId({ value, onChange, photos, onPhotos, crOwner, onOwnerName }: { value: SellerIdValue; onChange: (v: SellerIdValue) => void; photos: Partial<Record<IdSide, File>>; onPhotos: (p: Partial<Record<IdSide, File>>) => void; crOwner: string; onOwnerName: (name: string) => void }) {
+  const [camera, setCamera] = useState<IdSide | null>(null);
+  const [chosen, setChosen] = useState(!!value.seller_id_type); // Others with its name not typed yet still counts as chosen
+  const [read, setRead] = useState<{ busy: boolean; note: string | null; name: string | null; nameCut?: boolean; nameMatches: boolean | null }>({ busy: false, note: null, name: null, nameMatches: null });
   const set = (k: keyof SellerIdValue, v: string) => onChange({ ...value, [k]: v });
 
   function choose(side: IdSide, file: File) {
@@ -31,30 +50,33 @@ export function SellerId({ value, onChange, photos, onPhotos, crOwner }: { value
     if (side === "front") void readFront(file);
   }
   async function readFront(original: File) {
-    setRead({ busy: true, note: null, nameMatches: null });
+    setRead({ busy: true, note: null, name: null, nameMatches: null });
     try {
       const body = new FormData();
       body.append("file", await prepareImage(original), original.name);
-      body.append("kind", "id"); body.append("owner", crOwner);
+      body.append("kind", "id"); body.append("owner", crOwner); body.append("type", value.seller_id_type);
       const res = await fetch("/api/docs/scan-car", { method: "POST", body });
       const data = await res.json().catch(() => ({}));
-      if (!res.ok) { setRead({ busy: false, note: data.error ?? "The ID could not be read. Choose it and type its number.", nameMatches: null }); return; }
+      if (!res.ok) { setRead({ busy: false, note: data.error ?? "The ID could not be read. Type its number.", name: null, nameMatches: null }); return; }
       const r = data as SellerIdReading;
       // only the empty boxes are filled: what someone typed stays
       const next = { ...value };
-      if (r.idType && !next.seller_id_type) next.seller_id_type = r.idType;
       if (r.idNo && !next.seller_id_no) next.seller_id_no = r.idNo;
       if (r.expiry && !next.seller_id_expiry) next.seller_id_expiry = r.expiry;
       onChange(next);
-      setRead({ busy: false, nameMatches: r.nameMatches, note: r.idType ? "Filled from the photo: check the boxes against the ID." : "The ID's type was not recognised: choose it and type its number." });
-    } catch { setRead({ busy: false, note: "The ID could not be read. Choose it and type its number.", nameMatches: null }); }
+      if (r.name && !crOwner.trim()) onOwnerName(r.name);
+      const got = [r.idNo && "number", r.expiry && "expiry", r.name && "name"].filter(Boolean);
+      setRead({ busy: false, name: r.name, nameCut: r.nameCut, nameMatches: r.nameMatches, note: got.length ? `Read from the photo: ${got.join(", ")}. Check them against the ID.` : "Nothing could be read from the photo: type the ID's number." });
+    } catch { setRead({ busy: false, note: "The ID could not be read. Type its number.", name: null, nameMatches: null }); }
   }
 
   return (
     <div className="space-y-3 rounded-lg border border-dashed p-3 text-sm">
       <CameraCapture open={camera !== null} onOpenChange={(o) => { if (!o) setCamera(null); }} title={camera === "back" ? "Back of the ID" : "Front of the ID"} hint="Fit the whole ID inside the frame, flat and well lit." onPhoto={(f) => { if (camera) choose(camera, f); }} />
       <p className="font-medium">Seller&apos;s ID</p>
-      <p className="text-xs text-muted-foreground">A Philippine primary ID of the registered owner. Add a photo of the front (and of the back if it has one): the front is read to fill the boxes below, and both go into the car&apos;s folder as the owner&apos;s ID when you save the car.</p>
+      <p className="text-xs text-muted-foreground">A Philippine primary ID of the registered owner. Choose its type, then add a photo of the front (and of the back if it has one): the front is read to fill the boxes below, and both go into the car&apos;s folder as the owner&apos;s ID when you save the car.</p>
+      <div className="grid gap-4 sm:grid-cols-2"><IdTypeField idPrefix="u-seller" value={value.seller_id_type} onChange={(t, picked) => { setChosen(picked); set("seller_id_type", t); }} /></div>
+      {chosen && <>
       <div className="grid min-w-0 gap-3 sm:grid-cols-2">
         {SIDES.map(([side, label]) => (
           <div key={side} className="min-w-0 space-y-2 rounded-md bg-muted/50 p-2.5">
@@ -70,21 +92,15 @@ export function SellerId({ value, onChange, photos, onPhotos, crOwner }: { value
       </div>
       {read.busy && <p className="flex items-center gap-2 text-xs text-muted-foreground" role="status"><Loader2 className="size-3.5 animate-spin" aria-hidden /> Reading the ID...</p>}
       {read.note && !read.busy && <p className="text-xs" role="status">{read.note}</p>}
+      {read.name && !read.busy && <p className="text-xs">Name on the ID: <b>{read.name}</b></p>}
+      {read.nameCut && !read.busy && <p className="flex gap-1.5 rounded-md bg-amber-50 p-2 text-xs text-amber-900 dark:bg-amber-500/10 dark:text-amber-200" role="alert"><CircleAlert className="mt-0.5 size-3.5 shrink-0" aria-hidden /> Glare on the photo hides part of the name. Take the front again, tilted away from the light, or check the name against the ID.</p>}
       {read.nameMatches === true && <p className="flex items-center gap-1.5 text-xs text-emerald-800 dark:text-emerald-300"><Check className="size-3.5" aria-hidden /> The ID names the CR&apos;s owner ({crOwner}).</p>}
       {read.nameMatches === false && <p className="flex gap-1.5 rounded-md bg-amber-50 p-2 text-xs text-amber-900 dark:bg-amber-500/10 dark:text-amber-200" role="alert"><CircleAlert className="mt-0.5 size-3.5 shrink-0" aria-hidden /> The ID does not seem to name the CR&apos;s owner ({crOwner}). The seller on the deed must be the registered owner: check the name on the ID.</p>}
       <div className="grid gap-4 sm:grid-cols-2">
-        <div className="space-y-1.5">
-          <Label htmlFor="u-seller_id_type">ID type</Label>
-          <NativeSelect id="u-seller_id_type" value={choice} onChange={(e) => { const v = e.target.value; setOthers(v === OTHER_ID); set("seller_id_type", v === OTHER_ID ? "" : v); }}>
-            <option value="">Choose…</option>
-            {SELLER_IDS.map((i) => <option key={i.name} value={i.name}>{i.name}</option>)}
-            <option value={OTHER_ID}>Others (type it)</option>
-          </NativeSelect>
-        </div>
-        {choice === OTHER_ID && <div className="space-y-1.5"><Label htmlFor="u-seller_id_other">Which ID</Label><Input id="u-seller_id_other" maxLength={60} autoComplete="off" placeholder="e.g. Postal ID" value={value.seller_id_type} onChange={(e) => set("seller_id_type", e.target.value)} /></div>}
         <div className="space-y-1.5"><Label htmlFor="u-seller_id_no">ID number</Label><Input id="u-seller_id_no" maxLength={60} autoComplete="off" autoCapitalize="characters" value={value.seller_id_no} onChange={(e) => set("seller_id_no", e.target.value)} /></div>
-        {idExpires(choice === OTHER_ID ? OTHER_ID : value.seller_id_type) && <div className="space-y-1.5"><Label htmlFor="u-seller_id_expiry">Expires</Label><Input id="u-seller_id_expiry" type="date" value={value.seller_id_expiry} onChange={(e) => set("seller_id_expiry", e.target.value)} /></div>}
+        {idExpires(value.seller_id_type || OTHER_ID) && <div className="space-y-1.5"><Label htmlFor="u-seller_id_expiry">Expires</Label><Input id="u-seller_id_expiry" type="date" value={value.seller_id_expiry} onChange={(e) => set("seller_id_expiry", e.target.value)} /></div>}
       </div>
+      </>}
     </div>
   );
 }

@@ -415,7 +415,7 @@ export async function unitStatusAction(plate: string): Promise<UnitStatus> {
 const detailsSchema = z.object({
   make: z.string().max(120), model_variant: z.string().max(160), year_model: z.string().max(10), color: z.string().max(120),
   body_type: z.string().max(60).optional(), trans: z.string().max(10).optional(), fuel: z.string().max(40).optional(), mileage: z.string().max(40).optional(), category: z.string().max(60).optional(),
-  reg_owner_name: z.string().max(160).optional(), buying_source: z.string().max(40).optional(), spare_key: z.string().max(40).optional(), cs_no: z.string().max(40).optional(),
+  reg_owner_name: z.string().max(160).optional(), reg_owner_address: z.string().max(300).optional(), buying_source: z.string().max(40).optional(), spare_key: z.string().max(40).optional(), cs_no: z.string().max(40).optional(),
   mo_file: z.string().max(120).optional(), awarded_to: z.string().max(120).optional(), encumbrance: z.string().max(120).optional(), arrival_date: z.string().max(20).optional(),
   buying_price: z.string().max(30).optional(), buying_below_price: z.string().max(30).optional(),
   seller_contact: z.string().max(60).optional(), seller_email: z.string().max(120).optional(), or_expiry: z.string().max(20).optional(), owner_no: z.string().max(2).optional(),

@@ -26,7 +26,7 @@ export const listedId = (type: string) => SELLER_IDS.find((i) => i.name.toUpperC
 /** Whether the chosen ID has an expiry date (Others: maybe, so the box shows). */
 export const idExpires = (type: string) => listedId(type)?.expires ?? type !== "";
 
-export interface SellerIdReading { idType: string | null; idNo: string | null; expiry: string | null; /** the holder's name as printed */ name: string | null; /** glare hides part of the name: retake the photo */ nameCut: boolean;
+export interface SellerIdReading { idType: string | null; idNo: string | null; expiry: string | null; /** the holder's name as printed */ name: string | null; /** the holder's address as printed (license, PhilSys) */ address: string | null; /** glare hides part of the name: retake the photo */ nameCut: boolean;
   /** null: the CR's owner is not known, or the name is cut */ nameMatches: boolean | null }
 
 const MON = "JAN|FEB|MAR|APR|MAY|JUN|JUL|AUG|SEP|SEPT|OCT|NOV|DEC|JANUARY|FEBRUARY|MARCH|APRIL|JUNE|JULY|AUGUST|SEPTEMBER|OCTOBER|NOVEMBER|DECEMBER";
@@ -66,6 +66,16 @@ export function nameIn(lines: string[]): { name: string | null; cut: boolean } {
   return { name: part.whole ?? (part.last ? [`${part.last},`, part.given, part.middle].filter(Boolean).join(" ") : null), cut };
 }
 
+/** The holder's address: the line under "Address" ("Tirahan/Address"), and the next one when it goes on with a comma ("(OPON), CEBU, 6015").
+ *  Values are printed in capitals, labels are not: a line with small letters ends it. */
+export function addressIn(lines: string[]): string | null {
+  const i = lines.findIndex((l) => /ADDRESS|TIRAHAN/i.test(l));
+  const value = (l: string | undefined) => !!l && l === l.toUpperCase() && /[A-Z]{3}/.test(l) && !l.includes(":"); // not the next label ("TEL. NO.: -")
+  if (i < 0 || !value(lines[i + 1])) return null;
+  const more = value(lines[i + 2]) && lines[i + 2].includes(",") ? ` ${lines[i + 2].trim()}` : "";
+  return `${lines[i + 1].trim()}${more}`.replace(/\s+/g, " ").slice(0, 300);
+}
+
 /** What the ID's text says: its number, its expiry (the latest date on a card that expires), its holder's name and whether that is the CR's
  *  owner. `type`: the ID chosen before the photo; without it (or under Others) the card's words say which it is. */
 export function readSellerId(lines: string[], crOwner = "", type = ""): SellerIdReading {
@@ -74,5 +84,5 @@ export function readSellerId(lines: string[], crOwner = "", type = ""): SellerId
   const idNo = id?.no?.exec(text)?.[0] ?? null;
   const expiry = idExpires(id?.name ?? type) ? datesIn(text, id?.monthFirst).sort().at(-1) ?? null : null;
   const { name, cut } = nameIn(lines);
-  return { idType: id?.name ?? null, idNo, expiry, name, nameCut: cut, nameMatches: crOwner.trim() && !cut ? nameOnCard(text, crOwner) : null };
+  return { idType: id?.name ?? null, idNo, expiry, name, address: addressIn(lines), nameCut: cut, nameMatches: crOwner.trim() && !cut ? nameOnCard(text, crOwner) : null };
 }

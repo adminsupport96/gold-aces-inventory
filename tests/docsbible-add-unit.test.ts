@@ -27,6 +27,9 @@ describe("the Add a car form", () => {
     expect(r.ok && r.fields).toMatchObject({ seller_id_type: "Driver's license", seller_id_no: "N01-12-345678", seller_id_expiry: "2031-03-14" });
     const none = checkNewUnit(base, "2026-11-18");
     expect(none.ok && none.fields).not.toHaveProperty("seller_id_type");
+    expect(none.ok && none.fields).not.toHaveProperty("reg_owner_address"); // not sent: a CR checked later still fills it
+    const addr = checkNewUnit({ ...base, reg_owner_address: " ibabao, cebu " }, "2026-11-18");
+    expect(addr.ok && addr.fields.reg_owner_address).toBe("IBABAO, CEBU");
     expect(checkNewUnit({ ...base, seller_id_type: "UMID", seller_id_expiry: "soon" }, "2026-11-18").ok).toBe(false);
   });
   it("uses today as the arrival date unless one is typed, and refuses a made-up date", () => {

@@ -161,7 +161,9 @@ export function AddFlow({ suggestions, initialPlate = "", fromSheet = null, buyi
     const unsaid = ORCR.filter(([pick]) => orcr[pick] && !orcrCopy[pick]).map(([, short]) => short);
     if (unsaid.length) { setFormError(`Say whether the ${unsaid.join(" and ")} photo is the original or a photocopy.`); return; }
     setSaving(true); setFormError(null);
-    const r = await addUnitAction(plate, { ...details, bought_as: boughtAs || undefined }, repairs);
+    // the ID's address only when the checked CR gives none: the CR's fills only an empty box, so it must not find the ID's there
+    const crAddress = !!checks.certificate_of_registration?.values.ownerAddress?.trim();
+    const r = await addUnitAction(plate, { ...details, reg_owner_address: crAddress ? undefined : details.reg_owner_address || undefined, bought_as: boughtAs || undefined }, repairs);
     setSaving(false);
     if (r.ok) { setRepairNote(r.repairNote ?? null); setSheetNote(r.sheetNote ?? null); setBoughtBackNote(r.boughtBackNote ?? null); if (r.boughtBackNote) void check(r.plate); /* the new folder, not the first one */ setRepairs({ keys: [], other: {} }); setSaved(r.plate); sendWaiting(); return; } // photos that cannot go yet (the folder is not settled) stay chosen, and go once it is
     setErrors(r.errors ?? {}); setFormError(r.message);
@@ -279,7 +281,7 @@ export function AddFlow({ suggestions, initialPlate = "", fromSheet = null, buyi
                   <p role="status" className="text-xs">{scan.filled.length ? <>Filled from the photo: {scan.filled.map((k) => SCAN_LABEL[k]).join(", ")}. Please check them.</> : "Nothing new to fill: those boxes already have values."}{scan.unread.length > 0 && <> Could not read: {scan.unread.map((k) => SCAN_LABEL[k]).join(", ")}.</>}</p>
                 )}
               </div>
-              <SellerId crOwner={details.reg_owner_name ?? ""} photos={idPhotos} onPhotos={setIdPhotos} onOwnerName={(n) => setDetails((d) => (d.reg_owner_name ? d : { ...d, reg_owner_name: n }))}
+              <SellerId crOwner={details.reg_owner_name ?? ""} photos={idPhotos} onPhotos={setIdPhotos} onOwnerName={(n) => setDetails((d) => (d.reg_owner_name ? d : { ...d, reg_owner_name: n }))} onAddress={(a) => setDetails((d) => ({ ...d, reg_owner_address: a }))}
                 value={{ seller_id_type: details.seller_id_type ?? "", seller_id_no: details.seller_id_no ?? "", seller_id_expiry: details.seller_id_expiry ?? "" }}
                 onChange={(v) => setDetails((d) => ({ ...d, ...v }))} />
               {["seller_id_type", "seller_id_no", "seller_id_expiry"].filter((k) => errors[k]).map((k) => <p key={k} className="text-xs text-destructive">{errors[k]}</p>)}

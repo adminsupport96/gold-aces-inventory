@@ -4,11 +4,11 @@ import { appUrl, notify, type NotifyInput } from "@/lib/notify";
 import { docsBridge, type DocsBridge } from "../bridge";
 import { DOCSBOT_ACTOR_ID } from "../bot-add";
 import { OcrUnavailable, readLines, type OcrLine } from "./client";
-import { kindOfFile, REQUIRED, STUCK_MS } from "./fields";
+import { kindOfFile, STUCK_MS } from "./fields";
 import { readOrcr, type OrcrReading } from "./orcr";
 
-// The OCR queue (Docs/OCR_READER_DESIGN.md): one OR or CR at a time goes to the OCR container; what it read waits for a person to check
-// ('to_check'). The values are kept in details.ocr; they become the paper's reading only when a person confirms them (./confirm.ts).
+// The OCR queue (Docs/OCR_READER_DESIGN.md): one OR or CR at a time goes to the OCR container. What it read is kept in details.ocr and taken
+// as the uploader's check right away (`accept`, ./confirm.ts acceptReading, 21 Dec 2026): nobody is asked to check it again.
 // Started after an upload and by the 5-minute sync run; a photo stuck in 'reading' (a restart mid-read) is put back after 10 minutes.
 
 export interface OcrDeps {
@@ -16,10 +16,15 @@ export interface OcrDeps {
   bridge: Pick<DocsBridge, "preview">;
   lines: (image: { base64: string; mime: string }) => Promise<OcrLine[]>;
   tell: (input: NotifyInput) => Promise<unknown>;
+  /** takes a read paper ('to_check') as checked by its uploader; none: it waits for a person (the tests) */
+  accept?: (fileId: string, actor: string) => Promise<unknown>;
   now?: () => Date;
 }
 
-export const defaultOcrDeps = (): OcrDeps => ({ admin: createAdminClient(), bridge: docsBridge(), lines: (image) => readLines(image), tell: notify });
+export const defaultOcrDeps = (): OcrDeps => ({
+  admin: createAdminClient(), bridge: docsBridge(), lines: (image) => readLines(image), tell: notify,
+  accept: (fileId, actor) => import("./confirm").then((m) => m.acceptReading(fileId, actor)),
+});
 
 const PREVIEW = 1600;
 
@@ -38,6 +43,11 @@ export function runOcrQueue(deps: OcrDeps = defaultOcrDeps()): Promise<{ read: n
 async function loop(deps: OcrDeps): Promise<{ read: number }> {
   const now = () => (deps.now?.() ?? new Date());
   await deps.admin.from("folder_files").update({ read_status: "pending" }).eq("read_status", "reading").lt("read_at", new Date(now().getTime() - STUCK_MS).toISOString());
+  if (deps.accept) {
+    // the papers still waiting from before 21 Dec 2026, when a person had to check each one
+    const { data: waiting } = await deps.admin.from("folder_files").select("id, uploaded_by").eq("read_status", "to_check").limit(50);
+    for (const w of (waiting ?? []) as { id: string; uploaded_by: string | null }[]) await deps.accept(w.id, w.uploaded_by ?? DOCSBOT_ACTOR_ID).catch(() => undefined);
+  }
   let read = 0;
   const skipped = new Set<string>();
   for (;;) {
@@ -69,13 +79,7 @@ async function loop(deps: OcrDeps): Promise<{ read: number }> {
     const { data: done } = await deps.admin.from("folder_files").update({ read_status: "to_check", read_by: "ocr", read_at: now().toISOString(), details: { detections: [], ocr } as never }).eq("id", next.id).eq("read_status", "reading").select("id");
     if (!done?.length) continue;
     read++;
-    const filled = Object.keys(ocr.values).length;
-    const toLook = new Set([...ocr.unsure, ...REQUIRED[kind].filter((f) => !ocr.values[f])]).size;
-    const person = next.uploaded_by && next.uploaded_by !== DOCSBOT_ACTOR_ID ? next.uploaded_by : null;
-    await deps.tell({
-      category: "paper_to_check", dedupe: `check:${next.id}`, ...(person ? { userIds: [person] } : {}),
-      text: `🔎 Check the ${kind.toUpperCase()} of ${next.plate_no}\n${filled ? `${filled} details read, ${toLook} to look at` : "It could not be read: type the details from the paper"}\n${appUrl(`/documents/${next.plate_no}`)}`,
-    }).catch(() => undefined);
+    await deps.accept?.(next.id, next.uploaded_by ?? DOCSBOT_ACTOR_ID).catch((e) => console.error("[ocr] accept:", e instanceof Error ? e.message : e));
   }
 }
 

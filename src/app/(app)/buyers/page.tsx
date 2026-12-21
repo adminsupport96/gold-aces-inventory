@@ -8,27 +8,49 @@ import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@
 import { requireModule } from "@/lib/auth";
 import { showMobile } from "@/lib/buyers/model";
 import { listBuyers } from "@/lib/buyers/server";
+import { listSellers } from "@/lib/docs/sellers";
 import { formatManilaDateTime } from "@/lib/dates";
+import { seesBuyers, seesSellers } from "@/lib/roles";
+import { cn } from "@/lib/utils";
 
-export default function BuyersPage() {
+// Buyers & Sellers (21 Dec 2026): the clients in one page, a tab each. Buyers are registered from New receipt; sellers are the cars' registered owners.
+
+export default function ClientsPage({ searchParams }: PageProps<"/buyers">) {
   return (
     <div className="space-y-6">
-      <PageHeader title="Buyers" description="Every registered buyer: contact details, whether they want promotions, and their deals." />
-      <Suspense fallback={<PageSkeleton />}><Content /></Suspense>
+      <PageHeader title="Buyers & Sellers" description="The clients: the buyers registered from New receipt, and the sellers (each car's registered owner) with their ID and contact details." />
+      <Suspense fallback={<PageSkeleton />}><Content searchParams={searchParams} /></Suspense>
     </div>
   );
 }
 
-async function Content() {
-  await requireModule("buyers");
+const Problem = ({ message }: { message: string }) => (
+  <div role="alert" className="flex gap-3 rounded-xl bg-amber-50 p-4 text-sm text-amber-950 dark:bg-amber-500/10 dark:text-amber-100">
+    <TriangleAlert className="mt-0.5 size-4 shrink-0" aria-hidden /><p>{message}</p>
+  </div>
+);
+
+async function Content({ searchParams }: { searchParams: PageProps<"/buyers">["searchParams"] }) {
+  const user = await requireModule("buyers");
+  const tabs = [...(seesBuyers(user.role) ? (["buyers"] as const) : []), ...(seesSellers(user.role) ? (["sellers"] as const) : [])];
+  const asked = (await searchParams).tab;
+  const tab = tabs.find((t) => t === asked) ?? tabs[0];
+  if (!tab) return <Problem message="Your role does not see buyers or sellers." />;
+  return (
+    <div className="space-y-4">
+      {tabs.length > 1 && (
+        <nav aria-label="Buyers or sellers" className="flex gap-1 border-b">
+          {tabs.map((t) => <Link key={t} href={`/buyers?tab=${t}`} aria-current={t === tab ? "page" : undefined} className={cn("-mb-px border-b-2 px-3 py-2 text-sm font-medium", t === tab ? "border-primary text-foreground" : "border-transparent text-muted-foreground hover:text-foreground")}>{t === "buyers" ? "Buyers" : "Sellers"}</Link>)}
+        </nav>
+      )}
+      {tab === "buyers" ? <Buyers /> : <Sellers />}
+    </div>
+  );
+}
+
+async function Buyers() {
   const loaded = await listBuyers().then((rows) => ({ ok: true as const, rows }), (e: unknown) => ({ ok: false as const, message: e instanceof Error ? e.message : "The buyers list could not be read." }));
-  if (!loaded.ok) {
-    return (
-      <div role="alert" className="flex gap-3 rounded-xl bg-amber-50 p-4 text-sm text-amber-950 dark:bg-amber-500/10 dark:text-amber-100">
-        <TriangleAlert className="mt-0.5 size-4 shrink-0" aria-hidden /><p>{loaded.message}</p>
-      </div>
-    );
-  }
+  if (!loaded.ok) return <Problem message={loaded.message} />;
   const rows = loaded.rows;
   return (
     <Card>
@@ -52,6 +74,37 @@ async function Content() {
             ))}</TableBody>
           </Table>
         ) : <p className="text-sm text-muted-foreground">No buyers yet. They are registered from New receipt (New buyer).</p>}
+      </CardContent>
+    </Card>
+  );
+}
+
+async function Sellers() {
+  const loaded = await listSellers().then((rows) => ({ ok: true as const, rows }), (e: unknown) => ({ ok: false as const, message: e instanceof Error ? e.message : "The sellers could not be read." }));
+  if (!loaded.ok) return <Problem message={loaded.message} />;
+  const rows = loaded.rows;
+  return (
+    <Card>
+      <CardHeader><CardTitle>{rows.length} {rows.length === 1 ? "seller" : "sellers"}</CardTitle></CardHeader>
+      <CardContent>
+        {rows.length ? (
+          <Table>
+            <TableHeader><TableRow>
+              <TableHead>Name (on the CR)</TableHead><TableHead>Car</TableHead><TableHead>ID</TableHead><TableHead>Contact</TableHead><TableHead>Email</TableHead><TableHead>Address</TableHead><TableHead>Arrived</TableHead>
+            </TableRow></TableHeader>
+            <TableBody>{rows.map((r) => (
+              <TableRow key={r.plate}>
+                <TableCell className="font-medium">{r.name}</TableCell>
+                <TableCell><Link href={`/documents/${r.plate}?tab=documents#seller`} className="hover:underline"><span className="font-mono">{r.plate}</span>{r.car && <span className="text-muted-foreground"> · {r.car}</span>}</Link></TableCell>
+                <TableCell className="whitespace-normal">{r.idType || r.idNo ? <>{r.idType}{r.idNo && <span className="font-mono"> {r.idNo}</span>}{r.idExpiry && <span className="block text-xs text-muted-foreground">expires {r.idExpiry}</span>}</> : <span className="text-muted-foreground">—</span>}</TableCell>
+                <TableCell>{r.contact ? <a href={`tel:${r.contact}`} className="font-mono hover:underline">{r.contact}</a> : <span className="text-muted-foreground">—</span>}</TableCell>
+                <TableCell>{r.email ? <a href={`mailto:${r.email}`} className="hover:underline">{r.email}</a> : <span className="text-muted-foreground">—</span>}</TableCell>
+                <TableCell className="min-w-56 whitespace-normal">{r.address ?? <span className="text-muted-foreground">—</span>}</TableCell>
+                <TableCell className="text-muted-foreground">{r.arrived ?? "—"}</TableCell>
+              </TableRow>
+            ))}</TableBody>
+          </Table>
+        ) : <p className="text-sm text-muted-foreground">No sellers yet. A car&apos;s seller is its registered owner, from the CR on Add a car or the Seller card.</p>}
       </CardContent>
     </Card>
   );

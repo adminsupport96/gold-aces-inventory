@@ -9,8 +9,8 @@ import { checkOrcrInput, kindOfFile, orcrLabel, type OrcrField, type OrcrKind } 
 
 export { kindOfFile };
 
-// A person checks the details OCR read on an OR or CR, against the paper, and confirms them (Docs/OCR_READER_DESIGN.md). Only then do they
-// count: they become the paper's reading, fill the car's empty Car Inventory boxes, and are compared with the rest (analyze.ts).
+// The details OCR read on an OR or CR become the paper's reading (Docs/OCR_READER_DESIGN.md): checked by a person on Add a car, or taken as the
+// uploader's (the OCR queue, 21 Dec 2026). They fill the car's empty Car Inventory boxes and are compared with the rest (analyze.ts).
 
 type Admin = ReturnType<typeof createAdminClient>;
 export interface ConfirmInput { values: Partial<Record<OrcrField, string>>; asPrinted: OrcrField[]; copy: "original" | "photocopy" }
@@ -37,7 +37,22 @@ async function buyerOf(admin: Admin, plate: string): Promise<string | null> {
   return deal?.buyer_name ?? null;
 }
 
-export async function confirmOrcr(fileId: string, input: ConfirmInput, actor: string, deps: ConfirmDeps = defaultConfirmDeps()): Promise<ConfirmResult> {
+export function confirmOrcr(fileId: string, input: ConfirmInput, actor: string, deps: ConfirmDeps = defaultConfirmDeps()): Promise<ConfirmResult> {
+  return confirm(fileId, input, actor, deps, false);
+}
+
+/**
+ * The OCR queue's reading taken as the uploader's check (21 Dec 2026: the uploader vouches for the paper, nobody checks it again): the values
+ * that fit are kept, a box read wrong or not at all stays empty for a person to type on the car record.
+ */
+export async function acceptReading(fileId: string, actor: string, deps: ConfirmDeps = defaultConfirmDeps()): Promise<ConfirmResult> {
+  const { data } = await deps.admin.from("folder_files").select("details, copy_chosen").eq("id", fileId).maybeSingle();
+  const values = obj(obj(obj(data?.details ?? null).ocr ?? null).values ?? null) as Partial<Record<OrcrField, string>>;
+  const copy = data?.copy_chosen === "original" || data?.copy_chosen === "photocopy" ? data.copy_chosen : null;
+  return confirm(fileId, { values, asPrinted: [], copy }, actor, deps, true);
+}
+
+async function confirm(fileId: string, input: Omit<ConfirmInput, "copy"> & { copy: ConfirmInput["copy"] | null }, actor: string, deps: ConfirmDeps, byUploader: boolean): Promise<ConfirmResult> {
   const { admin } = deps;
   const { data } = await admin.from("folder_files").select("id, plate_no, filename, read_status, doc_types, doc_types_source, archive, archive_tag, details").eq("id", fileId).maybeSingle();
   const file = data as FileForCheck | null;
@@ -48,7 +63,7 @@ export async function confirmOrcr(fileId: string, input: ConfirmInput, actor: st
 
   // every value: in the form Gold Aces keeps it, or as printed when the person said so; the required boxes filled
   const { values, fields } = checkOrcrInput(kind, input.values, input.asPrinted);
-  if (Object.keys(fields).length) return { ok: false, fields };
+  if (Object.keys(fields).length && !byUploader) return { ok: false, fields };
 
   const details = obj(file.details);
   const ocrValues = obj(obj(details.ocr).values ?? {}) as Record<string, string>;

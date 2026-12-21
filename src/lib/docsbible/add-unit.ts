@@ -27,6 +27,8 @@ export interface UnitDetailsInput {
   seller_contact?: string; or_expiry?: string; owner_no?: string;
   /** the seller's email (Add a car asks for it, 16 Dec 2026) */
   seller_email?: string;
+  /** the seller's ID (Add a car, 21 Dec 2026): a primary ID of seller-id.ts or one typed under Others, its number, its expiry (YYYY-MM-DD) */
+  seller_id_type?: string; seller_id_no?: string; seller_id_expiry?: string;
   /** the buying side's prices, whole pesos: never the selling prices (the caller drops them for a role that may not see them) */
   buying_price?: string; buying_below_price?: string;
 }
@@ -67,6 +69,8 @@ export function checkNewUnit(input: UnitDetailsInput, today: string, required: r
   if (email !== null && !emailOk(email)) errors.seller_email = "Type an email, like juan@gmail.com.";
   const renewal = text(input.or_expiry) === null ? { value: null } : dateOf(input.or_expiry);
   if (text(input.or_expiry) !== null && !renewal.value) errors.or_expiry = "Type a real date, like 2027-05-31.";
+  const idExpiry = text(input.seller_id_expiry) === null ? { value: null } : dateOf(input.seller_id_expiry);
+  if (text(input.seller_id_expiry) !== null && !idExpiry.value) errors.seller_id_expiry = "Type a real date, like 2031-03-14.";
   const owner = text(input.owner_no);
   if (owner !== null && !/^[1-9]$/.test(owner)) errors.owner_no = "Choose the owner: first, second, third or later.";
   const pesos: Record<string, number | null> = {};
@@ -83,6 +87,7 @@ export function checkNewUnit(input: UnitDetailsInput, today: string, required: r
       mileage: mileage.ok ? mileage.value : null, category: upper(input.category) ?? "NORMAL", reg_owner_name: upper(input.reg_owner_name, 160), buying_source: source.ok ? source.value : null,
       spare_key: spare.ok ? spare.value : null, cs_no: upper(input.cs_no, 40), mo_file: upper(input.mo_file), awarded_to: upper(input.awarded_to), encumbrance: upper(input.encumbrance),
       arrival_date: arrival.value, seller_contact: contact, seller_email: email, or_expiry: renewal.value ?? null, owner_no: owner,
+      ...(text(input.seller_id_type) !== null || text(input.seller_id_no) !== null ? { seller_id_type: text(input.seller_id_type)?.slice(0, 60) ?? null, seller_id_no: upper(input.seller_id_no, 60), seller_id_expiry: idExpiry.value ?? null } : {}),
     },
     prices: { buying_price: pesos.buying_price, buying_below_price: pesos.buying_below_price },
   };

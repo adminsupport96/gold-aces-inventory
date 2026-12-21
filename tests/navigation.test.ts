@@ -7,7 +7,7 @@ describe("navigation", () => {
   it("each role sees its own pages", () => {
     expect(navFor("super_admin").map((i) => i.href)).toEqual(["/home", "/dashboard", "/activity", "/new", "/deals", "/buyers", "/reminders", "/cars", "/new-cars", "/documents", "/documents/add", "/repairs", "/sold", "/releasing", "/settings", "/admin/users", "/admin/sync"]);
     expect(navFor("admin").map((i) => i.href)).toEqual(["/home", "/activity", "/new", "/deals", "/buyers", "/cars", "/new-cars", "/documents", "/documents/add", "/repairs", "/sold", "/releasing"]); // every module, none of the administration tools; receipts, transactions and reminders are hidden for now
-    expect(navFor("buying").map((i) => i.href)).toEqual(["/home", "/new", "/deals", "/cars", "/documents", "/documents/add", "/repairs"]); // Add a car is in the menu for Buying
+    expect(navFor("buying").map((i) => i.href)).toEqual(["/home", "/new", "/deals", "/buyers", "/cars", "/documents", "/documents/add", "/repairs"]); // Add a car is in the menu for Buying; Buyers & Sellers shows it the sellers (21 Dec 2026)
     expect(navFor("marketing").map((i) => i.href)).toEqual(["/home", "/new", "/deals", "/cars", "/documents", "/repairs"]); // the same pages, looking only (Sold units only if given)
     expect(navFor("sales").map((i) => i.href)).toEqual(["/home", "/new", "/deals", "/cars", "/documents", "/repairs"]);
     expect(navFor("documentation").map((i) => i.href)).toContain("/releasing"); // the document officer's list (19 Dec 2026)
@@ -49,11 +49,11 @@ describe("navigation", () => {
     expect(tabBarItems("marketing").more.map((i) => i.label)).toEqual(["New receipt", "Transactions"]);
     // Buying: the cars first; Add a car is the floating button, not a tab
     expect(tabBarItems("buying").tabs.map((i) => i.label)).toEqual(["Home", "Car Inventory", "Car documents", "Repairs"]);
-    expect(tabBarItems("buying").more.map((i) => i.label)).toEqual(["New receipt", "Transactions"]);
+    expect(tabBarItems("buying").more.map((i) => i.label)).toEqual(["New receipt", "Transactions", "Buyers & Sellers"]);
     expect(tabBarItems("sales").tabs.map((i) => i.label)).toEqual(["Home", "New receipt", "Transactions", "Car Inventory"]); // the rest is in More
     const admin = tabBarItems("super_admin");
     expect(admin.tabs.map((i) => i.label)).toEqual(["Home", "Dashboard", "Activity log", "New receipt"]);
-    expect(admin.more.map((i) => i.label)).toEqual(["Transactions", "Buyers", "Reminders", "Car Inventory", "New cars to price", "Car documents", "Repairs", "Sold units", "Releasing docs", "Settings", "Users", "Sync jobs"]);
+    expect(admin.more.map((i) => i.label)).toEqual(["Transactions", "Buyers & Sellers", "Reminders", "Car Inventory", "New cars to price", "Car documents", "Repairs", "Sold units", "Releasing docs", "Settings", "Users", "Sync jobs"]);
   });
 
   it("the floating Add a car button: for whoever may add a car, not on the Add a car page itself", () => {

@@ -16,7 +16,8 @@ import type { UnitStatus } from "@/lib/docsbible/add-unit-server";
 import { NativeSelect } from "@/components/ui/native-select";
 import { CameraCapture } from "@/components/shared/camera-capture";
 import { RepairsChecklist } from "./repairs-checklist";
-import { BuyingCase, type BoughtAs } from "./buying-case";
+import { BuyingCase, PaperFacts, type BoughtAs } from "./buying-case";
+import { SellerId, type IdSide } from "./seller-id";
 import type { RepairTicks } from "@/lib/repairs/checklist";
 import { addUnitAction, finishAddAction, previewAddAction, sellerLinkAction, unitStatusAction } from "../actions";
 import { IMAGE_ACCEPT, PAPER_ACCEPT, prepareImage } from "../upload-photos";
@@ -53,7 +54,8 @@ export function AddFlow({ suggestions, initialPlate = "", fromSheet = null, buyi
   const officeFromOr = useRef<string | null>(null); // the LTO office the OR's photo filled: the CR's replaces it (the box is the CR's field office)
   const [orcr, setOrcr] = useState<Partial<Record<OrcrPick, File>>>({}); // the OR and CR photos: read to fill the boxes, filed as the OR and CR with the car
   const [orcrCopy, setOrcrCopy] = useState<Partial<Record<OrcrPick, "original" | "photocopy">>>({}); // said with the photo, so it uploads by itself after saving
-  const waiting = staged.length + Object.keys(orcr).length;
+  const [idPhotos, setIdPhotos] = useState<Partial<Record<IdSide, File>>>({}); // the seller's ID, front and back: filed as the owner's ID with the car
+  const waiting = staged.length + Object.keys(orcr).length + Object.keys(idPhotos).length;
   const [camera, setCamera] = useState<OrcrPick | "papers" | null>(null);
   const [scan, setScan] = useState<{ busy: boolean; filled: ScanKey[]; unread: ScanKey[]; error: string | null; undo: (() => void) | null }>({ busy: false, filled: [], unread: [], error: null, undo: null });
   // the OR/CR checked here, with the paper in hand (18 Dec 2026): each photo's reading, and the check Buying confirmed, sent with the photo so the
@@ -130,16 +132,17 @@ export function AddFlow({ suggestions, initialPlate = "", fromSheet = null, buyi
     onFinished: async (saved) => { const p = batchPlate.current; if (saved > 0) await finishAddAction(p).catch(() => undefined); setFinished(p); },
   });
   /** Photos chosen before the car was saved, or added after. The OR and CR go with their type already said. */
-  function send(files: File[], papers: Partial<Record<OrcrPick, File>> = {}, copies: Partial<Record<OrcrPick, "original" | "photocopy">> = {}): boolean {
+  function send(files: File[], papers: Partial<Record<OrcrPick, File>> = {}, copies: Partial<Record<OrcrPick, "original" | "photocopy">> = {}, ids: File[] = []): boolean {
     const known = Object.entries(papers) as [OrcrPick, File][];
-    if ((!files.length && !known.length) || !preview || preview.state === "invalid" || preview.state === "several") return false;
+    if ((!files.length && !known.length && !ids.length) || !preview || preview.state === "invalid" || preview.state === "several") return false;
     if (!queue.busy) batchPlate.current = plate;
     setFinished(null);
     if (files.length) queue.add(files);
     for (const [pick, f] of known) queue.add([f], pick, copies[pick]);
+    if (ids.length) queue.add(ids, "owner_id");
     return true;
   }
-  const sendWaiting = () => { if (waiting && send(staged, orcr, orcrCopy)) { setStaged([]); setOrcr({}); setOrcrCopy({}); } };
+  const sendWaiting = () => { if (waiting && send(staged, orcr, orcrCopy, [idPhotos.front, idPhotos.back].filter((f): f is File => !!f))) { setStaged([]); setOrcr({}); setOrcrCopy({}); setIdPhotos({}); } };
   // the plate is looked up by itself as it is typed (the folder, and whether the car is already in Gold Aces): there is no Check button
   useEffect(() => {
     if (plate.replace(/[^A-Za-z0-9]/g, "").length < 5) { setPreview(null); setUnit(null); return; }
@@ -233,6 +236,7 @@ export function AddFlow({ suggestions, initialPlate = "", fromSheet = null, buyi
               {fromSheet && <p className="rounded-lg bg-sky-50 p-3 text-sm text-sky-900 dark:bg-sky-500/10 dark:text-sky-200" role="status">Filled from the price list sheet&apos;s new units tab, row {fromSheet.row}{fromSheet.remarks ? ` (remarks: ${fromSheet.remarks})` : ""}. Check every box against the OR/CR. This car is already on the sheet, so it is not added there again.</p>}
               {boughtBack && unit?.exists && <p className="flex gap-2 rounded-lg bg-blue-50 p-3 text-sm text-blue-950 dark:bg-blue-500/10 dark:text-blue-100"><CircleAlert className="mt-0.5 size-4 shrink-0" aria-hidden /><span>Gold Aces sold this car{boughtBack.on ? ` (${boughtBack.on})` : ""}{boughtBack.buyer ? ` to ${boughtBack.buyer}` : ""}: {unit.name}. Saving adds it as bought back. Its first folder is renamed &quot;SOLD BEFORE · …&quot; and stays in Drive, a new folder is made, and its first papers, approvals and sale stay on the car&apos;s page as an earlier arrival.</span></p>}
               <p className="text-sm text-muted-foreground">{boughtBack ? "Type the details as the car is now." : unit ? "This plate is not in Gold Aces yet." : "Type the plate, then the car's details."} Only the plate, brand, make, model (year) and color are needed (*). The rest can be filled in later.</p>
+              <h3 className="border-b pb-1 text-sm font-semibold">From the papers <span className="font-normal text-muted-foreground">(filled by the photos: check each box)</span></h3>
               <div className="space-y-3 rounded-lg border border-dashed p-3 text-sm">
                 <p className="font-medium">CR and OR</p>
                 <p className="text-xs text-muted-foreground">Add a photo of the CR and of the OR, and say whether each is the original or a photocopy. Each one is read to fill the empty boxes below (check them), and both are uploaded to the car&apos;s folder as its CR and OR when you save the car.</p>
@@ -275,17 +279,35 @@ export function AddFlow({ suggestions, initialPlate = "", fromSheet = null, buyi
                   <p role="status" className="text-xs">{scan.filled.length ? <>Filled from the photo: {scan.filled.map((k) => SCAN_LABEL[k]).join(", ")}. Please check them.</> : "Nothing new to fill: those boxes already have values."}{scan.unread.length > 0 && <> Could not read: {scan.unread.map((k) => SCAN_LABEL[k]).join(", ")}.</>}</p>
                 )}
               </div>
+              <SellerId crOwner={details.reg_owner_name ?? ""} photos={idPhotos} onPhotos={setIdPhotos}
+                value={{ seller_id_type: details.seller_id_type ?? "", seller_id_no: details.seller_id_no ?? "", seller_id_expiry: details.seller_id_expiry ?? "" }}
+                onChange={(v) => setDetails((d) => ({ ...d, ...v }))} />
+              {["seller_id_type", "seller_id_no", "seller_id_expiry"].filter((k) => errors[k]).map((k) => <p key={k} className="text-xs text-destructive">{errors[k]}</p>)}
               <fieldset className="space-y-3">
                 <legend className="mb-1 text-xs font-medium tracking-wide text-muted-foreground uppercase">The car</legend>
-                <div className="grid gap-4 sm:grid-cols-2">{field("make")}{field("model_variant")}{field("year_model")}{field("color")}</div>
+                <div className="grid gap-4 sm:grid-cols-2">{field("make")}{field("model_variant")}{field("year_model")}{field("color")}{field("body_type")}{field("fuel")}{field("reg_owner_name")}</div>
               </fieldset>
+              <PaperFacts errors={errors}
+                value={{ boughtAs, owner_no: details.owner_no ?? "", mo_file: details.mo_file ?? "", or_expiry: details.or_expiry ?? "", encumbrance: details.encumbrance ?? "" }}
+                onChange={(n) => setDetails({ ...details, mo_file: n.mo_file, or_expiry: n.or_expiry, encumbrance: n.encumbrance })} />
+
+              <h3 className="border-b pb-1 pt-2 text-sm font-semibold">Type these <span className="font-normal text-muted-foreground">(not on the papers)</span></h3>
               <fieldset className="space-y-3">
                 <legend className="mb-1 text-xs font-medium tracking-wide text-muted-foreground uppercase">What it is like (optional)</legend>
-                <div className="grid gap-4 sm:grid-cols-2">{field("body_type")}{field("trans")}{field("fuel")}{field("mileage")}{field("spare_key")}</div>
+                <div className="grid gap-4 sm:grid-cols-2">{field("trans")}{field("mileage")}{field("spare_key")}</div>
               </fieldset>
               <BuyingCase errors={errors}
                 value={{ boughtAs, owner_no: details.owner_no ?? "", mo_file: details.mo_file ?? "", or_expiry: details.or_expiry ?? "", encumbrance: details.encumbrance ?? "" }}
-                onChange={(n) => { setBoughtAs(n.boughtAs); setDetails({ ...details, owner_no: n.owner_no, mo_file: n.mo_file, or_expiry: n.or_expiry, encumbrance: n.encumbrance }); }} />
+                onChange={(n) => { setBoughtAs(n.boughtAs); setDetails({ ...details, owner_no: n.owner_no }); }} />
+              {buyingPrices && (
+                <fieldset className="rounded-lg border p-3 text-sm">
+                  <legend className="px-1 font-medium">Buying price</legend>
+                  <p className="mb-3 text-xs text-muted-foreground">What Gold Aces paid, for the buying team. Not the selling price: Sales sets that in New cars to price. Only Buying and the Admins see these.</p>
+                  <div className="grid gap-4 sm:grid-cols-2">{field("buying_price")}{field("buying_below_price")}</div>
+                </fieldset>
+              )}
+              <details className="rounded-lg border p-3 text-sm"><summary className="cursor-pointer font-medium">Buying details (optional, can be filled in later)</summary>
+                <div className="mt-3 grid gap-4 sm:grid-cols-2">{field("buying_source")}{field("arrival_date")}{field("cs_no")}{field("awarded_to")}{field("category")}</div></details>
               <div className="space-y-2 rounded-lg border p-3 text-sm">
                 <p className="font-medium">Other papers (photos)</p>
                 <p className="text-xs text-muted-foreground">Choose them now and they go into the car&apos;s Google Drive folder, and are scanned, as soon as you save the car. Or add them after saving.</p>
@@ -298,15 +320,6 @@ export function AddFlow({ suggestions, initialPlate = "", fromSheet = null, buyi
                 </div>
               </div>
               <RepairsChecklist ticks={repairs} onChange={setRepairs} />{/* always: the repairs group is told even with Repairs switched off (19 Dec 2026) */}
-              {buyingPrices && (
-                <fieldset className="rounded-lg border p-3 text-sm">
-                  <legend className="px-1 font-medium">Buying price</legend>
-                  <p className="mb-3 text-xs text-muted-foreground">What Gold Aces paid, for the buying team. Not the selling price: Sales sets that in New cars to price. Only Buying and the Admins see these.</p>
-                  <div className="grid gap-4 sm:grid-cols-2">{field("buying_price")}{field("buying_below_price")}</div>
-                </fieldset>
-              )}
-              <details className="rounded-lg border p-3 text-sm"><summary className="cursor-pointer font-medium">Buying and papers (optional, can be filled in later)</summary>
-                <div className="mt-3 grid gap-4 sm:grid-cols-2">{field("reg_owner_name")}{field("buying_source")}{field("arrival_date")}{field("cs_no")}{field("awarded_to")}{field("category")}</div></details>
               {formError && <p className="flex gap-2 rounded-lg bg-amber-50 p-3 text-sm text-amber-900 dark:bg-amber-500/10 dark:text-amber-200" role="alert"><CircleAlert className="mt-0.5 size-4 shrink-0" aria-hidden />{formError}</p>}
               <p className="text-xs text-muted-foreground">After you save, step 3 below opens the seller&apos;s form to hand to the seller.</p>
               <Button type="submit" disabled={saving || plate.replace(/[^A-Za-z0-9]/g, "").length < 5}>{saving ? <Loader2 className="animate-spin" /> : <CarFront />} {waiting ? `Save the car and upload ${waiting} ${waiting === 1 ? "document" : "documents"}` : "Save the car"}</Button>

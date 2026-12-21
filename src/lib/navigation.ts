@@ -60,7 +60,8 @@ export const NAV_ITEMS: NavItem[] = [
   { id: "new", href: "/new", label: "New receipt", icon: Receipt, group: "Receipts", roles: ALL }, // every role makes the AR (17 Dec 2026)
   { id: "deals", href: "/deals", label: "Transactions", icon: Car, group: "Receipts", roles: ALL },
   // 19 Dec 2026: registered buyers, contact details and promotions consent; Sales only search them from New receipt
-  { id: "buyers", href: "/buyers", label: "Buyers", icon: Contact, group: "Receipts", roles: [...ADMINS, "sales_manager"] },
+  // 21 Dec 2026: Buyers & Sellers, one page for the clients (the sellers tab for those who handle the papers: roles.ts seesSellers)
+  { id: "buyers", href: "/buyers", label: "Buyers & Sellers", icon: Contact, group: "Receipts", roles: [...ADMINS, "sales_manager", "buying", "documentation"] },
   { id: "reminders", href: "/reminders", label: "Reminders", icon: Bell, group: "Receipts", roles: [...SUPER, "sales_manager"], badge: "reminders" },
   { id: "cars", href: "/cars", label: "Car Inventory", icon: CarFront, group: "Cars", roles: ALL },
   { id: "pricing", href: "/new-cars", label: "New cars to price", icon: Tag, group: "Cars", roles: [...ADMINS, "marketing_manager"], badge: "pricing" }, // a new car waits here until an Admin sets its price; then it goes into Car Inventory

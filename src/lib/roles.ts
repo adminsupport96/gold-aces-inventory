@@ -49,4 +49,7 @@ export const marketsCars = (r: Role): boolean => isMarketingRole(r) || isAdmin(r
 /** Sees the sale and transfer records of cars (buyer names, agreed prices). */
 export const seesSales = (r: Role): boolean => !isMarketingRole(r);
 /** What Gold Aces paid for a car and the buying below price (not the selling prices): typed in Add a car, seen by the Admins and Buying only. */
+/** Buyers & Sellers (21 Dec 2026): the buyers tab for the Admins and the Sales Manager, the sellers tab for those who handle the papers. */
+export const seesBuyers = (r: Role): boolean => isAdmin(r) || r === "sales_manager";
+export const seesSellers = (r: Role): boolean => editsPapers(r);
 export const seesBuyingPrice = (r: Role): boolean => r === "super_admin" || r === "admin" || r === "buying";

@@ -19,7 +19,7 @@ export function describeActivity(action: string, afterRaw: unknown): string {
     case "docs.sale_from_ar": return `The sale was made from the uploaded AR${str(a.buyer) ? ` (${str(a.buyer)})` : ""}`;
     case "docs.payment_status": return str(a.status) ? `Set the payment status to ${str(a.status)}` : "Cleared the payment status";
     case "docs.save_details": return "Saved the details about the car";
-    case "docs.approve": return list(a.missing).length ? `Approved the documents with ${list(a.missing).length} still open` : "Approved the documents";
+    case "docs.approve": return a.auto ? "Every needed paper is in: the documents count as approved" : list(a.missing).length ? `Approved the documents with ${list(a.missing).length} still open` : "Approved the documents";
     case "docs.move_to_sold": return list(a.missing).length ? `Moved the folder to Sold with ${list(a.missing).length} still open` : "Moved the folder to Sold";
     case "docs.handoff": return "Handed the originals off";
     case "docs.handoff_returned": return "The originals came back";

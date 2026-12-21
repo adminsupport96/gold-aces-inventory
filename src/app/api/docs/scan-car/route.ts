@@ -1,7 +1,8 @@
 import { mkdir, writeFile } from "node:fs/promises";
 import { getCurrentUser } from "@/lib/auth";
-import { readLines, type OcrLine } from "@/lib/docs/ocr/client";
+import { OcrUnavailable, readLines, type OcrLine } from "@/lib/docs/ocr/client";
 import { CarScanError, fakeScan, scanCarPhoto, scanToForm } from "@/lib/cars/car-scan";
+import { readSellerId } from "@/lib/docs/seller-id";
 
 const MAX_BYTES = 4 * 1024 * 1024; // every upload is 4 MB at most (some hosts refuse a request over 4.5 MB)
 const ALLOWED = /^image\/(jpeg|png|webp)$/;
@@ -9,7 +10,8 @@ const fail = (error: string, status: number) => Response.json({ error }, { statu
 
 /**
  * The quick scan of "Add a car": one photo of the CR or OR is read by OCR (no AI) and the car's details come back for the
- * form's boxes. Nothing is saved: the photo is not filed in Drive, no row is written, no copy is kept.
+ * form's boxes; with kind=id, the seller's ID: its type, number, expiry and whether it names the CR's owner (`owner`).
+ * Nothing is saved: the photo is not filed in Drive, no row is written, no copy is kept.
  */
 export async function POST(request: Request) {
   const user = await getCurrentUser();
@@ -21,6 +23,17 @@ export async function POST(request: Request) {
   if (!(file instanceof File) || file.size === 0) return fail("Choose a photo.", 400);
   if (!ALLOWED.test(file.type)) return fail("Send a JPEG, PNG or WebP photo.", 415);
   if (file.size > MAX_BYTES) return fail("That photo is too large (4 MB at most).", 413);
+
+  if (form?.get("kind") === "id") {
+    const owner = String(form.get("owner") ?? "").slice(0, 160);
+    if (process.env.DOCS_FAKE_READER === "1") return Response.json(readSellerId(["LAND TRANSPORTATION OFFICE", "N01-12-345678", "2031/03/14"], owner));
+    try {
+      return Response.json(readSellerId((await readLines({ base64: Buffer.from(await file.arrayBuffer()).toString("base64"), mime: file.type })).map((l) => l.text), owner));
+    } catch (err) {
+      console.info("[docs] scan-id failed");
+      return fail(err instanceof OcrUnavailable ? "The photo reader is off just now. Choose the ID and type its number." : "The ID could not be read just now. Choose it and type its number.", 422);
+    }
+  }
 
   let seen: OcrLine[] = [];
   try {

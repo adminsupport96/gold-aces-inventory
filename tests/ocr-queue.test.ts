@@ -5,7 +5,7 @@ import { runOcrQueue, tellUntyped, type OcrDeps } from "@/lib/docs/ocr/queue";
 import { DOCSBOT_ACTOR_ID } from "@/lib/docs/bot-add";
 import { fakeDb, fileRow, folderRow } from "./fake-db";
 
-// The OCR queue reads one OR/CR at a time, then asks a person to check it. Nothing else is read.
+// The OCR queue reads one OR/CR at a time, then takes the reading as its uploader's check (21 Dec 2026). Nothing else is read.
 const crPending = (r: Record<string, unknown> = {}) => fileRow({ id: "cr-1", doc_types: ["certificate_of_registration"], doc_types_source: "manual", uploaded_by: "user-1", ...r });
 
 function setup(files: Record<string, unknown>[], lines: OcrDeps["lines"] = async () => crOld as OcrLine[]) {
@@ -18,23 +18,31 @@ function setup(files: Record<string, unknown>[], lines: OcrDeps["lines"] = async
 const row = (db: ReturnType<typeof fakeDb>, id: string) => db.tables.folder_files.find((f) => f.id === id)!;
 
 describe("the OCR queue", () => {
-  it("reads a waiting CR and asks the uploader to check it", async () => {
+  it("reads a waiting CR and takes it as checked by its uploader, nobody is asked to check it", async () => {
     const { db, deps, tell } = setup([crPending()]);
-    expect(await runOcrQueue(deps)).toEqual({ read: 1 });
+    const accept = vi.fn(async () => ({ ok: true }));
+    expect(await runOcrQueue({ ...deps, accept })).toEqual({ read: 1 });
     const f = row(db, "cr-1");
     expect(f).toMatchObject({ read_status: "to_check", read_by: "ocr" });
     expect((f.details as { ocr: { layout: string; values: Record<string, string> } }).ocr).toMatchObject({ layout: "cr_old", values: { chassisNo: "MNCUMFF80HW000001" } });
-    expect(tell).toHaveBeenCalledTimes(1);
-    expect(tell.mock.calls[0][0]).toMatchObject({ category: "paper_to_check", userIds: ["user-1"], dedupe: "check:cr-1" });
+    expect(accept).toHaveBeenCalledWith("cr-1", "user-1");
+    expect(tell).not.toHaveBeenCalled();
   });
 
-  it("opens the form empty when OCR is unavailable", async () => {
+  it("accepts the papers left waiting from before, and a DocsBot photo as DocsBot's", async () => {
+    const { deps } = setup([fileRow({ id: "old-1", read_status: "to_check", uploaded_by: "user-2" }), crPending({ uploaded_by: null })]);
+    const accept = vi.fn(async () => ({ ok: true }));
+    await runOcrQueue({ ...deps, accept });
+    expect(accept.mock.calls).toEqual([["old-1", "user-2"], ["cr-1", DOCSBOT_ACTOR_ID]]);
+  });
+
+  it("keeps an empty reading when OCR is unavailable", async () => {
     const { db, deps, tell } = setup([crPending()], async () => { throw new OcrUnavailable("off"); });
     await runOcrQueue(deps);
     const f = row(db, "cr-1");
     expect(f.read_status).toBe("to_check");
     expect((f.details as { ocr: Record<string, unknown> }).ocr).toMatchObject({ layout: "unknown", values: {}, unavailable: true });
-    expect(tell).toHaveBeenCalledTimes(1);
+    expect(tell).not.toHaveBeenCalled();
   });
 
   it("leaves papers that are not an OR or CR", async () => {
@@ -85,11 +93,6 @@ describe("the OCR queue", () => {
     expect(row(db, "cr-1").read_status).toBe("to_check");
   });
 
-  it("tells Buying and Documentation for a DocsBot photo", async () => {
-    const { deps, tell } = setup([crPending({ uploaded_by: DOCSBOT_ACTOR_ID })]);
-    await runOcrQueue(deps);
-    expect(tell.mock.calls[0][0]).not.toHaveProperty("userIds");
-  });
 });
 
 describe("photos nobody has said anything about", () => {

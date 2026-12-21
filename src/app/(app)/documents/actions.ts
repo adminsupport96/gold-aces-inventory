@@ -1,5 +1,6 @@
 "use server";
 
+import { refreshClientsSheet } from "@/lib/clients/sheet";
 import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
 import { after } from "next/server";
@@ -32,7 +33,7 @@ import { markRegisterSold, setRegisterClassification, syncRegister } from "@/lib
 import { releaseTransfer, deliverTransfer } from "@/lib/transfers/steps-server";
 import { handoffOf, isSoldCar } from "@/lib/transfers/handoff";
 import type { Rule } from "@/lib/docs/stage";
-import { adminFix, afterReading, approveUnit, handoffUnit, returnUnit, saveDetails, setHandoffChecked, type StepResult } from "@/lib/docs/workflow";
+import { adminFix, afterReading, handoffUnit, returnUnit, saveDetails, setHandoffChecked, type StepResult } from "@/lib/docs/workflow";
 import { normalizePlate } from "@/lib/rules/plate";
 import { manilaToday } from "@/lib/dates";
 import { createAdminClient } from "@/lib/supabase/admin";
@@ -277,6 +278,7 @@ export async function saveSellerAction(plate: string, input: unknown): Promise<D
     const r = await saveSeller(key, body.data, user.id);
     if (!r.ok) return { ok: false as const, message: r.message, errors: r.errors };
     revalidatePath(`/documents/${key}`);
+    refreshClientsSheet();
     return { ok: true as const, message: "Saved." };
   }, (message) => ({ ok: false as const, message }));
 }
@@ -352,21 +354,6 @@ export async function saveDetailsAction(plate: string, data: unknown): Promise<D
   }, (message) => ({ ok: false as const, message }));
 }
 
-export async function approveUnitAction(plate: string, confirmIncomplete: boolean): Promise<StepOutcome> {
-  const user = await requireModule("documents");
-  const p = plateSchema.safeParse(plate);
-  if (!p.success) return { ok: false, message: "Bad plate." };
-  return guard<StepOutcome>(async () => {
-    const rule = (await rulesFor(p.data)).approve;
-    if (!rule.allowed) return { ok: false as const, message: rule.reason ?? "This cannot be approved yet." };
-    const r = await approveUnit(p.data, user.id, confirmIncomplete);
-    if (!r.ok) return outcome(r, "");
-    const reg = await syncRegister(p.data, user.id).catch((e) => ({ ok: false as const, message: e instanceof Error ? e.message : "unknown" }));
-    revalidatePath("/documents", "layout");
-    return outcome(r, reg.ok ? "Approved. The car record is updated and marketing was told on Telegram." : `Approved and marketing was told, but the car record was not updated: ${reg.message} Press “Update the car record” on the car.`);
-  }, (message) => ({ ok: false as const, message }));
-}
-
 export async function setHandoffCheckedAction(plate: string, keys: string[]): Promise<Done> {
   const user = await requireModule("transfer");
   const p = plateSchema.safeParse(plate);
@@ -432,6 +419,7 @@ const detailsSchema = z.object({
   mo_file: z.string().max(120).optional(), awarded_to: z.string().max(120).optional(), encumbrance: z.string().max(120).optional(), arrival_date: z.string().max(20).optional(),
   buying_price: z.string().max(30).optional(), buying_below_price: z.string().max(30).optional(),
   seller_contact: z.string().max(60).optional(), seller_email: z.string().max(120).optional(), or_expiry: z.string().max(20).optional(), owner_no: z.string().max(2).optional(),
+  seller_id_type: z.string().max(60).optional(), seller_id_no: z.string().max(60).optional(), seller_id_expiry: z.string().max(20).optional(),
   /** how Gold Aces buys it: the car's case (Regular = clean), saved on its folder */
   bought_as: z.enum(["clean", "encumbered", "company", "company_encumbered"]).optional(),
 }).strict();
@@ -475,6 +463,7 @@ export async function addUnitAction(plate: string, details: unknown, repairs?: u
   const sheetNote = priceListSheetOn() ? "It goes on the price list sheet's new units tab by itself, in light red, once its OR and CR are checked." : undefined;
   const r = { ...added, sheetNote: [sheetNote, caseNote].filter(Boolean).join(" ") || undefined, boughtBackNote };
   revalidatePath("/documents", "layout");
+  refreshClientsSheet(); // the car's seller (CR owner, ID) on the Sellers tab
   after(() => carAdded(r.plate, [d.data.year_model, d.data.make, d.data.model_variant].filter(Boolean).join(" "), user.id));
   const items = repairProblems(rp.data).map((problem) => ({ problem }));
   if (!items.length) return r;

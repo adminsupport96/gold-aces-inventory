@@ -5,6 +5,7 @@ import { dispatch } from "@/lib/grokbot/client";
 import { defaultGrokbotDeps } from "@/lib/grokbot/store";
 import { runScheduled } from "@/lib/notify/schedule";
 import { processDueJobs } from "@/lib/sync/process";
+import { writeClientsSheet } from "@/lib/clients/sheet";
 
 // Called by the scheduler every 5 minutes with CRON_SECRET.
 export async function POST(request: Request) {
@@ -22,7 +23,9 @@ export async function POST(request: Request) {
     const bots = await part("bot queue", () => dispatch(defaultGrokbotDeps()));
     // personal Telegram messages: the held ones, the morning digests, the problem alerts
     const notices = await part("notifications", () => runScheduled());
-    return Response.json({ ...(summary ?? { error: "receipt jobs failed" }), ocr, bots, notices });
+    // the clients sheet's Buyers and Sellers tabs, from the database (a seller's CR owner filled by the OCR, a change missed by a failed write)
+    const clients = await part("clients sheet", () => writeClientsSheet());
+    return Response.json({ ...(summary ?? { error: "receipt jobs failed" }), ocr, bots, notices, clients });
   } catch (err) {
     console.error(`[sync] run failed: ${err instanceof Error ? err.message : "unknown error"}`);
     return Response.json({ error: "Sync run failed" }, { status: 500 });

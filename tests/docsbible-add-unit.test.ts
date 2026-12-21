@@ -22,6 +22,13 @@ describe("the Add a car form", () => {
     expect(r.ok).toBe(true);
     if (r.ok) expect(r.fields).toMatchObject({ make: "TOYOTA", model_variant: "VIOS 1.3 E", year_model: "19", color: "WHITE", trans: "AT", spare_key: "W/SPAREKEY", mileage: "45,000 KM", reg_owner_name: "JUAN DELA CRUZ", category: "NORMAL" });
   });
+  it("keeps the seller's ID, and leaves its columns alone when none was given", () => {
+    const r = checkNewUnit({ ...base, seller_id_type: "Driver's license", seller_id_no: " n01-12-345678 ", seller_id_expiry: "2031-03-14" }, "2026-11-18");
+    expect(r.ok && r.fields).toMatchObject({ seller_id_type: "Driver's license", seller_id_no: "N01-12-345678", seller_id_expiry: "2031-03-14" });
+    const none = checkNewUnit(base, "2026-11-18");
+    expect(none.ok && none.fields).not.toHaveProperty("seller_id_type");
+    expect(checkNewUnit({ ...base, seller_id_type: "UMID", seller_id_expiry: "soon" }, "2026-11-18").ok).toBe(false);
+  });
   it("uses today as the arrival date unless one is typed, and refuses a made-up date", () => {
     const a = checkNewUnit(base, "2026-11-18"); expect(a.ok && a.fields.arrival_date).toBe("2026-11-18");
     const b = checkNewUnit({ ...base, arrival_date: "11/5/2026" }, "2026-11-18"); expect(b.ok && b.fields.arrival_date).toBe("2026-11-05");

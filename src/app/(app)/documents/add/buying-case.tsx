@@ -46,12 +46,6 @@ export function BuyingCase({ value, errors, onChange }: { value: BuyingAnswers; 
         </div>
         {err("owner_no")}
       </div>
-      <div className="grid gap-4 sm:grid-cols-2">
-        {/* the LTO office goes on the sheet's ORIGIN with the owner order (2ND/CEBU): 19 Dec 2026 */}
-        <div className="space-y-1.5"><Label htmlFor="u-mo_file">LTO office <span className="font-normal text-muted-foreground">(the CR&apos;s field office)</span></Label><Input id="u-mo_file" autoComplete="off" maxLength={120} placeholder="e.g. CEBU, MANDAUE, MARIKINA" value={value.mo_file} onChange={(e) => set("mo_file", e.target.value)} />{err("mo_file")}</div>
-        <div className="space-y-1.5"><Label htmlFor="u-or_expiry">Renewal date <span className="font-normal text-muted-foreground">(OR valid until)</span></Label><Input id="u-or_expiry" type="date" value={value.or_expiry} onChange={(e) => set("or_expiry", e.target.value)} />{err("or_expiry")}</div>
-        {financed && <div className="space-y-1.5"><Label htmlFor="u-encumbrance">Encumbered to <span className="font-normal text-muted-foreground">(bank or financing company)</span></Label><Input id="u-encumbrance" value={value.encumbrance} onChange={(e) => set("encumbrance", e.target.value)} />{err("encumbrance")}</div>}
-      </div>
       {papers.length > 0 && (
         <div className="rounded-md bg-muted/50 p-2.5">
           <p className="font-medium">Papers needed</p>
@@ -68,5 +62,19 @@ export function BuyingCase({ value, errors, onChange }: { value: BuyingAnswers; 
         </div>
       )}
     </fieldset>
+  );
+}
+
+/** The OR/CR's own facts (the LTO office, the renewal date, the bank): filled by the photos, so they sit with the papers on Add a car (21 Dec 2026). */
+export function PaperFacts({ value, errors, onChange }: { value: BuyingAnswers; errors: Record<string, string>; onChange: (next: BuyingAnswers) => void }) {
+  const set = (k: keyof BuyingAnswers, v: string) => onChange({ ...value, [k]: v });
+  const err = (k: string) => errors[k] && <p className="text-xs text-destructive">{errors[k]}</p>;
+  return (
+      <div className="grid gap-4 sm:grid-cols-2">
+        {/* the LTO office goes on the sheet's ORIGIN with the owner order (2ND/CEBU): 19 Dec 2026 */}
+        <div className="space-y-1.5"><Label htmlFor="u-mo_file">LTO office <span className="font-normal text-muted-foreground">(the CR&apos;s field office)</span></Label><Input id="u-mo_file" autoComplete="off" maxLength={120} placeholder="e.g. CEBU, MANDAUE, MARIKINA" value={value.mo_file} onChange={(e) => set("mo_file", e.target.value)} />{err("mo_file")}</div>
+        <div className="space-y-1.5"><Label htmlFor="u-or_expiry">Renewal date <span className="font-normal text-muted-foreground">(OR valid until)</span></Label><Input id="u-or_expiry" type="date" value={value.or_expiry} onChange={(e) => set("or_expiry", e.target.value)} />{err("or_expiry")}</div>
+        <div className="space-y-1.5"><Label htmlFor="u-encumbrance">Encumbered to <span className="font-normal text-muted-foreground">(bank or financing company)</span></Label><Input id="u-encumbrance" value={value.encumbrance} onChange={(e) => set("encumbrance", e.target.value)} />{err("encumbrance")}</div>
+      </div>
   );
 }

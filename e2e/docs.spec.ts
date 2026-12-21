@@ -217,19 +217,9 @@ test("an AR finds its car folder; Documentation checks the papers, Sales adds th
   await docs.goto("/documents/ZZT7001?tab=documents");
   await expect(docs.getByText("Uploaded an OUT document")).toHaveCount(0);
 
-  // the buttons follow the workflow: the folder cannot move before the documents are approved (Move to Sold is on the OUT documents tab)
-  await docs.goto("/documents/ZZT7001?tab=payments");
-  await expect(docs.getByRole("button", { name: "Move to Sold", exact: true })).toBeDisabled();
-  await expect(docs.getByText("Approve the documents first.").first()).toBeVisible();
+  // no approval step (21 Dec 2026): there is no Approve button, and Move to Sold waits only for the sold papers (on the OUT documents tab)
   await docs.goto("/documents/ZZT7001?tab=documents");
-  // the bot only suggests the case: approval waits until a person chooses it
-  await expect(docs.getByText("Choose the seller type first").first()).toBeVisible();
-  await docs.getByRole("combobox", { name: "Seller type" }).selectOption({ label: "Clean (no loan on the car)" });
-  await expect(docs.getByRole("button", { name: "Approve: documents are OK" })).toBeEnabled({ timeout: 15_000 });
-  await docs.getByRole("button", { name: "Approve: documents are OK" }).click();
-  await expect(docs.getByRole("heading", { name: "Approve with things still open?" })).toBeVisible(); // the details about the car are still blank
-  await docs.getByRole("dialog").getByRole("button", { name: "Go on anyway" }).click();
-  await expect(docs.getByText(/^Approved /).first()).toBeVisible({ timeout: 20_000 });
+  await expect(docs.getByRole("button", { name: "Approve: documents are OK" })).toHaveCount(0);
   await docs.goto("/documents/ZZT7001?tab=payments");
   await expect(docs.getByRole("button", { name: "Move to Sold", exact: true })).toBeEnabled();
   await docs.getByRole("button", { name: "Move to Sold", exact: true }).click();
@@ -271,11 +261,6 @@ test("an AR finds its car folder; Documentation checks the papers, Sales adds th
   await admin.getByRole("button", { name: "Undo the handoff" }).click();
   await admin.getByRole("dialog").getByRole("button", { name: "Yes, undo it" }).click();
   await expect(admin.getByText("Not handed off").first()).toBeVisible({ timeout: 20_000 });
-  // and the approval can be withdrawn, so it can be approved again
-  await openTab(admin, "IN documents");
-  await admin.getByRole("button", { name: "Withdraw the approval (Admin)" }).click();
-  await admin.getByRole("dialog").getByRole("button", { name: "Yes, withdraw it" }).click();
-  await expect(admin.getByText("Not approved yet").first()).toBeVisible({ timeout: 20_000 });
   await admin.close();
 
   // the transfer goes on after the papers are back: released (to whom, when), then delivered. They are steps of the car's sale record

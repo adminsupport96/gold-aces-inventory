@@ -1,5 +1,5 @@
 import { describe, expect, it, vi } from "vitest";
-import { confirmOrcr, applyPaperValue, type ConfirmInput } from "@/lib/docs/ocr/confirm";
+import { acceptReading, confirmOrcr, applyPaperValue, type ConfirmInput } from "@/lib/docs/ocr/confirm";
 import { fakeDb, fileRow, folderRow } from "./fake-db";
 
 // A person checks the details OCR read on an OR or CR. Only then do they count: empty Car Inventory boxes are filled, nothing typed is overwritten.
@@ -51,6 +51,17 @@ describe("confirming an OR/CR", () => {
     expect(await confirmOrcr("cr-1", { ...odd, asPrinted: ["chassisNo"] }, "user-2", b.deps)).toEqual({ ok: true });
     expect((file(b.db).details as { detections: Record<string, unknown>[] }).detections[0].chassisNo).toBe("MNCUMFF80HW00001");
     expect(unitWrites(b.db)[0].patch).not.toHaveProperty("chassis_no");
+  });
+
+  it("takes the reading as the uploader's check: a box read wrong or missing stays empty, the rest fill the car", async () => {
+    const { chassisNo: _gone, ...rest } = ocrValues; void _gone;
+    const { db, deps } = setup([crToCheck({ copy_chosen: "photocopy", details: { detections: [], ocr: { layout: "cr_old", values: { ...rest, motorNo: "??" }, unsure: [] } } })]);
+    expect(await acceptReading("cr-1", "user-1", deps)).toEqual({ ok: true });
+    expect(file(db)).toMatchObject({ read_status: "done", read_by: "person", checked_by: "user-1", copy_chosen: "photocopy" });
+    const patch = unitWrites(db)[0].patch;
+    expect(patch).toMatchObject({ reg_owner_name: "JUAN P DELA CRUZ", updated_by: "user-1" });
+    expect(patch).not.toHaveProperty("chassis_no");
+    expect(patch).not.toHaveProperty("engine_no");
   });
 
   it("refuses a second confirm", async () => {

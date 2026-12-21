@@ -17,7 +17,7 @@ async function login(page: Page) {
   await page.waitForURL("**/home");
 }
 
-test("a CR is said to be a CR at upload, then checked against the paper", async ({ page }) => {
+test("a CR is said to be a CR at upload and counts as checked by its uploader", async ({ page }) => {
   await login(page);
   await page.goto("/documents/ZZT7001?tab=documents");
   await page.getByRole("button", { name: "Upload documents" }).click();
@@ -36,20 +36,7 @@ test("a CR is said to be a CR at upload, then checked against the paper", async 
   await expect(page.getByText("Saved ✓")).toBeVisible({ timeout: 60_000 });
   await page.keyboard.press("Escape");
 
-  // OCR is off here: the CR waits to be checked with an empty form
-  await expect(page.getByText(/waiting to be checked/)).toBeVisible({ timeout: 60_000 });
-  await page.getByRole("button", { name: "Check now" }).click();
-  const confirm = page.getByRole("button", { name: /Confirm: these details match the paper/ });
-  await confirm.click();
-  await expect(page.getByText("Fill this in from the paper.").first()).toBeVisible();
-
-  await page.getByLabel(/^Make/).fill("TOYOTA");
-  await page.getByLabel(/^Series/).fill("VIOS 1.3 E");
-  await page.getByLabel(/^Year model/).fill("2019");
-  await page.getByLabel(/^Chassis number/).fill("MHFBT9F36K1234567");
-  await page.getByLabel(/^Engine \/ motor number/).fill("2NZ7654321");
-  await page.getByLabel(/^Registered owner/).fill("ZZT E2E OWNER");
-  await confirm.click();
-  await expect(page.getByText("Checked. Thank you.")).toBeVisible({ timeout: 30_000 });
-  await expect(page.getByText(/Checked by/).first()).toBeVisible({ timeout: 30_000 });
+  // nobody checks it again (21 Dec 2026): what was read (nothing, OCR is off here) is taken as the uploader's, and the CR shows as in the folder
+  await expect(page.getByRole("list", { name: /in the folder/ }).getByText(/Certificate of registration/).first()).toBeVisible({ timeout: 60_000 });
+  await expect(page.getByText(/waiting to be checked/)).toHaveCount(0);
 });

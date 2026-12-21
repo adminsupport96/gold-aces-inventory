@@ -28,7 +28,7 @@ const REG_CHIP: Record<string, string> = { "Yes": "bg-emerald-100 text-emerald-9
  * warning if something needs a look. Click a paper to see its photos large, what the bot read, and to correct it. What a person corrects shows
  * here at once, and Car documents says the same thing (or says it differs and offers to update it).
  */
-export function PapersCard({ approved = false, data, rules, readOnly = false, locked = false, confirmEdits = false, register, canEditRegister, differs }: { approved?: boolean; /** approved, and this person is not an Admin: the papers cannot be changed, a late one can still be added */ locked?: boolean; confirmEdits?: boolean; data: CarViewData; rules: Rules; readOnly?: boolean; register: { id: string; values: Record<string, string | null> } | null; canEditRegister: boolean; differs: number | null }) {
+export function PapersCard({ approved = false, data, rules, readOnly = false, confirmEdits = false, register, canEditRegister, differs }: { approved?: boolean; confirmEdits?: boolean; data: CarViewData; rules: Rules; readOnly?: boolean; register: { id: string; values: Record<string, string | null> } | null; canEditRegister: boolean; differs: number | null }) {
   const router = useRouter();
   const [busy, start] = useTransition();
   const [reading, setReading] = useState<string | null>(null);
@@ -103,7 +103,6 @@ export function PapersCard({ approved = false, data, rules, readOnly = false, lo
           </>}
           </span>
         </CardTitle>
-        {locked && <p className="text-xs text-muted-foreground">Approved: only an Admin can change these papers now (or take the approval back). A paper that was missing can still be added.</p>}
         {data.lastScan && !data.scanning && <p className="text-xs text-muted-foreground" role="status">Last scan: {new Date(data.lastScan.at).toLocaleString("en-PH", { dateStyle: "medium", timeStyle: "short", timeZone: "Asia/Manila" })} · {data.lastScan.photos} {data.lastScan.photos === 1 ? "photo" : "photos"} · {data.lastScan.ok ? `finished${data.lastScan.seconds !== null ? ` in ${data.lastScan.seconds >= 60 ? `${Math.floor(data.lastScan.seconds / 60)} min ${data.lastScan.seconds % 60} s` : `${data.lastScan.seconds} s`}` : ""}` : `failed${data.lastScan.error ? `: ${data.lastScan.error}` : ""}`}</p>}
         {!readOnly && !rules.scan.allowed && rules.scan.reason && data.files.length > 0 && <p className="text-xs text-muted-foreground">{rules.scan.reason}</p>}
       </CardHeader>
@@ -122,26 +121,48 @@ export function PapersCard({ approved = false, data, rules, readOnly = false, lo
         )}
         <div className={`flex flex-col gap-3 rounded-lg p-3 text-sm sm:flex-row sm:flex-wrap sm:items-center ${chosen ? "bg-muted" : "bg-amber-50 text-amber-950 dark:bg-amber-500/10 dark:text-amber-100"}`}>
           <label className="flex items-center gap-2 font-medium">Seller type
-            <NativeSelect aria-label="Seller type" className="w-full sm:w-44" value={chosen ? data.caseType : ""} disabled={busy || readOnly || locked} onChange={(e) => choose(e.target.value)}>
+            <NativeSelect aria-label="Seller type" className="w-full sm:w-44" value={chosen ? data.caseType : ""} disabled={busy || readOnly} onChange={(e) => choose(e.target.value)}>
               {!chosen && <option value="" disabled>Choose…</option>}
               {(chosen && !CHOOSABLE_CASES.includes(data.caseType) ? [data.caseType, ...CHOOSABLE_CASES] : CHOOSABLE_CASES).map((c) => <option key={c} value={c}>{CASE_LABELS[c]}</option>)}
             </NativeSelect></label>
-          <p className="min-w-0 text-xs sm:flex-1">{data.scanned && data.pending === 0 ? <>Gold Aces suggests <b>{CASE_LABELS[data.suggestedCase]}</b>: {data.caseReason}</> : "Gold Aces suggests one once the papers are in."}{!chosen && " It decides which papers the car needs: choose it before approving."}</p>
+          <p className="min-w-0 text-xs sm:flex-1">{data.scanned && data.pending === 0 ? <>Gold Aces suggests <b>{CASE_LABELS[data.suggestedCase]}</b>: {data.caseReason}</> : "Gold Aces suggests one once the papers are in."}{!chosen && " It decides which papers the car needs."}</p>
           {!readOnly && data.scanned && data.pending === 0 && (!chosen || data.caseType !== data.suggestedCase) && <Button size="sm" variant="outline" disabled={busy} onClick={() => choose(data.suggestedCase)}>Use {CASE_LABELS[data.suggestedCase]}</Button>}
         </div>
         {data.files.length === 0 && data.items.length === 0 ? <p className="text-sm text-muted-foreground">{data.scanned ? <>No photos in this folder yet. Use <b>Add documents</b>.</> : "Looking at the folder…"}</p> : (
           <>
             {groups.map(([title, list]) => {
-              // what is left to do shows; the papers already in (and settled) fold away (18 Dec 2026)
+              // the papers in come first, each as its own card (never folded away); what is still to add is listed under them (21 Dec 2026)
               const state = (i: (typeof list)[number]) => i.toFollow ? "Photocopy: original to follow" : i.present ? "In the folder" : unchecked ? "Not checked yet" : i.optional ? "Optional" : "Missing";
-              const done = list.filter((i) => i.present && !i.toFollow && flagCount(i.fileIds) === 0), todo = list.filter((i) => !done.includes(i));
+              const have = list.filter((i) => i.present), missing = list.filter((i) => !i.present);
               return list.length > 0 && (
-                <div key={title} className="space-y-1.5">
-                  <p className="text-xs font-medium tracking-wide text-muted-foreground uppercase">{title}{done.length ? ": still to add" : ""}</p>
-                  {todo.length > 0 ? <ul className="divide-y rounded-lg ring-1 ring-foreground/10">{todo.map((i) => row(i.key, i.label, i.present, i.fileIds, state(i)))}</ul>
-                    : <p className="rounded-lg bg-emerald-50 p-3 text-sm text-emerald-900 dark:bg-emerald-500/10 dark:text-emerald-200">Every paper is in.</p>}
-                  {done.length > 0 && <details className="group rounded-lg ring-1 ring-foreground/10"><summary className="cursor-pointer px-3 py-2 text-sm text-muted-foreground">In the folder ({done.length})</summary>
-                    <ul className="divide-y border-t">{done.map((i) => row(i.key, i.label, i.present, i.fileIds, state(i)))}</ul></details>}
+                <div key={title} className="space-y-3">
+                  <p className="text-xs font-medium tracking-wide text-muted-foreground uppercase">{title}</p>
+                  {have.length > 0 && (
+                    <ul className="grid gap-2 sm:grid-cols-2 lg:grid-cols-3" aria-label={`${title}: in the folder`}>{have.map((i) => {
+                      const warn = flagCount(i.fileIds), id = i.fileIds[0];
+                      return (
+                        <li key={i.key}>
+                          <button type="button" onClick={() => setOpen(i.key)} className="flex w-full items-center gap-3 rounded-lg p-2.5 text-left text-sm ring-1 ring-emerald-600/25 hover:bg-muted/50 focus-visible:bg-muted/50 dark:ring-emerald-400/25">
+                            <span className="grid size-12 shrink-0 place-items-center overflow-hidden rounded border bg-muted">
+                              {/* eslint-disable-next-line @next/next/no-img-element */}
+                              {id ? <img src={`/api/docs/file/${id}?size=thumb`} alt="" loading="lazy" className="max-h-12 max-w-12 object-contain" style={byId.get(id)?.rotation ? { transform: `rotate(${byId.get(id)!.rotation}deg)` } : undefined} /> : <Check className="size-5 text-emerald-700" aria-hidden />}
+                            </span>
+                            <span className="min-w-0 flex-1">
+                              <span className="block break-words font-medium">{i.label}</span>
+                              <span className={`flex items-center gap-1 text-xs ${i.toFollow ? "text-amber-800 dark:text-amber-300" : "text-emerald-800 dark:text-emerald-300"}`}><Check className="size-3.5" aria-hidden /> {state(i)}</span>
+                            </span>
+                            {warn > 0 && <Pill tone="amber">{warn} to check</Pill>}
+                          </button>
+                        </li>
+                      );
+                    })}</ul>
+                  )}
+                  {missing.length > 0 ? (
+                    <div className="space-y-1.5">
+                      <p className="text-xs text-muted-foreground">Still to add ({missing.length})</p>
+                      <ul className="divide-y rounded-lg ring-1 ring-foreground/10">{missing.map((i) => row(i.key, i.label, i.present, i.fileIds, state(i)))}</ul>
+                    </div>
+                  ) : <p className="rounded-lg bg-emerald-50 p-3 text-sm text-emerald-900 dark:bg-emerald-500/10 dark:text-emerald-200">Every paper is in.</p>}
                 </div>
               );
             })}
@@ -166,7 +187,7 @@ export function PapersCard({ approved = false, data, rules, readOnly = false, lo
         open={open !== null && (selectedItem !== null || selectedFiles.length > 0)} onOpenChange={(o) => !o && setOpen(null)}
         title={selectedItem ? selectedItem.label : selectedFiles[0]?.name ?? ""}
         description={selectedItem ? (selectedItem.present ? "The photo of this paper, what was read, and what you can change." : "This paper is not in the folder yet.") : "The photo and what was read."}
-        files={selectedFiles} busy={busy || data.scanning} readOnly={readOnly || locked} run={run} runNow={runNow}
+        files={selectedFiles} busy={busy || data.scanning} readOnly={readOnly} run={run} runNow={runNow}
         onSetTypes={(id, types) => run(() => setFileTypesAction(id, types))}
         intro={<>
           {selectedItem && !selectedItem.present && !readOnly && <p className="text-sm text-muted-foreground">Add a photo of it with <b>Upload documents</b> at the top of the Papers card, or, if it is in the folder under another type, change that photo&apos;s type from the list <b>Other photos</b>.</p>}

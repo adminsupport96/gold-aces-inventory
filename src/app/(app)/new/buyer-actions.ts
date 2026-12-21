@@ -4,6 +4,7 @@ import { requireModule } from "@/lib/auth";
 import { manilaToday } from "@/lib/dates";
 import { createBuyer, searchBuyers, type CreateBuyerResult } from "@/lib/buyers/server";
 import type { Buyer, BuyerInput } from "@/lib/buyers/model";
+import { refreshClientsSheet } from "@/lib/clients/sheet";
 
 /** New receipt's buyer search (name or mobile). */
 export async function searchBuyersAction(q: string): Promise<{ ok: true; buyers: Buyer[] } | { ok: false; error: string }> {
@@ -15,5 +16,7 @@ export async function searchBuyersAction(q: string): Promise<{ ok: true; buyers:
 export async function createBuyerAction(input: BuyerInput): Promise<CreateBuyerResult> {
   const user = await requireModule("new");
   const s = (v: unknown, n: number) => String(v ?? "").slice(0, n);
-  return createBuyer({ fullName: s(input.fullName, 200), mobile: s(input.mobile, 30), email: s(input.email, 200), address: s(input.address, 400), birthday: s(input.birthday, 10), idType: s(input.idType, 80), idNo: s(input.idNo, 80), privacyOk: input.privacyOk === true, promoOk: input.promoOk === true }, user.id, manilaToday());
+  const r = await createBuyer({ fullName: s(input.fullName, 200), mobile: s(input.mobile, 30), email: s(input.email, 200), address: s(input.address, 400), birthday: s(input.birthday, 10), idType: s(input.idType, 80), idNo: s(input.idNo, 80), privacyOk: input.privacyOk === true, promoOk: input.promoOk === true }, user.id, manilaToday());
+  if (r.ok) refreshClientsSheet();
+  return r;
 }

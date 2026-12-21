@@ -12,7 +12,7 @@ import { spareKeyState } from "@/lib/pricelist/import";
 import { sheetLock } from "@/lib/pricelist/sheet";
 import { adminChange, carsOut, handoffOf, isSoldCar, markBack, sendOut, setChecked, stampReminded } from "@/lib/transfers/handoff";
 import { getSettings } from "@/lib/data";
-import { cleanDetails, missingDetails, type UnitDetails } from "./details";
+import { cleanDetails, type UnitDetails } from "./details";
 
 // What happens after the reading: the details checklist, approval, and the Handoff of a sold car's papers.
 
@@ -56,7 +56,7 @@ export async function loadWorkflow(plate: string, admin: Admin = createAdminClie
   };
 }
 
-const log = (admin: Admin, actor: string, action: string, plate: string, after: Json) =>
+const log = (admin: Admin, actor: string | null, action: string, plate: string, after: Json) =>
   admin.from("audit_logs").insert({ actor_id: actor, action, entity: "unit_folder", entity_id: null, after: { plate, ...(after as object) } as Json });
 
 const upsertWorkflow = async (admin: Admin, plate: string, patch: Record<string, unknown>) => {
@@ -90,25 +90,6 @@ export async function saveDetails(plate: string, data: unknown, actor: string, d
 
 export type StepResult = { ok: true } | { ok: false; needsConfirm: true; missing: string[] } | { ok: false; error: string };
 
-/** The staff checked everything: the documents are OK. Anything still open needs the person to say so; marketing is told on Telegram. */
-export async function approveUnit(plate: string, actor: string, confirmIncomplete: boolean, deps: WorkflowDeps = defaultWorkflowDeps()): Promise<StepResult> {
-  const key = normalizePlate(plate);
-  const car = await loadCar(key, deps);
-  if (!car?.folder.folder_id) return { ok: false, error: "This car has no folder linked." };
-  const { workflow, details } = await loadWorkflow(key, deps.admin);
-  if (workflow.approvedAt) return { ok: false, error: "These documents are already approved." };
-  const before = car.checklist.items.filter((i) => i.stage === "available" && !i.present && !i.optional).map((i) => i.label);
-  const flagged = car.analysis.files.filter((r) => r.flags.length || r.types.some((t) => t === "id_unmatched" || t === "deed_unmatched")).length;
-  const missing = [
-    ...before, ...(car.pending ? [`${car.pending} photo${car.pending === 1 ? "" : "s"} not read yet`] : []),
-    ...(flagged ? [`${flagged} file${flagged === 1 ? "" : "s"} still to check`] : []), ...missingDetails(details),
-  ];
-  if (missing.length && !confirmIncomplete) return { ok: false, needsConfirm: true, missing };
-  await upsertWorkflow(deps.admin, key, { docs_approved_at: new Date().toISOString(), docs_approved_by: actor });
-  await log(deps.admin, actor, "docs.approve", key, { complete: missing.length === 0, missing });
-  return { ok: true }; // no Telegram message (the owner, 17 Dec 2026): the sheet's DOCS CHECK tells Marketing
-}
-
 /** Right after photos are read: tell the staff once that the scan is finished, and tell them once when a sold car's papers are complete. */
 export async function afterReading(plate: string, deps: WorkflowDeps = defaultWorkflowDeps()): Promise<void> {
   const key = normalizePlate(plate);
@@ -118,10 +99,15 @@ export async function afterReading(plate: string, deps: WorkflowDeps = defaultWo
   // its OR and CR checked: the car goes on the new units tab by itself (18 Dec 2026); a failure is tried again when its page is opened
   await import("@/lib/pricelist/send").then((m) => m.sendWhenReady(key)).catch((e) => console.error("new units row:", e instanceof Error ? e.message : e));
   const { workflow } = await loadWorkflow(key, deps.admin);
+  // no approval step any more (21 Dec 2026): the uploader vouches for each paper, so the IN documents are approved once every needed one is in
+  if (!workflow.approvedAt && car.folder.location === "available" && !car.checklist.items.some((i) => i.stage === "available" && !i.present && !i.optional)) {
+    await upsertWorkflow(deps.admin, key, { docs_approved_at: new Date().toISOString(), docs_approved_by: null });
+    await log(deps.admin, null, "docs.approve", key, { complete: true, auto: true });
+  }
   if (!workflow.scanNotifiedAt) {
     const flagged = car.analysis.files.filter((r) => r.flags.length).length, missing = car.checklist.items.filter((i) => i.stage === "available" && !i.present && !i.optional).length;
     await upsertWorkflow(deps.admin, key, { scan_notified_at: new Date().toISOString() });
-    await deps.notify(`🔎 Scanned: ${carName(car)}\n${flagged ? `${flagged} file${flagged === 1 ? "" : "s"} to check` : "No red flags"}${missing ? `, ${missing} paper${missing === 1 ? "" : "s"} missing` : ""}.\nOpen it in the app, check, add the details and approve.`).catch(() => undefined);
+    await deps.notify(`🔎 Scanned: ${carName(car)}\n${flagged ? `${flagged} file${flagged === 1 ? "" : "s"} to check` : "No red flags"}${missing ? `, ${missing} paper${missing === 1 ? "" : "s"} missing` : ""}.\nOpen it in the app to add what is missing.`).catch(() => undefined);
     const failedFiles = car.files.filter((f) => f.read_status === "failed").length;
     await tell({ category: "scan_result", dedupe: `scan:${key}:${new Date().toISOString().slice(0, 13)}`, text: `${failedFiles ? "⚠️ Scan finished, some photos could not be read" : flagged || missing ? "🔎 Scan finished with warnings" : "🔎 Scan finished, no warnings"}\n${carName(car)}${flagged ? `\n${flagged} file${flagged === 1 ? "" : "s"} to check` : ""}${missing ? `\n${missing} paper${missing === 1 ? "" : "s"} missing` : ""}${failedFiles ? `\n${failedFiles} photo${failedFiles === 1 ? "" : "s"} not readable` : ""}\n${appUrl(`/documents/${key}`)}` });
   }

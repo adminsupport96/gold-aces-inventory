@@ -32,7 +32,6 @@ import { createAdminClient } from "@/lib/supabase/admin";
 import { loadRegisterRow } from "@/lib/docsbible/grid-server";
 import { registerDiff } from "@/lib/docsbible/sync";
 import { AboutCard } from "./about-card";
-import { ApprovalCard } from "./approval-card";
 import { CarLive } from "./car-live";
 import { CarTop, FolderBox } from "./car-top";
 import { manilaToday } from "@/lib/dates";
@@ -165,6 +164,7 @@ async function Content({ params, searchParams }: { params: PageProps<"/documents
   const fileOf = new Map(car.files.map((f) => [f.id, f]));
   const buyerName = data.deal?.buyerName ?? sale?.buyer ?? null;
   // the OUT documents and the papers back from the transfer, for the shared panel
+  const inApproved = !!flow.workflow.approvedAt || stage.steps.some((s) => s.key === "approve" && s.state === "done"); // approved by itself once every needed paper is in (21 Dec 2026)
   const warned = new Set(car.analysis.files.filter(hasWarning).map((r) => r.id)); // the same count the server uses before an approval
   const outStageItems: StageItem[] = items.filter((i) => i.stage === "sold").map((i) => ({
     key: i.key, label: i.label, present: i.present, files: i.fileIds.map((id) => fileOf.get(id)).filter((f): f is NonNullable<typeof f> => !!f).map(fileView),
@@ -198,13 +198,12 @@ async function Content({ params, searchParams }: { params: PageProps<"/documents
     { key: "documents", label: "IN documents", badge: linked ? `${before.filter((i) => i.present).length}/${before.length}` : null, tone: linked && before.some((i) => !i.present) ? "amber" : "emerald", node: linked ? (
       <div className="space-y-6">
         <Suspense fallback={null}><ConcernsCard plate={key} role={user.role} /></Suspense>
-        <PapersCard approved={!!flow.workflow.approvedAt} locked={!!flow.workflow.approvedAt && !data.isAdmin} data={data} rules={stage.rules} readOnly={!canAct} confirmEdits={data.isAdmin && data.location === "sold"} register={register ? { id: register.id, values: register.values } : null} canEditRegister={canAct} differs={register && car.folder.case_source === "manual" ? registerDiff(car, register.values) : null} />
+        <PapersCard approved={inApproved} data={data} rules={stage.rules} readOnly={!canAct} confirmEdits={data.isAdmin && data.location === "sold"} register={register ? { id: register.id, values: register.values } : null} canEditRegister={canAct} differs={register && car.folder.case_source === "manual" ? registerDiff(car, register.values) : null} />
         <div className="space-y-6">
           <Suspense fallback={null}><SheetCard car={car} canAct={canAct} /></Suspense>
           {canAct && <Suspense fallback={null}><SellerCard car={car} readOnly={false} /></Suspense>}
           {canAct && <Suspense fallback={null}><BuyingArCard car={car} /></Suspense>}
-          {canAct ? <ApprovalCard isAdmin={data.isAdmin} plate={key} approvedAt={flow.workflow.approvedAt} approvedBy={flow.workflow.approvedByName} rule={stage.rules.approve} activity={inActivity} />
-            : <Card id="approval"><CardHeader><CardTitle className="flex flex-wrap items-center gap-3">Approval{flow.workflow.approvedAt ? <Pill tone="emerald">Approved</Pill> : <Pill tone="zinc">Not approved yet</Pill>}</CardTitle></CardHeader><CardContent className="space-y-3 text-sm">{flow.workflow.approvedAt && <p className="font-medium">Approved by {flow.workflow.approvedByName ?? "someone"}.</p>}<div className="space-y-1 border-t pt-3"><p className="text-xs font-medium tracking-wide text-muted-foreground uppercase">Activity on this car</p><ActivityList entries={inActivity} /></div></CardContent></Card>}
+          <Card id="approval"><CardHeader><CardTitle className="flex flex-wrap items-center gap-3">Approval{inApproved ? <Pill tone="emerald">Approved</Pill> : <Pill tone="zinc">Not approved yet</Pill>}</CardTitle></CardHeader><CardContent className="space-y-3 text-sm"><p className="text-muted-foreground">{inApproved ? (flow.workflow.approvedByName ? `Approved by ${flow.workflow.approvedByName}.` : "Every needed paper is in.") : "No approving to do: the documents count as approved once every needed paper is in."}</p><div className="space-y-1 border-t pt-3"><p className="text-xs font-medium tracking-wide text-muted-foreground uppercase">Activity on this car</p><ActivityList entries={inActivity} /></div></CardContent></Card>
         </div>
       </div>) : <NoFolder data={data} canAct={canAct} /> },
     ...((transfers || canUpload) && linked ? [{ key: "payments" as CarTab, label: "OUT documents", badge: `${outStageItems.filter((i) => i.present).length}/${outStageItems.filter((i) => !i.optional).length}`, tone: (outToGo ? "amber" : "emerald") as Tone2, node: (

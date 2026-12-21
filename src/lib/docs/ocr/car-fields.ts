@@ -17,6 +17,18 @@ const STANDARD: Record<string, (raw: unknown) => Checked> = {
   make: text, model_variant: text, color: text, reg_owner_name: text, reg_owner_address: checkWords("value", 300), year_model: checkYear, body_type: checkBody, fuel: checkFuel, chassis_no: checkChassis, engine_no: engine, or_expiry: date,
 };
 
+/** Add a car's boxes that an OR/CR check fills (21 Dec 2026): what the person confirmed under the photo goes into the boxes below,
+ *  so the same fact is not typed twice and the two cannot disagree. Not the LTO office: the check has no such box. */
+const ADD_BOX: Partial<Record<OrcrField, string>> = {
+  make: "make", series: "model_variant", yearModel: "year_model", color: "color", bodyType: "body_type", fuel: "fuel", ownerName: "reg_owner_name", validUntil: "or_expiry", lender: "encumbrance",
+};
+export function addBoxesOf(values: Partial<Record<OrcrField, string>>): Record<string, string> {
+  return Object.fromEntries((Object.entries(values) as [OrcrField, string | undefined][]).flatMap(([field, raw]) => {
+    const box = ADD_BOX[field], v = (raw ?? "").trim();
+    return box && v && !(field === "lender" && /^(none|n\s*\/?\s*a|-+)$/i.test(v)) ? [[box, v]] : [];
+  }));
+}
+
 /** A paper's value in the form the car record keeps it (the year as two digits, the body type from the list...), or null when it does not fit. */
 export function carValueOf(field: OrcrField, value: string): string | null {
   const column = CAR_COLUMN[field];

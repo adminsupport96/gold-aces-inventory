@@ -214,3 +214,12 @@ it("gives the OR's colour to Color:, though it is printed a little higher, near 
   expect(valueNear(lines, ["FUEL TYPE"], () => true, words)?.value).toBe("Diesel");
   expect(valueNear(lines, ["VEHICLE TYPE"], () => true, words)?.value).toBe("SPORTS UTILITY VEHICLE SUV");
 });
+
+describe("a checked OR/CR on Add a car (21 Dec 2026)", () => {
+  it("fills the boxes below with what the person confirmed, not a bank that says none", async () => {
+    const { addBoxesOf } = await import("@/lib/docs/ocr/car-fields");
+    expect(addBoxesOf({ make: "TOYOTA", series: "VIOS 1.3 E", yearModel: "2019", ownerName: "DELA CRUZ, JUAN", validUntil: "2027-05-01", lender: "BDO", chassisNo: "MR2BT9F30K1234567", plate: "NKF4771" }))
+      .toEqual({ make: "TOYOTA", model_variant: "VIOS 1.3 E", year_model: "2019", reg_owner_name: "DELA CRUZ, JUAN", or_expiry: "2027-05-01", encumbrance: "BDO" });
+    expect(addBoxesOf({ lender: "N/A", color: " " })).toEqual({});
+  });
+});

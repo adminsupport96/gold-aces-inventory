@@ -25,11 +25,13 @@ import { photoNoteOf, UploadDropzone, useUploadQueue } from "../[plate]/bulk-upl
 import { OrcrCheck } from "../[plate]/orcr-check";
 import { checkOrcrInput, type OrcrField } from "@/lib/docs/ocr/fields";
 import type { ConfirmInput } from "@/lib/docs/ocr/confirm";
+import { addBoxesOf } from "@/lib/docs/ocr/car-fields";
 
 let photoNo = 0;
 type OrcrPick = "official_receipt" | "certificate_of_registration";
 const ORCR: [OrcrPick, string, string][] = [["certificate_of_registration", "CR", "Certificate of registration"], ["official_receipt", "OR", "Official receipt"]];
 const KIND = { certificate_of_registration: "cr", official_receipt: "or" } as const;
+const EVERY_CAR: [string, string][] = [["OR", "the official receipt (OR)"], ["CR", "the certificate of registration (CR)"], ["ID", "the seller's ID"], ["deed", "the deed of sale from the owner"], ["stencil", "the stencil"]];
 type Reading = { values: Partial<Record<OrcrField, string>>; unsure: OrcrField[] };
 
 /** The new car: its plate and details in one form, then the documents. Each photo is filed and read; when the batch ends the team is told once. */
@@ -142,7 +144,11 @@ export function AddFlow({ suggestions, initialPlate = "", fromSheet = null, buyi
     if (ids.length) queue.add(ids, "owner_id");
     return true;
   }
-  const sendWaiting = () => { if (waiting && send(staged, orcr, orcrCopy, [idPhotos.front, idPhotos.back].filter((f): f is File => !!f))) { setStaged([]); setOrcr({}); setOrcrCopy({}); setIdPhotos({}); } };
+  const [sentFirst, setSentFirst] = useState<string[]>([]); // the papers added with the car in step 1: step 2 does not ask for them again
+  const sendWaiting = () => {
+    const first = [orcr.certificate_of_registration && "CR", orcr.official_receipt && "OR", (idPhotos.front || idPhotos.back) && "ID"].filter((x): x is string => !!x);
+    if (waiting && send(staged, orcr, orcrCopy, [idPhotos.front, idPhotos.back].filter((f): f is File => !!f))) { setSentFirst((s) => [...new Set([...s, ...first])]); setStaged([]); setOrcr({}); setOrcrCopy({}); setIdPhotos({}); }
+  };
   // the plate is looked up by itself as it is typed (the folder, and whether the car is already in Gold Aces): there is no Check button
   useEffect(() => {
     if (plate.replace(/[^A-Za-z0-9]/g, "").length < 5) { setPreview(null); setUnit(null); return; }
@@ -268,7 +274,10 @@ export function AddFlow({ suggestions, initialPlate = "", fromSheet = null, buyi
                             const r = checkOrcrInput(KIND[pick], input.values, input.asPrinted);
                             if (Object.keys(r.fields).length) return { ok: false, message: "Some boxes need a look.", fields: r.fields };
                             setChecks((x) => ({ ...x, [pick]: input }));
-                            return { ok: true, message: `${short} checked. It is filed as checked when you save the car.` };
+                            const boxes = addBoxesOf(input.values); // the checked values fill the boxes below: nothing is typed twice
+                            setDetails((d) => ({ ...d, ...boxes }));
+                            if (boxes.encumbrance) setBoughtAs((b) => b || "encumbered");
+                            return { ok: true, message: `${short} checked. Its details are in the boxes below, and it is filed as checked when you save the car.` };
                           }} />
                       ))}
                     </div>
@@ -340,7 +349,8 @@ export function AddFlow({ suggestions, initialPlate = "", fromSheet = null, buyi
             )} />
             <div className="space-y-1 rounded-lg bg-muted p-3 text-xs text-muted-foreground">
               <p className="font-medium text-foreground">Add every paper you have, so the car is ready to scan:</p>
-              <p>Every car: the official receipt (OR), the certificate of registration (CR), the seller&apos;s ID, the deed of sale from the owner, and the stencil. A bank or financed car: also the chattel mortgage cancellation or the promissory note. A company: also the secretary&apos;s certificate and the IDs.</p>
+              {sentFirst.length > 0 && <p>Already added above: {sentFirst.map((k) => EVERY_CAR.find(([x]) => x === k)![1]).join(", ")}.</p>}
+              <p>Every car: {EVERY_CAR.filter(([k]) => !sentFirst.includes(k)).map(([, label]) => label).join(", ")}. A bank or financed car: also the chattel mortgage cancellation or the promissory note. A company: also the secretary&apos;s certificate and the IDs.</p>
               <p>One photo for each paper, and say what each one is. Keep each page whole, flat and well lit. You can add more later.</p>
             </div>
             {finished && <p className="flex flex-wrap items-center gap-3 text-sm">Saved. An OR or CR checked here is filed as checked; one not checked waits on the car&apos;s page. The other papers can be added there any day. <Button size="sm" nativeButton={false} render={<Link href={`/documents/${finished}`} />}>Open this car</Button></p>}

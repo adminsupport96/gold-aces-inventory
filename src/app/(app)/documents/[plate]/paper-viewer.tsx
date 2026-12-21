@@ -1,7 +1,7 @@
 "use client";
 
-import { useEffect, useState } from "react";
-import { ChevronLeft, ChevronRight, CircleAlert, Download, ExternalLink, Trash2 } from "lucide-react";
+import { useEffect, useRef, useState } from "react";
+import { ChevronLeft, ChevronRight, CircleAlert, Download, ExternalLink, Loader2, Replace, Trash2 } from "lucide-react";
 import { ImageStage } from "@/components/shared/image-viewer";
 import { ResponsiveDialog } from "@/components/shared/responsive-dialog";
 import { notarizedOf } from "@/lib/docs/notarized";
@@ -10,7 +10,9 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { NativeSelect } from "@/components/ui/native-select";
 import { CHOOSABLE, DOC_LABELS, type Detection, type DocType } from "@/lib/docs/types";
-import { applyPaperValueAction, editReadingAction, removeFileAction, rescanFileAction, reviewFlagAction } from "../actions";
+import { applyPaperValueAction, editReadingAction, removeFileAction, replaceFileAction, rescanFileAction, reviewFlagAction } from "../actions";
+import { IMAGE_ACCEPT, prepareImage } from "../upload-photos";
+import { isPick } from "@/lib/docs/picks";
 import { OrcrCheck } from "./orcr-check";
 import type { FileView } from "./types";
 
@@ -42,8 +44,9 @@ const TYPE_GROUPS: [string, DocType[]][] = [
  * One paper, looked at properly: the whole window. The photo is as large as the window allows (zoom, pinch and double-tap as before) with the other
  * photos of this paper under it; the controls and the details are in a panel beside it (under it on a phone or a narrow window).
  */
-export function PaperViewer({ open, onOpenChange, title, description, files, intro, busy, readOnly, onSetTypes, run, runNow }: {
+export function PaperViewer({ open, onOpenChange, title, description, files, intro, busy, readOnly, onSetTypes, run, runNow, replace }: {
   open: boolean; onOpenChange: (open: boolean) => void; title: string; description: string; files: FileView[]; intro?: React.ReactNode;
+  /** the IN and OUT papers' viewers: a photocopy can be replaced by the original, uploaded on that screen */ replace?: Replacing;
   busy: boolean; readOnly: boolean; onSetTypes: (fileId: string, types: string[] | null) => void; run: Run; runNow: Run;
 }) {
   const [activeId, setActiveId] = useState<string | null>(null);
@@ -102,7 +105,7 @@ export function PaperViewer({ open, onOpenChange, title, description, files, int
         <aside aria-label="Details and controls" className="border-t lg:w-[clamp(22rem,26vw,26rem)] lg:shrink-0 lg:overflow-y-auto lg:border-t-0 lg:border-l">
           <div className="space-y-6 p-4">
             {intro}
-            {active && <FileControls key={active.id} f={active} busy={busy} readOnly={readOnly} onSetTypes={(t) => onSetTypes(active.id, t)} run={run} runNow={runNow} />}
+            {active && <FileControls key={active.id} f={active} replace={replace} busy={busy} readOnly={readOnly} onSetTypes={(t) => onSetTypes(active.id, t)} run={run} runNow={runNow} />}
           </div>
         </aside>
       </div>
@@ -113,7 +116,7 @@ export function PaperViewer({ open, onOpenChange, title, description, files, int
 const H = ({ children }: { children: React.ReactNode }) => <h3 className="mb-2 text-xs font-semibold tracking-wide text-muted-foreground uppercase">{children}</h3>;
 
 /** What this photo is, the warnings on it, what the bot saw, and the actions: one column of sections. */
-function FileControls({ f, busy, readOnly, onSetTypes, run, runNow }: { f: FileView; busy: boolean; readOnly: boolean; onSetTypes: (types: string[] | null) => void; run: Run; runNow: Run }) {
+function FileControls({ f, replace, busy, readOnly, onSetTypes, run, runNow }: { f: FileView; replace?: Replacing; busy: boolean; readOnly: boolean; onSetTypes: (types: string[] | null) => void; run: Run; runNow: Run }) {
   const [editing, setEditing] = useState(false);
   const [picked, setPicked] = useState<string[]>(f.types);
   const [confirmRemove, setConfirmRemove] = useState(false);
@@ -185,10 +188,13 @@ function FileControls({ f, busy, readOnly, onSetTypes, run, runNow }: { f: FileV
 
       {f.readStatus === "done" && <Seen f={f} busy={busy} run={run} readOnly={readOnly} />}
 
+      {f.versions.length > 0 && <Versions versions={f.versions} />}
+
       {!readOnly && (
         <section aria-label="Actions">
           <H>Actions</H>
           <div className="space-y-2">
+            {replace && f.copy === "photocopy" && <ReplaceWithOriginal f={f} replace={replace} busy={busy} runNow={runNow} />}
             {isOrcr(f) && f.readStatus !== "pending" && f.readStatus !== "reading" && <Button variant="outline" className="w-full justify-start" disabled={busy} onClick={() => run(() => rescanFileAction(f.id))}>Read this photo again</Button>}
             {confirmRemove
               ? <div className="space-y-2 rounded-lg bg-red-50 p-3 text-sm text-red-900 dark:bg-red-500/10 dark:text-red-200">
@@ -272,6 +278,60 @@ function EditReading({ d, busy, onSave, onCancel }: { d: Detection; busy: boolea
         <Button disabled={busy} onClick={() => onSave({ ...Object.fromEntries(show.map(([k]) => [k, v[k]])), copy: copy || null, ...(d.type === "official_receipt" ? { orKind: orKind || null } : {}), ...(d.type === "deed_of_sale" ? { deedKind: deedKind || null, notarized: notarized === "yes" ? true : notarized === "no" ? false : null } : {}), ...(noDamage ? { noDamage: true } : {}) })}>Save the correction</Button>
         <Button variant="ghost" onClick={onCancel}>Cancel</Button>
       </div>
+    </div>
+  );
+}
+
+const when = (at: string) => new Date(at).toLocaleString("en-PH", { month: "short", day: "numeric", year: "numeric", hour: "numeric", minute: "2-digit", timeZone: "Asia/Manila" });
+const copyWord = (c: FileView["copy"]) => (c === "original" ? "Original" : c === "photocopy" ? "Photocopy" : "Photo");
+
+/** This paper's versions, newest first: the photo now, then each one it replaced (that one is in the Drive trash, or gone after 30 days). */
+function Versions({ versions }: { versions: FileView["versions"] }) {
+  return (
+    <section aria-label="Versions">
+      <H>Versions</H>
+      <ol className="space-y-2 text-sm">
+        {versions.map((v, i) => (
+          <li key={i} className="flex flex-wrap items-center gap-x-2 gap-y-0.5">
+            <Pill tone={v.copy === "original" ? "emerald" : v.copy === "photocopy" ? "amber" : "zinc"}>{copyWord(v.copy)}</Pill>
+            <span>{when(v.at)}{v.by ? ` by ${v.by}` : ""}</span>
+            {v.current ? <span className="text-xs text-muted-foreground">(now)</span> : <span className="w-full text-xs text-muted-foreground">Replaced {v.replacedAt ? when(v.replacedAt) : ""}{v.replacedBy ? ` by ${v.replacedBy}` : ""}</span>}
+          </li>
+        ))}
+      </ol>
+    </section>
+  );
+}
+
+/** A photocopy replaced by the original (21 Dec 2026): the original is uploaded as the same paper, then the photocopy goes to the Drive trash.
+ *  Uploaded first, so a failure never loses the paper: at worst both photos are in. */
+export type Replacing = { plate: string; screen: "in" | "out" };
+const UPLOAD_ROUTE = { in: "/api/docs/add", out: "/api/docs/upload" } as const;
+
+function ReplaceWithOriginal({ f, replace: { plate, screen }, busy, runNow }: { f: FileView; replace: Replacing; busy: boolean; runNow: Run }) {
+  const input = useRef<HTMLInputElement>(null);
+  const [sending, setSending] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+  const type = f.types.find((t) => isPick(screen, t));
+  if (!type) return null;
+  async function send(original: File) {
+    setSending(true); setError(null);
+    try {
+      const body = new FormData();
+      const file = await prepareImage(original);
+      body.append("plate", plate); body.append("file", file, file.name); body.append("type", type!); body.append("copy", "original"); body.append("label", "original");
+      const res = await fetch(UPLOAD_ROUTE[screen], { method: "POST", body });
+      const data = await res.json().catch(() => ({}));
+      if (!res.ok || !data.result?.fileId) { setError(data.error ?? "The photo could not be uploaded. Try again."); return; }
+      runNow(() => replaceFileAction(f.id, data.result.fileId));
+    } catch { setError("The photo could not be uploaded. Try again."); } finally { setSending(false); }
+  }
+  return (
+    <div className="space-y-1.5">
+      <input ref={input} type="file" accept={IMAGE_ACCEPT} className="sr-only" aria-label="Choose or take a photo of the original" onChange={(e) => { const file = e.target.files?.[0]; e.target.value = ""; if (file) void send(file); }} />
+      <Button variant="outline" className="w-full justify-start" disabled={busy || sending} onClick={() => input.current?.click()}>{sending ? <Loader2 className="animate-spin" aria-hidden /> : <Replace aria-hidden />} Replace with the original</Button>
+      <p className="text-xs text-muted-foreground">Take or choose a photo of the original. It takes this photocopy&apos;s place; the photocopy goes to the Drive trash for 30 days, and the change is kept in the paper&apos;s versions.</p>
+      {error && <p className="text-xs text-destructive" role="alert">{error}</p>}
     </div>
   );
 }

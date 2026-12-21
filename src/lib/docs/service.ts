@@ -399,6 +399,23 @@ export async function removeFile(fileId: string, actor: string, deps: DocsDeps =
   return { plate: file.plate_no, name: file.filename };
 }
 
+/**
+ * A paper's photo replaced by a new one of the same car (21 Dec 2026: a photocopy by the original). The new photo is already filed; the old one
+ * goes to the Drive trash (30 days, then gone: space is saved) and one history line keeps what it was, who added it and when (versions.ts).
+ */
+export async function replaceFile(oldId: string, newId: string, actor: string, deps: DocsDeps = defaultDocsDeps()): Promise<{ plate: string; name: string }> {
+  const { data: rows } = await deps.admin.from("folder_files").select("id, plate_no, filename, drive_file_id, stage, copy_chosen, uploaded_by, created_at, doc_types").in("id", [oldId, newId]);
+  const old = rows?.find((r) => r.id === oldId), next = rows?.find((r) => r.id === newId);
+  if (!old || !next) throw new Error("File not found.");
+  if (old.plate_no !== next.plate_no || old.stage !== next.stage) throw new Error("The new photo is not of the same car's papers.");
+  await deps.bridge.trashFile(old.drive_file_id);
+  const { error } = await deps.admin.from("folder_files").delete().eq("id", oldId);
+  if (error) throw new Error(`The old photo is in the Drive trash, but could not be taken off the list: ${error.message}`);
+  await recompute(old.plate_no, deps);
+  await log(deps.admin, actor, "docs.replace_file", old.plate_no, { file: old.filename, newFile: next.filename, oldId, newId, types: next.doc_types, oldCopy: old.copy_chosen, newCopy: next.copy_chosen, oldBy: old.uploaded_by, oldAt: old.created_at, driveFileId: old.drive_file_id, area: old.stage });
+  return { plate: old.plate_no, name: old.filename };
+}
+
 export async function setCase(plate: string, caseType: CaseType | null, actor: string, deps: DocsDeps = defaultDocsDeps()): Promise<void> {
   const key = normalizePlate(plate);
   await deps.admin.from("unit_folders").update(caseType ? { case_type: caseType, case_source: "manual" } : { case_source: "auto" }).eq("plate_no", key);

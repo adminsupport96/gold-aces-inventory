@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { soldSince, soldToMove, type SoldReport } from "@/lib/sold/to-move";
+import { earlierRound, latestArrivals, saleOf, soldSince, soldToMove, type SoldReport } from "@/lib/sold/to-move";
 
 const report = (plate: string, over: Partial<SoldReport> = {}): SoldReport => ({ id: `r-${plate}`, plate, note: null, reportedAt: "2026-12-17T03:00:00Z", reportedBy: "Ana Sales", ...over });
 
@@ -39,5 +39,33 @@ describe("a car sold before, bought back and on sale again", () => {
     const old = report("RBY0001", { reportedAt: "2026-03-11T00:00:00Z" });
     expect(soldToMove([old], new Set(["RBY0001"]), new Map(), new Set(), new Map([["RBY0001", "2026-11-20"]]))).toEqual([]);
     expect(soldToMove([old], new Set(["RBY0001"]), new Map(), new Set())).toHaveLength(1); // no arrival known: kept
+  });
+});
+
+describe("a car sold and bought back on the sheets (22 Dec 2026)", () => {
+  const sale = (on: string, status = "SOLD") => ({ plate: "GNV8341", status, on, buyer: "JUAN DELA CRUZ" });
+  it("takes an undated sale at its month's end, the plate normalized", () => {
+    expect(saleOf({ plate: "gnv 8341", status: "SOLD", fullPaidOn: null, reservedOn: null, monthKey: "2026-06", buyer: "X" })).toEqual({ plate: "GNV8341", status: "SOLD", on: "2026-06-31", buyer: "X" });
+    expect(saleOf({ plate: "GNV8341", status: "SOLD", fullPaidOn: null, reservedOn: "2026-06-03", monthKey: "2026-06", buyer: "" }).on).toBe("2026-06-03");
+  });
+  it("keeps each plate's latest arrival, rows and app cars alike", () => {
+    const m = latestArrivals([{ plate: "A", arrived: "2026-03-01" }, { plate: "A", arrived: "2026-10-27T00:00:00Z" }, { plate: "A", arrived: null }, { plate: "B", arrived: undefined }]);
+    expect(m.get("A")).toBe("2026-10-27");
+    expect(m.has("B")).toBe(false);
+  });
+  it("an undated sale in the month the car came in still counts as sold", () => {
+    expect(soldSince([saleOf({ plate: "GNV8341", status: "SOLD", fullPaidOn: null, reservedOn: null, monthKey: "2026-10", buyer: "" })], new Map([["GNV8341", "2026-10-05"]])).get("GNV8341")).toBe("SOLD");
+  });
+  it("the sale of the earlier time round does not make the car on sale now sold", () => {
+    expect(soldSince([sale("2026-06-10")], new Map([["GNV8341", "2026-10-27"]])).get("GNV8341")).toBeUndefined();
+  });
+  it("a row is an earlier round only when it came in before the car now and was SOLD in between", () => {
+    const old = { plate: "GNV8341", arrived: "2026-03-01" };
+    expect(earlierRound(old, [sale("2026-06-10")], "2026-10-27")).toBe(true);
+    expect(earlierRound(old, [sale("2026-06-10", "RESERVATION")], "2026-10-27")).toBe(false); // reserved, never sold: the same car
+    expect(earlierRound(old, [], "2026-10-27")).toBe(false); // the app's arrival typed differently: still its row
+    expect(earlierRound(old, [sale("2026-11-02")], "2026-10-27")).toBe(false); // sold after the car came in again: this round's sale
+    expect(earlierRound({ plate: "GNV8341", arrived: "2026-10-27" }, [sale("2026-06-10")], "2026-10-27")).toBe(false); // the new row
+    expect(earlierRound(old, [sale("2026-06-10")], null)).toBe(false);
   });
 });

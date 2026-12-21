@@ -10,6 +10,7 @@ describe("what the activity history says", () => {
     expect(describeActivity("docs.payment_status", { status: "Fully paid" })).toBe("Set the payment status to Fully paid");
     expect(describeActivity("docs.payment_status", { status: "" })).toBe("Cleared the payment status");
     expect(describeActivity("docs.save_details", {})).toBe("Saved the details about the car");
+    expect(describeActivity("docs.replace_file", { file: "cr-copy.jpg", types: ["certificate_of_registration"], oldCopy: "photocopy", newCopy: "original" })).toBe("Replaced the photocopy of the Certificate of registration (CR) with the original (cr-copy.jpg)");
   });
   it("says whether the approval or the move to Sold left things open", () => {
     expect(describeActivity("docs.approve", { missing: [] })).toBe("Approved the documents");

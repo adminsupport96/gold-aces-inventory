@@ -8,7 +8,7 @@ import { z } from "zod";
 import { requireModule, requireModuleFor, requireAdmin, requireAnyModule } from "@/lib/auth";
 import { addsCars, approvesOut, editsPapers, editsTransfer, isAdmin, movesToSold, seesBuyingPrice, type Role } from "@/lib/roles";
 import { deleteArchiveFile } from "@/lib/docs/archive";
-import { setTransferTag, removeFile, resetFile, editReading, reviewFlag, chooseFolder, defaultDocsDeps, docsErrorText, ensureCarFolder, linkFolder, loadCar, previewCarFolder, type FolderPreview, moveToSold, readPending, refreshFolders, scanFolder, setCase, setFileTypes, type MoveResult, type ReadProgress } from "@/lib/docs/service";
+import { setTransferTag, removeFile, replaceFile, resetFile, editReading, reviewFlag, chooseFolder, defaultDocsDeps, docsErrorText, ensureCarFolder, linkFolder, loadCar, previewCarFolder, type FolderPreview, moveToSold, readPending, refreshFolders, scanFolder, setCase, setFileTypes, type MoveResult, type ReadProgress } from "@/lib/docs/service";
 import { CASE_LABELS, CASES, CHOOSABLE, type CaseType, type DocType } from "@/lib/docs/types";
 import { runOcrQueue, tellUntyped } from "@/lib/docs/ocr/queue";
 import { confirmOrcr, applyPaperValue } from "@/lib/docs/ocr/confirm";
@@ -37,6 +37,9 @@ import { adminFix, afterReading, handoffUnit, returnUnit, saveDetails, setHandof
 import { normalizePlate } from "@/lib/rules/plate";
 import { manilaToday } from "@/lib/dates";
 import { createAdminClient } from "@/lib/supabase/admin";
+import { detectionsOf } from "@/lib/docs/car";
+import { newUnitOnSheet } from "@/lib/pricelist/send";
+import { loadSales } from "@/lib/sold/sheet";
 import { isRepairKey, OTHER_MAX, repairProblems, TYPED_MAX } from "@/lib/repairs/checklist";
 import { reportRepairs } from "@/lib/repairs/server";
 import { featureOn } from "@/lib/features";
@@ -199,6 +202,29 @@ export async function rescanFileAction(fileId: string): Promise<Done> {
 }
 
 /** Remove a photo from the car's folder (Drive trash, restorable for 30 days). Documentation and Admin work in this module; the server asks for the module again. */
+/** A paper's photo replaced by the new one just uploaded (a photocopy by the original): the old goes to the Drive trash, one history line says so. */
+export async function replaceFileAction(oldId: string, newId: string): Promise<Done> {
+  const user = await requireFileModule(oldId);
+  const ids = z.tuple([z.uuid(), z.uuid()]).safeParse([oldId, newId]);
+  if (!ids.success) return { ok: false, message: "Bad file." };
+  // a photocopy replaced by the original only completes the papers: allowed on approved papers too, as they approve themselves once every
+  // needed one is in, a photocopy counting (21 Dec 2026). Anything else on approved papers stays an Admin's.
+  { const lock = await approvedLock(oldId, user.role); if (lock && !(await photocopyToOriginal(ids.data[0], ids.data[1]))) return { ok: false, message: lock }; }
+  return guard<Done>(async () => {
+    const r = await replaceFile(ids.data[0], ids.data[1], user.id);
+    await afterReading(r.plate).catch(() => undefined); // the papers' state as after any upload (approved once every needed paper is in)
+    revalidatePath("/documents", "layout");
+    return { ok: true as const, message: "Replaced. The old photo is in the Drive trash for 30 days, and the paper's versions show the change." };
+  }, (message) => ({ ok: false as const, message }));
+}
+
+async function photocopyToOriginal(oldId: string, newId: string): Promise<boolean> {
+  const { data } = await createAdminClient().from("folder_files").select("id, copy_chosen, details").in("id", [oldId, newId]);
+  const old = data?.find((r) => r.id === oldId), next = data?.find((r) => r.id === newId);
+  const oldCopy = old?.copy_chosen ? old.copy_chosen === "photocopy" : (detectionsOf(old?.details ?? null) ?? []).some((d) => d.copy === "photocopy");
+  return !!old && oldCopy && next?.copy_chosen === "original";
+}
+
 export async function removeFileAction(fileId: string): Promise<Done> {
   const user = await requireFileModule(fileId);
   { const lock = await approvedLock(fileId, user.role); if (lock) return { ok: false, message: lock }; }
@@ -403,13 +429,30 @@ export async function previewAddAction(plate: string): Promise<FolderPreview> {
   catch (err) { return { state: "invalid", message: docsErrorText(err) }; }
 }
 
-/** Is this plate already in Gold Aces? (Asked when the plate is checked on the Add a car page.) */
-export async function unitStatusAction(plate: string): Promise<UnitStatus> {
+/** A car of the new units tabs, to start Add a car from: its tab, row, details and remarks. */
+export type SheetRowStart = { tab: string; row: number; details: Record<string, string>; remarks: string; /** the row of the car's earlier time round */ earlier?: boolean };
+/** The details of a car that stay the same from one time round to the next: all an earlier row gives a bought-back car. */
+const SAME_CAR = ["make", "model_variant", "year_model", "color", "trans", "fuel", "body_type"];
+const MON = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
+
+/** Is this plate already in Gold Aces? (Asked when the plate is checked on the Add a car page.) Not in the app but on a new units tab
+ *  (22 Dec 2026: the sheet mirror had not made it): that row, so the form starts from it instead of being typed again. Not in the app but SOLD on the
+ *  sold units sheet (22 Dec 2026): a warning only, never a block: a car Gold Aces sold can be bought back (cash or trade-in) and comes in again. */
+export async function unitStatusAction(plate: string): Promise<UnitStatus & { sheet?: SheetRowStart; soldEarlier?: { month: string; buyer: string | null } }> {
   await requireModule("documents");
   const p = z.string().min(1).max(20).safeParse(plate);
   if (!p.success) return { exists: false };
   const s = await unitStatus(p.data);
-  return s.exists ? { ...s, soldBefore: await soldBefore(p.data).catch(() => null) } : s; // a car that was sold: Gold Aces is buying it back
+  if (s.exists) return { ...s, soldBefore: await soldBefore(p.data).catch(() => null) }; // a car that was sold: Gold Aces is buying it back
+  const key = normalizePlate(p.data);
+  const [u, sales] = await Promise.all([newUnitOnSheet(p.data).catch(() => null), loadSales().catch(() => [])]);
+  const sale = sales.filter((x) => x.plate === key && x.status === "SOLD").sort((x, y) => y.on.localeCompare(x.on))[0];
+  const soldEarlier = sale ? { month: `${MON[Number(sale.on.slice(5, 7)) - 1] ?? ""} ${sale.on.slice(0, 4)}`.trim(), buyer: sale.buyer || null } : undefined;
+  if (!u) return { ...s, soldEarlier };
+  // a row from before that sale is the car's earlier time round: only what stays the same is taken (not its arrival, mileage or remarks)
+  const earlier = !!sale && (!u.arrived || sale.on >= u.arrived);
+  const details = earlier ? Object.fromEntries(Object.entries(u.details).filter(([k]) => SAME_CAR.includes(k))) : u.details;
+  return { ...s, soldEarlier, sheet: { tab: u.tab, row: u.row, details, remarks: earlier ? "" : u.remarks, earlier } };
 }
 
 const detailsSchema = z.object({

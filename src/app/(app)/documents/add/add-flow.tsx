@@ -12,7 +12,6 @@ import type { FolderPreview } from "@/lib/docs/service";
 import { SCAN_LABEL, type ScanKey } from "@/lib/cars/scan-keys";
 import { FIELD_BY_KEY, formatPlate, type FieldKey } from "@/lib/cars/standards";
 import { REQUIRED_DETAILS, type UnitDetailsInput } from "@/lib/docsbible/add-unit";
-import type { UnitStatus } from "@/lib/docsbible/add-unit-server";
 import { NativeSelect } from "@/components/ui/native-select";
 import { CameraCapture } from "@/components/shared/camera-capture";
 import { RepairsChecklist } from "./repairs-checklist";
@@ -40,10 +39,12 @@ export function AddFlow({ suggestions, initialPlate = "", fromSheet = null, buyi
   const [preview, setPreview] = useState<FolderPreview | null>(null);
   const [looking, setLooking] = useState(false);
   const [finished, setFinished] = useState<string | null>(null);
-  const [unit, setUnit] = useState<UnitStatus | null>(null);
+  const [unit, setUnit] = useState<Awaited<ReturnType<typeof unitStatusAction>> | null>(null);
   const [boughtBackNote, setBoughtBackNote] = useState<string | null>(null);
   const [saved, setSaved] = useState<string | null>(null);
   const [details, setDetails] = useState<UnitDetailsInput>({ make: "", model_variant: "", year_model: "", color: "", category: "NORMAL", ...(fromSheet?.details as Partial<UnitDetailsInput> | undefined) });
+  const [sheetRow, setSheetRow] = useState<{ tab?: string; row: number; remarks: string; earlier?: boolean } | null>(fromSheet); // the new units row the form started from
+  const sheetFilled = useRef<Record<string, string>>({}); // what a looked-up row put in the boxes: taken out again when the plate changes
   const [boughtAs, setBoughtAs] = useState<BoughtAs | "">("");
   const [errors, setErrors] = useState<Record<string, string>>({});
   const [saving, setSaving] = useState(false);
@@ -107,6 +108,19 @@ export function AddFlow({ suggestions, initialPlate = "", fromSheet = null, buyi
     setLooking(true); setFinished(null); setErrors({}); setFormError(null);
     const [folder, status] = await Promise.all([previewAddAction(typed), unitStatusAction(typed)]);
     setPreview(folder); setUnit(status);
+    // on a new units tab but not in the app: the empty boxes start from its row, so nothing on the sheet is typed again (22 Dec 2026)
+    // another plate: the last row's values leave the boxes they are still in (a box someone changed stays)
+    const gone = sheetFilled.current; sheetFilled.current = {};
+    const clean = (d: UnitDetailsInput) => { const had = d as unknown as Record<string, string | undefined>; return { ...d, ...Object.fromEntries(Object.entries(gone).filter(([k, v]) => had[k] === v).map(([k]) => [k, k === "category" ? "NORMAL" : ""])) }; };
+    if (status.sheet) {
+      const row = status.sheet;
+      setSheetRow(row);
+      // a box someone typed stays; the category starts as NORMAL, so the sheet's wins
+      setDetails((d0) => { const d = clean(d0), had = d as unknown as Record<string, string | undefined>; const put = Object.fromEntries(Object.entries(row.details).filter(([k, v]) => v && (k === "category" || !had[k]?.trim()))); sheetFilled.current = put; return { ...d, ...put }; });
+    } else {
+      setDetails(clean);
+      setSheetRow((r) => (r && fromSheet && formatPlate(typed) === formatPlate(initialPlate) ? r : null));
+    }
     setLooking(false);
   }
 
@@ -241,7 +255,10 @@ export function AddFlow({ suggestions, initialPlate = "", fromSheet = null, buyi
             </div>
           ) : (
             <form className="space-y-4" onSubmit={(e) => { e.preventDefault(); void saveUnit(); }}>
-              {fromSheet && <p className="rounded-lg bg-sky-50 p-3 text-sm text-sky-900 dark:bg-sky-500/10 dark:text-sky-200" role="status">Filled from the price list sheet&apos;s new units tab, row {fromSheet.row}{fromSheet.remarks ? ` (remarks: ${fromSheet.remarks})` : ""}. Check every box against the OR/CR. This car is already on the sheet, so it is not added there again.</p>}
+              {!unit?.exists && unit?.soldEarlier && <p className="flex gap-2 rounded-lg bg-amber-50 p-3 text-sm text-amber-950 dark:bg-amber-500/10 dark:text-amber-100" role="status"><CircleAlert className="mt-0.5 size-4 shrink-0" aria-hidden /><span>Gold Aces sold this car before ({[unit.soldEarlier.month, unit.soldEarlier.buyer && `to ${unit.soldEarlier.buyer}`].filter(Boolean).join(", ")}). If it was bought back (cash or trade-in), save it: it goes back into the inventory as a new arrival.</span></p>}
+              {sheetRow && <p className="rounded-lg bg-sky-50 p-3 text-sm text-sky-900 dark:bg-sky-500/10 dark:text-sky-200" role="status">{sheetRow.earlier
+                ? <>The make, model, year and color are from its earlier row on the price list sheet&apos;s {sheetRow.tab ?? "new units tab"}, row {sheetRow.row}. Check every box against the OR/CR. It goes on the sheet again as a new arrival once its OR and CR are checked.</>
+                : <>Filled from the price list sheet&apos;s {sheetRow.tab ?? "new units tab"}, row {sheetRow.row}{sheetRow.remarks ? ` (remarks: ${sheetRow.remarks})` : ""}. Check every box against the OR/CR. This car is already on the sheet, so it is not added there again.</>}</p>}
               {boughtBack && unit?.exists && <p className="flex gap-2 rounded-lg bg-blue-50 p-3 text-sm text-blue-950 dark:bg-blue-500/10 dark:text-blue-100"><CircleAlert className="mt-0.5 size-4 shrink-0" aria-hidden /><span>Gold Aces sold this car{boughtBack.on ? ` (${boughtBack.on})` : ""}{boughtBack.buyer ? ` to ${boughtBack.buyer}` : ""}: {unit.name}. Saving adds it as bought back. Its first folder is renamed &quot;SOLD BEFORE · …&quot; and stays in Drive, a new folder is made, and its first papers, approvals and sale stay on the car&apos;s page as an earlier arrival.</span></p>}
               <p className="text-sm text-muted-foreground">{boughtBack ? "Type the details as the car is now." : unit ? "This plate is not in Gold Aces yet." : "Type the plate, then the car's details."} Only the plate, brand, make, model (year) and color are needed (*). The rest can be filled in later.</p>
               <h3 className="border-b pb-1 text-sm font-semibold">From the papers <span className="font-normal text-muted-foreground">(filled by the photos: check each box)</span></h3>

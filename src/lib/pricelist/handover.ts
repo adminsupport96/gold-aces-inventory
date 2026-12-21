@@ -1,7 +1,8 @@
 import "server-only";
 import { appUrl, notify } from "@/lib/notify";
 import { digestText } from "@/lib/notify/digests";
-import { soldStatusByPlate } from "@/lib/sold/sheet";
+import { loadSales } from "@/lib/sold/sheet";
+import { earlierRound, latestArrivals, soldSince } from "@/lib/sold/to-move";
 import { newUnitText, waitingItems } from "./handover-text";
 import { priceListTestMode, readNewUnitTabs, readNewUnits, writeForChecking } from "./sheet";
 import { DOCS_CHECK_FROM, forChecking } from "./sheet-rows";
@@ -12,10 +13,11 @@ import { loadToMove } from "./to-move";
  * Manager hear of it once. VALIDATED and TRANSFERRED are marks on the sheet: no message. Only units from DOCS_CHECK_FROM on, not SOLD.
  */
 export async function handoverPass(): Promise<{ marked: number; told: number }> {
-  const [tabs, units, sold] = await Promise.all([readNewUnitTabs(), readNewUnits(), soldStatusByPlate()]);
+  const [tabs, units, sales] = await Promise.all([readNewUnitTabs(), readNewUnits(), loadSales()]);
+  const arrived = latestArrivals(units), sold = soldSince(sales, arrived); // a car bought back: its earlier sale does not count
   const withHeader = new Set(tabs.filter((t) => t.ok && t.docsHeader).map((t) => t.tab));
   let marked = 0, told = 0;
-  for (const u of forChecking(units, withHeader, sold)) if (await writeForChecking(u.tab, u.row).catch(() => false)) marked++;
+  for (const u of forChecking(units.filter((x) => !earlierRound(x, sales, arrived.get(x.plate))), withHeader, sold)) if (await writeForChecking(u.tab, u.row).catch(() => false)) marked++;
   if (priceListTestMode()) return { marked, told }; // a test sheet tells no one
   const latest = new Map(units.map((u) => [u.plate, u]));
   for (const u of latest.values()) {

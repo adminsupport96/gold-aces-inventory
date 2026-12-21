@@ -1,3 +1,4 @@
+import type { Version } from "@/lib/docs/versions";
 import type { Detection } from "@/lib/docs/types";
 import type { Difference } from "@/lib/docs/analyze";
 import type { OrcrField, OrcrKind } from "@/lib/docs/ocr/fields";
@@ -19,6 +20,10 @@ export interface FileView {
   differences: Difference[];
   /** why it was uploaded although the photo check warned */
   photoNote: string | null;
+  /** a paper whose original is wanted: said to be the original or a photocopy (null: nobody said) */
+  copy: "original" | "photocopy" | null;
+  /** this photo and the ones it replaced, newest first (empty: it replaced none) */
+  versions: Version[];
 }
 
 export interface CarViewData {

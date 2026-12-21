@@ -8,7 +8,7 @@ import { movesSoldUnits, type Role } from "@/lib/roles";
 import { normalizePlate } from "@/lib/rules/plate";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { allRows } from "@/lib/supabase/select-all";
-import { loadSoldRows, soldSheetOn } from "./sheet";
+import { loadSales } from "./sheet";
 import { soldSince, soldToMove, type SoldReport, type SoldToMove } from "./to-move";
 
 type Actor = { id: string; fullName: string | null; email: string; role: Role };
@@ -55,7 +55,7 @@ export async function loadSoldToMove(): Promise<SoldToMoveRow[]> {
   const db = createAdminClient() as unknown as SupabaseClient; // sold_reports and docs_units_current are not in the generated types
   const [reports, soldRows, priceList, units] = await Promise.all([
     openReports(),
-    soldSheetOn() ? loadSoldRows() : Promise.resolve([]),
+    loadSales(),
     priceListSheetOn() ? readPriceListValues() : Promise.resolve([] as string[][]),
     allRows<Record<string, unknown>>((from, to) => db.from("docs_units_current").select("plate_no, year_model, make, model_variant, color, stock_state, arrival_date").order("id").range(from, to)),
   ]);
@@ -63,7 +63,7 @@ export async function loadSoldToMove(): Promise<SoldToMoveRow[]> {
   const byPlate = new Map((units.data ?? []).map((u) => [normalizePlate(u.plate_no), u]));
   const appSold = new Set([...byPlate].filter(([, u]) => u.stock_state === "Sold").map(([p]) => p));
   const arrived = new Map([...byPlate].filter(([, u]) => u.arrival_date).map(([p, u]) => [p, String(u.arrival_date)]));
-  const sold = soldSince(soldRows.map((r) => ({ plate: r.plate, status: r.status, on: r.fullPaidOn ?? r.reservedOn ?? `${r.monthKey}-01` })), arrived);
+  const sold = soldSince(soldRows, arrived);
   return soldToMove(reports, listed, sold, appSold, arrived).map((r) => ({ ...r, car: carText(byPlate.get(r.plate)) }));
 }
 

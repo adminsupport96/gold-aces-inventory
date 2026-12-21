@@ -9,7 +9,8 @@ import { PageSkeleton } from "@/components/shared/page-skeleton";
 import { requireModule } from "@/lib/auth";
 import { archiveTotal, type ArchiveFile } from "@/lib/docs/payments";
 import { ActivityList } from "./activity-list";
-import { loadCarActivity } from "@/lib/docs/activity";
+import { loadCarActivity, loadReplacements } from "@/lib/docs/activity";
+import { versionsOf } from "@/lib/docs/versions";
 import type { ActivityEntry } from "@/lib/docs/activity-text";
 import { approvesOut, isAdmin, movesToSold, reportsSold, seesSales, type Role } from "@/lib/roles";
 import { loadStageApprovals } from "@/lib/docs/stage-approval";
@@ -81,7 +82,7 @@ async function Content({ params, searchParams }: { params: PageProps<"/documents
   // Everything that needs only the plate is asked at the same time as the car itself (it used to be one wave after another, about nine of them).
   const key0 = normalizePlate(plate);
   const admin = createAdminClient();
-  const [detail, flow, settings, botWork, scanning, lastScanRow, approvals, scanningOut, scanningTransfer, orRow, allTransfers, hand, register, receipts, activity, facts] = await Promise.all([
+  const [detail, flow, settings, botWork, scanning, lastScanRow, approvals, scanningOut, scanningTransfer, orRow, allTransfers, hand, register, receipts, activity, facts, replacements] = await Promise.all([
     getCarDetail(plate),
     loadWorkflow(key0).catch(() => ({ workflow: EMPTY_WORKFLOW, details: cleanDetails({}), detailsSaved: false })),
     getSettings(), workForPlate(key0).catch(() => []), isScanning(key0).catch(() => false),
@@ -94,6 +95,7 @@ async function Content({ params, searchParams }: { params: PageProps<"/documents
     canUpload ? listCarReceipts(key0, { checkDrive: wanted === "receipts" }).catch(() => []) : Promise.resolve([]),
     loadCarActivity(key0).catch(() => [] as ActivityEntry[]),
     loadCarFacts(key0).catch(() => ({ unit: null, repairs: [] } as CarFacts)),
+    loadReplacements(key0).catch(() => []),
   ]);
   if (!detail) return <RegisterOnly plate={plate} userId={user.id} role={user.role} modules={user.modules} canAct={canAct} canUpload={canUpload} wanted={wanted} />;
   const { car, deal } = detail;
@@ -127,6 +129,8 @@ async function Content({ params, searchParams }: { params: PageProps<"/documents
       seen: { detections: detectionsOf(f.details) ?? [], notes: readingNotes(f.details).notes },
       check: checkOf(f), checkedBy: f.read_by === "person" && f.checked_by ? uploaderName.get(f.checked_by) ?? "Someone" : null, checkedAt: f.checked_at,
       differences: r?.differences ?? [], photoNote: f.photo_note,
+      copy: r?.originals?.length ? "original" : r?.copies?.length ? "photocopy" : null,
+      versions: versionsOf(f.id, { copy: r?.originals?.length ? "original" : r?.copies?.length ? "photocopy" : null, by: f.uploaded_by ? uploaderName.get(f.uploaded_by) ?? "Someone" : null, at: f.created_at }, replacements),
     };
   };
   const data: CarViewData = {
@@ -167,7 +171,7 @@ async function Content({ params, searchParams }: { params: PageProps<"/documents
   const inApproved = !!flow.workflow.approvedAt || stage.steps.some((s) => s.key === "approve" && s.state === "done"); // approved by itself once every needed paper is in (21 Dec 2026)
   const warned = new Set(car.analysis.files.filter(hasWarning).map((r) => r.id)); // the same count the server uses before an approval
   const outStageItems: StageItem[] = items.filter((i) => i.stage === "sold").map((i) => ({
-    key: i.key, label: i.label, present: i.present, files: i.fileIds.map((id) => fileOf.get(id)).filter((f): f is NonNullable<typeof f> => !!f).map(fileView),
+    key: i.key, label: i.label, present: i.present, files: i.fileIds.map((id) => fileOf.get(id)).filter((f): f is NonNullable<typeof f> => !!f).map(fileView), copy: i.copy,
     // the deed line says whether the deed is notarized
     tag: i.key === "deed_to_buyer" && i.present ? deedTag(i.fileIds.flatMap((id) => detectionsOf(fileOf.get(id)?.details ?? null) ?? []).filter((d) => d.type === "deed_of_sale")) : undefined,
   }));

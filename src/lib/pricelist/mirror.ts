@@ -2,7 +2,8 @@ import "server-only";
 import { formatPlate } from "@/lib/cars/standards";
 import { docsDb } from "@/lib/docsbible/review-server";
 import { sheetModified } from "@/lib/google/sheets";
-import { soldStatusByPlate } from "@/lib/sold/sheet";
+import { loadSales } from "@/lib/sold/sheet";
+import { earlierRound, latestArrivals, soldSince } from "@/lib/sold/to-move";
 import { allRows } from "@/lib/supabase/select-all";
 import { priceListSheetOn, priceListTestMode, readNewUnitTabs, readOlderPlates } from "./sheet";
 import { mirrorPatch, PAPER_NAMED, planSheetCars, sheetUnits, SHEET_OWNED, type AppCar, type SheetUnit } from "./sheet-rows";
@@ -22,9 +23,9 @@ const page = (q: PromiseLike<unknown>) => q as PromiseLike<{ data: Row[] | null;
 /** Everything the app needs to follow the sheet, read once: the sheet's cars, their SOLD state, the app's cars and what is on them. Read only. */
 export async function readSheetPicture() {
   const db = docsDb();
-  const [tabs, sold, current, made, removed, older] = await Promise.all([
+  const [tabs, sales, current, made, removed, older] = await Promise.all([
     readNewUnitTabs(),
-    soldStatusByPlate(),
+    loadSales(),
     allRows<Row>((from, to) => page(db.from("docs_units_current").select(COLS).order("id").range(from, to))),
     allRows<Row>((from, to) => page(db.from("docs_unit_history").select("unit_id").eq("field", "(created)").eq("source", "sheet").order("unit_id").range(from, to))),
     allRows<Row>((from, to) => page(db.from("docs_units").select("plate_no").not("archived_at", "is", null).eq("last_change_source", "removed").order("plate_no").range(from, to))),
@@ -46,17 +47,20 @@ export async function readSheetPicture() {
     ]);
     for (const h of hits) { if (h.error) throw new Error(`Could not read what is on the cars: ${h.error.message}`); for (const r of h.data ?? []) work.add(String(r.plate_no)); }
   }
+  // SOLD counts only since the car's latest arrival (the sheet's rows and the app's car): a car bought back is not sold
+  const arrived = latestArrivals([...units, ...rows.map((r) => ({ plate: String(r.plate_no), arrived: r.arrival_date ? String(r.arrival_date) : null }))]);
+  const sold = soldSince(sales, arrived);
   const soldPlates = new Set([...sold].filter(([, s]) => s === "SOLD").map(([p]) => p));
   const app: AppCar[] = rows.map((r) => ({ id: String(r.id), plate: String(r.plate_no), sold: r.stock_state === "Sold" || soldPlates.has(String(r.plate_no)), madeBySheet: madeIds.has(String(r.id)), hasWork: work.has(String(r.plate_no)) }));
   const plan = planSheetCars(units, soldPlates, app, new Set((removed.data ?? []).map((r) => String(r.plate_no))), older);
-  return { tabs, units, sold, rows, plan };
+  return { tabs, units, sold, sales, rows, plan };
 }
 
 /** Makes, updates and removes the car records so the app follows the sheet. */
 export async function mirrorFromSheet(): Promise<{ created: string[]; changed: string[]; removed: string[]; blocked: number }> {
   if (!priceListSheetOn() || priceListTestMode()) return { created: [], changed: [], removed: [], blocked: 0 }; // a test sheet changes no car
   const db = docsDb();
-  const { units, rows, plan } = await readSheetPicture();
+  const { units, sales, rows, plan } = await readSheetPicture();
   const latest = new Map<string, SheetUnit>(units.map((u) => [u.plate, u]));
   const out = { created: [] as string[], changed: [] as string[], removed: [] as string[], blocked: plan.blocked };
   if (plan.blocked) console.error(`sheet mirror: ${plan.blocked} cars would be made at once (more than allowed): none made`);
@@ -64,7 +68,11 @@ export async function mirrorFromSheet(): Promise<{ created: string[]; changed: s
   // no person made these changes: updated_by is cleared so the history shows the sheet, not the last person who edited the car
   for (const row of rows) {
     const unit = latest.get(String(row.plate_no));
-    const patch = unit ? mirrorPatch(row, unit.details) : {};
+    // sold and bought back: a row of the earlier time round is not copied onto the car now, and the new row is not copied onto the sold car
+    // record (Add a car keeps that one as the earlier arrival and makes the new one, as for any car bought back)
+    const appArrival = row.arrival_date ? String(row.arrival_date).slice(0, 10) : null;
+    const otherRound = !!unit && (earlierRound(unit, sales, appArrival) || earlierRound({ plate: unit.plate, arrived: appArrival }, sales, unit.arrived));
+    const patch = unit && !otherRound ? mirrorPatch(row, unit.details) : {};
     if (!Object.keys(patch).length) continue;
     const { error } = await db.from("docs_units").update({ ...patch, updated_by: null, last_change_source: "sheet" }).eq("id", String(row.id));
     if (error) console.error(`sheet mirror: ${row.plate_no}: ${error.message}`); else out.changed.push(String(row.plate_no));

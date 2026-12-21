@@ -1,7 +1,7 @@
 import "server-only";
 import { cells, sharedFor, sheetsCall } from "@/lib/google/sheets";
-import { normalizePlate } from "@/lib/rules/plate";
 import { salesTab, soldRows, type SoldRow } from "./rows";
+import { saleOf, type Sale } from "./to-move";
 
 // The sold units sheet (SOLD_SHEET_ID), READ ONLY: this file has no write, and nothing else in the app touches that sheet.
 // Every "<MONTH> <YEAR> SALES" tab is read, hidden ones included, the newest month first.
@@ -18,14 +18,8 @@ export const loadSoldRows = sharedFor(10_000, async (): Promise<SoldRow[]> => {
   return rows.sort((a, b) => b.monthKey.localeCompare(a.monthKey) || b.no - a.no);
 });
 
-/** Each plate's state on the sold units sheet: SOLD wins over a reservation; a cancelled sale does not count. Read only. */
-export async function soldStatusByPlate(): Promise<Map<string, string>> {
-  const status = new Map<string, string>();
-  if (!soldSheetOn()) return status;
-  for (const r of await loadSoldRows()) {
-    if (!r.plate || r.status === "CANCELLED") continue;
-    const key = normalizePlate(r.plate);
-    status.set(key, status.get(key) === "SOLD" ? "SOLD" : r.status);
-  }
-  return status;
+/** Every sale not cancelled (an empty list when the sheet is off). Read only. Which ones still count for a car: soldSince (by its latest arrival). */
+export async function loadSales(): Promise<Sale[]> {
+  if (!soldSheetOn()) return [];
+  return (await loadSoldRows()).filter((r) => r.plate && r.status !== "CANCELLED").map(saleOf);
 }

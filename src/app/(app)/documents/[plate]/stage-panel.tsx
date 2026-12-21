@@ -16,7 +16,8 @@ import { PaperViewer } from "./paper-viewer";
 import type { FileView } from "./types";
 import { useStep } from "./use-step";
 
-export interface StageItem { key: string; label: string; present: boolean; optional?: boolean; files: FileView[]; /** a status beside the line (the deed: notarized or not) */ tag?: { label: string; tone: "emerald" | "amber" | "zinc" } }
+export interface StageItem { key: string; label: string; present: boolean; optional?: boolean; files: FileView[]; /** a status beside the line (the deed: notarized or not) */ tag?: { label: string; tone: "emerald" | "amber" | "zinc" };
+  /** a paper whose original is wanted (the deed to the buyer): the original is in, or only a photocopy */ copy?: "original" | "photocopy" }
 
 const stamp = (iso: string) => new Date(iso).toLocaleString("en-PH", { month: "short", day: "numeric", year: "numeric", hour: "numeric", minute: "2-digit", timeZone: "Asia/Manila" });
 
@@ -76,7 +77,7 @@ export function StagePanel(p: StagePanelProps) {
     return setStageFileTypeAction(id, "transfer", paper);
   });
 
-  const row = (key: string, title: string, present: boolean | null, files: FileView[], state: string, tag?: StageItem["tag"]) => {
+  const row = (key: string, title: string, present: boolean | null, files: FileView[], state: string, tag?: StageItem["tag"], copy?: StageItem["copy"]) => {
     const warn = files.reduce((n, f) => n + f.flags.length, 0);
     return (
       <li key={key}>
@@ -84,6 +85,7 @@ export function StagePanel(p: StagePanelProps) {
           <span className={present === null ? "text-muted-foreground" : present ? "text-emerald-700" : unchecked ? "text-muted-foreground" : "text-amber-700"} aria-hidden>{present ? <Check className="size-4" /> : present === null ? <CircleAlert className="size-4" /> : <X className="size-4" />}</span>
           <span className="min-w-[9rem] flex-1 break-words">{title}</span>
           {tag && <Pill tone={tag.tone}>{tag.label}</Pill>}
+          {copy && <Pill tone={copy === "original" ? "emerald" : "amber"}>{copy === "original" ? "Original" : "Photocopy"}</Pill>}
           {warn > 0 && <Pill tone="amber">{warn} to check</Pill>}
           <span className="hidden gap-1 sm:flex">{files.slice(0, 2).map((f) => (
             <span key={f.id} className="grid size-7 place-items-center overflow-hidden rounded border bg-muted">
@@ -115,7 +117,7 @@ export function StagePanel(p: StagePanelProps) {
         {p.approval && <p className="font-medium">Approved by {p.approval.byName ?? "someone"} on {stamp(p.approval.at)} (Manila time).</p>}
         {p.scanning && <p className="rounded-lg bg-muted p-3 text-muted-foreground" role="status">{p.botName} is reading the photos. They fill into the list by themselves; you do not need to wait here.</p>}
         <ul className="divide-y rounded-lg ring-1 ring-foreground/10" aria-label={p.title}>
-          {p.items.map((i) => row(i.key, i.label, i.present, i.files, i.present ? "In" : unchecked ? "Not checked yet" : i.optional ? "Optional" : "Still needed", i.tag))}
+          {p.items.map((i) => row(i.key, i.label, i.present, i.files, i.present ? "In" : unchecked ? "Not checked yet" : i.optional ? "Optional" : "Still needed", i.tag, i.copy))}
         </ul>
         {p.loose.length > 0 && (
           <div className="space-y-1.5">
@@ -141,7 +143,7 @@ export function StagePanel(p: StagePanelProps) {
         open={open !== null && (selectedItem !== null || selectedFiles.length > 0)} onOpenChange={(o) => !o && setOpen(null)}
         title={selectedItem ? selectedItem.label : selectedFiles[0]?.name ?? ""}
         description={selectedItem ? (selectedItem.present ? "The photo of this paper, what was read, and what you can change." : "This paper is not in the list yet.") : "The photo and what was read."}
-        files={selectedFiles} busy={busy || p.scanning} readOnly={readOnly} run={runNow} runNow={runNow} onSetTypes={setTypes}
+        files={selectedFiles} busy={busy || p.scanning} readOnly={readOnly} run={runNow} runNow={runNow} onSetTypes={setTypes} replace={p.stage === "out" ? { plate: p.plate, screen: "out" } : undefined}
         intro={selectedItem && !selectedItem.present && !readOnly ? <p className="text-sm text-muted-foreground">Add a photo of it with the box above, or, if it is in the list under another paper, change that photo from <b>Other photos</b>.</p> : undefined}
       />
     </Card>

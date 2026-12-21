@@ -21,7 +21,7 @@ const BOX: Record<SellerKey, [string, React.InputHTMLAttributes<HTMLInputElement
   email: ["Email address", { type: "email", inputMode: "email", maxLength: 120, autoComplete: "email" }],
 };
 
-type YesNoKey = "casaMaintained" | "wallCharger" | "portableCharger" | "keyCard" | "chargingCard";
+type YesNoKey = "casaMaintained"; // the EV questions are for staff only (About the car), not the seller (21 Dec 2026)
 
 export function SellerAnswersForm({ token, asked, start, about: aboutStart }: { token: string; asked: SellerKey[]; start: Partial<Record<SellerKey, string>>; about: AboutAnswers }) {
   const [d, setD] = useState<Partial<Record<SellerKey, string>>>(Object.fromEntries(asked.map((k) => [k, start[k] ?? ""])));
@@ -61,9 +61,6 @@ export function SellerAnswersForm({ token, asked, start, about: aboutStart }: { 
         {yn("casaMaintained", "Was it maintained at the casa (the dealer)?")}
         {about.casaMaintained === "yes" && <>{txt("casaWhen", "When was the last casa maintenance?", 60, "e.g. March 2026, 45,000 km")}{txt("casaWhere", "At which casa?", 100, "e.g. Toyota Quezon Ave")}</>}
         {txt("boughtFrom", "Which dealership was the car bought from?", 120)}
-        <div className="space-y-1.5"><Label htmlFor="f-evType">Is it an electric car?</Label>
-          <NativeSelect id="f-evType" value={about.evType ?? ""} onChange={(e) => set({ evType: e.target.value as "ev" | "phev" | "" })}><option value="">No</option><option value="ev">Yes, electric (EV)</option><option value="phev">Yes, plug-in hybrid (PHEV)</option></NativeSelect></div>
-        {about.evType && <>{yn("wallCharger", "Does it come with a wall charger?")}{yn("portableCharger", "Does it come with a portable charger?")}{yn("keyCard", "Does it come with a key card?")}{yn("chargingCard", "Does it come with a charging card?")}</>}
         {txt("note", "Anything else about the car?", 300)}
       </fieldset>
       {message && <p className="text-sm text-destructive" role="alert">{message}</p>}

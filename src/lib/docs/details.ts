@@ -64,11 +64,5 @@ export function missingDetails(d: UnitDetails): string[] {
   if (!d.casaMaintained) out.push("Casa maintained: yes or no");
   else if (d.casaMaintained === "yes" && (!d.casaWhen || !d.casaWhere)) out.push("Casa maintenance: when and where");
   if (!d.boughtFrom) out.push("The dealership it was bought from");
-  if (d.isEv) {
-    if (!d.wallCharger) out.push("Wall charger: yes or no");
-    if (!d.portableCharger) out.push("Portable charger: yes or no");
-    if (!d.keyCard) out.push("Key card: yes or no");
-    if (!d.chargingCard) out.push("Charging card: yes or no");
-  }
   return out;
 }

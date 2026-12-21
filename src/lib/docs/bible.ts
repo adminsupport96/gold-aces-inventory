@@ -101,7 +101,7 @@ export function scanNote(n: NoteInput): string {
       d.spareKey ? `Spare key: ${d.spareKey === "yes" ? "yes" : "no"}` : "",
       d.casaMaintained ? `Casa: ${d.casaMaintained === "yes" ? `yes${d.casaWhen || d.casaWhere ? ` (${[d.casaWhen, d.casaWhere].filter(Boolean).join(", ")})` : ""}` : "no"}` : "",
       d.batteryWhen ? `Battery: ${d.batteryWhen}` : "", d.boughtFrom ? `Bought from: ${d.boughtFrom}` : "",
-      d.isEv ? `${d.evType === "phev" ? "PH EV" : "EV"}: wall charger ${d.wallCharger || "?"}, portable charger ${d.portableCharger || "?"}, key card ${d.keyCard || "?"}, charging card ${d.chargingCard || "?"}` : "", d.note ? d.note : "",
+      d.note ? d.note : "",
     ].filter(Boolean);
     if (bits.length) lines.push(bits.join(" | "));
   }

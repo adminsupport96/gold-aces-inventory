@@ -253,9 +253,7 @@ DocsBot calls that same `saveDetails`, with the DocsBot actor, after the car row
 
 Yes/no selects store `yes` or `no`. `yes`/`y` and `no`/`n` are accepted in any case. Anything else, including "not answered", is **400** and names the field. Leaving the part out leaves the stored answer (the form's "Not answered" is the empty value; the bot does not send it in order to clear).
 
-Electric car? stores `ev`, `phev`, or null. The form's labels are No, EV and PH EV. Accepted: `No`, `EV`, `PH EV`, and the stored values `ev` and `phev` (any case, spaces collapsed). `No` is an explicit write: the four charger boxes are cleared, which is what the form does when Electric car? is set to No and saved. The charger boxes are refused with **400** unless the car is, or this request makes it, an EV or PH EV.
-
-Setting Electric to No, or a charger on a car that is not electric, is checked before any insert or upload.
+The electric-car boxes (`ev_type`, `wall_charger`, `portable_charger`, `key_card`, `charging_card`) were removed on 21 Dec 2026. If they are sent they are skipped (not an error, not in `details_saved`), and answers already saved stay as they are.
 
 | API field | Form label | Accepted | Stored |
 |---|---|---|---|
@@ -266,11 +264,6 @@ Setting Electric to No, or a charger on a car that is not electric, is checked b
 | `battery_when` | Battery: when it was changed | text, 60 characters, e.g. `June 2026` | text |
 | `bought_from` | Dealership the car was bought from | text, 120 characters | text |
 | `owner_no` | Which owner is this? | whole number 1–30 (`1` is the first owner) | smallint |
-| `ev_type` | Electric car? | `No`, `EV`, `PH EV` (also `ev`, `phev`) | `ev`, `phev`, or null for No |
-| `wall_charger` | Wall charger | `yes`, `y`, `no`, `n` | `yes` or `no`, only when the car is EV or PH EV |
-| `portable_charger` | Portable charger | `yes`, `y`, `no`, `n` | `yes` or `no`, only when the car is EV or PH EV |
-| `key_card` | Key card | `yes`, `y`, `no`, `n` | `yes` or `no`, only when the car is EV or PH EV |
-| `charging_card` | Charging card | `yes`, `y`, `no`, `n` | `yes` or `no`, only when the car is EV or PH EV |
 | `note` | Note | text, 300 characters | `condition_note` |
 
 A new plate and an existing plate both take these fields. Core car fields (`make`, `year_model`, `trans`, and the rest of Add a car) are still written only when the plate is new, and are still ignored when it already exists.
@@ -282,12 +275,10 @@ curl -sS -X POST https://mad.dryveph.io/api/bot/docs/add \
   -F "spare_key=yes" \
   -F "battery_when=June 2026" \
   -F "owner_no=1" \
-  -F "ev_type=PH EV" \
-  -F "wall_charger=yes" \
   -F "file=@cr.jpg;type=image/jpeg"
 ```
 
-`details_saved` on that response is `["spare_key","battery_when","owner_no","ev_type","wall_charger"]`. A bad `spare_key` returns 400 `{"ok":false,"error":"spare_key must be yes or no.","fields":{"spare_key":"spare_key must be yes or no."}}` and writes nothing.
+`details_saved` on that response is `["spare_key","battery_when","owner_no"]`. A bad `spare_key` returns 400 `{"ok":false,"error":"spare_key must be yes or no.","fields":{"spare_key":"spare_key must be yes or no."}}` and writes nothing.
 
 What was checked in the database against the request's notes:
 
@@ -385,4 +376,4 @@ The Add Documents page was not exercised in a browser. Its files were not change
 - **No second arrival.** The page can record "this car arrived again". This route will not. Say if DocsBot needs that, and it should be an explicit flag, not the default.
 - **Overlapping requests** for a new plate can both pick the same `docN`. The timestamps differ, so the Drive names still differ. The page has the same kind of race across two browsers.
 - **The route is on the public internet.** The bearer token is the only gate. Rotate it by changing `/opt/mad-receipts/.env` and recreating only the `mad-receipts` container. Old tokens stop working when the process restarts.
-- **About the car.** An omitted part is left as stored. Sending `ev_type=No` clears the four charger answers, because Save the details writes the whole form and a car that is not electric has no charger boxes. A charger sent for a car that is not, and is not made, an EV or PH EV is rejected before any write. Core car fields are still not updated on a plate that already exists.
+- **About the car.** An omitted part is left as stored; the electric-car boxes are skipped (21 Dec 2026). Core car fields are still not updated on a plate that already exists.

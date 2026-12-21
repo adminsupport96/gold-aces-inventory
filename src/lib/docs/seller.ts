@@ -71,7 +71,7 @@ export function checkSeller(input: Partial<Record<SellerKey, string>>): { ok: tr
 export const SELLER_KEYS = Object.keys(SELLER_COLUMN) as SellerKey[];
 
 /** The About-the-car answers the seller gives on the seller's form (18 Dec 2026): what only the owner knows. */
-export const ABOUT_KEYS = ["casaMaintained", "casaWhen", "casaWhere", "boughtFrom", "evType", "wallCharger", "portableCharger", "keyCard", "chargingCard", "note"] as const;
+export const ABOUT_KEYS = ["casaMaintained", "casaWhen", "casaWhere", "boughtFrom", "note"] as const; // no electric-car questions since 21 Dec 2026
 export type AboutKey = (typeof ABOUT_KEYS)[number];
 export type AboutAnswers = Partial<Pick<UnitDetails, AboutKey>>;
 /** The seller's About-the-car answers, cleaned as the About card cleans them; only what they filled in. */

@@ -23,8 +23,8 @@ const BOXES: [SellerKey, string, string, React.InputHTMLAttributes<HTMLInputElem
   ["email", "Seller's email", "", { type: "email", inputMode: "email", maxLength: 120, placeholder: "e.g. juan@gmail.com" }],
 ];
 
-const ABOUT_LABEL: Record<AboutKey, string> = { casaMaintained: "Maintained at the casa", casaWhen: "Last casa maintenance", casaWhere: "Casa", boughtFrom: "Bought from", evType: "Electric car", wallCharger: "Wall charger", portableCharger: "Portable charger", keyCard: "Key card", chargingCard: "Charging card", note: "Note" };
-const aboutValue = (v: string | undefined) => ({ yes: "Yes", no: "No", ev: "EV", phev: "PH EV" } as Record<string, string>)[v ?? ""] ?? v ?? "";
+const ABOUT_LABEL: Record<AboutKey, string> = { casaMaintained: "Maintained at the casa", casaWhen: "Last casa maintenance", casaWhere: "Casa", boughtFrom: "Bought from", note: "Note" };
+const aboutValue = (v: string | undefined) => ({ yes: "Yes", no: "No" } as Record<string, string>)[v ?? ""] ?? v ?? "";
 
 /** The seller's details, as the papers give them, checked and saved by a person. */
 /** `saved`: what is saved (the PDF prints it); `start`: what the boxes begin with (the ID's reading, unsaved, until the ID is saved once). */

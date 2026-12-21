@@ -24,7 +24,7 @@ describe("the details checklist", () => {
     const full = { ...EMPTY_DETAILS, spareKey: "yes" as const, casaMaintained: "yes" as const, casaWhen: "2026", casaWhere: "Toyota", boughtFrom: "Auction", ownerNo: "1" };
     expect(missingDetails(full)).toEqual([]);
     expect(missingDetails({ ...full, casaWhere: "" })).toEqual(["Casa maintenance: when and where"]);
-    expect(missingDetails({ ...full, isEv: true, evType: "ev" })).toEqual(["Wall charger: yes or no", "Portable charger: yes or no", "Key card: yes or no", "Charging card: yes or no"]);
+    expect(missingDetails({ ...full, isEv: true, evType: "ev" })).toEqual([]); // the electric-car boxes are no longer asked (21 Dec 2026)
   });
 });
 

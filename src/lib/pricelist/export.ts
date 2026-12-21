@@ -87,14 +87,14 @@ export function buildPriceListRows(rows: PriceRow[], today: string, title: strin
 export interface DetailRow {
   plate: string; car: string; classification: string | null; papersComplete: string | null;
   spareKey: string | null; casaMaintained: string | null; casaWhen: string | null; casaWhere: string | null; batteryWhen: string | null; boughtFrom: string | null;
-  isEv: boolean; evCharger: string | null; evCard: string | null; note: string | null;
+  note: string | null;
 }
-export const DETAIL_HEADERS = ["PLATE NUMBER", "CAR", "CLASSIFICATION", "PAPERS", "SPARE KEY", "CASA MAINTAINED", "CASA WHEN", "CASA WHERE", "BATTERY CHANGED", "BOUGHT FROM", "EV", "EV CHARGER", "EV CARD", "NOTE"] as const;
-export const DETAIL_WIDTHS = [14, 40, 20, 12, 18, 16, 14, 24, 16, 22, 6, 12, 10, 40];
+export const DETAIL_HEADERS = ["PLATE NUMBER", "CAR", "CLASSIFICATION", "PAPERS", "SPARE KEY", "CASA MAINTAINED", "CASA WHEN", "CASA WHERE", "BATTERY CHANGED", "BOUGHT FROM", "NOTE"] as const;
+export const DETAIL_WIDTHS = [14, 40, 20, 12, 18, 16, 14, 24, 16, 22, 40];
 
 export function buildDetailRows(rows: DetailRow[]): { data: SheetRow[]; stickyRowsCount: number } {
   const yesNo = (v: string | null) => (v === "yes" ? "Yes" : v === "no" ? "No" : null);
   const data: SheetRow[] = [DETAIL_HEADERS.map((h) => ({ value: h, type: String, fontWeight: "bold", wrap: true, align: "center", backgroundColor: "#EEEEEE" }) as Cell)];
-  for (const r of rows) data.push([str(r.plate), str(r.car), str(r.classification), str(r.papersComplete), str(r.spareKey), str(yesNo(r.casaMaintained)), str(r.casaWhen), str(r.casaWhere), str(r.batteryWhen), str(r.boughtFrom), str(r.isEv ? "Yes" : null), str(yesNo(r.evCharger)), str(yesNo(r.evCard)), str(r.note)]);
+  for (const r of rows) data.push([str(r.plate), str(r.car), str(r.classification), str(r.papersComplete), str(r.spareKey), str(yesNo(r.casaMaintained)), str(r.casaWhen), str(r.casaWhere), str(r.batteryWhen), str(r.boughtFrom), str(r.note)]);
   return { data, stickyRowsCount: 1 };
 }

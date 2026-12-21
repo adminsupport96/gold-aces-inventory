@@ -10,7 +10,7 @@ import { checkNewUnit, type UnitDetailsInput } from "@/lib/docsbible/add-unit";
 import { addUnit, unitStatus, type AddUnitResult, type UnitStatus } from "@/lib/docsbible/add-unit-server";
 import { CLASSIFICATIONS, classification as classify, LEGACY_CLASS, plateKey, text } from "@/lib/docsbible/normalize";
 import { setRegisterClassification } from "@/lib/docsbible/sync";
-import { aboutChargerErrors, mergeAbout, parseAboutFields, type AboutField, type AboutPatch } from "./bot-about";
+import { ABOUT_FIELDS, mergeAbout, parseAboutFields, type AboutField, type AboutPatch } from "./bot-about";
 import { type UnitDetails } from "./details";
 import { detailsFromRow, DETAIL_COLUMNS, type DetailColumns } from "./details-record";
 import { afterReading, saveDetails } from "./workflow";
@@ -153,8 +153,6 @@ export interface BotAddDeps {
   reportDrive: (message: string) => void;
   /** The photo as the JPEG the page would have sent (HEIC decoded, upright, at most 2400 px). */
   toJpeg: (bytes: Uint8Array, kind: ImageKind) => Promise<Uint8Array>;
-  /** The car's Electric car? answer, or "" when the plate is not in Gold Aces yet. Read only. */
-  evTypeOf: (plate: string) => Promise<"ev" | "phev" | "">;
   /** The About the car answers already saved, so a box the bot did not send is not cleared. */
   loadAbout: (plate: string) => Promise<UnitDetails>;
   /** saveDetails: the same write as Save the details, under the DocsBot actor. */
@@ -217,10 +215,6 @@ function defaultBotAddDeps(): BotAddDeps {
     },
     reportDrive: (message) => { after(() => driveProblem(message)); },
     toJpeg: async (bytes, kind) => (await import("./photo-convert")).photoToJpeg(bytes, kind),
-    evTypeOf: async (plate) => {
-      const { data } = await docsDb().from("docs_units_current").select("ev_type").eq("plate_no", plateKey(plate)).maybeSingle();
-      return data?.ev_type === "ev" || data?.ev_type === "phev" ? data.ev_type : "";
-    },
     loadAbout: async (plate) => {
       const { data } = await docsDb().from("docs_units_current").select(DETAIL_COLUMNS).eq("plate_no", plateKey(plate)).maybeSingle();
       return detailsFromRow(data as DetailColumns | null);
@@ -352,7 +346,7 @@ async function handleAccepted(request: Request, deps: BotAddDeps): Promise<Respo
   if (!PLATE_INPUT.test(key)) return Response.json({ ok: false, error: "Type the whole plate number, like NKF4771." }, { status: 400 });
 
   const aboutRaw: Record<string, string> = {};
-  for (const name of ["spare_key", "casa_maintained", "casa_when", "casa_where", "battery_when", "bought_from", "owner_no", "ev_type", "wall_charger", "portable_charger", "key_card", "charging_card", "note"] as const) {
+  for (const name of ABOUT_FIELDS) {
     const value = String(form.get(name) ?? "").trim();
     if (value) aboutRaw[name] = value;
   }
@@ -360,15 +354,6 @@ async function handleAccepted(request: Request, deps: BotAddDeps): Promise<Respo
   if (!about.ok) {
     const first = Object.values(about.errors)[0] ?? "Some details are missing or wrong.";
     return Response.json({ ok: false, error: first, fields: about.errors, plate: key }, { status: 400 });
-  }
-  const sentCharger = (["wall_charger", "portable_charger", "key_card", "charging_card"] as const).some((name) => about.written.includes(name));
-  if (sentCharger && about.patch.evType !== "ev" && about.patch.evType !== "phev") {
-    const current = about.patch.evType === "no" ? "" : await deps.evTypeOf(plate);
-    const chargerErrors = aboutChargerErrors(about.patch, current);
-    if (Object.keys(chargerErrors).length) {
-      const first = Object.values(chargerErrors)[0];
-      return Response.json({ ok: false, error: first, fields: chargerErrors, plate: key }, { status: 400 });
-    }
   }
 
   const uploads = [...form.getAll("file"), ...form.getAll("files")].filter(isUpload);

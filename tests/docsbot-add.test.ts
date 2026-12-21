@@ -22,7 +22,6 @@ function harness(over: Partial<BotAddDeps> = {}) {
     caseClass: 0,
     classification: [] as string[],
     about: [] as UnitDetails[],
-    ev: 0,
   };
   const deps: BotAddDeps = {
     today: () => "2026-11-30",
@@ -44,7 +43,6 @@ function harness(over: Partial<BotAddDeps> = {}) {
     revalidate: () => undefined,
     reportDrive: () => undefined,
     toJpeg: async (bytes) => bytes, // the conversion itself is tested on a real HEIC in docsbot-photo.test.ts
-    evTypeOf: async () => { calls.ev++; return ""; },
     loadAbout: async () => EMPTY_DETAILS,
     saveAbout: async (_plate, details) => { calls.about.push(details); },
     ...over,
@@ -204,9 +202,9 @@ describe("POST /api/bot/docs/add", () => {
     const h = harness({
       unitStatus: async () => ({ exists: true, id: "u", name: "19 TOYOTA VIOS", arrival: "2026-01-01" }),
       loadAbout: async () => kept,
-      evTypeOf: async () => "ev",
     });
-    const res = await post({ plate: "NKF4771", make: "HONDA", fuel: "steam", battery_when: "June 2026", spare_key: "YES" }, [jpeg()], h.deps);
+    // the electric-car boxes are no longer taken (21 Dec 2026): sent ones are skipped and the saved answers stay
+    const res = await post({ plate: "NKF4771", make: "HONDA", fuel: "steam", battery_when: "June 2026", spare_key: "YES", ev_type: "No", wall_charger: "no" }, [jpeg()], h.deps);
     expect(res.status).toBe(200);
     expect(res.json).toMatchObject({ created: false, details_saved: ["spare_key", "battery_when"] });
     expect(h.calls.add).toEqual([]);
@@ -222,7 +220,6 @@ describe("POST /api/bot/docs/add", () => {
     expect(res.json).toMatchObject({ fields: { spare_key: expect.stringMatching(/yes or no/) } });
     expect(h.calls.add).toEqual([]);
     expect(h.calls.about).toEqual([]);
-    expect(h.calls.ev).toBe(0);
   });
 
   it("refuses a short plate, a missing photo, a bad photo and a missing transmission before anything is saved", async () => {

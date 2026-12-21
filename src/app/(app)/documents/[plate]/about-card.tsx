@@ -41,15 +41,7 @@ export function AboutCard({ plate, details, missing, readOnly = false, confirmEd
           <div className="space-y-1.5"><Label htmlFor="ud-owner">Which owner is this? (1 = first owner)</Label>
             <Input id="ud-owner" type="number" inputMode="numeric" min={1} max={30} value={d.ownerNo} onChange={(e) => set({ ownerNo: e.target.value.replace(/\D/g, "").slice(0, 2) })} />
             {d.ownerNo && ownerLabel(d.ownerNo) && <p className="text-xs text-muted-foreground">{ownerLabel(d.ownerNo)}</p>}</div>
-          <div className="space-y-1.5"><Label htmlFor="ud-ev">Electric car?</Label>
-            <NativeSelect id="ud-ev" value={d.evType} onChange={(e) => { const evType = e.target.value as UnitDetails["evType"]; set({ evType, isEv: evType !== "" }); }}><option value="">No</option><option value="ev">EV</option><option value="phev">PH EV</option></NativeSelect></div>
         </div>
-        {d.isEv && <div className="grid gap-4 sm:grid-cols-2">
-          {yn("ud-wall", "Wall charger", d.wallCharger, (v) => set({ wallCharger: v }))}
-          {yn("ud-portable", "Portable charger", d.portableCharger, (v) => set({ portableCharger: v }))}
-          {yn("ud-keycard", "Key card", d.keyCard, (v) => set({ keyCard: v }))}
-          {yn("ud-chargingcard", "Charging card", d.chargingCard, (v) => set({ chargingCard: v }))}
-        </div>}
         {txt("ud-note", "Note", "note", 300)}
         {!readOnly && missing.length > 0 && <p className="text-sm text-muted-foreground">Still blank: {missing.join("; ")}. You can approve with these blank; you will be asked to confirm.</p>}
         {!readOnly && <Button disabled={busy} onClick={() => confirm(() => start(async () => done(await saveDetailsAction(plate, d))))}>{busy ? <Loader2 className="animate-spin" /> : <Save />} Save the details</Button>}

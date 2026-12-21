@@ -171,7 +171,7 @@ export function AddFlow({ suggestions, initialPlate = "", fromSheet = null, buyi
     const crAddress = !!checks.certificate_of_registration?.values.ownerAddress?.trim();
     const r = await addUnitAction(plate, { ...details, reg_owner_address: crAddress ? undefined : details.reg_owner_address || undefined, bought_as: boughtAs || undefined }, repairs);
     setSaving(false);
-    if (r.ok) { setRepairNote(r.repairNote ?? null); setSheetNote(r.sheetNote ?? null); setBoughtBackNote(r.boughtBackNote ?? null); if (r.boughtBackNote) void check(r.plate); /* the new folder, not the first one */ setRepairs({ keys: [], other: {} }); setSaved(r.plate); sendWaiting(); return; } // photos that cannot go yet (the folder is not settled) stay chosen, and go once it is
+    if (r.ok) { setRepairNote(r.repairNote ?? null); setSheetNote(r.sheetNote ?? null); setBoughtBackNote(r.boughtBackNote ?? null); if (r.boughtBackNote) void check(r.plate); /* the new folder, not the first one */ setRepairs({ keys: [], other: {}, typed: "" }); setSaved(r.plate); sendWaiting(); return; } // photos that cannot go yet (the folder is not settled) stay chosen, and go once it is
     setErrors(r.errors ?? {}); setFormError(r.message);
   }
   // every detail follows its standard format: the pick lists, the capitals, and what will be saved is shown while typing

@@ -37,7 +37,7 @@ import { adminFix, afterReading, handoffUnit, returnUnit, saveDetails, setHandof
 import { normalizePlate } from "@/lib/rules/plate";
 import { manilaToday } from "@/lib/dates";
 import { createAdminClient } from "@/lib/supabase/admin";
-import { isRepairKey, OTHER_MAX, repairProblems } from "@/lib/repairs/checklist";
+import { isRepairKey, OTHER_MAX, repairProblems, TYPED_MAX } from "@/lib/repairs/checklist";
 import { reportRepairs } from "@/lib/repairs/server";
 import { featureOn } from "@/lib/features";
 import { loadSeller, saveSeller } from "@/lib/docs/seller-server";
@@ -424,7 +424,7 @@ const detailsSchema = z.object({
   bought_as: z.enum(["clean", "encumbered", "company", "company_encumbered"]).optional(),
 }).strict();
 
-const repairsSchema = z.object({ keys: z.array(z.string().refine(isRepairKey)).max(200), other: z.record(z.string(), z.string().max(OTHER_MAX)) }).strict();
+const repairsSchema = z.object({ keys: z.array(z.string().refine(isRepairKey)).max(200), other: z.record(z.string(), z.string().max(OTHER_MAX)), typed: z.string().max(TYPED_MAX).optional() }).strict();
 
 /** The car's details are saved: a new car of the Docs Bible. The Buying team only (17 Dec 2026). The repairs ticked go to the Repairs page as one report waiting for approval. */
 export async function addUnitAction(plate: string, details: unknown, repairs?: unknown): Promise<AddUnitResult & { repairNote?: string; sheetNote?: string; boughtBackNote?: string }> {

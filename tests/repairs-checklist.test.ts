@@ -9,6 +9,8 @@ it("turns the ticks into one report line per group, in checklist order, with the
     "Mechanical and interior: Stabilizer link",
   ]);
   expect(repairProblems({ keys: [], other: {} })).toEqual([]);
+  // typed rows (21 Dec 2026): one line each after the ticks, list marks off, a leading number kept
+  expect(repairProblems({ keys: ["hood"], other: {}, typed: "- Repaint front bumper\n\n2. Aircon  not cold\n4 new tires\n   " })).toEqual(["Paint: Hood", "Repaint front bumper", "Aircon not cold", "4 new tires"]);
 });
 
 it("splits a long group so no line is over 300 characters", () => {

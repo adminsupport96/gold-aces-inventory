@@ -110,7 +110,7 @@ async function Content({ params, searchParams }: { params: PageProps<"/documents
   const { data: uploaders } = uploaderIds.length ? await admin.from("profiles").select("id, full_name").in("id", uploaderIds) : { data: [] };
   const uploaderName = new Map((uploaders ?? []).map((p) => [p.id as string, (p.full_name as string | null) ?? "Someone"]));
   // every IN paper, the notarized closed deed included, is seen and downloaded by everyone (17 Dec 2026)
-  const items = car.checklist.items.map((i) => ({ key: i.key, label: i.label, stage: i.stage, present: i.present, fileIds: i.fileIds, optional: !!i.optional, toFollow: !!i.toFollow }));
+  const items = car.checklist.items.map((i) => ({ key: i.key, label: i.label, stage: i.stage, present: i.present, fileIds: i.fileIds, optional: !!i.optional, toFollow: !!i.toFollow, copy: i.copy }));
   /** An OR or CR waiting to be checked: what OCR read (details.ocr), for the check form. */
   const checkOf = (f: (typeof car.files)[number]): FileView["check"] => {
     const kind = kindOfFile(f);

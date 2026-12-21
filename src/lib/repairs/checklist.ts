@@ -57,12 +57,16 @@ export function searchRepairs(query: string, group: RepairGroup): RepairItem[] {
   return group.items.map((i) => ({ i, r: rank(i) })).filter((x) => x.r >= 0).sort((a, b) => a.r - b.r).slice(0, 8).map((x) => x.i);
 }
 
-export interface RepairTicks { keys: string[]; other: Record<string, string> }
+/** `typed`: the repairs typed in free text (Add a car's "Type them", 21 Dec 2026), one per row. */
+export interface RepairTicks { keys: string[]; other: Record<string, string>; typed?: string }
+export const TYPED_MAX = 3000;
 
-/** The ticks as the problems of one repair report: one line per group, "Paint: Front bumper, Left fender, toolbox". Unknown keys are dropped. */
+/** The ticks as the problems of one repair report: one line per group, "Paint: Front bumper, Left fender, toolbox". Unknown keys are dropped.
+ *  Then each typed row as its own line (300 characters a line, as a report holds). */
 export function repairProblems(t: RepairTicks): string[] {
   const ticked = new Set(t.keys);
-  return REPAIR_GROUPS.flatMap((g) => {
+  const typed = (t.typed ?? "").split(/\n+/).map((l) => l.replace(/^\s*(?:[-*•]|\d+[.)])\s+/, "").replace(/\s+/g, " ").trim().slice(0, 300)).filter(Boolean);
+  return [...REPAIR_GROUPS.flatMap((g) => {
     const other = (t.other[g.key] ?? "").replace(/\s+/g, " ").trim().slice(0, OTHER_MAX);
     const parts = [...g.items.filter((i) => ticked.has(i.key)).map((i) => i.label), ...(other ? [other] : [])];
     if (!parts.length) return [];
@@ -74,5 +78,5 @@ export function repairProblems(t: RepairTicks): string[] {
       else lines.push(`${g.label}: ${p}`);
     }
     return lines;
-  });
+  }), ...typed];
 }

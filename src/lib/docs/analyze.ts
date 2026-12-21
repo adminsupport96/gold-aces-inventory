@@ -36,7 +36,8 @@ export interface FileInput {
 
 /** `differences`: a checked OR/CR value that is not what Car Inventory has (settled with "Use the paper's value" or "Keep Car Inventory's"). */
 export interface Difference { field: OrcrField; paper: string; record: string; /** the warning it raised, for its two buttons */ flag: string }
-export interface FileResult { id: string; types: DocType[]; flags: string[]; duplicateOf: string | null; differences: Difference[]; /** the papers on it that are a photocopy where an original is wanted: accepted, the original to follow */ copies?: DocType[] }
+export interface FileResult { id: string; types: DocType[]; flags: string[]; duplicateOf: string | null; differences: Difference[]; /** the papers on it that are a photocopy where an original is wanted: accepted, the original to follow */ copies?: DocType[];
+  /** the papers on it said (by a person or the reading) to be the original (21 Dec 2026: shown as a tag on the paper's card) */ originals?: DocType[] }
 /** Why the bot suggests a case, in words the staff can check against the papers. */
 export function caseReason(detections: Detection[], types: DocType[]): string {
   const suggested = detectCase(detections, types);
@@ -133,11 +134,13 @@ export function analyze(files: FileInput[], folder: FolderContext, deal: DealCon
     // a photocopy is accepted for any car (17 Dec 2026): the checklist says the original is to follow. The person's word wins over the reading.
     const photocopy = f.copyChosen ? f.copyChosen === "photocopy" : (f.detections ?? []).some((d) => d.copy === "photocopy" && ORIGINAL_ONLY.has(d.type));
     const copies = photocopy ? types.filter((t) => ORIGINAL_ONLY_TYPES.has(t)) : [];
+    const original = f.copyChosen ? f.copyChosen === "original" : (f.detections ?? []).some((d) => d.copy === "original" && ORIGINAL_ONLY.has(d.type));
+    const originals = original ? types.filter((t) => ORIGINAL_ONLY_TYPES.has(t)) : [];
     if (f.lookalike) flags.push(`The names or numbers on this photo are exactly the same as on a photo in ${f.lookalike}'s folder. The paper may belong to that car, or the bot may have mixed the photos up. Scan this photo again, or check it yourself.`);
     if (f.readStatus === "failed") flags.push("Could not read this file. Try reading it again, or choose what it is.");
     if (f.readStatus === "unreadable") flags.push("The picture is too unclear to read. Retake it, or choose what it is.");
     if (f.readStatus === "to_check") flags.push("Waiting for someone to check the details read from this paper.");
-    return { id: f.id, types: types.length ? types : f.readStatus === "done" ? ["other"] : [], flags: flags.filter((x) => !f.reviewedFlags?.includes(x)), duplicateOf: null, differences: [], ...(copies.length ? { copies } : {}) };
+    return { id: f.id, types: types.length ? types : f.readStatus === "done" ? ["other"] : [], flags: flags.filter((x) => !f.reviewedFlags?.includes(x)), duplicateOf: null, differences: [], ...(copies.length ? { copies } : {}), ...(originals.length ? { originals } : {}) };
   });
 
   compareOrcr(files, results, folder.unit ?? null);
@@ -204,7 +207,8 @@ function compareOrcr(files: FileInput[], results: FileResult[], unit: Record<str
 
 // ---------------- the checklist ----------------
 
-export interface ChecklistItem { key: string; type: DocType; label: string; stage: "available" | "sold"; present: boolean; fileIds: string[]; /** may be absent without the car being incomplete */ optional?: boolean; /** only a photocopy is in the folder: the original is to follow */ toFollow?: true }
+export interface ChecklistItem { key: string; type: DocType; label: string; stage: "available" | "sold"; present: boolean; fileIds: string[]; /** may be absent without the car being incomplete */ optional?: boolean; /** only a photocopy is in the folder: the original is to follow */ toFollow?: true;
+  /** the tag on its card: an original is in, or only a photocopy; none when nobody said */ copy?: "original" | "photocopy" }
 export interface Checklist { items: ChecklistItem[]; missing: ChecklistItem[]; complete: boolean }
 
 export function checklist(caseType: CaseType, results: FileResult[], ownerNo: number | null = null): Checklist {
@@ -220,11 +224,12 @@ export function checklist(caseType: CaseType, results: FileResult[], ownerNo: nu
   return { items, missing, complete: missing.length === 0 };
 }
 
-function presence(type: DocType, results: FileResult[]): { present: boolean; fileIds: string[]; toFollow?: true } {
+function presence(type: DocType, results: FileResult[]): { present: boolean; fileIds: string[]; toFollow?: true; copy?: "original" | "photocopy" } {
   const ids = results.filter((r) => r.types.includes(type) && !r.duplicateOf).map((r) => r.id);
   const all = results.filter((r) => r.types.includes(type));
   const onlyCopies = all.length > 0 && all.every((r) => r.copies?.includes(type));
-  return { present: all.length > 0, fileIds: ids.length ? ids : all.map((r) => r.id), ...(onlyCopies ? { toFollow: true as const } : {}) };
+  const copy = all.some((r) => r.originals?.includes(type)) ? "original" as const : onlyCopies ? "photocopy" as const : undefined;
+  return { present: all.length > 0, fileIds: ids.length ? ids : all.map((r) => r.id), ...(onlyCopies ? { toFollow: true as const } : {}), ...(copy ? { copy } : {}) };
 }
 
 export type FolderStatus =

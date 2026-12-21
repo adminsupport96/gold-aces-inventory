@@ -332,6 +332,18 @@ describe("copies and defects", () => {
     expect(items.find((i) => i.key === "board_resolution")?.toFollow).toBeUndefined();
     expect(items.find((i) => i.key === "owner_id")?.toFollow).toBeUndefined(); // a copy of an ID is normal
   });
+  it("tags each paper's card Original or Photocopy, an original winning, and no tag when nobody said or on an ID (21 Dec 2026)", () => {
+    const a = analyze([
+      file(null, { readStatus: "done", manualTypes: ["official_receipt"], copyChosen: "original" }),
+      file(null, { readStatus: "done", manualTypes: ["certificate_of_registration"], copyChosen: "photocopy" }),
+      file(null, { readStatus: "done", manualTypes: ["deed_owner_to_dealer"] }),
+      file(null, { readStatus: "done", manualTypes: ["owner_id"], copyChosen: "original" }),
+    ], folder, deal);
+    const copy = (k: string) => checklist("clean", a.files).items.find((i) => i.key === k)?.copy;
+    expect([copy("official_receipt"), copy("certificate_of_registration"), copy("deed_owner_to_dealer"), copy("owner_id")]).toEqual(["original", "photocopy", undefined, undefined]);
+    const both = analyze([file([det("certificate_of_registration", { copy: "photocopy", ownerName: OWNER })]), file([det("certificate_of_registration", { copy: "original", ownerName: OWNER })])], folder, deal);
+    expect(checklist("clean", both.files).items.find((i) => i.key === "certificate_of_registration")?.copy).toBe("original");
+  });
   it("keeps the copy mark when a person re-types a photocopied OR by hand as the OR for the transfer", () => {
     const a = analyze([file([det("official_receipt", { copy: "photocopy" })], { manualTypes: ["or_transfer"] })], folder, deal);
     expect(checklist("clean", a.files, 2).items.find((i) => i.key === "or_transfer")?.toFollow).toBe(true);

@@ -1,24 +1,43 @@
 "use client";
 import { useState } from "react";
+import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
-import { OTHER_MAX, REPAIR_GROUPS, searchRepairs, type RepairItem, type RepairTicks } from "@/lib/repairs/checklist";
+import { OTHER_MAX, REPAIR_GROUPS, searchRepairs, TYPED_MAX, type RepairItem, type RepairTicks } from "@/lib/repairs/checklist";
+
+const AREA = "min-h-28 w-full rounded-lg border border-input bg-transparent px-2.5 py-2 text-base outline-none focus-visible:border-ring focus-visible:ring-3 focus-visible:ring-ring/50 md:text-sm";
 
 const Tick = ({ item, ticks, toggle, children }: { item: RepairItem; ticks: RepairTicks; toggle: (k: string) => void; children?: React.ReactNode }) => (
   <label className="flex cursor-pointer items-center gap-2"><input type="checkbox" className="size-4 accent-primary" checked={ticks.keys.includes(item.key)} onChange={() => toggle(item.key)} />{children ?? item.label}</label>
 );
 
-/** What the car needs fixed, ticked while adding it. Saving the car sends them to Repairs as one report (see src/lib/repairs/checklist.ts). */
+/** What the car needs fixed, typed (one per row) or ticked from the list, while adding it (21 Dec 2026: both, typing first). Saving the car
+ *  sends both to Repairs as one report (see src/lib/repairs/checklist.ts). */
 export function RepairsChecklist({ ticks, onChange }: { ticks: RepairTicks; onChange: (t: RepairTicks) => void }) {
+  const [mode, setMode] = useState<"type" | "list">("type");
   const [query, setQuery] = useState("");
   const [revealed, setRevealed] = useState<string[]>([]); // search-only items found or ticked: they stay in view
   const toggle = (k: string) => onChange({ ...ticks, keys: ticks.keys.includes(k) ? ticks.keys.filter((x) => x !== k) : [...ticks.keys, k] });
-  const count = ticks.keys.length + Object.values(ticks.other).filter((v) => v.trim()).length;
+  const listed = ticks.keys.length + Object.values(ticks.other).filter((v) => v.trim()).length;
+  const typedRows = (ticks.typed ?? "").split("\n").filter((l) => l.trim()).length;
+  const count = listed + typedRows;
 
   return (
     <details className="rounded-lg border p-3 text-sm">
       <summary className="cursor-pointer font-medium">Repairs needed (optional){count ? `: ${count}` : ""}</summary>
-      <p className="mt-2 text-xs text-muted-foreground">Tick what the car needs. When you save the car, they go to Repairs as one report waiting for approval; once approved, the car is For repair. Left is the driver&apos;s side.</p>
+      <p className="mt-2 text-xs text-muted-foreground">Type what the car needs, or pick it from the list. When you save the car, they go to Repairs as one report waiting for approval; once approved, the car is For repair. Left is the driver&apos;s side.</p>
+      <div className="mt-3 inline-flex rounded-lg border p-0.5" role="group" aria-label="How to add the repairs">
+        {([["type", "Type them"], ["list", "Pick from a list"]] as const).map(([m, label]) => (
+          <Button key={m} type="button" size="sm" variant={mode === m ? "default" : "ghost"} aria-pressed={mode === m} onClick={() => setMode(m)}>{label}</Button>
+        ))}
+      </div>
+      {mode === "type" ? (
+        <div className="mt-3 space-y-1.5">
+          <textarea id="repairs-typed" className={AREA} rows={5} maxLength={TYPED_MAX} aria-label="Repairs needed, one per row" placeholder={"One repair per row, e.g.\nRepaint front bumper\nChange 4 tires\nAircon not cold"} value={ticks.typed ?? ""} onChange={(e) => onChange({ ...ticks, typed: e.target.value })} />
+          <p className="text-xs text-muted-foreground">Each row is one line of the report.{listed ? ` Also sent: ${listed} picked from the list.` : ""}</p>
+        </div>
+      ) : (
       <div className="mt-3 space-y-4">
+        {typedRows > 0 && <p className="text-xs text-muted-foreground">Also sent: {typedRows} typed {typedRows === 1 ? "repair" : "repairs"}.</p>}
         {REPAIR_GROUPS.map((g) => {
           const found = g.searchable ? searchRepairs(query, g) : [];
           const shown = g.items.filter((i) => !i.section || revealed.includes(i.key) || ticks.keys.includes(i.key));
@@ -65,6 +84,7 @@ export function RepairsChecklist({ ticks, onChange }: { ticks: RepairTicks; onCh
           );
         })}
       </div>
+      )}
     </details>
   );
 }

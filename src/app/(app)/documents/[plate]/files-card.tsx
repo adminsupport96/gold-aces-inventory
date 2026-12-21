@@ -151,7 +151,10 @@ export function PapersCard({ approved = false, data, rules, readOnly = false, co
                               <span className="block break-words font-medium">{i.label}</span>
                               <span className={`flex items-center gap-1 text-xs ${i.toFollow ? "text-amber-800 dark:text-amber-300" : "text-emerald-800 dark:text-emerald-300"}`}><Check className="size-3.5" aria-hidden /> {state(i)}</span>
                             </span>
-                            {warn > 0 && <Pill tone="amber">{warn} to check</Pill>}
+                            <span className="flex shrink-0 flex-col items-end gap-1">
+                              {i.copy && <Pill tone={i.copy === "original" ? "emerald" : "amber"}>{i.copy === "original" ? "Original" : "Photocopy"}</Pill>}
+                              {warn > 0 && <Pill tone="amber">{warn} to check</Pill>}
+                            </span>
                           </button>
                         </li>
                       );

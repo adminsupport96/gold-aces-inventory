@@ -10,7 +10,7 @@ import { downloadPaper, PaperPreview, usePaperWidth } from "./paper-print";
 
 type TextKey = Exclude<keyof AgreementInput, "papers">;
 const LABELS: Record<TextKey, string> = {
-  seller_name: "Seller name", seller_status: "Seller is", seller_address: "Seller address", buyer_name: "Buyer name (Gold Aces)", buyer_status: "Buyer is", buyer_address: "Buyer address",
+  seller_name: "Seller name", seller_status: "Seller is", seller_address: "Seller address", buyer_name: "Buyer name", buyer_status: "Buyer is", buyer_address: "Buyer address",
   reservation: "Reservation paid", price: "Agreed price", balance: "Balance", office: "Papers go to the office of",
   make_type: "Make / Type", motor_no: "Engine no.", serial_no: "Chassis no.", plate_no: "Plate number", date: "Date signed", place: "Place",
 };
@@ -54,7 +54,7 @@ export function AgreementForm({ plate, initial }: { plate: string; initial: Agre
           <div className="grid gap-3 sm:grid-cols-2">{box("seller_name")}{civil("seller_status")}</div>{box("seller_address")}
         </fieldset>
         <fieldset className="space-y-3"><legend className={LEGEND}>The buyer</legend>
-          <div className="grid gap-3 sm:grid-cols-2">{box("buyer_name")}{civil("buyer_status")}</div>{box("buyer_address")}
+          <div className="grid gap-3 sm:grid-cols-2">{box("buyer_name", "blank to fill in by hand")}{civil("buyer_status")}</div>{box("buyer_address", "blank to fill in by hand")}
         </fieldset>
         <fieldset className="space-y-3"><legend className={LEGEND}>The car, from the CR</legend>
           {box("make_type")}<div className="grid gap-3 sm:grid-cols-3">{box("motor_no")}{box("serial_no")}{box("plate_no")}</div>
@@ -64,7 +64,7 @@ export function AgreementForm({ plate, initial }: { plate: string; initial: Agre
           <div className="grid gap-2 sm:grid-cols-2">
             {AGREEMENT_PAPERS.map(([k, label]) => <label key={k} className="flex cursor-pointer items-start gap-2"><input type="checkbox" className="mt-0.5 size-4 accent-primary" checked={d.papers.includes(k)} onChange={(e) => set("papers", e.target.checked ? [...d.papers, k] : d.papers.filter((x) => x !== k))} />{label}</label>)}
           </div>
-          {box("office")}
+          {box("office", "blank to fill in by hand")}
         </fieldset>
         <fieldset className="space-y-3"><legend className={LEGEND}>Signing</legend>
           <div className="grid gap-3 sm:grid-cols-2">{box("date", undefined, "date")}{box("place")}</div>

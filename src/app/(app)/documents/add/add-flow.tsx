@@ -233,7 +233,13 @@ function AddOneCar({ suggestions, initialPlate = "", fromSheet = null, buyingPri
   const allErrors = addErrors(details, boughtAs, manilaToday());
   const stepDone = (n: number) => (n > 1 || !papersProblem()) && !Object.keys(errorsOfStep(allErrors, n)).length;
   /** The cursor on the first box in red, its folded group opened. */
-  const focusWrong = () => requestAnimationFrame(() => { const el = document.querySelector<HTMLElement>('#add-car [aria-invalid="true"]'); el?.closest("details")?.setAttribute("open", ""); el?.focus(); });
+  const [wrongAt, setWrongAt] = useState(0);
+  const focusWrong = () => setWrongAt((n) => n + 1);
+  useEffect(() => { // after the red boxes are drawn: a frame's wait could come before them, and the group stayed folded
+    if (!wrongAt) return;
+    const el = document.querySelector<HTMLElement>('#add-car [aria-invalid="true"]');
+    el?.closest("details")?.setAttribute("open", ""); el?.focus();
+  }, [wrongAt]);
   const showErrors = (e: Record<string, string>) => { setErrors(e); setFormError("Some details are missing or wrong: they are marked in red."); focusWrong(); };
   // a paper left unchecked is allowed, but said once: it would wait on the car's page, and the car stays off NEW UNITS until then
   const unchecked = ORCR.filter(([pick]) => orcr[pick] && reading[pick] && !checks[pick]).map(([, short]) => short).join(" and ");

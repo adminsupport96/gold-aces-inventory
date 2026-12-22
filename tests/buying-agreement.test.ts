@@ -35,6 +35,11 @@ describe("the reservation agreement", () => {
     }
     expect(agreementLayout({ ...base, seller_name: "X".repeat(90) }, w).tooLong).toEqual(["seller_name"]);
   });
+  it("a blank buyer leaves its blanks empty everywhere, the signature and the notary's part too", () => {
+    const t = said({ ...base, buyer_name: "", buyer_address: "", office: "" }).join(" ");
+    expect(t).not.toMatch(/gold aces/i);
+    expect(t.match(/MARIA SANTOS REYES/g)).toHaveLength(3);
+  });
   it("prints the names, the money and the date in their blanks", () => {
     const t = said(base);
     expect(t.join(" ")).toMatch(/ONE MILLION TWO HUNDRED .* ONLY \(1,277,500\.00\)/);

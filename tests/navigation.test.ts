@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { ALL_MODULE_IDS, NAV_ITEMS, effectiveModules, addCarButton, isActivePath, navFor, navGroups, roleModules, tabBarItems } from "@/lib/navigation";
+import { ALL_MODULE_IDS, NAV_ITEMS, effectiveModules, addCarButton, isActivePath, navFor, navGroups, roleModules, sideMenu, tabBarItems } from "@/lib/navigation";
 import { switchedOffModules } from "@/lib/features";
 import { editsCars, editsOut, editsPapers, editsTransfer, isAdmin, isSuper, roleFromDb, ROLES, seesSales, type Role } from "@/lib/roles";
 import { tabHint } from "@/app/(app)/documents/[plate]/tabs";
@@ -46,16 +46,16 @@ describe("navigation", () => {
   });
 
   it("the phone tab bar shows four items and puts the rest in More", () => {
-    expect(tabBarItems("marketing").tabs.map((i) => i.label)).toEqual(["Home", "Car Inventory", "Car documents", "New receipt"]);
+    expect(tabBarItems("marketing").tabs.map((i) => i.label)).toEqual(["Home", "Car Inventory", "Car documents", "Sell a car"]);
     expect(tabBarItems("marketing").more.map((i) => i.label)).toEqual(["Repairs", "Transactions"]);
     // the same four for every role (22 Dec 2026); Add a car is the + in the top bar, not a tab
-    expect(tabBarItems("buying").tabs.map((i) => i.label)).toEqual(["Home", "Car Inventory", "Car documents", "New receipt"]);
+    expect(tabBarItems("buying").tabs.map((i) => i.label)).toEqual(["Home", "Car Inventory", "Car documents", "Sell a car"]);
     expect(tabBarItems("buying").more.map((i) => i.label)).toEqual(["Repairs", "Transactions", "Buyers & Sellers"]);
-    expect(tabBarItems("sales").tabs.map((i) => i.label)).toEqual(["Home", "Car Inventory", "Car documents", "New receipt"]); // the rest is in More
-    expect(tabBarItems("sales", roleModules("sales").filter((m) => m !== "home")).tabs.map((i) => i.short ?? i.label)).toEqual(["Cars", "Papers", "Receipt", "Deals"]);
+    expect(tabBarItems("sales").tabs.map((i) => i.label)).toEqual(["Home", "Car Inventory", "Car documents", "Sell a car"]); // the rest is in More
+    expect(tabBarItems("sales", roleModules("sales").filter((m) => m !== "home")).tabs.map((i) => i.short ?? i.label)).toEqual(["Cars", "Papers", "Sell", "Deals"]);
     expect(tabBarItems("sales", ["cars", "repairs"]).tabs.map((i) => i.label)).toEqual(["Car Inventory", "Repairs"]); // fewer pages, fewer tabs
     const admin = tabBarItems("super_admin");
-    expect(admin.tabs.map((i) => i.label)).toEqual(["Home", "Car Inventory", "Car documents", "New receipt"]);
+    expect(admin.tabs.map((i) => i.label)).toEqual(["Home", "Car Inventory", "Car documents", "Sell a car"]);
     expect(admin.more.map((i) => i.label)).toEqual(["Dashboard", "New cars to price", "Repairs", "Sold units", "Releasing docs", "Transactions", "Buyers & Sellers", "Reminders", "Activity log", "Settings", "Users", "Sync jobs"]);
   });
 
@@ -66,7 +66,21 @@ describe("navigation", () => {
     for (const r of ROLES) expect(navFor(r, roleModules(r).filter((m) => !off.includes(m))).map((i) => i.href)).not.toEqual(expect.arrayContaining(["/home"]));
   });
 
-  it("the floating Add a car button: for whoever may add a car, not on the Add a car page itself", () => {
+  it("the computer's sidebar: four big buttons for each team's own work, then the other pages (22 Dec 2026)", () => {
+    const off = switchedOffModules({}), big = (r: Role, grants: string[] = []) => sideMenu(r, effectiveModules(r, grants).filter((m) => !off.includes(m))).big.map((i) => i.id);
+    for (const r of ["super_admin", "admin"] as const) expect(big(r)).toEqual(["add", "cars", "new", "pricing"]);
+    expect(big("buying")).toEqual(["add", "cars", "new", "register"]); // prices are the Admins' and the Marketing Manager's
+    expect(big("marketing_manager")).toEqual(["cars", "new", "pricing", "register"]);
+    for (const r of ["sales", "sales_manager", "marketing", "documentation"] as const) expect(big(r)).toEqual(["cars", "new", "register", "deals"]);
+    // every page of the menu is in the sidebar once, also one given to a single person
+    for (const r of ROLES) {
+      const mods = effectiveModules(r, ["soldinfo", "activity", "settings", "users", "sync", "reminders", "dash_buy"]), m = sideMenu(r, mods), all = [...m.big, ...m.rows, ...m.more].map((i) => i.href);
+      expect([...all].sort()).toEqual(navFor(r, mods).map((i) => i.href).sort());
+      expect(m.rows.length).toBeLessThanOrEqual(6);
+    }
+  });
+
+  it("the phone's Add a car button: for whoever may add a car, not on the Add a car page itself", () => {
     expect(addCarButton("buying", roleModules("buying"), "/cars")).toBe(true);
     expect(addCarButton("documentation", roleModules("documentation"), "/home")).toBe(false); // Buying and the Admins (19 Dec 2026)
     expect(addCarButton("super_admin", roleModules("super_admin"), "/documents/ABC123")).toBe(true);

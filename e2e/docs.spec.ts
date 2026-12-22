@@ -407,9 +407,9 @@ test("each role sees only its own pages", async ({ browser }) => {
     await docs.goto(path);
     await expect(docs.getByText("You don't have access to this page."), path).toBeVisible();
   }
-  await expect(docs.getByRole("link", { name: "Car documents" })).toBeVisible();
+  await expect(docs.getByRole("link", { name: "Documents", exact: true })).toBeVisible();
   await expect(docs.getByRole("link", { name: "Add a car" })).toBeVisible(); // Buying add a car from the menu
-  await expect(docs.getByRole("link", { name: "New receipt" })).toHaveCount(0);
+  await expect(docs.getByRole("link", { name: "Sell a car" })).toHaveCount(0);
   await docs.close();
 
   const admin = await as(browser, "admin");

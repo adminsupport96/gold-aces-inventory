@@ -1,7 +1,7 @@
 import {
   BadgeCheck,
   Bell,
-  CirclePlus,
+  Plus,
   BookOpenCheck,
   Car,
   Contact,
@@ -10,8 +10,8 @@ import {
   FolderCheck,
   History,
   House,
+  Key,
   LayoutDashboard,
-  Receipt,
   Wrench,
   RefreshCw,
   Settings,
@@ -31,6 +31,8 @@ export interface NavItem {
   label: string;
   /** one word for the phone's tab bar, when the label is longer */
   short?: string;
+  /** its name in the computer's sidebar, when that is shorter than the label */
+  side?: string;
   icon: LucideIcon;
   group: "Overview" | "Receipts" | "Cars" | "Administration";
   roles: Role[];
@@ -59,20 +61,20 @@ export const NAV_ITEMS: NavItem[] = [
   // the Dashboard's tab, given or hidden on the Users page (Sell and Payments read Google Sheets and were removed, 7 Dec 2026)
   { id: "dash_buy", href: "/dashboard/buy", label: "Dashboard: Buy", icon: LayoutDashboard, group: "Overview", roles: SUPER, menu: false },
   { id: "activity", href: "/activity", label: "Activity log", short: "Activity", icon: History, group: "Administration", roles: ADMINS },
-  { id: "new", href: "/new", label: "New receipt", short: "Receipt", icon: Receipt, group: "Receipts", roles: ALL }, // every role makes the AR (17 Dec 2026)
-  { id: "deals", href: "/deals", label: "Transactions", short: "Deals", icon: Car, group: "Receipts", roles: ALL },
-  // 19 Dec 2026: registered buyers, contact details and promotions consent; Sales only search them from New receipt
+  { id: "new", href: "/new", label: "Sell a car", short: "Sell", icon: Key, group: "Receipts", roles: ALL }, // every role makes the AR (17 Dec 2026)
+  { id: "deals", href: "/deals", label: "Transactions", short: "Deals", side: "Deals", icon: Car, group: "Receipts", roles: ALL },
+  // 19 Dec 2026: registered buyers, contact details and promotions consent; Sales only search them from Sell a car
   // 21 Dec 2026: Buyers & Sellers, one page for the clients (the sellers tab for those who handle the papers: roles.ts seesSellers)
   { id: "buyers", href: "/buyers", label: "Buyers & Sellers", short: "Clients", icon: Contact, group: "Receipts", roles: [...ADMINS, "sales_manager", "buying", "documentation"] },
   { id: "reminders", href: "/reminders", label: "Reminders", icon: Bell, group: "Receipts", roles: [...SUPER, "sales_manager"], badge: "reminders" },
-  { id: "cars", href: "/cars", label: "Car Inventory", short: "Cars", icon: CarFront, group: "Cars", roles: ALL },
-  { id: "pricing", href: "/new-cars", label: "New cars to price", short: "To price", icon: Tag, group: "Cars", roles: [...ADMINS, "marketing_manager"], badge: "pricing" }, // a new car waits here until an Admin sets its price; then it goes into Car Inventory
+  { id: "cars", href: "/cars", label: "Car Inventory", short: "Cars", side: "Inventory", icon: CarFront, group: "Cars", roles: ALL },
+  { id: "pricing", href: "/new-cars", label: "New cars to price", short: "To price", side: "Prices", icon: Tag, group: "Cars", roles: [...ADMINS, "marketing_manager"], badge: "pricing" }, // a new car waits here until an Admin sets its price; then it goes into Car Inventory
   { id: "documents", href: "/documents", label: "Car documents (act)", icon: FolderCheck, group: "Cars", roles: ["super_admin", "admin", "buying", "documentation"], menu: false }, // the IN documents: scan, check, approve: the menu entry is "register" below
-  { id: "register", href: "/documents", label: "Car documents", short: "Papers", icon: BookOpenCheck, group: "Cars", roles: ALL },
-  { id: "add", href: "/documents/add", label: "Add a car", icon: CirclePlus, group: "Cars", roles: [], via: "documents", onlyFor: addsCars }, // Buying and the Admins (19 Dec 2026): the way in to add a car and its IN documents
+  { id: "register", href: "/documents", label: "Car documents", short: "Papers", side: "Documents", icon: BookOpenCheck, group: "Cars", roles: ALL },
+  { id: "add", href: "/documents/add", label: "Add a car", icon: Plus, group: "Cars", roles: [], via: "documents", onlyFor: addsCars }, // Buying and the Admins (19 Dec 2026): the way in to add a car and its IN documents
   { id: "repairs", href: "/repairs", label: "Repairs", icon: Wrench, group: "Cars", roles: ALL },
   // the sold units sheet, read only (15 Dec 2026): buyers, prices and payments; Online Marketing only if given on the Users page
-  { id: "soldinfo", href: "/sold", label: "Sold units", short: "Sold", icon: BadgeCheck, group: "Cars", roles: [...ADMINS, "sales_manager"] },
+  { id: "soldinfo", href: "/sold", label: "Sold units", short: "Sold", side: "Sold", icon: BadgeCheck, group: "Cars", roles: [...ADMINS, "sales_manager"] },
   // the document officer's list (19 Dec 2026): sold cars whose releasing docs a salesperson asked for, then the ones given
   { id: "releasing", href: "/releasing", label: "Releasing docs", short: "Releasing", icon: FolderCheck, group: "Cars", roles: [], via: "transfer" },
   { id: "upload", href: "/upload-documents", label: "Sold papers (add)", icon: Upload, group: "Cars", roles: ["super_admin", "admin", "documentation", "sales", "sales_manager", "marketing", "marketing_manager"], menu: false }, // the OUT documents: the module that lets someone add the sold papers on a car page of Car documents
@@ -114,12 +116,23 @@ export function effectiveModules(role: Role, grants: readonly string[] = [], den
 export const navFor = (role: Role, modules: readonly ModuleId[] = roleModules(role)): NavItem[] =>
   NAV_ITEMS.filter((item) => item.menu !== false && (!item.onlyFor || item.onlyFor(role)) && (item.anyOf ? item.anyOf.some((m) => modules.includes(m)) : modules.includes(item.via ?? item.id)));
 
-/** The nav groups for the sidebar, in order, each with its items: the cars before the receipts for every role (22 Dec 2026). */
+/** The menu's groups, in order, each with its items: the cars before the receipts for every role (22 Dec 2026). */
 export function navGroups(role: Role, modules?: readonly ModuleId[]): { label: NavItem["group"]; items: NavItem[] }[] {
   const items = navFor(role, modules);
   return (["Overview", "Cars", "Receipts", "Administration"] as const)
     .map((label) => ({ label, items: items.filter((i) => i.group === label) }))
     .filter((group) => group.items.length > 0);
+}
+
+/** The computer's sidebar: the four big buttons are the first four of these the person has (22 Dec 2026: Prices only for who has it, so Buying gets Documents). */
+const BIG: ModuleId[] = ["add", "cars", "new", "pricing", "register", "deals"];
+/** The rows under them, in this order; when there are more than six, the ones after the fifth are in More. */
+const ROWS: ModuleId[] = ["home", "dashboard", "register", "repairs", "soldinfo", "deals", "buyers", "releasing", "reminders", "pricing", "new", "cars", "activity", "settings", "users", "sync"];
+export function sideMenu(role: Role, modules?: readonly ModuleId[]): { big: NavItem[]; rows: NavItem[]; more: NavItem[] } {
+  const items = navFor(role, modules);
+  const pick = (ids: ModuleId[]) => ids.flatMap((id) => items.filter((i) => i.id === id));
+  const big = pick(BIG).slice(0, 4), rest = pick(ROWS).filter((i) => !big.includes(i));
+  return rest.length > 6 ? { big, rows: rest.slice(0, 5), more: rest.slice(5) } : { big, rows: rest, more: [] };
 }
 
 /** The phone's four tabs, in this order when the person has them; then the rest of their menu fills the places left. */
@@ -131,7 +144,7 @@ export function tabBarItems(role: Role, modules?: readonly ModuleId[]): { tabs: 
   return { tabs, more: items.filter((i) => !tabs.includes(i)) };
 }
 
-/** Whether the floating Add a car button shows: for whoever may add a car, everywhere but the Add a car page. */
+/** Whether the phone's Add a car button shows: for whoever may add a car, everywhere but the Add a car page. */
 export const addCarButton = (role: Role, modules: readonly ModuleId[], pathname: string | null): boolean =>
   navFor(role, modules).some((i) => i.id === "add") && !isActivePath("/documents/add", pathname);
 

@@ -73,7 +73,7 @@ async function Buyers() {
               </TableRow>
             ))}</TableBody>
           </Table>
-        ) : <p className="text-sm text-muted-foreground">No buyers yet. Add one from New receipt.</p>}
+        ) : <p className="text-sm text-muted-foreground">No buyers yet. Add one from Sell a car.</p>}
       </CardContent>
     </Card>
   );

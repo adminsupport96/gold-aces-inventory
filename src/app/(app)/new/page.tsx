@@ -10,6 +10,7 @@ import { manilaToday } from "@/lib/dates";
 import { registerCarsOffTheList } from "@/lib/deal/cars";
 import { inventory } from "@/lib/inventory";
 import { withYear } from "@/lib/inventory/year";
+import { normalizePlate } from "@/lib/rules/plate";
 import { param } from "@/lib/search";
 import { ReceiptForm, type ContinueDeal, type LiveDeal } from "./receipt-form";
 import type { InvUnit } from "./inventory-picker";
@@ -17,7 +18,7 @@ import type { InvUnit } from "./inventory-picker";
 export default function NewReceiptPage({ searchParams }: PageProps<"/new">) {
   return (
     <div className="space-y-6">
-      <PageHeader title="New acknowledgement of payment" description="Five short steps. A saved receipt is final." />
+      <PageHeader title="Sell a car" description="Five short steps. A saved receipt is final." />
       <Suspense fallback={<PageSkeleton />}><Content searchParams={searchParams} /></Suspense>
     </div>
   );
@@ -25,7 +26,7 @@ export default function NewReceiptPage({ searchParams }: PageProps<"/new">) {
 
 async function Content({ searchParams }: { searchParams: PageProps<"/new">["searchParams"] }) {
   const user = await requireModule("new");
-  const wanted = param((await searchParams).deal);
+  const asked = await searchParams, wanted = param(asked.deal), plate = normalizePlate(param(asked.plate));
   // everything is asked at once; the cars off the sale list follow the sale list's own read
   const unitsRead = inventory.listUnits().catch(() => []);
   const [settings, deals, units, found, others, salespeople] = await Promise.all([getSettings(), listDeals(), unitsRead, wanted ? getDeal(wanted) : Promise.resolve(null),
@@ -42,6 +43,7 @@ async function Content({ searchParams }: { searchParams: PageProps<"/new">["sear
     ...units.map((u) => ({ plate: u.plate, makeType: withYear(u.year, u.makeType), color: u.color, status: u.status })),
     ...others.map((u) => ({ plate: u.plate, makeType: withYear(u.year, u.makeType), color: u.color || undefined, status: u.status })), // the cars of Car documents that are not on the sale list
   ];
+  const car = cont || !plate ? undefined : invUnits.find((u) => normalizePlate(u.plate) === plate && u.status === "Available"); // Sell this car, from Car Inventory
   const receiptNo = await upcomingReceiptNo(settings.print.firstReceiptNo).catch(() => "");
-  return <ReceiptForm key={cont?.id ?? "new"} receiptNo={receiptNo} userId={user.id} today={manilaToday()} settings={settings} inventory={invUnits} liveDeals={live} continueDeal={cont} isAdmin={isAdmin(user.role)} picksSeller={!isSalesRole(user.role)} salespeople={salespeople} voice={featureOn("VOICE_RECEIPT")} />;
+  return <ReceiptForm key={cont?.id ?? car?.plate ?? "new"} receiptNo={receiptNo} userId={user.id} today={manilaToday()} settings={settings} inventory={invUnits} liveDeals={live} continueDeal={cont} firstCar={car} isAdmin={isAdmin(user.role)} picksSeller={!isSalesRole(user.role)} salespeople={salespeople} voice={featureOn("VOICE_RECEIPT")} />;
 }

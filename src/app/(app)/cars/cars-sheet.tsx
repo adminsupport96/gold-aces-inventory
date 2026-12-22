@@ -74,8 +74,8 @@ const isMouseWheel = (e: WheelEvent) => {
  * The cars laid out like PRICELIST, a tab for each body type, to move around like a picture: drag or one finger moves it, a pinch or the mouse wheel zooms.
  * `found`: the plates the search matches, in the sheet's order; `target` is the one to show now.
  */
-export function CarsSheet({ cars, docs, showTarget, q, onSearch, found, target, onNext, onOpen }: {
-  cars: CarRow[]; docs: Docs; showTarget: boolean; q: string; onSearch: (q: string) => void; found: string[]; target: string | null; onNext: () => void; onOpen: (c: CarRow) => void;
+export function CarsSheet({ cars, docs, showTarget, q, onSearch, found, target, onNext, onOpen, side = false }: {
+  cars: CarRow[]; docs: Docs; showTarget: boolean; q: string; onSearch: (q: string) => void; found: string[]; target: string | null; onNext: () => void; /** `full`: from the full-screen sheet */ onOpen: (c: CarRow, full?: boolean) => void; /** a computer: a car clicked opens at the side of the sheet at once */ side?: boolean;
 }) {
   const box = useRef<HTMLDivElement>(null);
   const zoom = useRef(1);
@@ -165,10 +165,11 @@ export function CarsSheet({ cars, docs, showTarget, q, onSearch, found, target, 
     b.scrollTo(d.left - (e.clientX - d.x), d.top - (e.clientY - d.y));
   };
   const up = () => { drag.current = null; };
-  const pick = useCallback((c: CarRow) => { if (!dragged.current) setTapped({ plate: c.plate, target }); }, [target]);
+  const openCar = useCallback((c: CarRow) => onOpen(c, full), [onOpen, full]);
+  const pick = useCallback((c: CarRow) => { if (dragged.current) return; setTapped({ plate: c.plate, target }); if (side && !full) onOpen(c); }, [target, side, full, onOpen]);
 
   return (
-    <div className={full ? "fixed inset-0 z-45 flex flex-col bg-background pt-[env(safe-area-inset-top)] pb-[env(safe-area-inset-bottom)]" : "flex h-[75svh] min-h-96 flex-col overflow-hidden rounded-xl ring-1 ring-foreground/10"}>
+    <div className={full ? "fixed inset-0 z-45 flex flex-col bg-background pt-[env(safe-area-inset-top)] pb-[env(safe-area-inset-bottom)]" : "flex h-[75svh] min-h-96 flex-col overflow-hidden rounded-xl ring-1 ring-foreground/10 lg:h-full lg:min-h-0 lg:rounded-none lg:ring-0"}>
       <div className="flex flex-wrap items-center gap-1.5 border-b p-2 text-sm">
         {full && (
           <div className="relative min-w-40 flex-1 sm:max-w-sm">
@@ -204,14 +205,14 @@ export function CarsSheet({ cars, docs, showTarget, q, onSearch, found, target, 
             <div role="columnheader" style={{ width: `${PLATE_W}em` }} className={`${CELL} border-b-foreground/40 sticky left-0 z-10 bg-background`}>Plate</div>
             {cols.map((c) => <div key={c.label} role="columnheader" style={{ width: `${c.w}em` }} className={`${CELL} border-b-foreground/40 ${c.right ? "text-right" : ""}`}>{c.label}</div>)}
           </div>
-          <Rows cars={open.cars} cols={cols} docs={docs} picked={picked} found={foundSet} onPick={pick} onOpen={onOpen} />
+          <Rows cars={open.cars} cols={cols} docs={docs} picked={picked} found={foundSet} onPick={pick} onOpen={openCar} />
         </div>
       </div>
-      <div className="flex min-h-14 items-center gap-3 border-t p-2 text-sm">
+      <div className={`flex min-h-14 items-center gap-3 border-t p-2 text-sm ${full ? "" : "lg:hidden"}`}>
         {car ? (
           <>
             <p className="min-w-0 flex-1"><b>{[car.year, car.brand, car.make].filter(Boolean).join(" ")}</b> <span className="text-muted-foreground">{car.plateDisplay} · {priceOf(car)} · {AVAILABILITY_LABEL[car.availability]}</span></p>
-            <Button type="button" size="sm" onClick={() => onOpen(car)}><Info /> Full details</Button>
+            <Button type="button" size="sm" onClick={() => openCar(car)}><Info /> Full details</Button>
           </>
         ) : <p className="text-muted-foreground">Drag to move, pinch or scroll to zoom. Tap a car for its details.</p>}
       </div>

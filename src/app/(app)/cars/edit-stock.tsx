@@ -53,7 +53,7 @@ export function EditStock({ car, locations, onClose }: { car: CarRow; locations:
     <div className="space-y-5 text-sm">
       <fieldset className="space-y-2">
         <legend className="text-xs font-medium tracking-wide text-muted-foreground uppercase">What is happening with this car</legend>
-        <div className="grid grid-cols-2 gap-2 sm:grid-cols-3">
+        <div className="grid grid-cols-2 gap-2 sm:grid-cols-3 sm:in-data-panel:grid-cols-2">
           {STATES.map((s) => (
             <button key={s.key} type="button" aria-pressed={state === s.key} onClick={() => setState(s.key)} className={`rounded-lg border p-2.5 text-left transition ${state === s.key ? "border-primary bg-primary/5 ring-1 ring-primary" : "hover:bg-muted"}`}>
               <span className="block font-medium">{s.label}</span><span className="block text-xs text-muted-foreground">{s.hint}</span>
@@ -71,7 +71,7 @@ export function EditStock({ car, locations, onClose }: { car: CarRow; locations:
 
       <fieldset className="space-y-2">
         <legend className="text-xs font-medium tracking-wide text-muted-foreground uppercase">Prices (whole pesos)</legend>
-        <div className="grid gap-3 sm:grid-cols-2">
+        <div className="grid gap-3 sm:grid-cols-2 sm:in-data-panel:grid-cols-1">
           {money("listPrice", "Price", "The price we quote")}{money("reprice", "Reprice", "A lower price, if it was repriced")}
           {money("targetPrice", "Target", "The lowest we would take")}{money("retarget", "Re-target", "The new lowest, if repriced")}
         </div>
@@ -80,7 +80,7 @@ export function EditStock({ car, locations, onClose }: { car: CarRow; locations:
 
       <fieldset className="space-y-2">
         <legend className="text-xs font-medium tracking-wide text-muted-foreground uppercase">Where and what</legend>
-        <div className="grid gap-3 sm:grid-cols-2">
+        <div className="grid gap-3 sm:grid-cols-2 sm:in-data-panel:grid-cols-1">
           <div className="space-y-1"><Label htmlFor="e-location">Location</Label><Input id="e-location" list="e-locations" value={f.location} onChange={(e) => set("location", e.target.value.toUpperCase())} /><datalist id="e-locations">{locations.map((l) => <option key={l} value={l} />)}</datalist></div>
           <div className="space-y-1"><Label htmlFor="e-tools">Tools</Label><Input id="e-tools" value={f.tools} onChange={(e) => set("tools", e.target.value)} /></div>
         </div>

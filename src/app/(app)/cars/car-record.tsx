@@ -2,9 +2,10 @@
 
 import { useMemo, useState, useTransition } from "react";
 import Link from "next/link";
-import { Loader2, Pencil } from "lucide-react";
+import { Loader2, Pencil, X } from "lucide-react";
 import { toast } from "sonner";
 import { useRouter } from "next/navigation";
+import { findPlate } from "@/components/layout/plate-finder";
 import { ResponsiveDialog } from "@/components/shared/responsive-dialog";
 import { Pill, type Tone } from "@/components/shared/status-badge";
 import { Button } from "@/components/ui/button";
@@ -17,10 +18,14 @@ import { AVAILABILITY_LABEL, type Availability, type CarRow } from "@/lib/cars/m
 import { DETAIL_FIELDS, FIELD_BY_KEY, tidyOf, type Checked, type DetailKey } from "@/lib/cars/standards";
 import { FIELD_NAME, SECTION_TITLE } from "@/lib/cars/sections";
 import { updateCarDetailsAction } from "./actions";
+import { CarOutline, paintOf } from "./car-art";
 import { EditStock } from "./edit-stock";
 import { EditRemarks } from "./edit-remarks";
 import { pesoAmount } from "@/lib/rules/money";
 
+/** The colored dot beside a status on a computer. */
+export const DOT: Record<Availability, string> = { available: "bg-green-500", asis: "bg-amber-400", reserved: "bg-blue-500", repair: "bg-red-500", sold: "bg-zinc-500", notforsale: "bg-zinc-400" };
+export const StatusDot = ({ of: a, className = "" }: { of: Availability; className?: string }) => <span className={`inline-flex items-center gap-2 whitespace-nowrap ${className}`}><span className={`size-2 shrink-0 rounded-full ${DOT[a]}`} aria-hidden />{AVAILABILITY_LABEL[a]}</span>;
 const TONE: Record<Availability, Tone> = { available: "emerald", asis: "amber", reserved: "blue", sold: "zinc", repair: "red", notforsale: "zinc" };
 export const peso = (n: number | null) => (n === null ? "No price" : pesoAmount(n));
 const nice = (iso: string | null) => (iso ? new Date(`${iso}T00:00:00Z`).toLocaleDateString("en-PH", { month: "short", day: "numeric", year: "numeric", timeZone: "UTC" }) : "—");
@@ -33,21 +38,23 @@ const GROUPS: { title: string; keys: DetailKey[] }[] = [
 ];
 
 const Row = ({ k, v, flag }: { k: string; v: React.ReactNode; flag?: boolean }) => (
-  <div className="min-w-0"><dt className="flex items-center gap-1.5 text-xs text-muted-foreground">{k}{flag && <span className="rounded bg-amber-100 px-1 text-[10px] font-medium text-amber-900 dark:bg-amber-500/20 dark:text-amber-200">not standard</span>}</dt><dd className="font-medium break-words">{v}</dd></div>
+  <div className="min-w-0 in-data-panel:flex in-data-panel:items-baseline in-data-panel:justify-between in-data-panel:gap-4 in-data-panel:border-b in-data-panel:py-2 in-data-panel:last:border-0"><dt className="flex items-center gap-1.5 text-xs text-muted-foreground in-data-panel:shrink-0 in-data-panel:text-sm">{k}{flag && <span className="rounded bg-amber-100 px-1 text-[10px] font-medium text-amber-900 dark:bg-amber-500/20 dark:text-amber-200">not standard</span>}</dt><dd className="font-medium break-words in-data-panel:min-w-0 in-data-panel:text-right">{v}</dd></div>
 );
+const LIST = "grid grid-cols-2 gap-x-4 gap-y-3 sm:grid-cols-3 in-data-panel:block";
 const Section = ({ title, action, children }: { title: string; action?: React.ReactNode; children: React.ReactNode }) => (
-  <section className="space-y-3">
-    <div className="flex items-center gap-2 border-b pb-1.5"><h3 className="flex-1 text-sm font-semibold">{title}</h3>{action}</div>
+  <section className="space-y-3 in-data-panel:rounded-2xl in-data-panel:bg-muted in-data-panel:px-4 in-data-panel:py-3">
+    <div className="flex items-center gap-2 border-b pb-1.5 in-data-panel:border-0 in-data-panel:pb-0"><h3 className="flex-1 text-sm font-semibold">{title}</h3>{action}</div>
     {children}
   </section>
 );
 
 /**
  * One car, the same way every time: summary on top, then Car details, Status and price, Where it is, and Papers. Reading and editing happen here, in a window
- * about half the screen wide (the whole screen on a phone). The Admins edit the details; whoever changes the price list edits status, price and location.
+ * about half the screen wide (the whole screen on a phone), or on a computer at the side of the list (`side`), so the list stays in view.
+ * The Admins edit the details; whoever changes the price list edits status, price and location.
  */
-export function CarRecord({ car, onClose, canEditStatus, canEditRemarks = false, canEditDetails, canOpenDocs, showTarget, role, docs, locations, suggestions }: {
-  car: CarRow; onClose: () => void; canEditStatus: boolean; /** the price list sheet is connected: the status is typed into its REMARKS */ canEditRemarks?: boolean; canEditDetails: boolean; canOpenDocs: boolean; showTarget: boolean; role: Role;
+export function CarRecord({ car, onClose, side = false, canSell = false, canEditStatus, canEditRemarks = false, canEditDetails, canOpenDocs, showTarget, role, docs, locations, suggestions }: {
+  car: CarRow; onClose: () => void; /** at the side of the list, not in a window */ side?: boolean; /** may make receipts: the side shows Sell this car */ canSell?: boolean; canEditStatus: boolean; /** the price list sheet is connected: the status is typed into its REMARKS */ canEditRemarks?: boolean; canEditDetails: boolean; canOpenDocs: boolean; showTarget: boolean; role: Role;
   docs: { label: string; tone: Tone } | undefined; locations: string[]; suggestions: Partial<Record<DetailKey, string[]>>;
 }) {
   const [mode, setMode] = useState<"view" | "details" | "status">("view");
@@ -60,10 +67,9 @@ export function CarRecord({ car, onClose, canEditStatus, canEditRemarks = false,
   const odd = (k: DetailKey) => { const v = shown(k); return !!v && !tidyOf(k, v).fits; };
   const oddCount = DETAIL_FIELDS.filter(odd).length;
 
-  return (
-    <ResponsiveDialog open onOpenChange={(o) => { if (!o) onClose(); }} title={title(car)} description={`Plate ${car.plateDisplay}`} size="half">
-      <div className="space-y-6">
-        <div className="flex flex-wrap items-center gap-x-4 gap-y-2 rounded-lg bg-muted/60 p-3">
+  const body = (
+      <div className="space-y-6 in-data-panel:space-y-3">
+        <div className="flex flex-wrap items-center gap-x-4 gap-y-2 rounded-lg bg-muted/60 p-3 in-data-panel:hidden">
           <Pill tone={TONE[car.availability]}>{AVAILABILITY_LABEL[car.availability]}</Pill>
           {car.repairStatus && <Pill tone={car.availability === "available" ? "amber" : "red"}>{car.repairStatus}</Pill>}
           {car.toCebu && <Pill tone="purple">Manila unit to Cebu</Pill>}
@@ -77,9 +83,9 @@ export function CarRecord({ car, onClose, canEditStatus, canEditRemarks = false,
         ) : (
           <Section title={SECTION_TITLE.identity} action={canEditDetails && rec && mode === "view" ? <Button size="sm" variant="outline" onClick={() => setMode("details")}><Pencil /> Edit details</Button> : undefined}>
             {GROUPS.map((g) => (
-              <div key={g.title} className="space-y-2">
-                <p className="text-xs font-medium tracking-wide text-muted-foreground uppercase">{g.title}</p>
-                <dl className="grid grid-cols-2 gap-x-4 gap-y-3 sm:grid-cols-3">
+              <div key={g.title} className="space-y-2 in-data-panel:mt-0">
+                <p className="text-xs font-medium tracking-wide text-muted-foreground uppercase in-data-panel:hidden">{g.title}</p>
+                <dl className={LIST}>
                   {g.keys.map((k) => <Row key={k} k={FIELD_BY_KEY.get(k)!.label} v={FIELD_BY_KEY.get(k)!.show(shown(k))} flag={odd(k)} />)}
                 </dl>
               </div>
@@ -93,7 +99,7 @@ export function CarRecord({ car, onClose, canEditStatus, canEditRemarks = false,
         ) : (
           <>
             <Section title={SECTION_TITLE.status} action={canEditStatus && car.raw && mode === "view" ? <Button size="sm" variant="outline" onClick={() => setMode("status")}><Pencil /> Edit status and price</Button> : undefined}>
-              <dl className="grid grid-cols-2 gap-x-4 gap-y-3 sm:grid-cols-3">
+              <dl className={LIST}>
                 <Row k={FIELD_NAME.stock_state} v={AVAILABILITY_LABEL[car.availability]} />
                 {car.reservedFor.length > 0 && <Row k={car.availability === "sold" ? "Sold to" : "Reserved by"} v={`${car.reservedFor.join(", ")}${car.reservedOn ? ` · ${car.reservedOn}` : ""}`} />}
                 {car.agreedPrice ? <Row k={FIELD_NAME.agreed_price} v={car.agreedPrice} /> : null}
@@ -106,7 +112,7 @@ export function CarRecord({ car, onClose, canEditStatus, canEditRemarks = false,
                 : car.remarks && <div><p className="text-xs text-muted-foreground">Notes</p><p className="rounded-lg bg-muted p-2.5">{car.remarks}</p></div>}
             </Section>
             <Section title="Where it is">
-              <dl className="grid grid-cols-2 gap-x-4 gap-y-3 sm:grid-cols-3">
+              <dl className={LIST}>
                 <Row k={FIELD_NAME.location} v={car.location || "—"} />
                 {car.raw?.tools ? <Row k={FIELD_NAME.tools} v={car.raw.tools} /> : null}
               </dl>
@@ -115,16 +121,46 @@ export function CarRecord({ car, onClose, canEditStatus, canEditRemarks = false,
         )}
 
         <Section title={SECTION_TITLE.papers}>
-          <dl className="grid grid-cols-2 gap-x-4 gap-y-3 sm:grid-cols-3">
+          <dl className={LIST}>
             <Row k="Documents" v={docs ? docs.label : "Not started"} />
             {(car.encumbrance || !isMarketingRole(role)) && <Row k={FIELD_NAME.encumbrance} v={car.encumbrance || "None"} />}
             {car.orExp && <Row k={FIELD_NAME.or_expiry} v={nice(car.orExp)} />}
             {car.docsCode && <Row k={FIELD_NAME.papers_with} v={car.docsCode} />}
           </dl>
-          {canOpenDocs && <Button variant="outline" nativeButton={false} render={<Link href={`/documents/${car.plate}`} />}>Open the car&apos;s page</Button>}
+          {canOpenDocs && !side && <Button variant="outline" nativeButton={false} render={<Link href={`/documents/${car.plate}`} />}>Open the car&apos;s page</Button>}
         </Section>
       </div>
-    </ResponsiveDialog>
+  );
+  if (!side) return <ResponsiveDialog open onOpenChange={(o) => { if (!o) onClose(); }} title={title(car)} description={`Plate ${car.plateDisplay}`} size="half">{body}</ResponsiveDialog>;
+  return (
+    <aside data-panel aria-label="Car details" className="w-84 shrink-0 space-y-4 overflow-y-auto overscroll-contain border-l p-5 text-sm" onKeyDown={(e) => { if (e.key === "Escape" && mode === "view") onClose(); }}>
+      <div className="relative grid h-36 place-items-center rounded-2xl bg-muted">
+        <CarOutline thin body={rec?.body_type || car.bodyType} className="w-44" />
+        <Button type="button" size="icon" variant="secondary" aria-label="Close" onClick={onClose} className="absolute top-2 right-2"><X /></Button>
+      </div>
+      <div>
+        <h2 className="text-lg leading-6 font-semibold">{title(car)}</h2>
+        <p className="flex items-center gap-1.5 text-muted-foreground">{car.plateDisplay}{car.color && <><span className="ml-1.5 size-2.5 rounded-full ring-1 ring-foreground/20" style={{ background: paintOf(car.color) }} aria-hidden />{car.color}</>}</p>
+        <div className="mt-2.5 flex flex-wrap items-baseline justify-between gap-x-3">
+          <span className="text-2xl font-bold tracking-tight tabular-nums">{car.listed === false ? "Off the list" : peso(car.price)}</span><StatusDot of={car.availability} className="text-[15px]" />
+        </div>
+        {(car.repairStatus || car.toCebu || (car.repriced && car.originalPrice)) && (
+          <p className="mt-1.5 flex flex-wrap items-center gap-2">
+            {car.repriced && car.originalPrice && <span className="text-muted-foreground line-through">{peso(car.originalPrice)}</span>}
+            {car.repairStatus && <Pill tone={car.availability === "available" ? "amber" : "red"}>{car.repairStatus}</Pill>}
+            {car.toCebu && <Pill tone="purple">Manila unit to Cebu</Pill>}
+          </p>
+        )}
+      </div>
+      {(canOpenDocs || canSell) && (
+        <div className="grid grid-cols-2 gap-2 *:h-9">
+          {canOpenDocs && <Button nativeButton={false} render={<Link href={`/documents/${car.plate}`} />}>Open car</Button>}
+          {canOpenDocs && <Button type="button" variant="outline" onClick={() => findPlate(car.plate)}>OR and CR</Button>}
+          {canSell && car.sellable && <Button variant="outline" nativeButton={false} className="col-span-2" render={<Link href={`/new?plate=${car.plate}`} />}>Sell this car</Button>}
+        </div>
+      )}
+      {body}
+    </aside>
   );
 }
 
@@ -186,7 +222,7 @@ function EditDetails({ car, suggestions, onDone }: { car: CarRow; suggestions: P
       {GROUPS.map((g) => (
         <fieldset key={g.title} className="space-y-3">
           <legend className="mb-1 text-xs font-medium tracking-wide text-muted-foreground uppercase">{g.title}</legend>
-          <div className="grid gap-4 sm:grid-cols-2">{g.keys.map(field)}</div>
+          <div className="grid gap-4 sm:grid-cols-2 sm:in-data-panel:grid-cols-1">{g.keys.map(field)}</div>
         </fieldset>
       ))}
       <p className="text-xs text-muted-foreground">What you save here shows on every screen.</p>

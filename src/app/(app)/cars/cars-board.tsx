@@ -1,15 +1,12 @@
 "use client";
 
-import { useMemo, useState } from "react";
+import { useCallback, useMemo, useState } from "react";
 import {
-  Key,
   LayoutGrid,
-  MapPin,
   Rows3,
   Search,
   Sheet,
   SlidersHorizontal,
-  Wrench,
   X,
 } from "lucide-react";
 import { Pill, type Tone } from "@/components/shared/status-badge";
@@ -21,7 +18,6 @@ import {
   EMPTY_FILTER,
   filterCars,
   sortCars,
-  spareKeyState,
   summarize,
   type Availability,
   type CarFilter,
@@ -30,8 +26,10 @@ import {
 } from "@/lib/cars/model";
 import { editsCars, isRole, type Role } from "@/lib/roles";
 import { sheetSections } from "@/lib/cars/sheet-view";
+import { useDesktop } from "@/lib/use-desktop";
 import { CarArt } from "./car-art";
 import { CarRecord, peso } from "./car-record";
+import { CarsCards, CarsTable } from "./cars-table";
 import { CarsSheet } from "./cars-sheet";
 
 const TONE: Record<Availability, Tone> = {
@@ -42,7 +40,7 @@ const TONE: Record<Availability, Tone> = {
   repair: "red",
   notforsale: "zinc",
 };
-/** Each status in its color on a phone: its dot, the tile behind the car, its word. */
+/** Each status in its color: its dot, and on a phone the tile behind the car and its word. */
 const LOOK: Record<Availability, { dot: string; tile: string; ink: string }> = {
   available: { dot: "bg-green-500", tile: "bg-green-200 dark:bg-green-900", ink: "text-green-800 dark:text-green-300" },
   asis: { dot: "bg-amber-400", tile: "bg-amber-200 dark:bg-amber-900", ink: "text-amber-800 dark:text-amber-300" },
@@ -53,7 +51,11 @@ const LOOK: Record<Availability, { dot: string; tile: string; ink: string }> = {
 };
 /** The filter chips of a phone: easy to tap, white on the gray page. */
 const CHIP = "max-lg:inline-flex max-lg:h-10 max-lg:shrink-0 max-lg:items-center max-lg:gap-1.5 max-lg:border-transparent max-lg:px-3.5";
-const chipOn = (on: boolean) => (on ? "border-primary bg-primary/10 font-medium max-lg:bg-foreground max-lg:text-background" : "hover:bg-muted max-lg:bg-card");
+/** ...and of a computer: words with their dot, the chosen one on gray. */
+const QUIET = "lg:inline-flex lg:h-8 lg:items-center lg:gap-2 lg:px-3 lg:font-medium";
+const chipOn = (on: boolean) => (on ? "max-lg:bg-foreground max-lg:text-background lg:bg-secondary lg:font-semibold" : "max-lg:bg-card lg:hover:bg-muted");
+/** A pick list of the computer's second row: no box around it. */
+const PICK = "lg:w-auto lg:rounded-full lg:border-transparent lg:bg-transparent lg:font-medium lg:hover:bg-muted lg:dark:bg-transparent";
 const unique = (cars: CarRow[], pick: (c: CarRow) => string) =>
   [...new Set(cars.map(pick).filter(Boolean))].sort((a, b) =>
     a.localeCompare(b),
@@ -68,16 +70,20 @@ export function CarsBoard({
   canEditRemarks = false,
   canEditDetails,
   canOpenDocs,
+  canSell = false,
   docs,
-  fromSheet = false,
+  children,
 }: {
   cars: CarRow[];
   role: Role;
   canEdit: boolean;
   canEditRemarks?: boolean;
-  fromSheet?: boolean;
   canEditDetails: boolean;
   canOpenDocs: boolean;
+  /** may make receipts: a car's side panel shows Sell this car */
+  canSell?: boolean;
+  /** what needs a person, above the list */
+  children?: React.ReactNode;
   docs: Record<
     string,
     { label: string; tone: Tone; case: string | null }
@@ -87,7 +93,11 @@ export function CarsBoard({
   const [sort, setSort] = useState<SortKey>("newest");
   const [view, setView] = useState<"sheet" | "cards" | "table">("sheet"); // the sheet first (the owner, 22 Dec 2026); the list and the cards are one click away
   const [more, setMore] = useState(false);
-  const [open, setOpen] = useState<CarRow | null>(null);
+  // the open car: at the side of the list on a computer, in a window on a phone and from the full-screen sheet
+  const [opened, setOpened] = useState<{ plate: string; window: boolean } | null>(null);
+  const desktop = useDesktop();
+  const setOpen = useCallback((c: CarRow, window = false) => setOpened({ plate: c.plate, window }), []);
+  const open = opened ? cars.find((c) => c.plate === opened.plate) ?? null : null; // found again each time, so a save shows at once
   const locations = useMemo(
     () => unique(cars, (c) => c.location),
     [cars],
@@ -169,31 +179,8 @@ export function CarsBoard({
       ? null
       : Number(v.trim());
 
-  const tile = (
-    label: string,
-    value: number | string,
-    sub: string,
-    onClick?: () => void,
-    on?: boolean,
-  ) => (
-    <button
-      type="button"
-      onClick={onClick}
-      disabled={!onClick}
-      aria-pressed={on}
-      className={`rounded-xl p-3 text-left ring-1 transition sm:p-4 ${on ? "bg-primary/5 ring-primary" : "ring-foreground/10"} ${onClick ? "hover:bg-muted/50" : ""}`}
-    >
-      <p className="text-[11px] font-medium tracking-wide text-muted-foreground uppercase">
-        {label}
-      </p>
-      <p className="mt-1 text-2xl font-semibold tabular-nums">
-        {value}
-      </p>
-      <p className="text-xs text-muted-foreground">{sub}</p>
-    </button>
-  );
-  const extra = more ? "" : "max-lg:hidden"; // on a phone the sort and the arrival dates are under Filters
-  const viewTab = (on: boolean) => `max-lg:h-10 max-lg:w-auto max-lg:flex-1 max-lg:gap-1.5 max-lg:rounded-full ${on ? "max-lg:bg-card max-lg:shadow-sm max-lg:dark:bg-zinc-500" : ""}`;
+  const extra = more ? "" : "hidden"; // the sort and the arrival dates are under Filters (a computer's table also sorts by its headings)
+  const viewTab = (on: boolean) => `h-10 w-auto gap-1.5 rounded-full max-lg:flex-1 lg:h-8 lg:w-auto lg:px-4 lg:[&_svg]:hidden ${on ? "bg-card shadow-sm dark:bg-zinc-500" : ""}`;
   const only = (a: Availability) =>
     set({
       availability:
@@ -205,52 +192,13 @@ export function CarsBoard({
     });
 
   return (
-    <div className="space-y-5">
-      <div className="hidden gap-3 lg:grid lg:grid-cols-4 xl:grid-cols-7">
-        {tile(
-          "Can be sold",
-          summary.sellable,
-          "available or sell as is",
-          () =>
-            set({ sellableOnly: !f.sellableOnly, availability: [] }),
-          f.sellableOnly,
-        )}
-        {tile(
-          "Available",
-          summary.available,
-          "ready to sell",
-          () => only("available"),
-          f.availability.includes("available") &&
-            f.availability.length === 1,
-        )}
-        {tile(
-          "Reserved",
-          summary.reserved,
-          "someone has it",
-          () => only("reserved"),
-          f.availability.includes("reserved") &&
-            f.availability.length === 1,
-        )}
-        {tile(
-          "For repair",
-          summary.repair,
-          "not ready",
-          () => only("repair"),
-          f.availability.includes("repair") &&
-            f.availability.length === 1,
-        )}
-        {tile(
-          "Days in stock",
-          summary.avgDays ?? "—",
-          summary.oldest !== null
-            ? `average; oldest ${summary.oldest}`
-            : "average",
-        )}
-      </div>
-
-      <div className="space-y-3 rounded-xl ring-foreground/10 max-lg:bg-transparent lg:p-4 lg:ring-1">
-        <div className="flex flex-wrap items-center gap-2">
-          <div className="relative min-w-52 flex-1 max-lg:basis-full">
+    <div className="max-lg:space-y-5 lg:flex lg:h-svh lg:flex-col print:h-auto">
+      {children && <div className="empty:hidden max-lg:space-y-5 lg:order-2 lg:flex lg:flex-wrap lg:gap-2 lg:px-6 lg:pb-3">{children}</div>}
+      {/* on a computer the parts of this block are two rows: the title, the search and the views; then the statuses and the pick lists */}
+      <div className="space-y-3 rounded-xl ring-foreground/10 max-lg:bg-transparent lg:order-1 lg:flex lg:flex-wrap lg:items-center lg:gap-x-2 lg:gap-y-3 lg:space-y-0 lg:px-6 lg:pt-5 lg:pb-3">
+        <h1 className="order-1 text-2xl leading-8 font-bold tracking-tight max-lg:hidden">Car Inventory</h1>
+        <div className="flex flex-wrap items-center gap-2 lg:contents">
+          <div className="relative min-w-52 max-lg:flex-1 max-lg:basis-full lg:order-2 lg:ml-auto lg:w-36 xl:w-72">
             <Search
               className="pointer-events-none absolute top-1/2 left-3 size-4 max-lg:left-4 -translate-y-1/2 text-muted-foreground"
               aria-hidden
@@ -261,10 +209,10 @@ export function CarsBoard({
               onChange={(e) => set({ q: e.target.value })}
               onKeyDown={(e) => { if (e.key === "Enter" && view === "sheet") next(); }}
               placeholder="Search plate, brand, model, color…"
-              className="pl-9 max-lg:h-11 max-lg:rounded-full max-lg:border-transparent max-lg:bg-card max-lg:pl-10"
+              className="pl-9 lg:h-9 lg:rounded-full max-lg:h-11 max-lg:rounded-full max-lg:border-transparent max-lg:bg-card max-lg:pl-10"
             />
           </div>
-          {view !== "sheet" && <div className={`w-48 shrink-0 max-lg:order-2 max-lg:w-full ${extra}`}>
+          {view !== "sheet" && <div className={`shrink-0 max-lg:order-2 max-lg:w-full lg:order-8 ${extra}`}>
             <NativeSelect
               aria-label="Sort"
               className="w-full max-lg:bg-card"
@@ -280,7 +228,7 @@ export function CarsBoard({
               <option value="days">Days in stock</option>
             </NativeSelect>
           </div>}
-          <label className={`flex items-center gap-1.5 text-sm text-muted-foreground max-lg:order-2 max-lg:min-w-0 max-lg:flex-1 max-lg:basis-0 max-lg:flex-col max-lg:items-start ${extra}`}>
+          <label className={`flex items-center gap-1.5 text-sm text-muted-foreground max-lg:order-2 max-lg:min-w-0 max-lg:flex-1 max-lg:basis-0 max-lg:flex-col max-lg:items-start lg:order-8 ${extra}`}>
             Arrived
             <Input
               type="date"
@@ -290,7 +238,7 @@ export function CarsBoard({
               onChange={(e) => set({ arrivedFrom: e.target.value })}
             />
           </label>
-          <label className={`flex items-center gap-1.5 text-sm text-muted-foreground max-lg:order-2 max-lg:min-w-0 max-lg:flex-1 max-lg:basis-0 max-lg:flex-col max-lg:items-start ${extra}`}>
+          <label className={`flex items-center gap-1.5 text-sm text-muted-foreground max-lg:order-2 max-lg:min-w-0 max-lg:flex-1 max-lg:basis-0 max-lg:flex-col max-lg:items-start lg:order-8 ${extra}`}>
             to
             <Input
               type="date"
@@ -305,12 +253,13 @@ export function CarsBoard({
             variant={more ? "secondary" : "outline"}
             onClick={() => setMore((m) => !m)}
             aria-expanded={more}
-            className="max-lg:order-1 max-lg:h-11 max-lg:rounded-full max-lg:border-transparent max-lg:px-4"
+            className="max-lg:order-1 max-lg:h-11 max-lg:rounded-full max-lg:border-transparent max-lg:px-4 lg:order-7"
           >
             <SlidersHorizontal /> Filters
           </Button>
+          {more && <div className="order-7 -mt-3 h-0 basis-full max-lg:hidden" aria-hidden />}
           <div
-            className="flex rounded-lg ring-foreground/10 max-lg:flex-1 max-lg:rounded-full max-lg:bg-secondary max-lg:p-0.5 lg:ring-1"
+            className="flex rounded-full bg-secondary p-0.5 max-lg:flex-1 lg:order-3 lg:ml-2"
             role="group"
             aria-label="View"
           >
@@ -323,7 +272,7 @@ export function CarsBoard({
               aria-pressed={view === "sheet"}
               onClick={() => setView("sheet")}
             >
-              <Sheet /><span className="lg:hidden">Sheet</span>
+              <Sheet /><span>Sheet</span>
             </Button>
             <Button
               type="button"
@@ -334,7 +283,7 @@ export function CarsBoard({
               aria-pressed={view === "cards"}
               onClick={() => setView("cards")}
             >
-              <LayoutGrid /><span className="lg:hidden">Cards</span>
+              <LayoutGrid /><span>Cards</span>
             </Button>
             <Button
               type="button"
@@ -345,23 +294,32 @@ export function CarsBoard({
               aria-pressed={view === "table"}
               onClick={() => setView("table")}
             >
-              <Rows3 /><span className="lg:hidden">Table</span>
+              <Rows3 /><span>Table</span>
             </Button>
           </div>
         </div>
 
+        <div className="order-4 h-0 basis-full max-lg:hidden" aria-hidden />
         <div
-          className="flex flex-wrap gap-1.5 max-lg:-mx-4 max-lg:[scrollbar-width:none] max-lg:flex-nowrap max-lg:overflow-x-auto max-lg:px-4"
+          className="flex flex-wrap gap-1.5 lg:order-5 lg:-ml-3 lg:flex-1 lg:gap-1 max-lg:-mx-4 max-lg:[scrollbar-width:none] max-lg:flex-nowrap max-lg:overflow-x-auto max-lg:px-4"
           role="group"
           aria-label="Status"
         >
           <button
             type="button"
+            aria-pressed={!f.sellableOnly && !f.availability.length}
+            onClick={() => set({ sellableOnly: false, availability: [] })}
+            className={`hidden rounded-full text-sm ${QUIET} ${chipOn(!f.sellableOnly && !f.availability.length)}`}
+          >
+            All <span className="font-normal text-muted-foreground tabular-nums">{summary.total}</span>
+          </button>
+          <button
+            type="button"
             aria-pressed={f.sellableOnly}
             onClick={() => set({ sellableOnly: !f.sellableOnly, availability: [] })}
-            className={`rounded-full text-sm lg:hidden ${CHIP} ${chipOn(f.sellableOnly)}`}
+            className={`rounded-full text-sm ${CHIP} ${QUIET} ${chipOn(f.sellableOnly)}`}
           >
-            Can be sold <span className="opacity-70">{summary.sellable}</span>
+            Can be sold <span className="max-lg:opacity-70 lg:font-normal lg:text-muted-foreground">{summary.sellable}</span>
           </button>
           {(Object.keys(AVAILABILITY_LABEL) as Availability[])
             .filter(
@@ -374,20 +332,29 @@ export function CarsBoard({
                 key={a}
                 type="button"
                 aria-pressed={f.availability.includes(a)}
-                onClick={() => toggle("availability", a)}
-                className={`rounded-full border px-3 py-1 text-sm ${CHIP} ${chipOn(f.availability.includes(a))}`}
+                onClick={() => (desktop ? only(a) : toggle("availability", a))}
+                className={`rounded-full max-lg:border text-sm ${CHIP} ${QUIET} ${chipOn(f.availability.includes(a))}`}
               >
-                <span className={`size-2.5 rounded-full lg:hidden ${LOOK[a].dot}`} aria-hidden />
+                <span className={`size-2.5 rounded-full lg:size-2 ${LOOK[a].dot}`} aria-hidden />
                 {AVAILABILITY_LABEL[a]}{" "}
-                <span className="text-muted-foreground max-lg:text-inherit max-lg:opacity-70">
+                <span className="text-muted-foreground max-lg:text-inherit max-lg:opacity-70 lg:font-normal">
                   {cars.filter((c) => c.availability === a).length}
                 </span>
               </button>
             ))}
         </div>
 
+        {view !== "sheet" && (
+          <div className="order-6 hidden min-[85rem]:block">
+            <NativeSelect aria-label="Body type" className={PICK} value={f.bodyTypes.length === 1 ? f.bodyTypes[0] : ""} onChange={(e) => set({ bodyTypes: e.target.value ? [e.target.value] : [] })}>
+              <option value="">{f.bodyTypes.length > 1 ? `${f.bodyTypes.length} body types` : "All body types"}</option>
+              {bodies.map((b) => <option key={b}>{b}</option>)}
+            </NativeSelect>
+          </div>
+        )}
+
         {more && (
-          <div className="grid gap-4 border-t pt-3 max-lg:rounded-xl max-lg:border-0 max-lg:bg-card max-lg:p-4 sm:grid-cols-2 lg:grid-cols-4">
+          <div className="grid gap-4 lg:order-9 lg:basis-full lg:rounded-2xl lg:bg-muted lg:p-4 max-lg:rounded-xl max-lg:bg-card max-lg:p-4 sm:grid-cols-2 lg:grid-cols-4">
             <fieldset className="space-y-1.5">
               <legend className="text-sm font-medium">Brand</legend>
               <div className="flex max-h-40 flex-wrap gap-1.5 overflow-auto">
@@ -502,11 +469,11 @@ export function CarsBoard({
           </div>
         )}
 
-        <div className="flex flex-wrap items-center gap-3 text-sm text-muted-foreground">
+        <div className="flex flex-wrap items-center gap-3 text-sm text-muted-foreground lg:order-1 lg:pt-1.5 lg:pl-1">
           <span>
-            {searching ? "Found" : "Showing"} <b className="text-foreground">{shown.length}</b>{" "}
+            {searching ? "Found" : "Showing"} <b className="font-bold text-foreground lg:font-semibold">{shown.length}</b>{" "}
             of {cars.length} cars
-            {summary.avgDays !== null && <span className="lg:hidden"> · {summary.avgDays} days on average</span>}
+            {summary.avgDays !== null && <span className="lg:max-[85rem]:hidden" title={summary.oldest !== null ? `The oldest: ${summary.oldest} days` : undefined}> · {summary.avgDays} days on average</span>}
           </span>
           {active ? (
             <button
@@ -519,21 +486,11 @@ export function CarsBoard({
               <X className="size-3.5" /> Clear filters
             </button>
           ) : null}
-          <span className="ml-auto max-lg:hidden">
-            {fromSheet ? (
-              "From the price list sheet, read only."
-            ) : (
-              <>
-                Live from the app&apos;s database
-                {canEdit
-                  ? ". Open a car to change its price or state."
-                  : "."}
-              </>
-            )}
-          </span>
         </div>
       </div>
 
+      <div className="lg:order-3 lg:flex lg:min-h-0 lg:flex-1 lg:border-t">
+      <div className="lg:@container lg:min-w-0 lg:flex-1 lg:overflow-y-auto">
       {view === "sheet" && onSheet.length > 0 ? (
         <CarsSheet
           cars={onSheet}
@@ -545,107 +502,22 @@ export function CarsBoard({
           target={found[at] ?? null}
           onNext={next}
           onOpen={setOpen}
+          side={desktop}
         />
       ) : shown.length === 0 ? (
-        <p className="rounded-xl p-8 text-center text-sm text-muted-foreground ring-1 ring-foreground/10">
+        <p className="rounded-xl p-8 text-center text-sm text-muted-foreground ring-foreground/10 max-lg:ring-1">
           No car matches these filters.{" "}
           {active ? "Try clearing one." : ""}
         </p>
+      ) : desktop ? (
+        view === "cards"
+          ? <CarsCards cars={shown} docs={docs} showTarget={showTarget} open={open?.plate ?? null} onOpen={setOpen} />
+          : <CarsTable cars={shown} docs={docs} showTarget={showTarget} open={open?.plate ?? null} onOpen={setOpen} sort={sort} onSort={setSort} />
       ) : view === "cards" ? (
-        <ul className="grid gap-3 max-lg:block max-lg:overflow-hidden max-lg:rounded-xl max-lg:bg-card lg:grid-cols-2 xl:grid-cols-3 2xl:grid-cols-4">
+        <ul className="overflow-hidden rounded-xl bg-card">
           {shown.map((c) => (
             <li key={c.plate} className="group/car">
               <PhoneRow car={c} docs={docs[c.plate]?.label} showTarget={showTarget} onOpen={() => setOpen(c)} />
-              <button
-                type="button"
-                onClick={() => setOpen(c)}
-                className="hidden h-full w-full flex-col gap-2 lg:flex rounded-xl p-4 text-left ring-1 ring-foreground/10 transition hover:bg-muted/40 focus-visible:ring-2 focus-visible:ring-primary"
-              >
-                <div className="flex items-start gap-2">
-                  <div className="min-w-0 flex-1">
-                    <p className="truncate font-medium">{title(c)}</p>
-                    <p className="font-mono text-xs text-muted-foreground">
-                      {c.plateDisplay}
-                    </p>
-                  </div>
-                  <Pill tone={TONE[c.availability]}>
-                    {AVAILABILITY_LABEL[c.availability]}
-                  </Pill>
-                </div>
-                <p className="text-xs text-muted-foreground">
-                  {[c.color, c.mileage, c.trans, c.fuel]
-                    .filter(Boolean)
-                    .join(" · ") || "—"}
-                </p>
-                <div className="mt-auto flex items-end justify-between gap-2">
-                  <div>
-                    <p className="text-lg font-semibold tabular-nums">
-                      {c.listed === false
-                        ? "Off the list"
-                        : peso(c.price)}
-                    </p>
-                    {c.repriced &&
-                      c.originalPrice &&
-                      c.listed !== false && (
-                        <p className="text-xs text-muted-foreground line-through">
-                          {peso(c.originalPrice)}
-                        </p>
-                      )}
-                    {showTarget &&
-                      c.target !== null &&
-                      c.listed !== false && (
-                        <p className="text-xs text-muted-foreground">
-                          Target {peso(c.target)}
-                        </p>
-                      )}
-                    {c.agreedPrice && (
-                      <p className="text-xs font-medium text-blue-900 dark:text-blue-200">
-                        Agreed {c.agreedPrice}
-                      </p>
-                    )}
-                  </div>
-                  <p className="text-right text-xs text-muted-foreground">
-                    {c.daysInStock !== null
-                      ? `${c.daysInStock} days`
-                      : "arrival unknown"}
-                  </p>
-                </div>
-                <div className="flex flex-wrap gap-1.5 text-xs">
-                  {(c.availability === "reserved" ||
-                    c.availability === "sold") &&
-                    c.reservedFor.length > 0 && (
-                      <span className="rounded bg-blue-50 px-1.5 py-0.5 text-blue-900 dark:bg-blue-500/10 dark:text-blue-200">
-                        by {c.reservedFor.join(", ")}
-                        {c.reservedOn ? ` · ${c.reservedOn}` : ""}
-                      </span>
-                    )}
-                  {c.repairStatus && (
-                    <span
-                      className={`inline-flex items-center gap-1 rounded px-1.5 py-0.5 ${c.availability === "available" ? "bg-amber-50 text-amber-900 dark:bg-amber-500/10 dark:text-amber-200" : "bg-red-50 text-red-900 dark:bg-red-500/10 dark:text-red-200"}`}
-                    >
-                      <Wrench className="size-3" aria-hidden />
-                      {c.repairStatus}
-                    </span>
-                  )}
-                  {docs[c.plate] && (
-                    <Pill tone={docs[c.plate].tone}>
-                      {docs[c.plate].label}
-                    </Pill>
-                  )}
-                  {c.location && (
-                    <span className="inline-flex items-center gap-1 rounded bg-muted px-1.5 py-0.5">
-                      <MapPin className="size-3" aria-hidden />
-                      {c.location}
-                    </span>
-                  )}
-                  {spareKeyState(c.spareKey) === "yes" && (
-                    <span className="inline-flex items-center gap-1 rounded bg-muted px-1.5 py-0.5">
-                      <Key className="size-3" aria-hidden />
-                      spare key
-                    </span>
-                  )}
-                </div>
-              </button>
             </li>
           ))}
         </ul>
@@ -753,11 +625,14 @@ export function CarsBoard({
         </div>
       )}
 
+      </div>
       {open && (
         <CarRecord
           key={open.plate}
           car={open}
-          onClose={() => setOpen(null)}
+          side={desktop && !opened?.window}
+          canSell={canSell}
+          onClose={() => setOpened(null)}
           canEditStatus={canEdit}
           canEditRemarks={canEditRemarks}
           canEditDetails={canEditDetails}
@@ -769,6 +644,7 @@ export function CarsBoard({
           suggestions={suggestions}
         />
       )}
+      </div>
     </div>
   );
 }
@@ -785,7 +661,7 @@ function PhoneRow({ car: c, docs, showTarget, onOpen }: { car: CarRow; docs?: st
     c.daysInStock !== null && `${c.daysInStock} days`,
   ].filter(Boolean).join(" · ");
   return (
-    <button type="button" onClick={onOpen} className="flex w-full items-center gap-3 pl-3 text-left outline-none focus-visible:bg-muted active:bg-muted lg:hidden">
+    <button type="button" onClick={onOpen} className="flex w-full items-center gap-3 pl-3 text-left outline-none focus-visible:bg-muted active:bg-muted">
       <span className={`grid h-12 w-15 shrink-0 place-items-center rounded-[0.8rem] ${look.tile}`}><CarArt body={c.bodyType} color={c.color} className="w-12" /></span>
       <span className="min-w-0 flex-1 border-b py-2 pr-3 group-last/car:border-transparent">
         <span className="block truncate font-semibold">{title(c)}</span>

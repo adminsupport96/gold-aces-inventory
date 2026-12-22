@@ -5,6 +5,7 @@ import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { useTheme } from "next-themes";
 import { ChevronRight, Ellipsis, EyeOff, KeyRound, LogOut, Moon, Send, type LucideIcon } from "lucide-react";
+import { TINT } from "@/components/layout/nav-tint";
 import { ChangePasswordButton } from "@/components/layout/change-password-button";
 import { useHideBrand } from "@/components/layout/hide-brand";
 import { InstallButton } from "@/components/pwa/install-button";
@@ -42,11 +43,6 @@ const tab = "relative flex h-full w-full flex-col items-center justify-center ga
 const tabOn = (on: boolean) => cn(tab, on && "bg-primary/30");
 const count = "min-w-4.5 rounded-full bg-red-600 px-1 text-center text-[11px] leading-4.5 font-semibold text-white tabular-nums";
 
-/** The color of each menu entry's icon in More, so it is found by its color. */
-const TINT: Partial<Record<ModuleId, string>> = {
-  cars: "bg-amber-700", pricing: "bg-orange-600", register: "bg-blue-600", repairs: "bg-red-600", soldinfo: "bg-green-700", releasing: "bg-sky-700",
-  new: "bg-yellow-700", deals: "bg-teal-700", buyers: "bg-indigo-600", reminders: "bg-red-600", activity: "bg-stone-600", settings: "bg-zinc-500", users: "bg-violet-600", sync: "bg-cyan-700",
-};
 const row = "flex w-full items-center gap-3 pl-3 text-left text-base outline-none focus-visible:bg-muted active:bg-muted";
 /** What a row of More shows: a colored icon, its name, and what is at its end. */
 function Row({ icon: Icon, tint, label, end }: { icon: LucideIcon; tint: string; label: string; end?: React.ReactNode }) {

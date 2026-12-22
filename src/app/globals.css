@@ -179,6 +179,18 @@
 /* Hide brand (hide-brand.tsx): the logo keeps its room, so nothing moves */
 html[data-hide-brand] .brand { visibility: hidden; }
 
+html:has(.app-shell) { --font-geist-sans: -apple-system, system-ui, sans-serif; } /* the device's own letters */
+
+/* The app on a computer (from 1024 px, 22 Dec 2026), like a Mac app: gold main buttons, soft grays, round buttons. Only inside .mac: the sidebar and
+   the pages already redesigned (Car Inventory). The other pages keep their look until their turn. */
+@media (width >= 64rem) {
+  .mac { --primary: #f5b800; --primary-foreground: #2b1f00; --ring: #b07c00; --muted: #f5f5f7; --secondary: #ebebf0; --accent: #f0f0f5; --muted-foreground: #636368; --border: #e3e3e8; --input: #d9d9df; }
+  .dark .mac { --primary: #ffc933; --ring: #ffc933; --muted: #1f1f21; --secondary: #3a3a3c; --accent: #2c2c2e; --muted-foreground: #aeaeb4; --border: #38383a; --input: #48484a; }
+  .mac .text-primary { color: #7a5600; }
+  .dark .mac .text-primary { color: var(--primary); }
+  .mac [data-slot="button"] { border-radius: 999px; }
+}
+
 /* The app on a phone or tablet (below 1024 px, 22 Dec 2026): white cards without lines on a light gray page, rounder, with gold for the main buttons.
    Only inside the signed-in app (.app-shell): the seller's form must not look like Gold Aces. A computer keeps its look. */
 @media screen and (width < 64rem) {
@@ -190,7 +202,6 @@ html[data-hide-brand] .brand { visibility: hidden; }
     --page: #000; --background: #1c1c1e; --card: #1c1c1e; --popover: #1c1c1e; --primary: #ffc933; --primary-foreground: #2b1f00; --ring: #ffc933;
     --muted: #2c2c2e; --secondary: #3a3a3c; --accent: #2c2c2e; --muted-foreground: #aeaeb4; --border: #38383a; --input: #48484a;
   }
-  html:has(.app-shell) { --font-geist-sans: -apple-system, system-ui, sans-serif; } /* the phone's own letters */
   html:has(.app-shell) body { background: var(--page); }
   html:has(.app-shell) .text-primary { color: #7a5600; } /* gold words cannot be read on white */
   html.dark:has(.app-shell) .text-primary { color: var(--primary); }

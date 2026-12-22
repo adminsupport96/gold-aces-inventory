@@ -17,12 +17,15 @@ import { CarsBoard } from "./cars-board";
 
 export default function CarsPage() {
   return (
-    <div className="space-y-6">
-      <PageHeader title="Car Inventory" description={priceListSheetOn() ? "Cars in stock and sold. Change prices in the sheet, then reload." : "Cars in stock and sold. Open a car for its details."} />
-      <Suspense fallback={<PageSkeleton />}><Content /></Suspense>
+    <div className="wide-page mac max-lg:space-y-6">
+      <div className="lg:hidden"><PageHeader title="Car Inventory" description={priceListSheetOn() ? "Cars in stock and sold. Change prices in the sheet, then reload." : "Cars in stock and sold. Open a car for its details."} /></div>
+      <Suspense fallback={<div className="lg:p-6"><PageSkeleton /></div>}><Content /></Suspense>
     </div>
   );
 }
+
+/** Something waiting for a person: a box on a phone, a small pill on a computer. */
+const NOTICE = "flex flex-wrap items-center gap-2 rounded-lg bg-amber-50 p-3 text-sm text-amber-950 lg:rounded-full lg:py-1 lg:pr-1 lg:pl-3.5 dark:bg-amber-500/10 dark:text-amber-100";
 
 async function Content() {
   const user = await requireModule("cars");
@@ -41,7 +44,7 @@ async function Content() {
   ]);
   if (!loaded.ok) {
     return (
-      <div role="alert" className="flex gap-3 rounded-xl bg-amber-50 p-4 text-sm text-amber-950 dark:bg-amber-500/10 dark:text-amber-100">
+      <div role="alert" className="flex gap-3 rounded-xl bg-amber-50 p-4 text-sm lg:m-6 text-amber-950 dark:bg-amber-500/10 dark:text-amber-100">
         <TriangleAlert className="mt-0.5 size-4 shrink-0" aria-hidden />
         <p>{loaded.e instanceof Error ? loaded.e.message : "Car Inventory could not be read."} Try again in a moment.</p>
       </div>
@@ -50,21 +53,21 @@ async function Content() {
   const data: CarsData = loaded.d;
   const docs = Object.fromEntries(docsMap);
   return (
-    <>
+    <CarsBoard cars={data.cars.map((c) => forRole(c, user.role))} role={user.role} docs={docs} canEdit={canOpenSheet} canEditRemarks={editsCars(user.role) && sheet} canEditDetails={isAdmin(user.role) && !sheet} canOpenDocs={user.modules.includes("register")} canSell={user.modules.includes("new")}>
       {waiting > 0 && (
-        <div className="flex flex-wrap items-center gap-2 rounded-lg bg-amber-50 p-3 text-sm text-amber-950 dark:bg-amber-500/10 dark:text-amber-100">
+        <div className={NOTICE}>
           <p className="min-w-0 flex-1">{waiting} new {waiting === 1 ? "car is" : "cars are"} waiting for a price.</p>
           <Button size="sm" variant="outline" nativeButton={false} render={<Link href="/new-cars" />}>Set the prices</Button>
         </div>
       )}
       {tidyCount > 0 && (
-        <div className="flex flex-wrap items-center gap-2 rounded-lg bg-amber-50 p-3 text-sm text-amber-950 dark:bg-amber-500/10 dark:text-amber-100">
+        <div className={NOTICE}>
           <p className="min-w-0 flex-1">{tidyCount} car {tidyCount === 1 ? "detail is" : "details are"} not in the standard format.</p>
           <Button size="sm" variant="outline" nativeButton={false} render={<Link href="/cars/tidy" />}>Tidy up</Button>
         </div>
       )}
       {openChecks > 0 && (
-        <div className="flex flex-wrap items-center gap-2 rounded-lg bg-amber-50 p-3 text-sm text-amber-950 dark:bg-amber-500/10 dark:text-amber-100">
+        <div className={NOTICE}>
           <p className="min-w-0 flex-1">{openChecks} {openChecks === 1 ? "thing" : "things"} to check: Car Inventory and Car documents don&apos;t match, or a value could not be read.</p>
           <Button size="sm" variant="outline" nativeButton={false} render={<Link href="/data-check?tab=differences" />}>Open the data check</Button>
         </div>
@@ -74,7 +77,6 @@ async function Content() {
           <Button variant="outline" size="sm" nativeButton={false} render={<a href="/api/cars/export" download />}><Download /> Download Excel</Button>
         </div>
       )}
-      <CarsBoard cars={data.cars.map((c) => forRole(c, user.role))} role={user.role} docs={docs} canEdit={canOpenSheet} canEditRemarks={editsCars(user.role) && sheet} canEditDetails={isAdmin(user.role) && !sheet} canOpenDocs={user.modules.includes("register")} fromSheet={sheet} />
-    </>
+    </CarsBoard>
   );
 }

@@ -16,7 +16,7 @@ const count = async (page: Page) => Number((await page.getByText(/^(?:Showing|Fo
 
 test("every role can open Car Inventory, search and filter it", async ({ browser }) => {
   const sales = await as(browser, "marketing"); // Online Marketing look only: no target price, no bank
-  await expect(sales.getByRole("link", { name: "Car Inventory" }).first()).toBeVisible();
+  await expect(sales.getByRole("link", { name: "Inventory", exact: true }).first()).toBeVisible();
   await sales.goto("/cars");
   await expect(sales.getByRole("heading", { name: "Car Inventory" })).toBeVisible();
   await expect(sales.getByText(/^Showing \d+ of \d+ cars/)).toBeVisible({ timeout: 40_000 });
@@ -40,11 +40,11 @@ test("every role can open Car Inventory, search and filter it", async ({ browser
   await expect(sales.getByRole("columnheader", { name: "Plate" })).toBeVisible();
   expect(await sales.locator("tbody tr").count()).toBe(reserved);
 
-  // the details window: Online Marketing never see the target price or the bank
+  // the details beside the list: Online Marketing never see the target price or the bank
   await sales.locator("tbody tr").first().click();
-  await expect(sales.getByRole("dialog")).toBeVisible();
-  await expect(sales.getByRole("dialog").getByText("Target")).toHaveCount(0);
-  await expect(sales.getByRole("dialog").getByText("Encumbered to")).toHaveCount(0);
+  await expect(sales.getByRole("complementary", { name: "Car details" })).toBeVisible();
+  await expect(sales.getByRole("complementary", { name: "Car details" }).getByText("Target")).toHaveCount(0);
+  await expect(sales.getByRole("complementary", { name: "Car details" }).getByText("Encumbered to")).toHaveCount(0);
   await sales.keyboard.press("Escape");
 
   // the approver does see the target price
@@ -53,15 +53,15 @@ test("every role can open Car Inventory, search and filter it", async ({ browser
   await expect(approver.getByText(/^Showing \d+ of \d+ cars/)).toBeVisible({ timeout: 40_000 });
   await approver.getByRole("button", { name: "Table" }).click();
   await approver.locator("tbody tr").first().click();
-  await expect(approver.getByRole("dialog").getByText("Target")).toBeVisible();
-  await expect(approver.getByRole("dialog").getByText("Encumbered to")).toBeVisible();
+  await expect(approver.getByRole("complementary", { name: "Car details" }).getByText("Target")).toBeVisible();
+  await expect(approver.getByRole("complementary", { name: "Car details" }).getByText("Encumbered to")).toBeVisible();
   // Sales change the price list, so they see all of it
   const seller = await as(browser, "sales");
   await seller.goto("/cars");
   await expect(seller.getByText(/^Showing \d+ of \d+ cars/)).toBeVisible({ timeout: 40_000 });
   await seller.getByRole("button", { name: "Table" }).click();
   await seller.locator("tbody tr").first().click();
-  await expect(seller.getByRole("dialog").getByText("Target")).toBeVisible();
+  await expect(seller.getByRole("complementary", { name: "Car details" }).getByText("Target")).toBeVisible();
   await seller.close();
   await sales.close(); await approver.close();
 });
@@ -100,7 +100,7 @@ test("the car record: the same sections for every car, details edited by the Adm
   await expect(admin.getByText(/^Showing \d+ of \d+ cars/)).toBeVisible({ timeout: 40_000 });
   await admin.getByRole("button", { name: "Table" }).click();
   await admin.locator("tbody tr").first().click();
-  const dialog = admin.getByRole("dialog");
+  const dialog = admin.getByRole("complementary", { name: "Car details" });
   for (const section of ["Who the car is", "Status and price", "Where it is", "Papers"]) await expect(dialog.getByRole("heading", { name: section })).toBeVisible();
   for (const label of ["Model (year)", "Brand", "Make", "Color", "Body type", "Transmission", "Fuel", "Mileage", "Spare key"]) await expect(dialog.getByText(label, { exact: true }).first()).toBeVisible();
   await expect(dialog.getByRole("button", { name: "Edit status and price" })).toBeVisible();
@@ -130,8 +130,8 @@ test("the car record: the same sections for every car, details edited by the Adm
   await expect(sales.getByText(/^Showing \d+ of \d+ cars/)).toBeVisible({ timeout: 40_000 });
   await sales.getByRole("button", { name: "Table" }).click();
   await sales.locator("tbody tr").first().click();
-  await expect(sales.getByRole("dialog").getByRole("button", { name: "Edit status and price" })).toBeVisible();
-  await expect(sales.getByRole("dialog").getByRole("button", { name: "Edit details" })).toHaveCount(0);
+  await expect(sales.getByRole("complementary", { name: "Car details" }).getByRole("button", { name: "Edit status and price" })).toBeVisible();
+  await expect(sales.getByRole("complementary", { name: "Car details" }).getByRole("button", { name: "Edit details" })).toHaveCount(0);
   await sales.goto("/cars/tidy");
   await expect(sales.getByText("You don't have access to this page.")).toBeVisible();
   await sales.close();
@@ -140,6 +140,6 @@ test("the car record: the same sections for every car, details edited by the Adm
   await expect(viewer.getByText(/^Showing \d+ of \d+ cars/)).toBeVisible({ timeout: 40_000 });
   await viewer.getByRole("button", { name: "Table" }).click();
   await viewer.locator("tbody tr").first().click();
-  await expect(viewer.getByRole("dialog").getByRole("button", { name: /^Edit / })).toHaveCount(0);
+  await expect(viewer.getByRole("complementary", { name: "Car details" }).getByRole("button", { name: /^Edit / })).toHaveCount(0);
   await viewer.close();
 });

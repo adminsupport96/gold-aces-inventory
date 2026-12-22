@@ -2,7 +2,7 @@ import { describe, expect, it } from "vitest";
 import { askedOnAddACar, checkNewUnit, yearModel } from "../src/lib/docsbible/add-unit";
 import { ROLES, seesBuyingPrice } from "../src/lib/roles";
 
-const base = { make: "toyota", model_variant: "vios 1.3 e", year_model: "2019", color: "white" };
+const base = { make: "toyota", model_variant: "vios 1.3 e", year_model: "2019", color: "white", body_type: "sedan" };
 
 describe("the Add a car form", () => {
   it("keeps the year the way the sheet does: two digits", () => {
@@ -12,10 +12,10 @@ describe("the Add a car form", () => {
     expect(yearModel("3019")).toBeNull();
     expect(yearModel("abc")).toBeNull();
   });
-  it("needs the make, model, year and color, and says which are missing", () => {
+  it("needs the make, model, year, color and body type, and says which are missing", () => {
     const r = checkNewUnit({ make: "", model_variant: "", year_model: "", color: "" }, "2026-11-18");
     expect(r.ok).toBe(false);
-    if (!r.ok) expect(Object.keys(r.errors)).toEqual(["make", "model_variant", "year_model", "color"]);
+    if (!r.ok) expect(Object.keys(r.errors)).toEqual(["make", "model_variant", "year_model", "color", "body_type"]);
   });
   it("turns what was typed into the register's columns, in capitals like the sheet", () => {
     const r = checkNewUnit({ ...base, trans: "at", spare_key: "w/ spare key", mileage: "45t kms", reg_owner_name: " juan  dela cruz " }, "2026-11-18");
@@ -67,7 +67,7 @@ it("takes Gold Aces' buying sources, written any way", async () => {
 });
 
 describe("Add a car: how Gold Aces buys it (15 Dec 2026)", () => {
-  const base = { make: "Toyota", model_variant: "Vios", year_model: "2019", color: "White" };
+  const base = { make: "Toyota", model_variant: "Vios", year_model: "2019", color: "White", body_type: "SEDAN" };
   it("keeps the seller's contact, the renewal date and the owner number", () => {
     const r = checkNewUnit({ ...base, seller_contact: "0917 123 4567", or_expiry: "05/31/2027", owner_no: "2" }, "2026-12-15");
     expect(r.ok && r.fields).toMatchObject({ seller_contact: "0917 123 4567", or_expiry: "2027-05-31", owner_no: "2" });
@@ -81,7 +81,7 @@ describe("Add a car: how Gold Aces buys it (15 Dec 2026)", () => {
 });
 
 describe("Add a car: the seller's contact and email (16 Dec 2026)", () => {
-  const base = { make: "Toyota", model_variant: "Vios", year_model: "2019", color: "White" };
+  const base = { make: "Toyota", model_variant: "Vios", year_model: "2019", color: "White", body_type: "SEDAN" };
   it("keeps the email in small letters and refuses one without an @", () => {
     const r = checkNewUnit({ ...base, seller_email: " Juan@Gmail.com " }, "2026-12-17");
     expect(r.ok && r.fields).toMatchObject({ seller_email: "juan@gmail.com" });

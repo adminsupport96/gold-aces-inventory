@@ -91,6 +91,39 @@ export function newUnitRow(plate: string, f: Record<string, string | number | nu
   ].map(cell);
 }
 
+/** The PRICELIST section of each body type of Add a car (22 Dec 2026). */
+export const PRICELIST_SECTION: Record<string, string> = { SEDAN: "SEDAN/HATCHBACK", HATCHBACK: "SEDAN/HATCHBACK", "PICK-UP": "PICK-UP", SUV: "CROSSOVER & SUV", MPV: "CROSSOVER & SUV", VAN: "VAN" };
+const sectionKey = (s: string) => heading(s).toUpperCase().replace(/[^A-Z0-9]/g, "");
+
+/** The car saved by Add a car as a PRICELIST row, A to N: ready (1), YM, MAKE, COLOR, MILEAGE, TRANS, PRICE (blank: New cars to price), CONDUCTION,
+ *  PLATE #, TARGET and SALE (blank), ORIGIN, Date arrived, REMARKS (blank). */
+export function priceListRow(plate: string, f: Record<string, string | number | null | undefined>): string[] {
+  const [y, m, d] = t(f.arrival_date).split("-");
+  const km = Number(t(f.mileage).replace(/\D/g, ""));
+  return [
+    "1", t(f.year_model).slice(-2), [f.make, f.model_variant].map(t).filter(Boolean).join(" "), f.color, km ? `${Math.max(1, Math.round(km / 1000))}TKM` : "",
+    f.trans === "CVT" ? "AT" : f.trans, "", f.cs_no, normalizePlate(String(plate)), "", "", originOf(f.owner_no, f.mo_file), y && m && d ? `${m}/${d}/${y}` : "", "",
+  ].map(cell);
+}
+
+/**
+ * Where a new car goes on PRICELIST (the 1-based row to insert at): in its section (`section`, a PRICELIST_SECTION heading), before the first
+ * car of an older year model, or of the same year whose MAKE comes later A to Z; else under the section's last car. Null: no such heading.
+ */
+export function priceListSlot(values: string[][], section: string, year: string, make: string): number | null {
+  const want = sectionKey(section), yy = Number(t(year).slice(-2)), name = t(make).toUpperCase();
+  const start = values.findIndex((r, i) => i > 0 && normalizePlate(r[8] || r[7]).length < 4 && [r[0], r[1], r[2]].some((v) => t(v) && !/^\d+$/.test(t(v)) && sectionKey(t(v)) === want));
+  if (start < 0) return null;
+  let i = start + 1;
+  for (; i < values.length; i++) {
+    const r = values[i] ?? [];
+    if (normalizePlate(r[8] || r[7]).length < 4) break; // the next heading, a blank row or the count: the section ends
+    const ry = Number(t(r[1]).slice(-2));
+    if (ry < yy || (ry === yy && t(r[2]).toUpperCase() > name)) break;
+  }
+  return i + 1;
+}
+
 /** The first empty row under everything in A to N (1-based): below the last car, week heading or note, so a blank row between weeks is never filled. */
 export function nextEmptyRow(values: string[][]): number {
   let last = 0;

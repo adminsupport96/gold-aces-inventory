@@ -3,13 +3,14 @@ import { fakeDb, fileRow, folderRow, type FakeDb } from "./fake-db";
 import { createMockDocsBridge, plateOfFolderName } from "@/lib/docs/bridge";
 import { earlierFolderName, soldSince } from "@/lib/docs/earlier";
 import type { SoldRow } from "@/lib/sold/rows";
+import { earlierRound } from "@/lib/sold/to-move";
 
 let db: FakeDb;
 vi.mock("server-only", () => ({}));
 vi.mock("@/lib/docsbible/review-server", () => ({ docsDb: () => db.admin }));
 vi.mock("@/lib/sold/sheet", () => ({ soldSheetOn: () => false, loadSoldRows: async () => [] }));
 vi.mock("@/lib/docs/service", () => ({ defaultDocsDeps: () => { throw new Error("pass deps"); } }));
-const { keepEarlierArrival, loadEarlierArrivals, soldBefore } = await import("@/lib/docs/rebuy");
+const { dropKept, keepEarlierArrival, keepSheetRow, keptArrivals, loadEarlierArrivals, soldBefore } = await import("@/lib/docs/rebuy");
 
 describe("the folder of a bought-back car", () => {
   it("is named SOLD BEFORE with the month it was sold, and is never taken for the car's folder again", () => {
@@ -78,5 +79,18 @@ describe("buying a car back", () => {
     expect(db.tables.car_earlier_arrivals).toHaveLength(1); // the same record, not a second one
     expect((db.tables.car_earlier_arrivals[0].files as unknown[]).length).toBe(2);
     expect(db.tables.folder_files).toEqual([]);
+  });
+});
+
+describe("a car on a new units tab, not in the app, added as a new arrival", () => {
+  it("its old row is the earlier time round's, never sold or not, so the car gets a new row; taken back when the car is not saved", async () => {
+    db = fakeDb({ car_earlier_arrivals: [] });
+    const id = await keepSheetRow("GNV 8341", "2026-10-27", "user-1");
+    const kept = await keptArrivals("GNV8341"), row = { plate: "GNV8341", arrived: "2026-10-27" };
+    expect(kept.get("GNV8341")).toBe("2026-10-27");
+    expect(earlierRound(row, [], "2026-12-22", kept.get("GNV8341"))).toBe(true);
+    expect(earlierRound({ ...row, arrived: "2026-12-22" }, [], "2026-12-22", kept.get("GNV8341"))).toBe(false); // the new row is its own: not added twice
+    await dropKept(id);
+    expect((await keptArrivals("GNV8341")).size).toBe(0);
   });
 });

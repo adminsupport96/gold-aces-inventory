@@ -22,5 +22,5 @@ async function Content({ searchParams }: { searchParams: PageProps<"/documents/a
   const initialPlate = typeof q.plate === "string" ? q.plate.toUpperCase().replace(/[^A-Z0-9 ]/g, "").slice(0, 12) : "";
   // opened from a car of the new units tab: the form starts from its row (the person checks it against the OR/CR)
   const fromSheet = initialPlate ? await newUnitOnSheet(initialPlate).catch(() => null) : null;
-  return <AddFlow initialPlate={initialPlate} fromSheet={fromSheet ? { row: fromSheet.row, details: fromSheet.details, remarks: fromSheet.remarks } : null} buyingPrices={seesBuyingPrice(user.role)} suggestions={await loadSuggestions().catch(() => ({ makes: [], colors: [], models: [] }))} />;
+  return <AddFlow initialPlate={initialPlate} fromSheet={fromSheet ? { row: fromSheet.row, details: fromSheet.details, remarks: fromSheet.remarks, arrived: fromSheet.arrived } : null} buyingPrices={seesBuyingPrice(user.role)} suggestions={await loadSuggestions().catch(() => ({ makes: [], colors: [], models: [] }))} />;
 }

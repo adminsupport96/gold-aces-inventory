@@ -3,12 +3,12 @@ import { cells, sharedFor, sheetsCall } from "@/lib/google/sheets";
 import { normalizePlate } from "@/lib/rules/plate";
 import { FIELD_NAME } from "@/lib/cars/sections";
 import { manilaToday } from "@/lib/dates";
-import { DOCS_CHECK_COLUMN, docsHeader, olderYearTabs, FOR_CHECKING, firstPriceCells, inThousands, isSheetOwned, layoutOk, NEW_UNIT_COLUMNS, nextEmptyRow, remarksRow, sheetUnits, writeTabOf, yearTabs, type SheetUnit } from "./sheet-rows";
+import { DOCS_CHECK_COLUMN, docsHeader, olderYearTabs, FOR_CHECKING, firstPriceCells, inThousands, isSheetOwned, layoutOk, NEW_UNIT_COLUMNS, nextEmptyRow, priceListSlot, remarksRow, sheetUnits, writeTabOf, yearTabs, type SheetUnit } from "./sheet-rows";
 
 // The Gold Aces price list sheet (15 Dec 2026). The app READS the price list tab (Car Inventory shows it), writes into it only a first price
 // (PRICE and an empty TARGET of an unpriced car's own row, from New cars to price: writeFirstPrice, 16 Dec 2026), and APPENDS rows to
-// this year's new units tab ("2026 NEW UNITS", found by its name: yearTabs), columns A to N only, by itself once the car's OR and CR are checked (send.ts sendWhenReady), coloured light red as a new car; and FOR CHECKING into the blank DOCS CHECK cell (P) of a new unit's row (writeForChecking, 17 Dec 2026), each with the dropdowns of the row above (copyDropdowns). Nothing else of the sheet is ever written: appendNewUnit and writeFirstPrice
-// are the only writes. Env: PRICELIST_SHEET_ID, PRICELIST_TAB (default "PRICELIST").
+// this year's new units tab ("2026 NEW UNITS", found by its name: yearTabs), columns A to N only, by itself once the car's OR and CR are checked (send.ts sendWhenReady), coloured light red as a new car; and FOR CHECKING into the blank DOCS CHECK cell (P) of a new unit's row (writeForChecking, 17 Dec 2026), each with the dropdowns of the row above (copyDropdowns). A car from Add a car also goes onto PRICELIST, a new row in its body type's section by year model, gray until VALIDATED
+// (insertPriceListRow and clearValidatedGray, 22 Dec 2026). Nothing else of the sheet is ever written. Env: PRICELIST_SHEET_ID, PRICELIST_TAB (default "PRICELIST").
 // Without PRICELIST_SHEET_ID (local development, the tests) the app keeps its own list and writes nothing.
 
 const env = (k: string) => process.env[k]?.trim() || "";
@@ -19,6 +19,8 @@ export const priceListTestMode = () => /^(1|yes|true|on)$/i.test(env("PRICELIST_
 const priceTab = () => env("PRICELIST_TAB") || "PRICELIST";
 /** Light red 3 of the Sheets palette (#F4CCCC): a car the app has just added. */
 const NEW_CAR_RED = { red: 0.957, green: 0.8, blue: 0.8 };
+/** Light gray 2 of the Sheets palette (#D9D9D9): a car Add a car put on PRICELIST, its papers not VALIDATED yet (22 Dec 2026). */
+const NOT_VALIDATED_GRAY = { red: 0.851, green: 0.851, blue: 0.851 };
 
 const call = (path: string, init?: RequestInit) => sheetsCall(env("PRICELIST_SHEET_ID"), path, init);
 
@@ -167,6 +169,62 @@ export async function writeRemarks(plate: string, text: string): Promise<{ row: 
   readPriceListValues.clear();
   if ((await plateAt()) !== key) throw new Error(`The status was written to ${tab} cell N${row}, but that row no longer shows ${key} (someone moved rows at the same moment). Check N${row} in the sheet now.`);
   return { row };
+}
+
+const sheetIdOf = async (tab: string) => (await call("?fields=sheets.properties(sheetId,title)")).sheets?.find((s) => s.properties.title === tab)?.properties.sheetId;
+
+/**
+ * A car from Add a car onto PRICELIST (22 Dec 2026): a new row in its body type's section, by year model (priceListSlot), A to N, gray until its
+ * papers are VALIDATED. The row and its gray go in one call; a failure writing the values takes the empty row out again. Null: the plate is
+ * already on PRICELIST (nothing written).
+ */
+export async function insertPriceListRow(row: string[], section: string): Promise<{ row: number } | null> {
+  if (row.length !== NEW_UNIT_COLUMNS) throw new Error("A PRICELIST row is 14 cells (A to N)");
+  const tab = priceTab(), values = await readPriceListNow(), key = normalizePlate(row[8]);
+  const head = (values[0] ?? []).map((c) => String(c ?? "").trim().toUpperCase());
+  if (head[2] !== "MAKE" || !/^PLATE/.test(head[8] ?? "")) throw new Error("PRICELIST's columns moved (the app expects MAKE in C and PLATE # in I): nothing was written.");
+  if (values.some((r, i) => i > 0 && normalizePlate(r[8] || r[7] || "") === key)) return null;
+  const at = priceListSlot(values, section, row[1], row[2]);
+  if (at === null) throw new Error(`PRICELIST has no ${section} heading: nothing was written. Add the car's row by hand.`);
+  const sheetId = await sheetIdOf(tab);
+  if (sheetId === undefined) throw new Error(`The ${tab} tab was not found.`);
+  const span = { sheetId, startRowIndex: at - 1, endRowIndex: at };
+  // the new row takes the look of the car above it (never of the heading: then of the car below)
+  const carAbove = normalizePlate(values[at - 2]?.[8] || values[at - 2]?.[7] || "").length >= 4;
+  await call(":batchUpdate", { method: "POST", body: JSON.stringify({ requests: [
+    { insertDimension: { range: { ...span, dimension: "ROWS" }, inheritFromBefore: carAbove } },
+    { repeatCell: { range: { ...span, startColumnIndex: 0, endColumnIndex: NEW_UNIT_COLUMNS }, cell: { userEnteredFormat: { backgroundColor: NOT_VALIDATED_GRAY } }, fields: "userEnteredFormat.backgroundColor" } },
+  ] }) });
+  readPriceListValues.clear();
+  try {
+    await call(`/values/${cells(tab, `A${at}:N${at}`)}?valueInputOption=USER_ENTERED`, { method: "PUT", body: JSON.stringify({ values: [row] }) });
+  } catch (e) {
+    await call(":batchUpdate", { method: "POST", body: JSON.stringify({ requests: [{ deleteDimension: { range: { ...span, dimension: "ROWS" } } }] }) }).catch(() => undefined);
+    throw e;
+  }
+  return { row: at };
+}
+
+/** The gray of a car Add a car put on PRICELIST comes off once its new units row says VALIDATED (`validated`: plates). Only the app's own gray
+ *  is cleared, so a colour a person gave a row stays. Returns how many rows. */
+export async function clearValidatedGray(validated: Set<string>): Promise<number> {
+  if (!priceListSheetOn() || !validated.size) return 0;
+  const tab = priceTab();
+  type Cell = { formattedValue?: string; effectiveFormat?: { backgroundColor?: { red?: number; green?: number; blue?: number } } };
+  const r = await call(`?ranges=${cells(tab, "A1:I")}&fields=sheets(properties.sheetId,data(rowData(values(formattedValue,effectiveFormat.backgroundColor))))`) as
+    { sheets?: { properties?: { sheetId?: number }; data?: { rowData?: { values?: Cell[] }[] }[] }[] };
+  const sheetId = r.sheets?.[0]?.properties?.sheetId, rows = r.sheets?.[0]?.data?.[0]?.rowData ?? [];
+  if (sheetId === undefined) return 0;
+  const near = (a: number | undefined, b: number) => Math.abs((a ?? 0) - b) < 0.01;
+  const gray = (c: Cell | undefined) => { const g = c?.effectiveFormat?.backgroundColor; return near(g?.red, NOT_VALIDATED_GRAY.red) && near(g?.green, NOT_VALIDATED_GRAY.green) && near(g?.blue, NOT_VALIDATED_GRAY.blue); };
+  const at = rows.map((row, i) => ({ v: row.values ?? [], i })).filter(({ v }) => validated.has(normalizePlate(v[8]?.formattedValue || v[7]?.formattedValue || "")) && gray(v[0])).map(({ i }) => i);
+  if (!at.length) return 0;
+  // backgroundColor in the field mask with no colour given: the cells go back to no fill
+  await call(":batchUpdate", { method: "POST", body: JSON.stringify({ requests: at.map((i) => ({ repeatCell: {
+    range: { sheetId, startRowIndex: i, endRowIndex: i + 1, startColumnIndex: 0, endColumnIndex: NEW_UNIT_COLUMNS }, cell: { userEnteredFormat: {} }, fields: "userEnteredFormat.backgroundColor",
+  } })) }) });
+  readPriceListValues.clear();
+  return at.length;
 }
 
 /** The plates on the new units tabs. Read only. */

@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { firstPriceCells, inThousands, newUnitRow, NEW_UNIT_COLUMNS, nextEmptyRow, originOf, remarksRow, sheetCars, sheetUnits, unpricedRows } from "@/lib/pricelist/sheet-rows";
+import { firstPriceCells, inThousands, newUnitRow, NEW_UNIT_COLUMNS, nextEmptyRow, originOf, priceListRow, priceListSlot, PRICELIST_SECTION, remarksRow, sheetCars, sheetUnits, unpricedRows } from "@/lib/pricelist/sheet-rows";
 import type { CarRow } from "@/lib/cars/model";
 
 const HEAD = ["", "YM", "MAKE", "COLOR", "MILEAGE", "TRANS", "PRICE", "CONDUCTION", "PLATE #", "TARGET", "SALE", "ORIGIN", "Date arrived", "", "LOCATION"];
@@ -307,5 +307,32 @@ describe("the status box writes PRICELIST's REMARKS", () => {
     expect(() => remarksRow([["PLATE"], row("NKF4771")], "NKF4771")).toThrow(/columns moved/);
     expect(() => remarksRow([head, row("NKF4771")], "ZZZ999")).toThrow(/not on PRICELIST/);
     expect(() => remarksRow([head, row("NKF4771"), row("NKF 4771")], "NKF4771")).toThrow(/2 times/);
+  });
+});
+
+describe("Add a car's car onto PRICELIST (22 Dec 2026)", () => {
+  const H = ["", "YM", "MAKE", "COLOR", "MILEAGE", "TRANS", "PRICE", "CONDUCTION", "PLATE #", "TARGET", "SALE", "ORIGIN", "Date arrived", "", "LOCATION"];
+  const car = (ym: string, make: string, plate: string) => ["1", ym, make, "WHITE", "20TKM", "AT", "500", "", plate, "", "", "", "12/01/2026", ""];
+  const sheet = [
+    H,
+    ["", "SEDAN/HATCHBACK", "", "", "", "", "", "", "", "", "", "", "", "", "12/19"],
+    car("26", "MG 5 CORE", "AAA1001"), car("25", "MITSUBISHI MIRAGE", "AAA1002"), car("25", "TOYOTA VIOS", "AAA1003"), car("21", "TOYOTA VIOS", "AAA1004"),
+    ["", "PICK-UP"], car("24", "FORD RANGER", "AAA2001"),
+    ["", "C R O S S O V E R      &      S U V"], car("26", "BYD SEALION", "AAA3001"),
+    ["", "", "VAN"], car("26", "TOYOTA TAMARAW", "AAA4001"),
+    ["118"],
+  ];
+  it("goes in its section by year model, newest first, then A to Z by make", () => {
+    expect(priceListSlot(sheet, PRICELIST_SECTION.HATCHBACK, "2025", "HONDA CITY")).toBe(4); // before the 25 Mitsubishi
+    expect(priceListSlot(sheet, "SEDAN/HATCHBACK", "25", "TOYOTA WIGO")).toBe(6); // after the 25 Toyota Vios
+    expect(priceListSlot(sheet, "SEDAN/HATCHBACK", "2027", "KIA")).toBe(3); // the first of its section
+    expect(priceListSlot(sheet, "SEDAN/HATCHBACK", "15", "HONDA JAZZ")).toBe(7); // under the section's last car
+    expect(priceListSlot(sheet, PRICELIST_SECTION.SUV, "22", "MG ZS")).toBe(11); // the spaced heading
+    expect(priceListSlot(sheet, PRICELIST_SECTION.VAN, "17", "NISSAN URVAN")).toBe(13); // the heading in C, above the count row
+    expect(priceListSlot(sheet, "TRUCK", "22", "ISUZU")).toBeNull();
+  });
+  it("is the car as the tab writes it, price and remarks left blank", () => {
+    expect(priceListRow("gnv 8341", { year_model: "2026", make: "GEELY", model_variant: "EX5 EM-i PRO", color: "GRAY", mileage: "3,000 KM", trans: "CVT", cs_no: "", owner_no: 1, mo_file: "REG7", arrival_date: "2026-10-27" }))
+      .toEqual(["1", "26", "GEELY EX5 EM-i PRO", "GRAY", "3TKM", "AT", "", "", "GNV8341", "", "", "1ST/REG7", "10/27/2026", ""]);
   });
 });

@@ -11,6 +11,8 @@ import { DOC_LABELS, type DocType } from "@/lib/docs/types";
 import type { FolderPreview } from "@/lib/docs/service";
 import { SCAN_LABEL, type ScanKey } from "@/lib/cars/scan-keys";
 import { FIELD_BY_KEY, formatPlate, type FieldKey } from "@/lib/cars/standards";
+import { manilaToday } from "@/lib/dates";
+import { dateOf } from "@/lib/docsbible/normalize";
 import { REQUIRED_DETAILS, type UnitDetailsInput } from "@/lib/docsbible/add-unit";
 import { NativeSelect } from "@/components/ui/native-select";
 import { CameraCapture } from "@/components/shared/camera-capture";
@@ -34,7 +36,7 @@ const EVERY_CAR: [string, string][] = [["OR", "the official receipt (OR)"], ["CR
 type Reading = { values: Partial<Record<OrcrField, string>>; unsure: OrcrField[] };
 
 /** The new car: its plate and details in one form, then the documents. Each photo is filed and read; when the batch ends the team is told once. */
-export function AddFlow({ suggestions, initialPlate = "", fromSheet = null, buyingPrices = false }: { suggestions: { makes: string[]; colors: string[]; models: string[] }; initialPlate?: string; /** the car's row on the new units tab, to start the form from */ fromSheet?: { row: number; details: Record<string, string>; remarks: string } | null; /** the roles that may see what Gold Aces paid */ buyingPrices?: boolean }) {
+export function AddFlow({ suggestions, initialPlate = "", fromSheet = null, buyingPrices = false }: { suggestions: { makes: string[]; colors: string[]; models: string[] }; initialPlate?: string; /** the car's row on the new units tab, to start the form from */ fromSheet?: { row: number; details: Record<string, string>; remarks: string; arrived: string | null } | null; /** the roles that may see what Gold Aces paid */ buyingPrices?: boolean }) {
   const [plate, setPlate] = useState(initialPlate);
   const [preview, setPreview] = useState<FolderPreview | null>(null);
   const [looking, setLooking] = useState(false);
@@ -43,7 +45,7 @@ export function AddFlow({ suggestions, initialPlate = "", fromSheet = null, buyi
   const [boughtBackNote, setBoughtBackNote] = useState<string | null>(null);
   const [saved, setSaved] = useState<string | null>(null);
   const [details, setDetails] = useState<UnitDetailsInput>({ make: "", model_variant: "", year_model: "", color: "", category: "NORMAL", ...(fromSheet?.details as Partial<UnitDetailsInput> | undefined) });
-  const [sheetRow, setSheetRow] = useState<{ tab?: string; row: number; remarks: string; earlier?: boolean } | null>(fromSheet); // the new units row the form started from
+  const [sheetRow, setSheetRow] = useState<{ tab?: string; row: number; remarks: string; arrived: string | null } | null>(fromSheet); // the new units row the form started from
   const sheetFilled = useRef<Record<string, string>>({}); // what a looked-up row put in the boxes: taken out again when the plate changes
   const [boughtAs, setBoughtAs] = useState<BoughtAs | "">("");
   const [errors, setErrors] = useState<Record<string, string>>({});
@@ -105,7 +107,7 @@ export function AddFlow({ suggestions, initialPlate = "", fromSheet = null, buyi
 
   async function check(typed: string = plate) {
     if (typed.replace(/[^A-Za-z0-9]/g, "").length < 5) return;
-    setLooking(true); setFinished(null); setErrors({}); setFormError(null);
+    setLooking(true); setFinished(null); setErrors({}); setFormError(null); setAgain(false);
     const [folder, status] = await Promise.all([previewAddAction(typed), unitStatusAction(typed)]);
     setPreview(folder); setUnit(status);
     // on a new units tab but not in the app: the empty boxes start from its row, so nothing on the sheet is typed again (22 Dec 2026)
@@ -174,7 +176,12 @@ export function AddFlow({ suggestions, initialPlate = "", fromSheet = null, buyi
   useEffect(() => { if (saved && ready) sendWaiting(); }, [saved, ready]); // eslint-disable-line react-hooks/exhaustive-deps
   // a plate whose car was sold: Gold Aces is buying it back, the form adds it as a new arrival (the app saw it by itself)
   const boughtBack = unit?.exists && unit.soldBefore ? unit.soldBefore : null;
-  const inBible = !!unit && (unit.exists && !boughtBack || !!saved);
+  // a car in Gold Aces, not sold, that left and came back (another display centre, a deal that fell through): only when the person says so
+  const [again, setAgain] = useState(false);
+  // arrived later than its row on the sheet (today when the box is empty): a new arrival, with a new row (addUnitAction decides the same way)
+  const arrives = details.arrival_date?.trim() ? dateOf(details.arrival_date).value : manilaToday();
+  const newRow = !!sheetRow?.arrived && !!arrives && arrives > sheetRow.arrived;
+  const inBible = !!unit && (unit.exists && !boughtBack && !again || !!saved);
   const set = (k: keyof UnitDetailsInput, v: string) => { setDetails((d) => ({ ...d, [k]: v })); setErrors((e) => { const { [k]: _gone, ...rest } = e; void _gone; return rest; }); };
 
   async function saveUnit() {
@@ -183,7 +190,7 @@ export function AddFlow({ suggestions, initialPlate = "", fromSheet = null, buyi
     setSaving(true); setFormError(null);
     // the ID's address only when the checked CR gives none: the CR's fills only an empty box, so it must not find the ID's there
     const crAddress = !!checks.certificate_of_registration?.values.ownerAddress?.trim();
-    const r = await addUnitAction(plate, { ...details, reg_owner_address: crAddress ? undefined : details.reg_owner_address || undefined, bought_as: boughtAs || undefined }, repairs);
+    const r = await addUnitAction(plate, { ...details, reg_owner_address: crAddress ? undefined : details.reg_owner_address || undefined, bought_as: boughtAs || undefined }, repairs, again);
     setSaving(false);
     if (r.ok) { setRepairNote(r.repairNote ?? null); setSheetNote(r.sheetNote ?? null); setBoughtBackNote(r.boughtBackNote ?? null); if (r.boughtBackNote) void check(r.plate); /* the new folder, not the first one */ setRepairs({ keys: [], other: {}, typed: "" }); setSaved(r.plate); sendWaiting(); return; } // photos that cannot go yet (the folder is not settled) stay chosen, and go once it is
     setErrors(r.errors ?? {}); setFormError(r.message);
@@ -248,19 +255,21 @@ export function AddFlow({ suggestions, initialPlate = "", fromSheet = null, buyi
           )}
           {saved ? (
             <p className="flex items-center gap-2 rounded-lg bg-emerald-50 p-3 text-sm text-emerald-900 dark:bg-emerald-500/10 dark:text-emerald-200"><Check className="size-4" aria-hidden /> {details.year_model.slice(-2)} {details.make} {details.model_variant} ({saved}) is in Gold Aces.{waiting === 0 && queue.items.length === 0 ? " Now add its documents." : ""}{repairNote ? ` ${repairNote}` : ""}{sheetNote ? ` ${sheetNote}` : ""}{boughtBackNote ? ` ${boughtBackNote}` : ""}</p>
-          ) : unit?.exists && !boughtBack ? (
+          ) : unit?.exists && !boughtBack && !again ? (
             <div className="space-y-2 text-sm">
-              <p className="flex items-center gap-2 rounded-lg bg-emerald-50 p-3 text-emerald-900 dark:bg-emerald-500/10 dark:text-emerald-200"><Check className="size-4" aria-hidden /> This car is already in Gold Aces: {unit.name}.</p>
+              <p className="flex items-center gap-2 rounded-lg bg-emerald-50 p-3 text-emerald-900 dark:bg-emerald-500/10 dark:text-emerald-200"><Check className="size-4" aria-hidden /> This car is already in Gold Aces: {unit.name}{unit.arrival ? `, arrived ${unit.arrival.slice(0, 10)}` : ""}.</p>
               <p className="text-muted-foreground">It has not been sold, so it is not added again. Add its documents below.</p>
+              <p className="text-muted-foreground">It left Gold Aces and came back without a sale (sent to another display centre, a deal that fell through)? <Button type="button" variant="outline" size="sm" onClick={() => setAgain(true)}>Bring it in again</Button></p>
             </div>
           ) : (
             <form className="space-y-4" onSubmit={(e) => { e.preventDefault(); void saveUnit(); }}>
               {!unit?.exists && unit?.soldEarlier && <p className="flex gap-2 rounded-lg bg-amber-50 p-3 text-sm text-amber-950 dark:bg-amber-500/10 dark:text-amber-100" role="status"><CircleAlert className="mt-0.5 size-4 shrink-0" aria-hidden /><span>Gold Aces sold this car before ({[unit.soldEarlier.month, unit.soldEarlier.buyer && `to ${unit.soldEarlier.buyer}`].filter(Boolean).join(", ")}). If it was bought back (cash or trade-in), save it: it goes back into the inventory as a new arrival.</span></p>}
-              {sheetRow && <p className="rounded-lg bg-sky-50 p-3 text-sm text-sky-900 dark:bg-sky-500/10 dark:text-sky-200" role="status">{sheetRow.earlier
-                ? <>The make, model, year and color are from its earlier row on the price list sheet&apos;s {sheetRow.tab ?? "new units tab"}, row {sheetRow.row}. Check every box against the OR/CR. It goes on the sheet again as a new arrival once its OR and CR are checked.</>
-                : <>Filled from the price list sheet&apos;s {sheetRow.tab ?? "new units tab"}, row {sheetRow.row}{sheetRow.remarks ? ` (remarks: ${sheetRow.remarks})` : ""}. Check every box against the OR/CR. This car is already on the sheet, so it is not added there again.</>}</p>}
+              {sheetRow && <p className={`rounded-lg p-3 text-sm ${newRow ? "bg-amber-50 text-amber-950 dark:bg-amber-500/10 dark:text-amber-100" : "bg-sky-50 text-sky-900 dark:bg-sky-500/10 dark:text-sky-200"}`} role="status">{newRow
+                ? <>This car is already on the price list sheet&apos;s {sheetRow.tab ?? "new units tab"} (row {sheetRow.row}, arrived {sheetRow.arrived}). You can still add it: it gets a new row there once its OR and CR are checked, and the old row stays. PRICELIST never lists it twice. The make, model, year and color are filled from the old row: check them against the OR/CR. Not a new arrival, only recording that old row&apos;s car? Type {sheetRow.arrived} as the date it arrived.</>
+                : <>Filled from the price list sheet&apos;s {sheetRow.tab ?? "new units tab"}, row {sheetRow.row}{sheetRow.remarks ? ` (remarks: ${sheetRow.remarks})` : ""}. Check every box against the OR/CR. {sheetRow.arrived ? <>The date it arrived is not later than that row&apos;s ({sheetRow.arrived}), so the car keeps that row. Bought again? Type the new date it arrived and it gets a new row.</> : "That row has no date it arrived, so the car keeps that row."}</>}</p>}
+              {again && unit?.exists && <p className="flex gap-2 rounded-lg bg-amber-50 p-3 text-sm text-amber-950 dark:bg-amber-500/10 dark:text-amber-100" role="status"><CircleAlert className="mt-0.5 size-4 shrink-0" aria-hidden /><span>This car is already in Gold Aces: {unit.name}{unit.arrival ? `, arrived ${unit.arrival.slice(0, 10)}` : ""}. Saving brings it in again as a new arrival: its time round so far is kept on the car&apos;s page, its folder and papers stay with it, and it goes on the new units tab again. Only for a car that really left and came back, or it is counted twice. <button type="button" className="underline underline-offset-2" onClick={() => setAgain(false)}>Cancel</button></span></p>}
               {boughtBack && unit?.exists && <p className="flex gap-2 rounded-lg bg-blue-50 p-3 text-sm text-blue-950 dark:bg-blue-500/10 dark:text-blue-100"><CircleAlert className="mt-0.5 size-4 shrink-0" aria-hidden /><span>Gold Aces sold this car{boughtBack.on ? ` (${boughtBack.on})` : ""}{boughtBack.buyer ? ` to ${boughtBack.buyer}` : ""}: {unit.name}. Saving adds it as bought back. Its first folder is renamed &quot;SOLD BEFORE · …&quot; and stays in Drive, a new folder is made, and its first papers, approvals and sale stay on the car&apos;s page as an earlier arrival.</span></p>}
-              <p className="text-sm text-muted-foreground">{boughtBack ? "Type the details as the car is now." : unit ? "This plate is not in Gold Aces yet." : "Type the plate, then the car's details."} Only the plate, brand, make, model (year) and color are needed (*). The rest can be filled in later.</p>
+              <p className="text-sm text-muted-foreground">{boughtBack || again ? "Type the details as the car is now." : unit ? "This plate is not in Gold Aces yet." : "Type the plate, then the car's details."} Only the plate, brand, make, model (year), color and body type are needed (*): the body type says where the car goes on PRICELIST. The rest can be filled in later.</p>
               <h3 className="border-b pb-1 text-sm font-semibold">From the papers <span className="font-normal text-muted-foreground">(filled by the photos: check each box)</span></h3>
               <div className="space-y-3 rounded-lg border border-dashed p-3 text-sm">
                 <p className="font-medium">CR and OR</p>
@@ -375,7 +384,7 @@ export function AddFlow({ suggestions, initialPlate = "", fromSheet = null, buyi
         </Card>
       )}
       {/* right after saving (the folder is made with the car), even while the photos upload */}
-      {(saved || (unit?.exists && !boughtBack && ready)) && <SellerStep plate={saved ?? plate} />}
+      {(saved || (unit?.exists && !boughtBack && !again && ready)) && <SellerStep plate={saved ?? plate} />}
     </div>
   );
 }

@@ -3,6 +3,7 @@ import { manilaToday } from "@/lib/dates";
 import { docsDb } from "@/lib/docsbible/review-server";
 import { normalizePlate } from "@/lib/rules/plate";
 import { loadSoldRows, soldSheetOn } from "@/lib/sold/sheet";
+import { latestArrivals } from "@/lib/sold/to-move";
 import { isEarlierFolder } from "./bridge";
 import { earlierFolderName, soldSince } from "./earlier";
 import { defaultDocsDeps, type DocsDeps } from "./service";
@@ -29,6 +30,55 @@ export async function soldBefore(plate: string): Promise<SoldBefore | null> {
 }
 
 type Row = Record<string, unknown>;
+
+/** Each plate's latest kept earlier arrival (the arrival date of the car record Add a car set aside), for the new units tab: a row up to that
+ *  date is the earlier time round's. `plate`: that plate only. Empty before migration 101. */
+export async function keptArrivals(plate?: string): Promise<Map<string, string>> {
+  const q = docsDb().from("car_earlier_arrivals").select("plate_no, workflow, unit:docs_units(arrival_date)");
+  const { data, error } = await (plate ? q.eq("plate_no", normalizePlate(plate)) : q);
+  if (error) return new Map();
+  return latestArrivals(((data ?? []) as unknown as { plate_no: string; workflow: { sheet_arrived?: string } | null; unit: { arrival_date: string | null } | null }[]).map((r) => ({ plate: r.plate_no, arrived: r.unit?.arrival_date ?? r.workflow?.sheet_arrived ?? null })));
+}
+
+/**
+ * A car added on Add a car that has a NEW UNITS row but no record in the app (22 Dec 2026), and arrived later than that row: the row is its earlier
+ * time round, kept with the row's arrival date (`workflow.sheet_arrived`, there is no car record to take it from), so the car gets a new row.
+ * The kept arrival's id, to take it back when the car is then not saved.
+ */
+export async function keepSheetRow(plate: string, arrived: string, actor: string): Promise<string> {
+  const { data, error } = await docsDb().from("car_earlier_arrivals").insert({ plate_no: normalizePlate(plate), unit_id: null, workflow: { sheet_arrived: arrived }, created_by: actor }).select("id").single();
+  fail("Could not keep the car's earlier row", error);
+  return (data as { id: string }).id;
+}
+export async function dropKept(id: string): Promise<void> {
+  fail("Could not take back the earlier row", (await docsDb().from("car_earlier_arrivals").delete().eq("id", id)).error);
+}
+
+/**
+ * A car that left Gold Aces without a sale and came back (22 Dec 2026: sent to another display centre, a deal that fell through): its time round
+ * so far is kept as an earlier arrival, as it was, for the car's page. Nothing is renamed or cleared: it never changed owner, so its folder, papers
+ * and approvals stay with the car. Run again for the same car record: the kept one is not written twice.
+ */
+export async function keepCameBack(plate: string, actor: string): Promise<void> {
+  const key = normalizePlate(plate), db = docsDb();
+  const { data: unit } = await db.from("docs_units_current").select("id").eq("plate_no", key).maybeSingle();
+  if (!unit) throw new Error(`${key} is not in Gold Aces.`);
+  const [folderR, filesR, flowR, apprR, keptR] = await Promise.all([
+    db.from("unit_folders").select("*").eq("plate_no", key).maybeSingle(),
+    db.from("folder_files").select("*").eq("plate_no", key),
+    db.from("unit_workflow").select("*").eq("plate_no", key).maybeSingle(),
+    db.from("unit_stage_approvals").select("*").eq("plate_no", key),
+    db.from("car_earlier_arrivals").select("id").eq("unit_id", unit.id as string).maybeSingle(),
+  ]);
+  for (const [what, r] of [["the folder", folderR], ["the papers", filesR], ["the approvals", flowR], ["the stage approvals", apprR], ["the earlier arrival", keptR]] as const) fail(`Could not read ${what}`, r.error);
+  if (keptR.data) return;
+  const folder = folderR.data as Row | null, linked = folder?.match_status === "linked" && !!folder.folder_id;
+  fail("Could not keep the car's earlier time round", (await db.from("car_earlier_arrivals").insert({
+    plate_no: key, unit_id: unit.id, sold_on: null, buyer: null, folder_id: linked ? folder!.folder_id : null, folder_name: linked ? folder!.folder_name ?? null : null, folder_url: linked ? folder!.folder_url ?? null : null,
+    files: filesR.data ?? [], workflow: flowR.data ?? null, approvals: apprR.data ?? [], created_by: actor,
+  })).error);
+}
+
 const fail = (what: string, e: { message: string } | null) => { if (e) throw new Error(`${what}: ${e.message}`); };
 
 /**

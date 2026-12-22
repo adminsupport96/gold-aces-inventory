@@ -27,7 +27,7 @@ import { unitForFolder } from "@/lib/docsbible/unit-lookup";
 import { removeUnit } from "@/lib/docsbible/remove-unit-server";
 import { addUnit, unitStatus, type AddUnitResult, type UnitStatus } from "@/lib/docsbible/add-unit-server";
 import { priceListSheetOn } from "@/lib/pricelist/sheet";
-import { keepEarlierArrival, soldBefore } from "@/lib/docs/rebuy";
+import { dropKept, keepCameBack, keepEarlierArrival, keepSheetRow, soldBefore } from "@/lib/docs/rebuy";
 import { askedOnAddACar, checkNewUnit } from "@/lib/docsbible/add-unit";
 import { markRegisterSold, setRegisterClassification, syncRegister } from "@/lib/docsbible/sync";
 import { releaseTransfer, deliverTransfer } from "@/lib/transfers/steps-server";
@@ -38,7 +38,7 @@ import { normalizePlate } from "@/lib/rules/plate";
 import { manilaToday } from "@/lib/dates";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { detectionsOf } from "@/lib/docs/car";
-import { newUnitOnSheet } from "@/lib/pricelist/send";
+import { newUnitOnSheet, sendToPriceList, sendWhenReady } from "@/lib/pricelist/send";
 import { loadSales } from "@/lib/sold/sheet";
 import { isRepairKey, OTHER_MAX, repairProblems, TYPED_MAX } from "@/lib/repairs/checklist";
 import { reportRepairs } from "@/lib/repairs/server";
@@ -430,8 +430,8 @@ export async function previewAddAction(plate: string): Promise<FolderPreview> {
 }
 
 /** A car of the new units tabs, to start Add a car from: its tab, row, details and remarks. */
-export type SheetRowStart = { tab: string; row: number; details: Record<string, string>; remarks: string; /** the row of the car's earlier time round */ earlier?: boolean };
-/** The details of a car that stay the same from one time round to the next: all an earlier row gives a bought-back car. */
+export type SheetRowStart = { tab: string; row: number; details: Record<string, string>; remarks: string; /** when that row's car arrived: a car added with a later arrival gets a new row */ arrived: string | null };
+/** The details of a car that stay the same from one time round to the next: all its row on the sheet gives a car added again. */
 const SAME_CAR = ["make", "model_variant", "year_model", "color", "trans", "fuel", "body_type"];
 const MON = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
 
@@ -449,10 +449,9 @@ export async function unitStatusAction(plate: string): Promise<UnitStatus & { sh
   const sale = sales.filter((x) => x.plate === key && x.status === "SOLD").sort((x, y) => y.on.localeCompare(x.on))[0];
   const soldEarlier = sale ? { month: `${MON[Number(sale.on.slice(5, 7)) - 1] ?? ""} ${sale.on.slice(0, 4)}`.trim(), buyer: sale.buyer || null } : undefined;
   if (!u) return { ...s, soldEarlier };
-  // a row from before that sale is the car's earlier time round: only what stays the same is taken (not its arrival, mileage or remarks)
-  const earlier = !!sale && (!u.arrived || sale.on >= u.arrived);
-  const details = earlier ? Object.fromEntries(Object.entries(u.details).filter(([k]) => SAME_CAR.includes(k))) : u.details;
-  return { ...s, soldEarlier, sheet: { tab: u.tab, row: u.row, details, remarks: earlier ? "" : u.remarks, earlier } };
+  // a car added here is a new arrival (22 Dec 2026, the owner: it may be bought again): only what stays the same is taken, not its arrival or mileage
+  const details = Object.fromEntries(Object.entries(u.details).filter(([k]) => SAME_CAR.includes(k)));
+  return { ...s, soldEarlier, sheet: { tab: u.tab, row: u.row, details, remarks: u.remarks, arrived: u.arrived } };
 }
 
 const detailsSchema = z.object({
@@ -470,7 +469,7 @@ const detailsSchema = z.object({
 const repairsSchema = z.object({ keys: z.array(z.string().refine(isRepairKey)).max(200), other: z.record(z.string(), z.string().max(OTHER_MAX)), typed: z.string().max(TYPED_MAX).optional() }).strict();
 
 /** The car's details are saved: a new car of the Docs Bible. The Buying team only (17 Dec 2026). The repairs ticked go to the Repairs page as one report waiting for approval. */
-export async function addUnitAction(plate: string, details: unknown, repairs?: unknown): Promise<AddUnitResult & { repairNote?: string; sheetNote?: string; boughtBackNote?: string }> {
+export async function addUnitAction(plate: string, details: unknown, repairs?: unknown, /** "Bring it in again": the car is in Gold Aces, not sold, and came back */ again?: boolean): Promise<AddUnitResult & { repairNote?: string; sheetNote?: string; boughtBackNote?: string }> {
   const user = await requireModuleFor("documents", addsCars);
   const p = z.string().min(1).max(20).safeParse(plate), d = detailsSchema.safeParse(details), rp = repairsSchema.safeParse(repairs ?? { keys: [], other: {} });
   if (!p.success || !d.success) return { ok: false, message: "Some details are too long or missing." };
@@ -483,17 +482,43 @@ export async function addUnitAction(plate: string, details: unknown, repairs?: u
   if (Object.keys(asked).length) { const c = checkNewUnit(typed, manilaToday()); return { ok: false, message: "Some details are missing or wrong.", errors: { ...(c.ok ? {} : c.errors), ...asked } }; }
   // a plate whose car was sold is Gold Aces buying it back: its first time round is kept (folder renamed, papers, approvals and sale set aside)
   // and the car starts fresh with a new folder. The details are checked first, so nothing is changed for a form that cannot be saved.
-  const before = (await unitStatus(p.data)).exists ? await soldBefore(p.data).catch(() => null) : null;
+  const status = await unitStatus(p.data);
+  const before = status.exists ? await soldBefore(p.data).catch(() => null) : null;
+  // a car in Gold Aces, never sold, that left and came back (22 Dec 2026): only when the person chose "Bring it in again"; refused otherwise (addUnit)
+  const cameBack = status.exists && !before && again === true;
   let boughtBackNote: string | undefined;
-  if (before) {
+  if (before || cameBack) {
     const checked = checkNewUnit(typed, manilaToday());
     if (!checked.ok) return { ok: false, message: "Some details are missing or wrong.", errors: checked.errors };
+    // the new arrival must be the later one, or the earlier car record stays the car shown
+    const was = status.exists ? status.arrival?.slice(0, 10) : undefined, now = String(checked.fields.arrival_date ?? "").slice(0, 10);
+    if (was && now && now <= was) return { ok: false, message: "Some details are missing or wrong.", errors: { arrival_date: `It came in before on ${was}: the date it arrived again must be later.` } };
+  }
+  if (cameBack) {
+    const kept = await keepCameBack(p.data, user.id).then(() => null, (e: unknown) => (e instanceof Error ? e.message : "unknown"));
+    if (kept) return { ok: false, message: `Its earlier time round could not be kept (${kept}). Try again.` };
+    boughtBackNote = "Brought in again as a new arrival: its earlier time round is on the car's page, and its folder and papers stay with it.";
+  }
+  if (before) {
     const kept = await keepEarlierArrival(p.data, user.id).catch((e: unknown) => ({ error: e instanceof Error ? e.message : "unknown" }));
     if ("error" in kept) return { ok: false, message: `This car was sold before, but its first time round could not be set aside (${kept.error}). Try again.` };
     boughtBackNote = kept.folderName ? `Bought back: its first folder is now "${kept.folderName}" in Drive, shown on the car's page as an earlier arrival.` : "Bought back: its first time round is shown on the car's page as an earlier arrival.";
   }
-  const added = await addUnit(p.data, typed, user.id, !!before);
-  if (!added.ok) return added;
+  // not in the app but on a new units tab, and this arrival is later than that row's: the row is the earlier time round's, the car gets a new one
+  let keptRow: string | null = null;
+  if (!status.exists && priceListSheetOn()) {
+    const checked = checkNewUnit(typed, manilaToday());
+    if (!checked.ok) return { ok: false, message: "Some details are missing or wrong.", errors: checked.errors };
+    try {
+      const u = await newUnitOnSheet(p.data), now = String(checked.fields.arrival_date ?? "").slice(0, 10);
+      if (u?.arrived && now > u.arrived) {
+        keptRow = await keepSheetRow(p.data, u.arrived, user.id);
+        boughtBackNote = `Added as a new arrival: its earlier row (${u.tab}, row ${u.row}) stays as it is and the car gets a new row.`;
+      }
+    } catch (e) { return { ok: false, message: `The car's earlier row on the price list sheet could not be checked (${e instanceof Error ? e.message : "unknown"}). Try again.` }; }
+  }
+  const added = await addUnit(p.data, typed, user.id, !!before || cameBack);
+  if (!added.ok) { if (keptRow) await dropKept(keptRow).catch((e) => console.error("earlier row:", e instanceof Error ? e.message : e)); return added; }
   // the folder now, in Available units, so the case (how the car is held) is on it at once, as the DocsBot does; a Drive failure is said
   let caseNote: string | undefined;
   const folder = await ensureCarFolder(added.plate, defaultDocsDeps(), unitForFolder).then((f) => ({ ok: true as const, name: f.folderName }), (e: unknown) => ({ ok: false as const, error: e instanceof Error ? e.message : "unknown" }));
@@ -504,10 +529,14 @@ export async function addUnitAction(plate: string, details: unknown, repairs?: u
   }
   // the car goes on the new units tab by itself once its OR and CR are checked (src/lib/pricelist/send.ts, from afterReading)
   const sheetNote = priceListSheetOn() ? "It goes on the price list sheet's new units tab by itself, in light red, once its OR and CR are checked." : undefined;
-  const r = { ...added, sheetNote: [sheetNote, caseNote].filter(Boolean).join(" ") || undefined, boughtBackNote };
+  // and on PRICELIST at once, in gray, for New cars to price (22 Dec 2026); a failure is said, the car stays saved
+  const listNote = await sendToPriceList(added.plate).catch((e: unknown) => `It could not be put on PRICELIST (${e instanceof Error ? e.message : "unknown"}): add its row there by hand.`);
+  const r = { ...added, sheetNote: [sheetNote, listNote, caseNote].filter(Boolean).join(" ") || undefined, boughtBackNote };
   revalidatePath("/documents", "layout");
   refreshClientsSheet(); // the car's seller (CR owner, ID) on the Sellers tab
   after(() => carAdded(r.plate, [d.data.year_model, d.data.make, d.data.model_variant].filter(Boolean).join(" "), user.id));
+  // came back with its OR and CR already checked: nothing else would start its new row on the new units tab
+  if (cameBack) after(() => sendWhenReady(r.plate).then(() => undefined, (e) => console.error("new units row:", e instanceof Error ? e.message : e)));
   const items = repairProblems(rp.data).map((problem) => ({ problem }));
   if (!items.length) return r;
   const car = [d.data.year_model, d.data.make, d.data.model_variant].filter(Boolean).join(" ");

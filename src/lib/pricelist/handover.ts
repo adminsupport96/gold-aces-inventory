@@ -4,7 +4,7 @@ import { digestText } from "@/lib/notify/digests";
 import { loadSales } from "@/lib/sold/sheet";
 import { earlierRound, latestArrivals, soldSince } from "@/lib/sold/to-move";
 import { newUnitText, waitingItems } from "./handover-text";
-import { priceListTestMode, readNewUnitTabs, readNewUnits, writeForChecking } from "./sheet";
+import { clearValidatedGray, priceListTestMode, readNewUnitTabs, readNewUnits, writeForChecking } from "./sheet";
 import { DOCS_CHECK_FROM, forChecking } from "./sheet-rows";
 import { loadToMove } from "./to-move";
 
@@ -18,8 +18,10 @@ export async function handoverPass(): Promise<{ marked: number; told: number }> 
   const withHeader = new Set(tabs.filter((t) => t.ok && t.docsHeader).map((t) => t.tab));
   let marked = 0, told = 0;
   for (const u of forChecking(units.filter((x) => !earlierRound(x, sales, arrived.get(x.plate))), withHeader, sold)) if (await writeForChecking(u.tab, u.row).catch(() => false)) marked++;
-  if (priceListTestMode()) return { marked, told }; // a test sheet tells no one
   const latest = new Map(units.map((u) => [u.plate, u]));
+  // a car Add a car put on PRICELIST in gray: back to no fill once its new units row says VALIDATED (22 Dec 2026)
+  await clearValidatedGray(new Set([...latest.values()].filter((u) => u.docsCheck === "VALIDATED").map((u) => u.plate))).catch((e) => console.error("PRICELIST gray:", e instanceof Error ? e.message : e));
+  if (priceListTestMode()) return { marked, told }; // a test sheet tells no one
   for (const u of latest.values()) {
     if (!u.arrived || u.arrived < DOCS_CHECK_FROM || sold.get(u.plate) === "SOLD") continue;
     told += (await notify({ category: "new_unit", dedupe: `new-unit:${u.plate}`, text: newUnitText(u) })).sent;

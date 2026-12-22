@@ -23,11 +23,13 @@ export function latestArrivals(items: { plate: string; arrived: string | null | 
   return out;
 }
 
-/** A new units row from the car's earlier time with Gold Aces (bought back since): it came in before the car's current arrival and was SOLD
- *  between the two. Its row is not the car's now: the mirror does not copy it, and the car gets a new row. */
-export function earlierRound(u: { plate: string; arrived: string | null }, sales: Sale[], carArrival: string | null | undefined): boolean {
-  const now = carArrival?.slice(0, 10);
-  return !!now && !!u.arrived && u.arrived < now && sales.some((s) => s.plate === u.plate && s.status === "SOLD" && s.on >= u.arrived! && s.on <= now);
+/** A new units row from the car's earlier time with Gold Aces: it came in before the car's current arrival, and was SOLD between the two or
+ *  is on or before the arrival of the car record Add a car kept as its earlier arrival (`kept`: bought back, or came back without a sale).
+ *  Its row is not the car's now: the mirror does not copy it, and the car gets a new row. */
+export function earlierRound(u: { plate: string; arrived: string | null }, sales: Sale[], carArrival: string | null | undefined, kept?: string | null): boolean {
+  const now = carArrival?.slice(0, 10), arrived = u.arrived;
+  if (!now || !arrived || arrived >= now) return false;
+  return (!!kept && arrived <= kept.slice(0, 10)) || sales.some((s) => s.plate === u.plate && s.status === "SOLD" && s.on >= arrived && s.on <= now);
 }
 
 /** The sold sheet's status by plate, counting only rows dated on or after the car's current arrival (`arrived`, YYYY-MM-DD by plate). */

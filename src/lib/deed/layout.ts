@@ -16,7 +16,7 @@ export const FIELDS: Record<string, [number, number, number, number, number?]> =
   ack_name_1: [67.0, 215.5, 851.6, 9.0, 288.0], ack_cei_1: [292.5, 529.0, 851.6, 9.0, 566.0],
   ack_name_2: [67.0, 215.5, 863.8, 9.0, 288.0], ack_cei_2: [292.5, 529.0, 863.8, 9.0, 566.0],
 };
-/** The price runs over two blanks: after "PESOS:", then the line below, left-aligned. */
+/** The price runs over two blanks: after "PESOS:", then the line below, each part centered on its blank (22 Dec 2026). */
 const PRICE_LINES: [number, number, number][] = [[378.7, 542.6, 280.8], [72.0, 311.0, 294.7]];
 const PRICE_MAX = 10.7;
 
@@ -114,7 +114,7 @@ function priceLayout(text: string, width: Width): { size: number; over: boolean;
       if (li === 0) { li = 1; if (width(w, s) <= PRICE_LINES[1][1] - PRICE_LINES[1][0] - 6) { lines[1] = w; continue; } }
       ok = false; break;
     }
-    if (ok) return { size: s, over: false, shrunk: s < PRICE_MAX, parts: lines.map((t, i) => ({ t, x: PRICE_LINES[i][0] + 3, y: PRICE_LINES[i][2] })).filter((p) => p.t) };
+    if (ok) return { size: s, over: false, shrunk: s < PRICE_MAX, parts: lines.map((t, i) => ({ t, x: PRICE_LINES[i][0] + (PRICE_LINES[i][1] - PRICE_LINES[i][0] - width(t, s)) / 2, y: PRICE_LINES[i][2] })).filter((p) => p.t) };
   }
   return { size: MIN_SIZE, over: true, shrunk: true, parts: [{ t: text, x: PRICE_LINES[0][0] + 3, y: PRICE_LINES[0][2] }] };
 }

@@ -68,4 +68,10 @@ describe("a car sold and bought back on the sheets (22 Dec 2026)", () => {
     expect(earlierRound({ plate: "GNV8341", arrived: "2026-10-27" }, [sale("2026-06-10")], "2026-10-27")).toBe(false); // the new row
     expect(earlierRound(old, [sale("2026-06-10")], null)).toBe(false);
   });
+  it("a car brought in again without a sale: its rows up to the kept record's arrival are the earlier round", () => {
+    const row = { plate: "GNV8341", arrived: "2026-10-27" };
+    expect(earlierRound(row, [], "2026-12-22", "2026-10-27")).toBe(true);
+    expect(earlierRound({ plate: "GNV8341", arrived: "2026-12-21" }, [], "2026-12-22", "2026-10-27")).toBe(false); // its new row, typed a day before the app's date
+    expect(earlierRound(row, [], "2026-10-27", "2026-10-27")).toBe(false); // the car now came in that day: its own row
+  });
 });

@@ -5,7 +5,7 @@ import { DOC_LABELS, type DocType } from "@/lib/docs/types";
 
 const day = (iso: string | null) => (iso ? new Date(`${iso.slice(0, 10)}T00:00:00Z`).toLocaleDateString("en-PH", { month: "short", day: "numeric", year: "numeric", timeZone: "UTC" }) : null);
 
-/** A car Gold Aces sold and bought back: its first time round (the folder, the papers, the approval, the buyer), read only. Nothing when there is none. */
+/** A car Gold Aces sold and bought back, or that came back without a sale: its earlier time round (the folder, the papers, the approval, the buyer), read only. Nothing when there is none. */
 export async function EarlierArrivals({ plate, seesSales }: { plate: string; seesSales: boolean }) {
   const list = await loadEarlierArrivals(plate);
   if (!list.length) return null;
@@ -17,7 +17,7 @@ export async function EarlierArrivals({ plate, seesSales }: { plate: string; see
           <Card key={a.id} id={`earlier-${a.id}`}>
             <CardHeader><CardTitle className="flex items-center gap-2"><History className="size-5" aria-hidden /> Earlier arrival{a.soldOn ? ` · sold ${day(a.soldOn)}` : ""}</CardTitle></CardHeader>
             <CardContent className="space-y-3 text-sm">
-              <p className="text-muted-foreground">Gold Aces sold this car before and bought it back. This is its first time round, kept as it was: read only.</p>
+              <p className="text-muted-foreground">{a.soldOn || a.buyer ? "Gold Aces sold this car before and bought it back. This is its first time round, kept as it was: read only." : "This car left Gold Aces and came back. This is its earlier time round, kept as it was: read only."}</p>
               <dl className="grid gap-x-6 gap-y-2 sm:grid-cols-3">
                 {seesSales && <div><dt className="text-xs text-muted-foreground">Sold to</dt><dd>{a.buyer || "—"}</dd></div>}
                 <div><dt className="text-xs text-muted-foreground">Papers approved</dt><dd>{day(a.approvedAt) ?? "—"}</dd></div>

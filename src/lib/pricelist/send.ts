@@ -1,15 +1,16 @@
 import "server-only";
 import type { Car } from "@/lib/docs/car";
 import { kindOfFile } from "@/lib/docs/ocr/fields";
+import { keptArrivals } from "@/lib/docs/rebuy";
 import { loadCar } from "@/lib/docs/service";
 import { hasWarning } from "@/lib/docs/stage";
 import { docsDb } from "@/lib/docsbible/review-server";
 import { normalizePlate } from "@/lib/rules/plate";
-import { appendNewUnit, newUnitsTab, priceListSheetOn, readNewUnits, readOlderPlates, readPriceListValues } from "./sheet";
+import { appendNewUnit, insertPriceListRow, newUnitsTab, priceListSheetOn, readNewUnits, readOlderPlates, readPriceListValues } from "./sheet";
 import { loadSales } from "@/lib/sold/sheet";
 import { earlierRound } from "@/lib/sold/to-move";
 import { readSheetPicture } from "./mirror";
-import { newUnitRow, sheetBlocker, sheetDifferences, type SheetProblem, type SheetUnit } from "./sheet-rows";
+import { newUnitRow, priceListRow, PRICELIST_SECTION, sheetBlocker, sheetDifferences, type SheetProblem, type SheetUnit } from "./sheet-rows";
 
 // The new units tab (18 Dec 2026, in place of the "Validated. Save to Sheets" button): a car goes on it by itself, in light red, as soon as its OR and
 // CR are checked against the papers (on Add a car with the papers in hand, or on the car's page). The row is built from the car's record.
@@ -27,10 +28,10 @@ export type SheetState =
 export async function sheetState(car: Car): Promise<SheetState | null> {
   if (!priceListSheetOn()) return null;
   const plate = car.folder.plate_no;
-  const [units, { data }, sales] = await Promise.all([readNewUnits(), docsDb().from("docs_units_current").select(COLUMNS).eq("plate_no", plate).maybeSingle(), loadSales()]);
-  const arrival = (data as { arrival_date?: string | null } | null)?.arrival_date ?? null;
-  // the newest tab's last row: the one the mirror follows; a row from the car's earlier time round (sold, then bought back) is not its row now
-  const unit = units.filter((u) => u.plate === normalizePlate(plate) && !earlierRound(u, sales, arrival)).at(-1);
+  const [units, { data }, sales, kept] = await Promise.all([readNewUnits(), docsDb().from("docs_units_current").select(COLUMNS).eq("plate_no", plate).maybeSingle(), loadSales(), keptArrivals(plate)]);
+  const arrival = (data as { arrival_date?: string | null } | null)?.arrival_date ?? null, key = normalizePlate(plate);
+  // the newest tab's last row: the one the mirror follows; a row from the car's earlier time round (bought back, or came back) is not its row now
+  const unit = units.filter((u) => u.plate === key && !earlierRound(u, sales, arrival, kept.get(key))).at(-1);
   if (unit) return { tab: unit.tab, row: unit.row, differences: data ? sheetDifferences(data as unknown as Record<string, unknown>, unit.details) : [], problems: unit.problems };
   const warned = new Set(car.analysis.files.filter(hasWarning).map((r) => r.id));
   const blocker = sheetBlocker(car.files.filter((f) => kindOfFile(f)).map((f) => ({
@@ -38,14 +39,26 @@ export async function sheetState(car: Car): Promise<SheetState | null> {
   })));
   const preview = data ? newUnitRow(plate, data as unknown as Record<string, string | number | null>) : null;
   // a car checked before the automatic row began, or one on an older year's tab (2025 NEW UNITS), is left for a person: no duplicate rows
-  const old = !blocker && car.files.some((f) => kindOfFile(f) && f.read_by === "person" && new Date(f.checked_at ?? 0).getTime() < Date.parse(AUTO_SHEET_FROM))
+  // a car brought in again (an earlier arrival kept) gets its new row, even with papers checked before or a row on an older tab
+  const old = !blocker && !kept.has(key) && car.files.some((f) => kindOfFile(f) && f.read_by === "person" && new Date(f.checked_at ?? 0).getTime() < Date.parse(AUTO_SHEET_FROM))
     ? "Its OR and CR were checked before the app added cars to the sheet by itself (18 Dec 2026): add its row by hand if it belongs there."
-    : !blocker && (await readOlderPlates()).has(normalizePlate(plate)) && !(await boughtBack(normalizePlate(plate))) ? "It is on an older NEW UNITS tab." : null;
+    : !blocker && !kept.has(key) && (await readOlderPlates()).has(key) ? "It is on an older NEW UNITS tab." : null;
   return { tab: await newUnitsTab(), row: null, blocker: blocker ?? old ?? (preview ? null : "This car has no record in Gold Aces yet."), preview };
 }
 
-/** The car was sold and bought back (its first time round kept by Add a car): its row on an older tab is the earlier one. */
-const boughtBack = async (plate: string) => !!(await docsDb().from("car_earlier_arrivals").select("id").eq("plate_no", plate).limit(1)).data?.length;
+/** Add a car's new car onto PRICELIST (22 Dec 2026), in its body type's section by year model, gray until its papers are VALIDATED: the note
+ *  for the person; null when the sheet is off. */
+export async function sendToPriceList(plate: string): Promise<string | null> {
+  if (!priceListSheetOn()) return null;
+  const key = normalizePlate(plate);
+  const { data } = await docsDb().from("docs_units_current").select(`${COLUMNS}, body_type`).eq("plate_no", key).maybeSingle();
+  if (!data) return null;
+  const f = data as unknown as Record<string, string | number | null>;
+  const section = PRICELIST_SECTION[String(f.body_type ?? "").toUpperCase()];
+  if (!section) return "It is not on PRICELIST yet: it has no body type. Add its row there by hand.";
+  const w = await insertPriceListRow(priceListRow(key, f), section);
+  return w ? `It is on PRICELIST, row ${w.row} (${section}), in gray until its papers are VALIDATED.` : "It is already on PRICELIST.";
+}
 
 const sending = new Set<string>();
 /** Adds the car's row to the new units tab when it is ready (OR and CR checked) and not already there; null when there is nothing to do. */

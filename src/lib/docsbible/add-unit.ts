@@ -37,6 +37,8 @@ export interface UnitDetailsInput {
 
 export const REQUIRED_DETAILS: { key: keyof UnitDetailsInput; label: string }[] = [
   { key: "make", label: "Brand" }, { key: "model_variant", label: "Make" }, { key: "year_model", label: "Model (year)" }, { key: "color", label: "Color" },
+  // the PRICELIST section the car goes in (22 Dec 2026); the DocsBot keeps its own list (BOT_REQUIRED)
+  { key: "body_type", label: "Body type" },
 ];
 export { BODY_TYPES, BUYING_SOURCES, FUELS, SPARE_KEYS, TRANSMISSIONS } from "@/lib/cars/standards";
 

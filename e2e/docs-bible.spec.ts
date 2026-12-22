@@ -93,6 +93,11 @@ test("Add a car: a plate that is already in the Docs Bible and was never sold is
   await expect(docs.getByText(/It has not been sold, so it is not added again/)).toBeVisible();
   await expect(docs.getByRole("button", { name: "Save the car" })).toHaveCount(0);
   await expect(docs.getByRole("button", { name: /arrived again/ })).toHaveCount(0); // a car that was sold is bought back by itself (tests/bought-back.test.ts)
+  // a car that left and came back without a sale: only when the person says so, with a warning (22 Dec 2026)
+  await docs.getByRole("button", { name: "Bring it in again" }).click();
+  await expect(docs.getByText(/Saving brings it in again as a new arrival/)).toBeVisible();
+  await docs.getByRole("button", { name: "Cancel" }).click();
+  await expect(docs.getByText(/It has not been sold, so it is not added again/)).toBeVisible();
   const rows = await db().from("docs_units").select("make").eq("plate_no", PLATE);
   expect((rows.data as { make: string }[]).map((r) => r.make)).toEqual(["TESTMAKE"]);
   // nobody but Buying adds cars: not Online Marketing, not Documentation (17 Dec 2026)

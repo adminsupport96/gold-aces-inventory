@@ -28,7 +28,7 @@ export const roughArWidth: ArWidth = (t, s, f) => t.length * s * (f === "sansBol
 
 const LEFT = 90, RIGHT = 522, SIZE = 12, LEAD = 21;
 
-/** Words that wrap across lines; a blank (`fill`) is underlined, at least `min` wide when it fits one line, its value printed on the line. */
+/** Words that wrap across lines; a blank (`fill`) is underlined, at least `min` wide when it fits one line, its value printed in the middle of the line. */
 function paragraph(parts: (string | { v: string; min: number })[], y: number, indent: number, w: ArWidth, ops: ArOp[]): number {
   type Item = { t: string; w: number; gid: number | null; font: ArFont };
   const items: Item[] = [];
@@ -38,7 +38,10 @@ function paragraph(parts: (string | { v: string; min: number })[], y: number, in
     if (!words.length) { items.push({ t: "", w: p.min, gid, font: "fill" }); return; }
     const group = words.map((t) => ({ t, w: w(t, SIZE - 1, "fill"), gid, font: "fill" as const }));
     const used = group.reduce((s, g) => s + g.w, 0) + (group.length - 1) * w(" ", SIZE, "serif");
-    group[group.length - 1].w += Math.max(0, p.min - used);
+    // the room left on the line goes half before the value (an empty piece of the same blank) and half after it: the value sits centered
+    const half = Math.max(0, p.min - used) / 2, sp = w(" ", SIZE, "serif");
+    if (half > sp) items.push({ t: "", w: half - sp, gid, font: "fill" }); else group[group.length - 1].w += half;
+    group[group.length - 1].w += half;
     items.push(...group);
   });
   const sp = w(" ", SIZE, "serif");
@@ -58,11 +61,11 @@ function paragraph(parts: (string | { v: string; min: number })[], y: number, in
   return y;
 }
 
-/** The value on a fixed line, smaller when it is too long (never below 7 pt). */
-function fit(t: string, x: number, y: number, max: number, size: number, w: ArWidth, ops: ArOp[]) {
+/** The value on a fixed line, smaller when it is too long (never below 7 pt); `center`: in the middle of the `max` wide line. */
+function fit(t: string, x: number, y: number, max: number, size: number, w: ArWidth, ops: ArOp[], center = false) {
   const v = clean(t); if (!v) return;
   let s = size; while (s > 7 && w(v, s, "fill") > max) s -= 0.5;
-  ops.push({ t: v, x, y, size: s, font: "fill" });
+  ops.push({ t: v, x: center ? x + Math.max(0, max - w(v, s, "fill")) / 2 : x, y, size: s, font: "fill" });
 }
 
 /** The form's ops, and `dropped`: breakdown lines that did not fit in the box (not printed). */
@@ -78,7 +81,7 @@ export function arLayout(d: ArInput, w: ArWidth = roughArWidth): { ops: ArOp[]; 
   const rows: [string, string][] = [["Make / Type", d.make_type], ["Motor No.", d.motor_no], ["Serial No.", d.serial_no], ["Color", d.color], ["Plate No.", d.plate_no]];
   for (const [label, v] of rows) {
     ops.push({ t: label, x: 180, y, size: 11, font: "sansBold" }, { t: ":", x: 318, y, size: 11, font: "sansBold" }, { x1: 324, y1: y + 2.5, x2: 500, y2: y + 2.5 });
-    fit(v, 328, y, 168, 11, w, ops);
+    fit(v, 328, y, 168, 11, w, ops, true);
     y += 27;
   }
 

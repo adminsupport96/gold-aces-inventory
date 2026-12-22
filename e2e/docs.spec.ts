@@ -343,6 +343,7 @@ test("Buying adds photos by typing only the plate: the folder is made, the photo
   await expect(async () => { await docs.getByRole("button", { name: "Save the car" }).click(); await expect(docs.getByText("Type the brand.")).toBeVisible({ timeout: 3000 }); }).toPass({ timeout: 30_000 }); // the page may still be waking up
   await docs.getByLabel("Brand *").fill("toyota"); await docs.getByLabel("Make *").fill("vios 1.3 e");
   await docs.getByLabel("Model (year) *").fill("2019"); await docs.getByLabel("Color *").fill("white");
+  await docs.getByLabel("Body type *").selectOption("SEDAN"); // the PRICELIST section (22 Dec 2026)
   // how Gold Aces buys it: the case and the owner are asked every time (they decide the papers to collect)
   await docs.getByRole("radio", { name: /Regular/ }).check(); await docs.getByRole("radio", { name: "Second owner" }).check();
   await expect(docs.getByText("OR for transfer (2nd owner)")).toBeVisible();

@@ -135,12 +135,12 @@ describe("what each role may do", () => {
   });
   it("every tab says in a line what it is and what this person does there", () => {
     const buying = { editsIn: true, editsOut: false, seesSales: true }, sales = { editsIn: false, editsOut: true, seesSales: true }, marketing = { editsIn: false, editsOut: true, seesSales: false };
-    expect(tabHint("documents", buying)).toMatch(/upload photos/);
-    expect(tabHint("documents", sales)).toMatch(/for you to read/);
-    expect(tabHint("payments", sales)).toMatch(/upload the three papers/);
+    expect(tabHint("documents", buying)).toMatch(/Upload and check them here/);
+    expect(tabHint("documents", sales)).toMatch(/Read only/);
+    expect(tabHint("payments", sales)).toMatch(/upload the buyer's ID, the signed deed and the physical AR/);
     expect(tabHint("overview", marketing)).toMatch(/add the OUT documents/);
     expect(tabHint("sale", { ...sales, editsTransfer: true, receiver: "Maria Santos" })).toMatch(/hand them to Maria Santos,/); // the name set in Settings
-    expect(tabHint("sale", sales)).toMatch(/Documentation does the transfer/);
+    expect(tabHint("sale", sales)).toMatch(/Read only/);
     for (const t of ["overview", "documents", "payments", "sale", "receipts", "details"] as const) for (const w of [buying, sales, marketing]) expect(tabHint(t, w).length).toBeGreaterThan(20);
   });
   it("what the database held before the roles still reads correctly", () => {

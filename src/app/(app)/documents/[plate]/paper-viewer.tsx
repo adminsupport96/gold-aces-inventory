@@ -134,12 +134,12 @@ function FileControls({ f, replace, busy, readOnly, onSetTypes, run, runNow }: {
         </div>
         {f.readError && f.readStatus === "failed" && <p className="mt-2 text-sm text-muted-foreground">{f.readError}</p>}
         {f.photoNote && <p className="mt-2 text-sm text-amber-800 dark:text-amber-300">{f.photoNote}</p>}
-        {unread && !f.manual && !readOnly && <p className="mt-2 text-sm text-muted-foreground">This photo came in without a type (from DocsBot or the Drive folder). Say what it is: an OR or CR is then read and checked.</p>}
+        {unread && !f.manual && !readOnly && <p className="mt-2 text-sm text-muted-foreground">This photo has no type yet. Say what it is.</p>}
         {!readOnly && !editing && <Button className="mt-3 w-full sm:w-auto" variant="outline" disabled={busy} onClick={() => { setPicked(f.types.filter((t) => (CHOOSABLE as string[]).includes(t))); setEditing(true); }}>{unread && !f.manual ? "Say what this is" : "Change what this is"}</Button>}
         {!readOnly && editing && (
           <div className="mt-3 rounded-lg border">
             <div className="space-y-4 p-3">
-              <p className="text-sm font-medium">What is in this photo? Tick more than one if it shows two documents.</p>
+              <p className="text-sm font-medium">What is in this photo? Tick all that show.</p>
               {TYPE_GROUPS.map(([title, types]) => (
                 <fieldset key={title} className="space-y-1">
                   <legend className="mb-1 text-xs font-semibold text-muted-foreground">{title}</legend>
@@ -159,9 +159,9 @@ function FileControls({ f, replace, busy, readOnly, onSetTypes, run, runNow }: {
       </section>
 
       {f.check && f.readStatus === "to_check" && (readOnly
-        ? <p className="rounded-lg bg-muted p-3 text-sm text-muted-foreground">The details were read. Buying or Documentation check them against the paper.</p>
+        ? <p className="rounded-lg bg-muted p-3 text-sm text-muted-foreground">The details were read. Buying or Documentation checks them next.</p>
         : <OrcrCheck fileId={f.id} kind={f.check.kind} values={f.check.values} unsure={f.check.unsure} unavailable={f.check.unavailable} copy={f.check.copy} />)}
-      {f.readStatus === "reading" && <p className="rounded-lg bg-muted p-3 text-sm text-muted-foreground">Reading the paper… This takes a minute or two. You are asked to check it when it is done.</p>}
+      {f.readStatus === "reading" && <p className="rounded-lg bg-muted p-3 text-sm text-muted-foreground">Reading the paper… about a minute or two. You&apos;ll check it after.</p>}
 
       {(f.flags.length > 0 || f.reviewed.length > 0) && (
         <section aria-label="Warnings">
@@ -198,7 +198,7 @@ function FileControls({ f, replace, busy, readOnly, onSetTypes, run, runNow }: {
             {!readOnly && isOrcr(f) && f.readStatus !== "pending" && f.readStatus !== "reading" && <Button variant="outline" className="w-full justify-start" disabled={busy} onClick={() => run(() => rescanFileAction(f.id))}>Read this photo again</Button>}
             {readOnly ? null : confirmRemove
               ? <div className="space-y-2 rounded-lg bg-red-50 p-3 text-sm text-red-900 dark:bg-red-500/10 dark:text-red-200">
-                <p>Take this photo out of the car&apos;s folder? It goes to the Drive trash for 30 days.</p>
+                <p>Remove this photo? It stays in the Drive trash for 30 days.</p>
                 <div className="flex gap-2"><Button size="sm" variant="destructive" disabled={busy} onClick={() => { setConfirmRemove(false); runNow(() => removeFileAction(f.id)); }}>Yes, remove it</Button><Button size="sm" variant="ghost" onClick={() => setConfirmRemove(false)}>Keep it</Button></div></div>
               : <Button variant="ghost" className="w-full justify-start text-red-700 dark:text-red-300" disabled={busy} onClick={() => setConfirmRemove(true)}><Trash2 aria-hidden /> Remove this photo from the folder</Button>}
           </div>
@@ -245,7 +245,7 @@ function Seen({ f, busy, run, readOnly }: { f: FileView; busy: boolean; run: Run
         </div>
       )}
       {f.seen.notes && <p className="mt-2 text-sm text-muted-foreground">Bot&apos;s note: {f.seen.notes}</p>}
-      <p className="mt-2 text-xs text-muted-foreground">A number or name that could not be read in full is left blank, never guessed.</p>
+      <p className="mt-2 text-xs text-muted-foreground">Anything unclear is left blank, never guessed.</p>
     </section>
   );
 }
@@ -261,7 +261,7 @@ function EditReading({ d, busy, onSave, onCancel }: { d: Detection; busy: boolea
   const show = DETAIL_ROWS.filter(([k]) => k !== "validUntil" || d.type === "official_receipt");
   return (
     <div className="space-y-3 rounded-lg border bg-muted/30 p-3">
-      <p className="text-sm text-muted-foreground">Type what the paper really says. Leave a box empty if it cannot be read.</p>
+      <p className="text-sm text-muted-foreground">Type what the paper says. Leave a box empty if you can&apos;t read it.</p>
       <div className="grid gap-3">
         {show.map(([k, name]) => <label key={k} className="space-y-1 text-sm">{name}{k === "validUntil" ? " (2027-03-31)" : ""}<Input value={v[k]} maxLength={k === "validUntil" ? 10 : 120} onChange={(e) => setV({ ...v, [k]: e.target.value })} /></label>)}
         {d.type === "official_receipt" && <label className="space-y-1 text-sm">Which official receipt
@@ -315,7 +315,7 @@ function ReplacePhoto({ f, replace: { plate, screen }, busy, runNow }: { f: File
   const [error, setError] = useState<string | null>(null);
   const type = f.types.find((t) => isPick(screen, t));
   if (!type) return null;
-  if (f.types.length > 1) return <p className="text-xs text-muted-foreground">This photo shows {f.types.map(typeLabel).join(" and ")}. To replace it, upload a new photo of each one, then remove this photo.</p>;
+  if (f.types.length > 1) return <p className="text-xs text-muted-foreground">This photo shows {f.types.map(typeLabel).join(" and ")}. To replace it, upload a photo of each, then remove this one.</p>;
   async function send(photo: File) {
     setSending(true); setError(null);
     try {
@@ -336,7 +336,7 @@ function ReplacePhoto({ f, replace: { plate, screen }, busy, runNow }: { f: File
     <div className="space-y-1.5">
       <input ref={input} type="file" accept={IMAGE_ACCEPT} className="sr-only" aria-label="Choose or take the new photo" onChange={(e) => { const file = e.target.files?.[0]; e.target.value = ""; if (file) void send(file); }} />
       {asksCopy(screen, type) ? <>{button("original", "Replace with a photo of the original")}{button("photocopy", "Replace with a photo of a photocopy")}</> : button(null, "Replace with a new photo")}
-      <p className="text-xs text-muted-foreground">For a clearer photo or a renewed paper. The new photo takes this one&apos;s place; the old one goes to the Drive trash for 30 days, and the change is kept in the paper&apos;s versions.</p>
+      <p className="text-xs text-muted-foreground">For a clearer photo or a renewed paper. The old one stays in the Drive trash for 30 days.</p>
       {error && <p className="text-xs text-destructive" role="alert">{error}</p>}
     </div>
   );

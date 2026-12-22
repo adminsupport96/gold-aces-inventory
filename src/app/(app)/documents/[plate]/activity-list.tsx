@@ -4,7 +4,7 @@ const when = (iso: string) => new Date(iso).toLocaleString("en-PH", { month: "sh
 
 /** What people did on this car's documents: the date and time (Manila), who, and what. Newest first. */
 export function ActivityList({ entries, first = 6 }: { entries: ActivityEntry[]; first?: number }) {
-  if (!entries.length) return <p className="text-sm text-muted-foreground">Nothing has been recorded for this car yet. What people do here (uploads, checks, approval, the sale, payments) is listed with the date and time.</p>;
+  if (!entries.length) return <p className="text-sm text-muted-foreground">Nothing recorded for this car yet.</p>;
   const row = (e: ActivityEntry) => (
     <li key={e.id} className="flex flex-col gap-0.5 py-2 text-sm sm:flex-row sm:gap-3">
       <time dateTime={e.at} className="shrink-0 text-xs text-muted-foreground sm:w-40 sm:pt-0.5">{when(e.at)}</time>

@@ -43,7 +43,7 @@ export function PapersCard({ approved = false, data, rules, readOnly = false, co
     setReading("Starting…");
     const r = await readNextAction(data.plate, retryFailed);
     setReading(null);
-    if (r.error) toast.error(r.error); else toast.success(r.remaining ? "The OR and CR are read in a moment; you are then asked to check them." : "Nothing is waiting to be read.");
+    if (r.error) toast.error(r.error); else toast.success(r.remaining ? "The OR and CR are being read. You'll check them next." : "Nothing is waiting to be read.");
     router.refresh();
   }
 
@@ -109,13 +109,13 @@ export function PapersCard({ approved = false, data, rules, readOnly = false, co
       <CardContent className="space-y-4">
         {toCheck.length > 0 && (
           <div className="flex flex-col gap-2 rounded-lg border-2 border-primary/30 bg-primary/5 p-3 text-sm sm:flex-row sm:items-center">
-            <p className="flex min-w-0 flex-1 items-start gap-2"><ShieldCheck className="mt-0.5 size-4 shrink-0 text-primary" aria-hidden /><span><b className="font-medium">{toCheck.length} {toCheck.length === 1 ? "paper is" : "papers are"} waiting to be checked.</b> The details were read from the {toCheck.length === 1 ? "photo" : "photos"}: check them against the paper.</span></p>
+            <p className="flex min-w-0 flex-1 items-start gap-2"><ShieldCheck className="mt-0.5 size-4 shrink-0 text-primary" aria-hidden /><span><b className="font-medium">{toCheck.length} {toCheck.length === 1 ? "paper is" : "papers are"} waiting to be checked.</b> Check the details against the {toCheck.length === 1 ? "photo" : "photos"}.</span></p>
             {!readOnly && <Button size="sm" onClick={() => setOpen(`file:${toCheck[0].id}`)}>Check now</Button>}
           </div>
         )}
         {unnamed.length > 0 && !readOnly && (
           <div className="flex flex-col gap-2 rounded-lg bg-amber-50 p-3 text-sm text-amber-950 sm:flex-row sm:items-center dark:bg-amber-500/10 dark:text-amber-100">
-            <p className="min-w-0 flex-1"><b className="font-medium">{unnamed.length} new {unnamed.length === 1 ? "photo" : "photos"}</b> came in without a type (from DocsBot or the Drive folder). Say what each one is.</p>
+            <p className="min-w-0 flex-1"><b className="font-medium">{unnamed.length} new {unnamed.length === 1 ? "photo" : "photos"}</b> came in without a type. Say what each one is.</p>
             <Button size="sm" variant="outline" onClick={() => setOpen(`file:${unnamed[0].id}`)}>Say what it is</Button>
           </div>
         )}
@@ -189,18 +189,18 @@ export function PapersCard({ approved = false, data, rules, readOnly = false, co
       <PaperViewer
         open={open !== null && (selectedItem !== null || selectedFiles.length > 0)} onOpenChange={(o) => !o && setOpen(null)}
         title={selectedItem ? selectedItem.label : selectedFiles[0]?.name ?? ""}
-        description={selectedItem ? (selectedItem.present ? "The photo of this paper, what was read, and what you can change." : "This paper is not in the folder yet.") : "The photo and what was read."}
+        description={selectedItem ? (selectedItem.present ? "The photo, what was read, and what you can change." : "This paper is not in the folder yet.") : "The photo and what was read."}
         files={selectedFiles} busy={busy || data.scanning} readOnly={readOnly} run={run} runNow={runNow} replace={readOnly ? undefined : { plate: data.plate, screen: "in" }}
         onSetTypes={(id, types) => run(() => setFileTypesAction(id, types))}
         intro={<>
-          {selectedItem && !selectedItem.present && !readOnly && <p className="text-sm text-muted-foreground">Add a photo of it with <b>Upload documents</b> at the top of the Papers card, or, if it is in the folder under another type, change that photo&apos;s type from the list <b>Other photos</b>.</p>}
+          {selectedItem && !selectedItem.present && !readOnly && <p className="text-sm text-muted-foreground">Add it with <b>Upload documents</b> at the top of the Papers card. Already in the folder? Change its type in <b>Other photos</b>.</p>}
           {register && col && (
             <div className="space-y-2 rounded-lg bg-muted p-3 text-sm">
               <p className="font-medium">Car documents says</p>
               {canEditRegister
                 ? <NativeSelect aria-label={`Car record: ${selectedItem?.label}`} value={regValue ?? ""} disabled={busy} onChange={(e) => run(async () => { const r = await saveCellAction(register.id, col, e.target.value, regValue); return { ok: r.ok, message: r.ok ? "Saved in Gold Aces." : r.message ?? "Could not save." }; })}><option value="">(empty)</option>{REG_CHOICES.map((c) => <option key={c} value={c}>{c}</option>)}</NativeSelect>
                 : <span className={`rounded px-1.5 py-0.5 text-xs font-medium ${regValue ? REG_CHIP[regValue] : ""}`}>{regValue ?? "(empty)"}</span>}
-              {canEditRegister && <p className="text-xs text-muted-foreground">Use To follow or N/A when the paper is not coming or not needed.</p>}
+              {canEditRegister && <p className="text-xs text-muted-foreground">Not coming or not needed? Choose To follow or N/A.</p>}
             </div>
           )}
           {selectedFiles.length === 0 && selectedItem?.present && <p className="text-sm text-muted-foreground">No photo is attached to this paper.</p>}

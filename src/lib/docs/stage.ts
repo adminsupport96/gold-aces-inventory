@@ -65,25 +65,25 @@ export function deriveStage(input: StageInput): StageModel {
   // ---- what to do next ----
   const next: StageModel["next"] = (() => {
     switch (current) {
-      case "link": return { title: "Link the car's folder", body: "This car has no single folder in Drive yet. Choose the right one below, or search Drive again.", anchor: "folder" };
-      case "photos": return { title: "Add the car's documents", body: "No photos are in this car's folder yet. Add them with Add documents (type the plate and choose the photos).", anchor: null };
+      case "link": return { title: "Link the car's folder", body: "No single Drive folder yet. Choose the right one below, or search Drive again.", anchor: "folder" };
+      case "photos": return { title: "Add the car's documents", body: "No photos yet. Add them with Add documents.", anchor: null };
       case "scan":
-        if (scanning) return { title: "The bot is scanning", body: "Wait for it to finish: the photos fill in here by themselves. Nothing else can be done until the scan ends.", anchor: "files" };
-        if (i.pending > 0) return { title: `Scan the ${plural(i.pending, "waiting photo")}`, body: "The bot reads each photo: what it is, how it is turned, original or copy, and any damage. Press Scan.", anchor: "files" };
+        if (scanning) return { title: "The bot is scanning", body: "The photos fill in by themselves. Wait for the scan to end.", anchor: "files" };
+        if (i.pending > 0) return { title: `Scan the ${plural(i.pending, "waiting photo")}`, body: "The bot reads what each photo is. Press Scan.", anchor: "files" };
         return { title: `${plural(i.failed, "photo")} could not be read`, body: "Scan them again, or say what each one is by hand.", anchor: "files" };
       case "review": {
         const bits = [i.caseChosen === false ? "the seller type is not chosen yet" : "", i.flaggedFiles ? plural(i.flaggedFiles, "file") + " to check" : "", i.missingBefore ? plural(i.missingBefore, "paper") + " missing" : ""].filter(Boolean).join(" and ");
-        return { title: "Add the missing papers", body: `${bits}. Add a missing paper with Upload documents, or fix a wrong type with "Change what this is". The documents count as approved once every needed paper is in.`, anchor: "files" };
+        return { title: "Add the missing papers", body: `${bits}. Add a missing paper with Upload documents, or fix a wrong type. Approval is automatic once every needed paper is in.`, anchor: "files" };
       }
       case "sold_docs":
         return i.hasDeal
-          ? { title: "Waiting for the sold papers", body: `Approved and ready to market. Sales uploads the signed AR, the buyer's ID and the deed (${plural(i.missingSold, "paper")} to go). Then you move the folder to Sold.`, anchor: "sold" }
-          : { title: "Approved: ready to market", body: "Nothing more until this car is sold. When an AR is made, Sales uploads the signed AR, the buyer's ID and the deed.", anchor: "sold" };
-      case "move": return { title: "Move the folder to Sold", body: "All the sold papers are in. Move the folder from Available units to Sold units.", anchor: "sold" };
+          ? { title: "Waiting for the sold papers", body: `Approved and ready to market. After the sale, Sales uploads the signed AR, the buyer's ID and the deed (${plural(i.missingSold, "paper")} to go).`, anchor: "sold" }
+          : { title: "Approved: ready to market", body: "Nothing more to do until this car is sold.", anchor: "sold" };
+      case "move": return { title: "Move the folder to Sold", body: "All the sold papers are in. Move the folder to Sold units.", anchor: "sold" };
       case "handoff":
         if (!out) return { title: "Handoff", body: "", anchor: "handoff" };
         return handedOff
-          ? { title: `With ${i.receiver}`, body: `Mark it as done when the papers are back. A reminder goes out on Telegram every 3 days until then.`, anchor: "handoff" }
+          ? { title: `With ${i.receiver}`, body: `Mark it done when the papers are back. Telegram reminds you every 3 days.`, anchor: "handoff" }
           : { title: `Hand the papers to ${i.receiver}`, body: "Tick each paper against the folder, then press Handed off.", anchor: "handoff" };
       case "done": return { title: "All done", body: "The papers came back. Nothing more to do for this car.", anchor: null };
     }

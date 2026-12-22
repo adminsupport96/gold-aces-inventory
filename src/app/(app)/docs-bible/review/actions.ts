@@ -18,7 +18,7 @@ const action = z.discriminatedUnion("type", [
 /** Settling one item of the review list. Everyone who edits the car papers; Online Marketing can look. */
 export async function resolveReviewAction(itemId: string, a: unknown): Promise<{ ok: boolean; message: string }> {
   const user = await requireModule("register");
-  if (!editsPapers(user.role)) return { ok: false, message: "You can look at these; the people who edit the car papers settle them." };
+  if (!editsPapers(user.role)) return { ok: false, message: "Only the people who edit the car papers can settle these." };
   const id = z.uuid().safeParse(itemId), parsed = action.safeParse(a);
   if (!id.success || !parsed.success) return { ok: false, message: "Bad request." };
   const r = await resolveReview(id.data, parsed.data, user.id);

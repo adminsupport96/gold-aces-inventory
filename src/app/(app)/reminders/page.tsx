@@ -9,7 +9,6 @@ import { requireModule } from "@/lib/auth";
 import { isSuper } from "@/lib/roles";
 import { remindersFor } from "@/lib/data";
 import type { Notification } from "@/lib/deal/status";
-import { ROLE_LABELS } from "@/lib/navigation";
 import { cn } from "@/lib/utils";
 import { SendReminderButton } from "./send-buttons";
 
@@ -46,10 +45,10 @@ async function Content() {
   const list = await remindersFor();
   return (
     <div className="space-y-6">
-      <PageHeader title="Reminders" description={`What needs a nudge, for ${user.fullName ?? user.email} (${ROLE_LABELS[user.role]}). Connected to Telegram (More → My Telegram)? They also come to you there every morning at 8:00.`}
+      <PageHeader title="Reminders" description={`What needs a follow-up. With My Telegram connected, these also come to you at 8:00 every morning.`}
         actions={list.length > 0 ? <SendReminderButton label="Send all to my Telegram" /> : undefined} />
       <div className="max-w-4xl space-y-6">
-        {list.length === 0 ? <EmptyState icon={CircleCheck} title="Nothing needs attention" description="Sales with a balance past due, due soon, or a loan waiting too long show up here." /> : (
+        {list.length === 0 ? <EmptyState icon={CircleCheck} title="Nothing needs attention" description="Overdue balances, balances due soon and slow loans show here." /> : (
           <>
             <Group title="Needs action now" items={list.filter((n) => n.level === "red")} />
             <Group title="Coming up" items={list.filter((n) => n.level === "amber" || n.level === "blue")} />

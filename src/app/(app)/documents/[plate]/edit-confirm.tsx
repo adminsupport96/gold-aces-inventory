@@ -15,7 +15,7 @@ export function useEditConfirm(active: boolean, what = "change this") {
   const dialog = (
     <ResponsiveDialog open={!!pending} onOpenChange={(o) => !o && close()} title="Change a car that is already sold?" description="This car is already in Sold units. You are changing it as Admin.">
       <div className="space-y-4 text-sm">
-        <p className="rounded-lg bg-amber-50 p-3 text-amber-900 dark:bg-amber-500/10 dark:text-amber-200">Use this to correct a mistake in the documents. The change is saved at once and kept in the history, with your name.</p>
+        <p className="rounded-lg bg-amber-50 p-3 text-amber-900 dark:bg-amber-500/10 dark:text-amber-200">For correcting a mistake. It is saved at once, with your name in the history.</p>
         <div className="flex justify-end gap-2"><Button variant="outline" onClick={close}>Cancel</Button><Button onClick={() => { const go = pending?.go; setPending(null); go?.(); }}>Yes, {what}</Button></div>
       </div>
     </ResponsiveDialog>

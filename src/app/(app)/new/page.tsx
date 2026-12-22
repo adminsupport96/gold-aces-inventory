@@ -17,7 +17,7 @@ import type { InvUnit } from "./inventory-picker";
 export default function NewReceiptPage({ searchParams }: PageProps<"/new">) {
   return (
     <div className="space-y-6">
-      <PageHeader title="New acknowledgement of payment" description="Five short steps. Fill in what you know, check it, then save it. A saved receipt is final." />
+      <PageHeader title="New acknowledgement of payment" description="Five short steps. A saved receipt is final." />
       <Suspense fallback={<PageSkeleton />}><Content searchParams={searchParams} /></Suspense>
     </div>
   );

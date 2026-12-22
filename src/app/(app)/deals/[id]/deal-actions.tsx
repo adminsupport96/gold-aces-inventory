@@ -47,7 +47,7 @@ export function DealAdminActions({
       {canCancel && (
         <>
           <Button variant="outline" className="text-destructive" onClick={() => setDialog({ kind: "cancel" })}>Cancel this deal</Button>
-          <AskDialog open={dialog?.kind === "cancel"} onOpenChange={(o) => !o && setDialog(null)} title="Cancel this deal?" description="The car becomes Available again. Earnest money and partial payments are non-refundable unless you enter a refund."
+          <AskDialog open={dialog?.kind === "cancel"} onOpenChange={(o) => !o && setDialog(null)} title="Cancel this deal?" description="The car becomes Available again. Payments are not refunded unless you enter a refund."
             fields={[{ id: "reason", label: "Reason", type: "textarea", required: true }, { id: "refund", label: "Amount refunded to the buyer", type: "money", value: "0" }]} confirm="Cancel the deal" danger
             onConfirm={async (v) => { const r = await cancelDeal(dealId, v.reason, v.refund); if (r.ok) done(); else return r.error; }} />
         </>

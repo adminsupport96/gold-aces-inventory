@@ -48,7 +48,7 @@ export function EditDeal({ deal }: { deal: EditDealData }) {
   return (
     <>
       <Button variant="outline" onClick={() => setOpen(true)}><Pencil /> Edit transaction {deal.dealNo}</Button>
-      <AskDialog open={open} onOpenChange={setOpen} title={`Edit transaction ${deal.dealNo}`} description="Super Admin only. The whole transaction can be corrected. The balance of every receipt and the car's sale record are worked out again, and the change is written to the history. Payments, the receipt number and the date are changed on each receipt."
+      <AskDialog open={open} onOpenChange={setOpen} title={`Edit transaction ${deal.dealNo}`} description="Super Admin only. Balances and the sale record are worked out again, and the change is logged. Payments, receipt numbers and dates are changed on each receipt."
         fields={fields} confirm="Save the changes"
         onConfirm={async (v) => { const r = await editDeal(deal.id, v); if (!r.ok) return r.error; toast.success("The transaction was updated."); router.refresh(); }} />
     </>
@@ -62,7 +62,7 @@ export function AddEarlierReceipt({ dealId, earlier }: { dealId: string; earlier
   return (
     <>
       <Button variant="outline" onClick={() => setOpen(true)}><Plus /> Add an earlier receipt</Button>
-      <AskDialog open={open} onOpenChange={setOpen} title="Add an earlier receipt" description={`For a receipt that was not entered when it happened, such as the earnest money's AR after the full payment was saved first. Its amount comes out of "Paid before the first receipt" (${money(earlier) || "0"} now), so the balance does not change.`}
+      <AskDialog open={open} onOpenChange={setOpen} title="Add an earlier receipt" description={`For a receipt that was missed. Its amount comes out of "Paid before the first receipt" (${money(earlier) || "0"} now), so the balance does not change.`}
         fields={[
           { id: "no", label: "Receipt number", required: true },
           { id: "date", label: "Receipt date", type: "date", required: true },
@@ -89,7 +89,7 @@ export function EditReceipt({ receipt }: { receipt: { id: string; no: string; da
   return (
     <>
       <Button size="sm" variant="outline" onClick={() => setOpen(true)}><Pencil /> Edit</Button>
-      <AskDialog open={open} onOpenChange={setOpen} title={`Edit receipt ${receipt.no}`} description="Super Admin only. The balance of the transaction is counted again."
+      <AskDialog open={open} onOpenChange={setOpen} title={`Edit receipt ${receipt.no}`} description="Super Admin only. The balance is worked out again."
         fields={fields} confirm="Save the changes"
         onConfirm={async (v) => { const r = await editReceipt(receipt.id, v); if (!r.ok) return r.error; toast.success("The receipt was updated."); router.refresh(); }} />
     </>

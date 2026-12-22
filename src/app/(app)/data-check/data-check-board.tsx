@@ -25,7 +25,7 @@ export function DataCheckBoard({ review, differences, canEdit, seesDifferences, 
         ))}
       </div>
       {tab === "differences" && seesDifferences ? (
-        differences.length === 0 && openDiff === 0 ? <p className="text-sm text-muted-foreground">The price list and Gold Aces say the same about every car.</p> : <SyncBoard items={differences} />
+        differences.length === 0 && openDiff === 0 ? <p className="text-sm text-muted-foreground">The price list and Gold Aces match for every car.</p> : <SyncBoard items={differences} />
       ) : <ReviewBoard items={review} canEdit={canEdit} />}
     </div>
   );

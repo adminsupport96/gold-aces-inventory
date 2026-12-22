@@ -5,7 +5,6 @@ import { PageHeader } from "@/components/layout/page-header";
 import { PageSkeleton } from "@/components/shared/page-skeleton";
 import { Button } from "@/components/ui/button";
 import { requireModule } from "@/lib/auth";
-import { pageNote } from "@/lib/page-notes";
 import { editsCars, editsPapers, isAdmin } from "@/lib/roles";
 import { docsDb } from "@/lib/docsbible/review-server";
 import { countOpenSyncItems } from "@/lib/pricelist/sync-server";
@@ -19,7 +18,7 @@ import { CarsBoard } from "./cars-board";
 export default function CarsPage() {
   return (
     <div className="space-y-6">
-      <PageHeader title="Car Inventory" description={`Every car in stock, and every car that was sold (search its plate or open the Sold tile): can it be sold, is it being repaired, how long has it been here, what price was agreed. ${priceListSheetOn() ? "The cars in stock come from the price list sheet (read only)." : "This is the app’s own list."}`} />
+      <PageHeader title="Car Inventory" description={priceListSheetOn() ? "Cars in stock and sold. Change prices in the sheet, then reload." : "Cars in stock and sold. Open a car for its details."} />
       <Suspense fallback={<PageSkeleton />}><Content /></Suspense>
     </div>
   );
@@ -52,22 +51,21 @@ async function Content() {
   const docs = Object.fromEntries(docsMap);
   return (
     <>
-      <p className="rounded-lg bg-muted px-3 py-2 text-sm text-muted-foreground">{sheet ? "The cars in stock, read from the PRICELIST tab of the price list sheet. Read only: change a price or status in the sheet, then reload this page." : pageNote("cars", user.role)}</p>
       {waiting > 0 && (
         <div className="flex flex-wrap items-center gap-2 rounded-lg bg-amber-50 p-3 text-sm text-amber-950 dark:bg-amber-500/10 dark:text-amber-100">
-          <p className="min-w-0 flex-1">{waiting} new {waiting === 1 ? "car is" : "cars are"} waiting for a price. {waiting === 1 ? "It goes" : "They go"} into this list once priced.</p>
+          <p className="min-w-0 flex-1">{waiting} new {waiting === 1 ? "car is" : "cars are"} waiting for a price.</p>
           <Button size="sm" variant="outline" nativeButton={false} render={<Link href="/new-cars" />}>Set the prices</Button>
         </div>
       )}
       {tidyCount > 0 && (
         <div className="flex flex-wrap items-center gap-2 rounded-lg bg-amber-50 p-3 text-sm text-amber-950 dark:bg-amber-500/10 dark:text-amber-100">
-          <p className="min-w-0 flex-1">{tidyCount} car {tidyCount === 1 ? "detail is" : "details are"} not written the standard way (mileage, fuel, color...). Tidy them so every car reads the same.</p>
+          <p className="min-w-0 flex-1">{tidyCount} car {tidyCount === 1 ? "detail is" : "details are"} not in the standard format.</p>
           <Button size="sm" variant="outline" nativeButton={false} render={<Link href="/cars/tidy" />}>Tidy up</Button>
         </div>
       )}
       {openChecks > 0 && (
         <div className="flex flex-wrap items-center gap-2 rounded-lg bg-amber-50 p-3 text-sm text-amber-950 dark:bg-amber-500/10 dark:text-amber-100">
-          <p className="min-w-0 flex-1">{openChecks} {openChecks === 1 ? "thing" : "things"} to check: Car Inventory and Car documents do not say the same thing, or a value could not be read.</p>
+          <p className="min-w-0 flex-1">{openChecks} {openChecks === 1 ? "thing" : "things"} to check: Car Inventory and Car documents don&apos;t match, or a value could not be read.</p>
           <Button size="sm" variant="outline" nativeButton={false} render={<Link href="/data-check?tab=differences" />}>Open the data check</Button>
         </div>
       )}

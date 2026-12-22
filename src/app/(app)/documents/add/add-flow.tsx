@@ -2,7 +2,7 @@
 
 import { useEffect, useRef, useState } from "react";
 import Link from "next/link";
-import { Camera, CircleAlert, FolderPlus, FolderOpen, ChevronLeft, ChevronRight, ImageUp, Loader2, CarFront, Check } from "lucide-react";
+import { Camera, CircleAlert, FolderOpen, ChevronLeft, ChevronRight, ImageUp, Loader2, CarFront, Check } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
@@ -127,7 +127,7 @@ function AddOneCar({ suggestions, initialPlate = "", fromSheet = null, buyingPri
     setLooking(true); setFinished(null); setErrors({}); setFormError(null); setAgain(false);
     let folder: FolderPreview, status: Awaited<ReturnType<typeof unitStatusAction>>;
     try { [folder, status] = await Promise.all([previewAddAction(typed), unitStatusAction(typed)]); }
-    catch { setLooking(false); setFormError("The plate could not be looked up. Check the internet connection, then type it again."); return; } // never stuck on "looking"
+    catch { setLooking(false); setFormError("The plate could not be looked up. Check the internet, then type it again."); return; } // never stuck on "looking"
     setPreview(folder); setUnit(status);
     // on a new units tab but not in the app: the empty boxes start from its row, so nothing on the sheet is typed again (22 Dec 2026)
     // another plate: the last row's values leave the boxes they are still in (a box someone changed stays)
@@ -164,7 +164,7 @@ function AddOneCar({ suggestions, initialPlate = "", fromSheet = null, buyingPri
       const res = await fetch("/api/docs/add", { method: "POST", body });
       const json = (await res.json().catch(() => ({}))) as { result?: { types: string[]; flags: string[]; readStatus: string }; error?: string };
       if (!res.ok || !json.result) throw new Error(json.error ?? `The upload failed (error ${res.status}). Try again.`);
-      return { types: json.result.types, flags: json.result.flags, message: json.result.readStatus === "failed" ? "Saved in the folder. It could not be read yet; it will be read again." : undefined };
+      return { types: json.result.types, flags: json.result.flags, message: json.result.readStatus === "failed" ? "Saved. It could not be read yet, so it will be read again." : undefined };
     },
     onFinished: async (saved) => { const p = batchPlate.current; if (saved > 0) await finishAddAction(p).catch(() => undefined); setFinished(p); },
   });
@@ -225,7 +225,7 @@ function AddOneCar({ suggestions, initialPlate = "", fromSheet = null, buyingPri
   }, [reached]);
   /** Why step 1 cannot be left yet, or null. */
   function papersProblem(): string | null {
-    if (plate.replace(/[^A-Za-z0-9]/g, "").length < 5) return "Type the plate number, or add a photo of the CR to fill it in.";
+    if (plate.replace(/[^A-Za-z0-9]/g, "").length < 5) return "Type the plate number, or add a photo of the CR.";
     if (preview?.state === "invalid") return preview.message;
     const unsaid = ORCR.filter(([pick]) => orcr[pick] && !orcrCopy[pick]).map(([, short]) => short);
     return unsaid.length ? `Say whether the ${unsaid.join(" and ")} photo is the original or a photocopy.` : null;
@@ -251,7 +251,7 @@ function AddOneCar({ suggestions, initialPlate = "", fromSheet = null, buyingPri
     if (at === 1) {
       const why = papersProblem();
       if (why) { setFormError(why); return; }
-      if (unchecked && toldUnchecked !== unchecked) { setToldUnchecked(unchecked); setFormError(`The ${unchecked} is not checked yet. Compare its boxes with the paper and press Confirm, or press Next again to check it later on the car's page.`); return; }
+      if (unchecked && toldUnchecked !== unchecked) { setToldUnchecked(unchecked); setFormError(`The ${unchecked} is not checked yet. Press Confirm after comparing it with the paper, or press Next again to do it later.`); return; }
     }
     const e = errorsOfStep(allErrors, at);
     if (Object.keys(e).length) { showErrors(e); return; }
@@ -318,7 +318,7 @@ function AddOneCar({ suggestions, initialPlate = "", fromSheet = null, buyingPri
     <div className="space-y-5" id="add-car">
       <CameraCapture open={camera !== null} onOpenChange={(o) => { if (!o) setCamera(null); }} multiple={camera === "papers"}
         title={camera === "papers" ? "Photos of the papers" : camera === "official_receipt" ? "Photo of the OR" : "Photo of the CR"}
-        hint={camera === "papers" ? "One paper per photo: fit it inside the frame, flat and well lit." : "Fit the whole paper inside the frame, flat and well lit."}
+        hint={camera === "papers" ? "One paper per photo, flat and well lit." : "The whole paper in the frame, flat and well lit."}
         onPhoto={(f) => { if (camera === "papers") setStaged((s) => [...s, f]); else if (camera) choosePaper(camera, f); }} />
       <nav aria-label="Steps to add a car">
         <ol className="grid grid-cols-4 gap-1.5 sm:gap-2">
@@ -351,31 +351,28 @@ function AddOneCar({ suggestions, initialPlate = "", fromSheet = null, buyingPri
                     <Input id="add-plate" value={plate} disabled={queue.busy} autoComplete="off" autoCapitalize="characters" placeholder="e.g. NKF4771" className="pr-9" onChange={(e) => { setPlate(formatPlate(e.target.value)); setSaved(null); setFinished(null); }} />
                     {looking && <Loader2 className="absolute top-2.5 right-3 size-4 animate-spin text-muted-foreground" aria-label="Looking" />}
                   </div>
-                  {queue.busy && <p className="text-xs text-muted-foreground">The plate is locked while the photos upload, so none goes to another car.</p>}
+                  {queue.busy && <p className="text-xs text-muted-foreground">The plate is locked while the photos upload.</p>}
                 </div>
                 {preview && (preview.state === "invalid" || preview.state === "several") && <p className="flex gap-2 rounded-lg bg-amber-50 p-3 text-sm text-amber-900 dark:bg-amber-500/10 dark:text-amber-200"><CircleAlert className="mt-0.5 size-4 shrink-0" aria-hidden />{preview.message}</p>}
                 {preview?.state === "existing" && !boughtBack && !boughtBackNote && (
                   <p className="flex flex-wrap items-center gap-2 text-sm text-muted-foreground"><FolderOpen className="size-4" aria-hidden /> A folder already exists for this plate ({preview.folderName}) in {preview.location === "sold" ? "Sold units" : "Available units"}{preview.files ? `, with ${preview.files} file${preview.files === 1 ? "" : "s"}` : ""}. The documents are added to it.{preview.location === "sold" && <span className="text-amber-800 dark:text-amber-300"> This car is already in Sold units.</span>}</p>
                 )}
-                {preview?.state === "new" && (
-                  <p className="flex flex-wrap items-center gap-2 text-sm text-muted-foreground"><FolderPlus className="size-4" aria-hidden /> There is no folder for this plate yet: {preview.inInventory ? preview.folderName : "one named with the car's year, make and plate"} is made in Available units when you add the first photo.</p>
-                )}
                 {known && unit?.exists ? (
                   <div className="space-y-2 text-sm">
                     <p className="flex items-center gap-2 rounded-lg bg-emerald-50 p-3 text-emerald-900 dark:bg-emerald-500/10 dark:text-emerald-200"><Check className="size-4" aria-hidden /> This car is already in Gold Aces: {unit.name}{unit.arrival ? `, arrived ${unit.arrival.slice(0, 10)}` : ""}.</p>
-                    <p className="text-muted-foreground">It has not been sold, so it is not added again. Press Next to add its documents.</p>
-                    <p className="text-muted-foreground">It left Gold Aces and came back without a sale (sent to another display centre, a deal that fell through)? <Button type="button" variant="outline" size="sm" onClick={() => setAgain(true)}>Bring it in again</Button></p>
+                    <p className="text-muted-foreground">It is not sold, so it is not added again. Press Next to add its documents.</p>
+                    <p className="text-muted-foreground">Did it leave and come back without a sale? <Button type="button" variant="outline" size="sm" onClick={() => setAgain(true)}>Bring it in again</Button></p>
                   </div>
                 ) : (
                   <>
-                    {!unit?.exists && unit?.soldEarlier && <p className="flex gap-2 rounded-lg bg-amber-50 p-3 text-sm text-amber-950 dark:bg-amber-500/10 dark:text-amber-100" role="status"><CircleAlert className="mt-0.5 size-4 shrink-0" aria-hidden /><span>Gold Aces sold this car before ({[unit.soldEarlier.month, unit.soldEarlier.buyer && `to ${unit.soldEarlier.buyer}`].filter(Boolean).join(", ")}). If it was bought back (cash or trade-in), save it: it goes back into the inventory as a new arrival.</span></p>}
+                    {!unit?.exists && unit?.soldEarlier && <p className="flex gap-2 rounded-lg bg-amber-50 p-3 text-sm text-amber-950 dark:bg-amber-500/10 dark:text-amber-100" role="status"><CircleAlert className="mt-0.5 size-4 shrink-0" aria-hidden /><span>Gold Aces sold this car before ({[unit.soldEarlier.month, unit.soldEarlier.buyer && `to ${unit.soldEarlier.buyer}`].filter(Boolean).join(", ")}). Bought back (cash or trade-in)? Save it as a new arrival.</span></p>}
                     {sheetNotice}
-                    {again && unit?.exists && <p className="flex gap-2 rounded-lg bg-amber-50 p-3 text-sm text-amber-950 dark:bg-amber-500/10 dark:text-amber-100" role="status"><CircleAlert className="mt-0.5 size-4 shrink-0" aria-hidden /><span>This car is already in Gold Aces: {unit.name}{unit.arrival ? `, arrived ${unit.arrival.slice(0, 10)}` : ""}. Saving brings it in again as a new arrival: its time round so far is kept on the car&apos;s page, its folder and papers stay with it, and it goes on the new units tab again. Only for a car that really left and came back, or it is counted twice. <button type="button" className="underline underline-offset-2" onClick={() => setAgain(false)}>Cancel</button></span></p>}
-                    {boughtBack && unit?.exists && <p className="flex gap-2 rounded-lg bg-blue-50 p-3 text-sm text-blue-950 dark:bg-blue-500/10 dark:text-blue-100"><CircleAlert className="mt-0.5 size-4 shrink-0" aria-hidden /><span>Gold Aces sold this car{boughtBack.on ? ` (${boughtBack.on})` : ""}{boughtBack.buyer ? ` to ${boughtBack.buyer}` : ""}: {unit.name}. Saving adds it as bought back. Its first folder is renamed &quot;SOLD BEFORE · …&quot; and stays in Drive, a new folder is made, and its first papers, approvals and sale stay on the car&apos;s page as an earlier arrival.</span></p>}
-                    <p className="text-sm text-muted-foreground">{boughtBack || again ? "Type the details as the car is now." : unit ? "This plate is not in Gold Aces yet." : "Type the plate, then the car's details."} Only the plate, brand, make, model (year), color and body type are needed (*): the body type says where the car goes on PRICELIST. The rest can be filled in later.</p>
+                    {again && unit?.exists && <p className="flex gap-2 rounded-lg bg-amber-50 p-3 text-sm text-amber-950 dark:bg-amber-500/10 dark:text-amber-100" role="status"><CircleAlert className="mt-0.5 size-4 shrink-0" aria-hidden /><span>This car is already in Gold Aces: {unit.name}{unit.arrival ? `, arrived ${unit.arrival.slice(0, 10)}` : ""}. Saving adds it again as a new arrival. Only do this if it really left and came back; otherwise it is counted twice. <button type="button" className="underline underline-offset-2" onClick={() => setAgain(false)}>Cancel</button></span></p>}
+                    {boughtBack && unit?.exists && <p className="flex gap-2 rounded-lg bg-blue-50 p-3 text-sm text-blue-950 dark:bg-blue-500/10 dark:text-blue-100"><CircleAlert className="mt-0.5 size-4 shrink-0" aria-hidden /><span>Gold Aces sold this car{boughtBack.on ? ` (${boughtBack.on})` : ""}{boughtBack.buyer ? ` to ${boughtBack.buyer}` : ""}: {unit.name}. Saving adds it as bought back. Its first papers and sale stay on the car&apos;s page.</span></p>}
+                    <p className="text-sm text-muted-foreground">{boughtBack || again ? "Type the details as the car is now." : unit ? "This plate is not in Gold Aces yet." : "Type the plate, then the car's details."} Only the boxes marked * are needed. The rest can wait.</p>
                     <div className="space-y-3 rounded-lg border border-dashed p-3 text-sm">
                       <p className="font-medium">CR and OR</p>
-                      <p className="text-xs text-muted-foreground">Add a photo of the CR and of the OR, and say whether each is the original or a photocopy. Each one is read to fill in the next steps, and both are uploaded to the car&apos;s folder as its CR and OR when you save the car.</p>
+                      <p className="text-xs text-muted-foreground">Add the CR and OR photos. They fill in the next steps.</p>
                       {/* one under the other: each holds the paper's whole check (a side-by-side pair was cut off on a phone) */}
                       <div className="grid min-w-0 grid-cols-1 gap-3">
                         {ORCR.map(([pick, short, long]) => (
@@ -395,7 +392,7 @@ function AddOneCar({ suggestions, initialPlate = "", fromSheet = null, buyingPri
                               </div>
                             )}
                             {orcr[pick] && reading[pick] && (checks[pick] ? (
-                              <p className="flex flex-wrap items-center gap-1.5 text-xs text-emerald-800 dark:text-emerald-300"><Check className="size-3.5" aria-hidden /> {short} checked against the paper: it is filed as checked. <button type="button" className="underline underline-offset-2" onClick={() => setChecks(({ [pick]: _c, ...rest }) => { void _c; return rest; })}>Change</button></p>
+                              <p className="flex flex-wrap items-center gap-1.5 text-xs text-emerald-800 dark:text-emerald-300"><Check className="size-3.5" aria-hidden /> {short} checked against the paper. <button type="button" className="underline underline-offset-2" onClick={() => setChecks(({ [pick]: _c, ...rest }) => { void _c; return rest; })}>Change</button></p>
                             ) : (
                               <OrcrCheck fileId={`add-${KIND[pick]}`} kind={KIND[pick]} values={reading[pick]!.values} unsure={reading[pick]!.unsure} unavailable={!Object.keys(reading[pick]!.values).length} copy={orcrCopy[pick] ?? null} copyOutside
                                 submit={async (input) => {
@@ -405,7 +402,7 @@ function AddOneCar({ suggestions, initialPlate = "", fromSheet = null, buyingPri
                                   const boxes = addBoxesOf(input.values); // the checked values fill the boxes below: nothing is typed twice
                                   setDetails((d) => ({ ...d, ...boxes }));
                                   if (boxes.encumbrance) setBoughtAs((b) => b || "encumbered");
-                                  return { ok: true, message: `${short} checked. Its details are filled in for the next steps, and it is filed as checked when you save the car.` };
+                                  return { ok: true, message: `${short} checked. Its details are filled in for the next steps.` };
                                 }} />
                             ))}
                           </div>
@@ -426,7 +423,7 @@ function AddOneCar({ suggestions, initialPlate = "", fromSheet = null, buyingPri
                 )}
               </div>
               <div hidden={at !== 2} className="space-y-4">
-                <p className="text-sm text-muted-foreground">Filled in from the photos where they could be read: check each box. Only the boxes marked * are needed.</p>
+                <p className="text-sm text-muted-foreground">Check each box. Only the ones marked * are needed.</p>
                 <fieldset className="space-y-3">
                   <legend className="mb-1 text-xs font-medium tracking-wide text-muted-foreground uppercase">The car</legend>
                   <div className="grid gap-4 sm:grid-cols-2">{field("make")}{field("model_variant")}{field("year_model")}{field("color")}{field("body_type")}{field("fuel")}{field("reg_owner_name")}</div>
@@ -447,7 +444,7 @@ function AddOneCar({ suggestions, initialPlate = "", fromSheet = null, buyingPri
                 {buyingPrices && (
                   <fieldset className="rounded-lg border p-3 text-sm">
                     <legend className="px-1 font-medium">Buying price</legend>
-                    <p className="mb-3 text-xs text-muted-foreground">What Gold Aces paid, for the buying team. Not the selling price: Sales sets that in New cars to price. Only Buying and the Admins see these.</p>
+                    <p className="mb-3 text-xs text-muted-foreground">What Gold Aces paid, not the selling price. Only Buying and the Admins see this.</p>
                     <div className="grid gap-4 sm:grid-cols-2">{field("buying_price")}{field("buying_below_price")}
                       <div className="space-y-1.5">
                         <Label htmlFor="u-buying_payment">Payment to the seller *</Label>
@@ -462,7 +459,7 @@ function AddOneCar({ suggestions, initialPlate = "", fromSheet = null, buyingPri
                 <RepairsChecklist ticks={repairs} onChange={setRepairs} />{/* always: the repairs group is told even with Repairs switched off (19 Dec 2026) */}
                 <div className="space-y-2 rounded-lg border p-3 text-sm">
                   <p className="font-medium">Other papers (photos)</p>
-                  <p className="text-xs text-muted-foreground">Choose them now and they go into the car&apos;s Google Drive folder, and are scanned, as soon as you save the car. Or add them after saving.</p>
+                  <p className="text-xs text-muted-foreground">Choose them now and they upload when you save the car. Or add them later.</p>
                   <input ref={stagedInput} type="file" accept={PAPER_ACCEPT} multiple className="sr-only" id="staged-photos" onChange={(e) => { const chosen = Array.from(e.target.files ?? []); setStaged((s) => [...s, ...chosen]); e.target.value = ""; }} />
                   <div className="flex flex-wrap items-center gap-2">
                     <Button type="button" variant="outline" size="sm" onClick={() => setCamera("papers")}><Camera /> Take photos</Button>
@@ -493,22 +490,22 @@ function AddOneCar({ suggestions, initialPlate = "", fromSheet = null, buyingPri
           {saved && (
             <p className="flex items-center gap-2 rounded-lg bg-emerald-50 p-3 text-sm text-emerald-900 dark:bg-emerald-500/10 dark:text-emerald-200"><Check className="size-4" aria-hidden /> {details.year_model.slice(-2)} {details.make} {details.model_variant} ({saved}) is in Gold Aces.{waiting === 0 && queue.items.length === 0 ? " Add its documents below." : ""}{repairNote ? ` ${repairNote}` : ""}{sheetNote ? ` ${sheetNote}` : ""}{boughtBackNote ? ` ${boughtBackNote}` : ""}</p>
           )}
-          {saved && waiting > 0 && !ready && <p className="flex gap-2 rounded-lg bg-amber-50 p-3 text-sm text-amber-900 dark:bg-amber-500/10 dark:text-amber-200"><CircleAlert className="mt-0.5 size-4 shrink-0" aria-hidden /> {waiting} {waiting === 1 ? "photo is" : "photos are"} waiting: they go into the car&apos;s folder as soon as it is settled. <button type="button" className="underline underline-offset-2" onClick={() => void check(saved)}>Check again</button></p>}
+          {saved && waiting > 0 && !ready && <p className="flex gap-2 rounded-lg bg-amber-50 p-3 text-sm text-amber-900 dark:bg-amber-500/10 dark:text-amber-200"><CircleAlert className="mt-0.5 size-4 shrink-0" aria-hidden /> {waiting} {waiting === 1 ? "photo is" : "photos are"} waiting to upload. <button type="button" className="underline underline-offset-2" onClick={() => void check(saved)}>Check again</button></p>}
           {preview && (preview.state === "invalid" || preview.state === "several") && <p className="flex gap-2 rounded-lg bg-amber-50 p-3 text-sm text-amber-900 dark:bg-amber-500/10 dark:text-amber-200"><CircleAlert className="mt-0.5 size-4 shrink-0" aria-hidden />{preview.message}</p>}
           {ready && inBible && (
             <Card>
               <CardHeader><CardTitle>The documents</CardTitle></CardHeader>
               <CardContent className="space-y-4">
                 <UploadDropzone queue={queue} label="photos of the documents" inputId="add-photos" lines={(i) => (
-                  <p className="text-muted-foreground">Saved as: {i.pick ? (DOC_LABELS[i.pick as DocType] ?? i.pick) : "?"}{i.pick === "official_receipt" || i.pick === "certificate_of_registration" ? ". Checked here: filed as checked. Not checked: its details are read and wait on the car's page." : "."}</p>
+                  <p className="text-muted-foreground">Saved as: {i.pick ? (DOC_LABELS[i.pick as DocType] ?? i.pick) : "?"}{i.pick === "official_receipt" || i.pick === "certificate_of_registration" ? ". Not checked here? Check it on the car's page." : "."}</p>
                 )} />
                 <div className="space-y-1 rounded-lg bg-muted p-3 text-xs text-muted-foreground">
-                  <p className="font-medium text-foreground">Add every paper you have, so the car is ready to scan:</p>
+                  <p className="font-medium text-foreground">Add every paper you have:</p>
                   {sentFirst.length > 0 && <p>Already added: {sentFirst.map((k) => EVERY_CAR.find(([x]) => x === k)![1]).join(", ")}.</p>}
-                  <p>Every car: {EVERY_CAR.filter(([k]) => !sentFirst.includes(k)).map(([, label]) => label).join(", ")}. A bank or financed car: also the company deed of sale, the chattel mortgage cancellation and the promissory note. A company: also the company deed of sale, the secretary&apos;s certificate and the IDs.</p>
-                  <p>One photo for each paper, and say what each one is. Keep each page whole, flat and well lit. You can add more later.</p>
+                  <p>Every car: {EVERY_CAR.filter(([k]) => !sentFirst.includes(k)).map(([, label]) => label).join(", ")}.</p>
+                  {boughtAs !== "clean" && <p>Bank or financed: also the company deed of sale, the chattel mortgage cancellation and the promissory note. Company: also the company deed of sale, the secretary&apos;s certificate and the IDs.</p>}
                 </div>
-                {finished && <p className="flex flex-wrap items-center gap-3 text-sm">Saved. An OR or CR checked here is filed as checked; one not checked waits on the car&apos;s page. The other papers can be added there any day. <Button size="sm" nativeButton={false} render={<Link href={`/documents/${finished}`} />}>Open this car</Button></p>}
+                {finished && <p className="flex flex-wrap items-center gap-3 text-sm">Saved. You can add the other papers any day. <Button size="sm" nativeButton={false} render={<Link href={`/documents/${finished}`} />}>Open this car</Button></p>}
               </CardContent>
             </Card>
           )}
@@ -528,12 +525,12 @@ function AddOneCar({ suggestions, initialPlate = "", fromSheet = null, buyingPri
 /** The last step (18 Dec 2026): the seller checks and fills their details on this phone or tablet, on a plain page; then Buying checks and saves. */
 function SellerStep({ plate }: { plate: string }) {
   const [link, setLink] = useState<{ url: string | null; why: string | null } | null>(null);
-  useEffect(() => { void sellerLinkAction(plate).then(setLink, () => setLink({ url: null, why: "Could not open the seller's form just now. Use the Seller card on the car's page." })); }, [plate]);
+  useEffect(() => { void sellerLinkAction(plate).then(setLink, () => setLink({ url: null, why: "Could not open the seller's form. Use the Seller card on the car's page." })); }, [plate]);
   return (
     <Card>
       <CardHeader><CardTitle>The seller&apos;s details</CardTitle></CardHeader>
       <CardContent className="space-y-3 text-sm">
-        <p className="text-muted-foreground">At the end of the deal: open the seller&apos;s form and hand this phone or tablet to the seller. It is a plain page with no company or app name, where they check and fill their address, ID, contact and email. What they send is saved on the car&apos;s Seller card by itself: check it against the papers there and correct it if needed.</p>
+        <p className="text-muted-foreground">Hand this phone to the seller to fill in their details. The form shows no company name.</p>
         <div className="flex flex-wrap gap-2">
           {link?.url ? <Button nativeButton={false} render={<a href={link.url} target="_blank" rel="noopener noreferrer" />}>Open the seller&apos;s form</Button>
             : <Button disabled>{link ? "Open the seller's form" : <><Loader2 className="animate-spin" /> Getting the form ready</>}</Button>}
@@ -562,8 +559,8 @@ function SellerPapers({ plate, uploading }: { plate: string; uploading: boolean 
     void buyingFormsAction(plate).then((f) => { if (!gone) setForms(f ?? "failed"); }, () => { if (!gone) setForms((was) => was ?? "failed"); });
     return () => { gone = true; };
   }, [plate, uploading, tries]);
-  if (forms === "failed") return <p className="rounded-lg bg-amber-50 p-3 text-sm text-amber-900 dark:bg-amber-500/10 dark:text-amber-200">The acknowledgment receipt and the agreement could not be filled in just now. <button type="button" className="underline underline-offset-2" onClick={() => { setForms(null); setTries((n) => n + 1); }}>Try again</button>, or open them on the car&apos;s page.</p>;
-  if (!forms) return <p className="flex items-center gap-2 text-sm text-muted-foreground" role="status"><Loader2 className="size-4 animate-spin" aria-hidden /> {uploading ? "The acknowledgment receipt and the agreement are ready once the photos are uploaded." : "Filling in the acknowledgment receipt and the agreement..."}</p>;
+  if (forms === "failed") return <p className="rounded-lg bg-amber-50 p-3 text-sm text-amber-900 dark:bg-amber-500/10 dark:text-amber-200">The acknowledgment receipt and the agreement could not be filled in. <button type="button" className="underline underline-offset-2" onClick={() => { setForms(null); setTries((n) => n + 1); }}>Try again</button>, or open them on the car&apos;s page.</p>;
+  if (!forms) return <p className="flex items-center gap-2 text-sm text-muted-foreground" role="status"><Loader2 className="size-4 animate-spin" aria-hidden /> {uploading ? "The acknowledgment receipt and the agreement show here once the photos are uploaded." : "Filling in the acknowledgment receipt and the agreement..."}</p>;
   const ar = <PaperFold key="ar" id="buying-ar" title="Acknowledgment receipt" hint="the seller signs when paid"><BuyingArForm plate={plate} initial={forms.ar} /></PaperFold>;
   const agreement = <PaperFold key="agreement" id="agreement" title="Agreement" hint="when the car is only reserved"><AgreementForm plate={plate} initial={forms.agreement} /></PaperFold>;
   return <>{forms.payment === "reserved" ? [agreement, ar] : [ar, agreement]}</>;

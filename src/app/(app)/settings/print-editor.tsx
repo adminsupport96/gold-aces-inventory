@@ -66,7 +66,7 @@ export function PrintEditor({ company, print, onSave, today }: { company: Compan
         <Card><CardHeader><CardTitle>Business details</CardTitle><p className="text-sm text-muted-foreground">Shown at the top of every printed copy</p></CardHeader>
           <CardContent className="space-y-4">
             <div className="space-y-1.5"><Label htmlFor="co-name">Business name</Label><Input id="co-name" value={co.name} maxLength={120} onChange={(e) => setCo({ ...co, name: e.target.value })} onBlur={() => co.name.trim() ? saveCo({ ...co, name: co.name.trim() }) : setCo(company)} /></div>
-            <div className="space-y-1.5"><Label htmlFor="co-address">Lines under the name</Label><textarea id="co-address" className={area} value={co.address} maxLength={400} onChange={(e) => setCo({ ...co, address: e.target.value })} onBlur={() => saveCo(co)} /><p className="text-xs text-muted-foreground">One line per row, like the booklet: the style the business trades under, then the address.</p></div>
+            <div className="space-y-1.5"><Label htmlFor="co-address">Lines under the name</Label><textarea id="co-address" className={area} value={co.address} maxLength={400} onChange={(e) => setCo({ ...co, address: e.target.value })} onBlur={() => saveCo(co)} /><p className="text-xs text-muted-foreground">One line per row: the business style, then the address.</p></div>
             <div className="space-y-1.5"><Label htmlFor="co-tagline">Title of the form</Label><Input id="co-tagline" value={co.tagline} maxLength={120} onChange={(e) => setCo({ ...co, tagline: e.target.value })} onBlur={() => co.tagline.trim() ? saveCo({ ...co, tagline: co.tagline.trim() }) : setCo(company)} /></div>
             <div className="space-y-2"><Label>Logo</Label>
               <div className="flex flex-wrap items-center gap-2">
@@ -87,13 +87,13 @@ export function PrintEditor({ company, print, onSave, today }: { company: Compan
             <div className="space-y-1.5"><Label htmlFor="pr-terms">Remarks under the amounts</Label><textarea id="pr-terms" className={area} value={pr.terms} maxLength={600} onChange={(e) => setPr({ ...pr, terms: e.target.value })} onBlur={() => savePr(pr)} /></div>
             {text("footerNote", "Note at the bottom", 200)}
             <div className="grid gap-3 sm:grid-cols-2">{text("buyerLabel", "Left signature line", 40)}{text("receiverLabel", "Right signature line", 40)}</div>
-            {text("transmittalReceiver", "Transfer liaison: who takes the originals (named on the car pages, Home, reminders and the transmittal receipt)", 100)}
-            {text("sheetReceiverName", "Car documents: how the receiver is written in the sheet notes (a short name)", 20)}
+            {text("transmittalReceiver", "Transfer liaison: who takes the originals", 100)}
+            {text("sheetReceiverName", "Car documents: the receiver's short name in the sheet notes", 20)}
             <div className="space-y-1.5"><Label htmlFor="pr-color">Color of the receipt number</Label><div className="flex items-center gap-2"><input id="pr-color" type="color" value={pr.numberColor} onChange={(e) => setPr({ ...pr, numberColor: e.target.value })} onBlur={() => savePr(pr)} className="h-9 w-14 cursor-pointer rounded border bg-transparent" /><code className="text-xs text-muted-foreground">{pr.numberColor}</code></div></div>
-            <div className="space-y-1.5"><Label htmlFor="pr-first">First receipt number</Label><Input id="pr-first" type="number" min={1} className="font-mono" value={pr.firstReceiptNo} onChange={(e) => setPr({ ...pr, firstReceiptNo: Math.max(1, Math.floor(Number(e.target.value)) || 1) })} onBlur={() => savePr(pr)} /><p className="text-xs text-muted-foreground">The app numbers the receipts: the first gets this number, each next one the highest used + 1. Raise it to jump ahead.</p></div>
+            <div className="space-y-1.5"><Label htmlFor="pr-first">First receipt number</Label><Input id="pr-first" type="number" min={1} className="font-mono" value={pr.firstReceiptNo} onChange={(e) => setPr({ ...pr, firstReceiptNo: Math.max(1, Math.floor(Number(e.target.value)) || 1) })} onBlur={() => savePr(pr)} /><p className="text-xs text-muted-foreground">The first receipt gets this number, and the next ones count up. Raise it to jump ahead.</p></div>
           </CardContent></Card>
 
-        <Card><CardHeader><CardTitle>When printing</CardTitle><p className="text-sm text-muted-foreground">What the Print page starts with. Staff can still change it there.</p></CardHeader>
+        <Card><CardHeader><CardTitle>When printing</CardTitle><p className="text-sm text-muted-foreground">The Print page starts with this. Staff can change it there.</p></CardHeader>
           <CardContent className="grid gap-4 sm:grid-cols-2">
             <div className="space-y-1.5"><Label htmlFor="pr-paper">Paper</Label><NativeSelect id="pr-paper" value={pr.paper} onChange={(e) => savePr({ ...pr, paper: e.target.value as PaperKey })}>{(Object.keys(PAPERS) as PaperKey[]).map((k) => <option key={k} value={k}>{PAPERS[k].name}</option>)}</NativeSelect></div>
             <div className="space-y-1.5"><Label htmlFor="pr-copies">Copies</Label><Input id="pr-copies" inputMode="numeric" defaultValue={pr.defaultCopies} className="text-right" onBlur={(e) => { const n = parseInt(e.target.value, 10); if (n >= 1 && n <= 10) savePr({ ...pr, defaultCopies: n }); else e.target.value = String(pr.defaultCopies); }} /></div>
@@ -109,7 +109,7 @@ export function PrintEditor({ company, print, onSave, today }: { company: Compan
             <ReceiptPaper state={sample as never} company={co} print={pr} copy={"Customer's copy"} />
           </div>
         </div>
-        <p className="text-xs text-muted-foreground">This is the real paper with a sample receipt. Changes save when you leave a box.</p>
+        <p className="text-xs text-muted-foreground">The real paper with a sample receipt. Saved when you leave a box.</p>
       </div>
     </div>
   );

@@ -14,8 +14,8 @@ export async function SellerCard({ car, readOnly }: { car: Car; readOnly: boolea
     <Card id="seller">
       <CardHeader><CardTitle className="flex items-center gap-2"><UserRound className="size-5" aria-hidden /> Seller</CardTitle></CardHeader>
       <CardContent className="space-y-4">
-        <p className="text-sm text-muted-foreground">Filled from the checked CR and the owner&apos;s ID. Saved by itself: correct any box and the change is saved when you leave it.</p>
-        {!view.hasRecord && <p className="rounded-lg bg-amber-50 p-3 text-sm text-amber-900 dark:bg-amber-500/10 dark:text-amber-200">This car is not in Car Inventory yet, so nothing can be saved here.</p>}
+        <p className="text-sm text-muted-foreground">Filled from the CR and the owner&apos;s ID. Changes save by themselves.</p>
+        {!view.hasRecord && <p className="rounded-lg bg-amber-50 p-3 text-sm text-amber-900 dark:bg-amber-500/10 dark:text-amber-200">Not in Car Inventory yet, so nothing can be saved here.</p>}
         {view.warnings.length > 0 && <ul className="list-disc space-y-0.5 rounded-lg bg-amber-50 p-3 pl-7 text-sm text-amber-900 dark:bg-amber-500/10 dark:text-amber-200">{view.warnings.map((w) => <li key={w}>{w}</li>)}</ul>}
         <SellerForm plate={car.folder.plate_no} saved={view.saved} start={view.start} car={view.car} readOnly={readOnly || !view.hasRecord} link={readOnly ? null : link} answers={view.answers} answeredAt={view.answeredAt} who={view.who} />
       </CardContent>

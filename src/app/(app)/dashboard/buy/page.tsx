@@ -41,14 +41,14 @@ async function Content() {
         <Stat href="#oldest" label="Days in stock" value={d.avgDays === null ? "—" : `${d.avgDays} avg`} sub={`${d.over60} ${d.over60 === 1 ? "car" : "cars"} over 60 days`} tone={d.over60 ? "text-amber-700 dark:text-amber-300" : undefined} />
       </div>
 
-      <Section id="this-month" title={`Bought in ${monthName(d.month)}`} count={n} hint={buying ? `By the date each car arrived. Buying price typed for ${paidTyped} of ${n}${paidTyped ? `: ${peso(d.spentThisMonth)} paid` : ""}.` : "By the date each car arrived."}>
-        {n === 0 ? <Empty>No car arrived this month yet. The Buying team adds cars with Add a car.</Empty> : (
+      <Section id="this-month" title={`Bought in ${monthName(d.month)}`} count={n} hint={buying ? `By arrival date. Buying price typed for ${paidTyped} of ${n}${paidTyped ? `: ${peso(d.spentThisMonth)} paid` : ""}.` : "By the date each car arrived."}>
+        {n === 0 ? <Empty>No car arrived this month yet.</Empty> : (
           <Grid head={["Arrived", "Car", "Plate", "Bought from", ...(buying ? ["Buying price"] : []), "Asking price", "State"]} right={buying ? [4, 5] : [4]}
             rows={d.boughtThisMonth.map((c) => [c.arrived ? formatDate(c.arrived) : "—", c.name || "—", <span key="p" className="font-mono text-xs">{c.plate}</span>, c.source ?? "—", ...(buying ? [peso(c.bought)] : []), peso(c.price), stateName(c.state ?? "Onhand")])} />
         )}
       </Section>
 
-      <Section title="Cars bought per month" hint={`The last 12 months, by arrival date. "Still here" counts the ones not sold yet.`}>
+      <Section title="Cars bought per month" hint={`By arrival date. "Still here" means not sold yet.`}>
         <Grid head={["Month", "Cars", "", "Still here", ...(buying ? ["Paid (typed)"] : [])]} right={buying ? [1, 3, 4] : [1, 3]}
           rows={d.months.map((m) => [monthName(m.month), String(m.cars),
             <span key="bar" className="block h-2 min-w-24 rounded-full bg-muted"><span className="block h-2 rounded-full bg-primary" style={{ width: `${(m.cars / top) * 100}%` }} /></span>,
@@ -56,7 +56,7 @@ async function Content() {
       </Section>
 
       <div className="grid gap-6 xl:grid-cols-2">
-        <Section title={`Where they came from, ${today.slice(0, 4)}`} hint="This year's cars by buying source (set in Add a car).">
+        <Section title={`Where they came from, ${today.slice(0, 4)}`} hint="This year's cars by buying source.">
           {d.sources.length === 0 ? <Empty>No car arrived this year yet.</Empty> : <Grid head={["Source", "Cars"]} right={[1]} rows={d.sources.map((s) => [s.source, String(s.cars)])} />}
         </Section>
         <Section title="Stock by body type" hint="The cars Gold Aces has now, by state.">

@@ -52,13 +52,13 @@ export function workState(i: WorkInput): WorkState {
   const waiting = i.pending > 0 || !!i.job;
   let step: StepKey, label: string, detail: string, tone: Tone, active = false;
   if (i.approved && !waiting) { step = "approved"; label = "Approved"; detail = `${APPROVER[i.stage]} approved ${STAGE_LABEL[i.stage].toLowerCase()}.`; tone = "emerald"; }
-  else if (i.job?.status === "sent") { step = "scanning"; label = "Being scanned"; detail = `${SCANNER[i.stage]} is reading ${i.pending ? plural(i.pending, "photo") : "your photos"} now. This page updates by itself.`; tone = "blue"; active = true; }
+  else if (i.job?.status === "sent") { step = "scanning"; label = "Being scanned"; detail = `${SCANNER[i.stage]} is reading ${i.pending ? plural(i.pending, "photo") : "your photos"} now.`; tone = "blue"; active = true; }
   else if (waiting) {
     step = "uploaded"; tone = "amber"; active = true;
     if (i.job) { label = i.job.position > 1 ? `Waiting: ${ord(i.job.position)} in line` : "Waiting: next in line"; detail = `${plural(i.pending, "photo")} sent. ${SCANNER[i.stage]} reads them in turn.`; }
     else { label = "Photos sent"; detail = "The scan starts a moment after your last photo, so photos added together are read together."; }
   }
-  else if (i.failed > 0) { step = "uploaded"; label = "Needs a look"; detail = `${plural(i.failed, "photo")} could not be read. Open the car and press Scan again, or say what each one is.`; tone = "red"; }
+  else if (i.failed > 0) { step = "uploaded"; label = "Needs a look"; detail = `${plural(i.failed, "photo")} could not be read. Scan again, or say what each one is.`; tone = "red"; }
   else {
     step = "read";
     const missing = Math.max(0, i.needed - i.placed);

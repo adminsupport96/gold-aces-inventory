@@ -45,6 +45,6 @@ export async function POST(request: Request) {
   } catch (err) {
     console.info("[voice] status=failed");
     if (err instanceof VoiceError || err instanceof GroqError) return fail(err.message, err instanceof GroqError ? 503 : 422);
-    return fail("Couldn't process the voice note right now. Try again in a moment, or type the details.", 502);
+    return fail("Couldn't read the voice note. Try again in a moment, or type the details.", 502);
   }
 }

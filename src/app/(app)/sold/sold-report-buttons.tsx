@@ -25,7 +25,7 @@ export function WithdrawSoldReport({ id, plate }: { id: string; plate: string })
   const router = useRouter();
   return (
     <span className="inline-flex items-center gap-2">
-      <Button size="sm" variant="outline" disabled={busy} onClick={() => { if (confirm("Take this request back? The document officer's and the Sales Manager's lists drop it.")) start(async () => { const r = await withdrawSoldReportAction({ id, plate }); if (r.ok) router.refresh(); else setError(r.error); }); }}>{busy ? "Taking back…" : "Take it back"}</Button>
+      <Button size="sm" variant="outline" disabled={busy} onClick={() => { if (confirm("Take this request back? The document officer and the Sales Manager won't see it any more.")) start(async () => { const r = await withdrawSoldReportAction({ id, plate }); if (r.ok) router.refresh(); else setError(r.error); }); }}>{busy ? "Taking back…" : "Take it back"}</Button>
       {error && <span role="alert" className="text-sm text-destructive">{error}</span>}
     </span>
   );

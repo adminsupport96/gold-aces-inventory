@@ -18,11 +18,11 @@ export function DeleteDeal({ dealId, dealNo, receipts, proofs }: { dealId: strin
       <details className="group">
         <summary className="flex cursor-pointer list-none flex-wrap items-center gap-3 p-4 font-heading text-base font-medium">Delete this transaction (Admin)<span className="ml-auto text-xs font-normal text-muted-foreground group-open:hidden">Show</span></summary>
         <CardContent className="space-y-3 pb-4 text-sm">
-          <p className="text-muted-foreground">Use it for a transaction that should not exist (a test, or one made by mistake). It cannot be undone in the app.</p>
+          <p className="text-muted-foreground">For a test or a mistake. It cannot be undone in the app.</p>
           <ul className="list-disc space-y-1 pl-5 text-muted-foreground">
             <li>The deal, its {receipts} receipt{receipts === 1 ? "" : "s"}, the payments and the {proofs} proof photo{proofs === 1 ? "" : "s"} are deleted.</li>
-            <li>The audit copies in the receipts folder in Drive, and the AR copies in the car&apos;s folder (the app&apos;s UNSIGNED copy and the signed AR paper), go to the Drive trash for 30 days.</li>
-            <li>The buyer&apos;s ID, the deed and every other paper in the car&apos;s folder stay.</li>
+            <li>Its receipt copies in Drive, the signed AR too, go to the Drive trash for 30 days.</li>
+            <li>The buyer&apos;s ID, the deed and the car&apos;s other papers stay.</li>
             <li>The car goes back to Onhand.</li>
           </ul>
           <Button variant="destructive" onClick={() => setOpen(true)}><Trash2 /> Delete {dealNo}</Button>

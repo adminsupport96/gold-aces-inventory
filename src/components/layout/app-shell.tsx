@@ -40,7 +40,7 @@ export async function AppShell({ user, children }: { user: CurrentUser; children
 
         <main className={`mx-auto w-full max-w-6xl px-4 py-6 sm:px-6 lg:px-8 lg:py-10 print:max-w-none print:p-0 ${fab ? "pb-[calc(9rem+env(safe-area-inset-bottom))] lg:pb-24" : "pb-safe-bar lg:pb-10"}`}>
           <LiveRefresh />
-          {priceListTestMode() && <p className="mb-4 rounded-lg bg-amber-100 px-3 py-2 text-sm text-amber-950 dark:bg-amber-500/15 dark:text-amber-100 print:hidden" role="status">Test mode: the app is on a test copy of the price list sheet. New rows and prices go there, and the sheet changes no car here.</p>}
+          {priceListTestMode() && <p className="mb-4 rounded-lg bg-amber-100 px-3 py-2 text-sm text-amber-950 dark:bg-amber-500/15 dark:text-amber-100 print:hidden" role="status">Test mode: new rows and prices go to a copy of the price list sheet, and it changes no car here.</p>}
           {children}
         </main>
       </div>

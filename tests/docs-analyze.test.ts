@@ -374,7 +374,7 @@ describe("the bot's case suggestion", () => {
   it("is Clean when nothing points to a bank, company or loan, and says a person decides", () => {
     const a = analyze([file([det("certificate_of_registration", { ownerName: OWNER })])], folder, deal);
     expect(a.suggestedCase).toBe("clean");
-    expect(a.caseReason).toMatch(/choose that case yourself/);
+    expect(a.caseReason).toMatch(/choose that case/);
   });
 });
 
@@ -404,7 +404,7 @@ describe("a reading that repeats another car's photo", () => {
   it("raises a warning naming the other car, and a person can accept it", () => {
     const f = { ...file([det("certificate_of_registration", { ownerName: OWNER })]), lookalike: "DAR4015" };
     const flags = analyze([f], folder, deal).files[0].flags;
-    expect(flags.some((x) => /DAR4015/.test(x) && /mixed the photos up/.test(x))).toBe(true);
+    expect(flags.some((x) => /DAR4015/.test(x) && /Check which car it belongs to/.test(x))).toBe(true);
     expect(analyze([{ ...f, reviewedFlags: flags }], folder, deal).files[0].flags).toEqual([]);
   });
 });

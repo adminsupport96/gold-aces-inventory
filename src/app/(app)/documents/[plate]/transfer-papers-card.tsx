@@ -65,14 +65,14 @@ export function TransferPapersCard({ plate, files, canEdit, isAdmin, folderLinke
     if (bulk.current) bulk.current.value = "";
   };
 
-  if (!folderLinked) return <Card id="new-owner-papers"><CardHeader><CardTitle>Documents for the new owner</CardTitle></CardHeader><CardContent><p className="text-sm text-muted-foreground">This car has no document folder in Drive yet. Link its folder in Documents first; the papers are kept in it.</p></CardContent></Card>;
+  if (!folderLinked) return <Card id="new-owner-papers"><CardHeader><CardTitle>Documents for the new owner</CardTitle></CardHeader><CardContent><p className="text-sm text-muted-foreground">No Drive folder yet. Link it in Documents first.</p></CardContent></Card>;
 
   return (
     <Card id="new-owner-papers">
       <CardHeader><CardTitle className="flex flex-wrap items-center gap-3">Documents for the new owner <Pill tone={progress.have === progress.total ? "emerald" : "amber"}>{progress.have} of {progress.total}</Pill></CardTitle></CardHeader>
       <CardContent className="space-y-4 text-sm">
-        <p className="text-muted-foreground">When {receiver} gives the originals back, add a copy of each paper that goes to the buyer. The copies are kept in the car&apos;s Drive folder.</p>
-        {backAtMad && progress.missing.length > 0 && <p className="rounded-lg bg-amber-50 p-3 text-amber-950 dark:bg-amber-500/10 dark:text-amber-100" role="status">The originals are back, but there is no copy yet of: {progress.missing.join(", ")}.</p>}
+        <p className="text-muted-foreground">When {receiver} gives the originals back, add a copy of each paper that goes to the buyer.</p>
+        {backAtMad && progress.missing.length > 0 && <p className="rounded-lg bg-amber-50 p-3 text-amber-950 dark:bg-amber-500/10 dark:text-amber-100" role="status">The originals are back. Still no copy of: {progress.missing.join(", ")}.</p>}
         <ul className="divide-y rounded-lg ring-1 ring-foreground/10" aria-label="Documents for the new owner">
           {TRANSFER_PAPERS.map((p) => {
             const mine = files.filter((f) => f.tag === p.key);
@@ -98,7 +98,7 @@ export function TransferPapersCard({ plate, files, canEdit, isAdmin, folderLinke
 
         {canEdit && (
           <div className="space-y-3 rounded-lg border-2 border-dashed border-muted-foreground/30 p-3" onDragOver={(e) => e.preventDefault()} onDrop={(e) => { e.preventDefault(); stage(e.dataTransfer.files); }}>
-            <p className="text-center text-muted-foreground">Have them all? Drop every photo here, or choose them together. Each starts as the paper it most likely is: change any that is wrong, then save.</p>
+            <p className="text-center text-muted-foreground">Add all the photos at once. Fix any wrong type, then save.</p>
             <input ref={bulk} id="np-bulk" type="file" accept={ACCEPT} multiple className="sr-only" aria-label="Photos of the papers for the new owner" onChange={(e) => stage(e.target.files)} />
             <div className="text-center"><Button type="button" variant="outline" disabled={busy} onClick={() => bulk.current?.click()}><Upload /> Choose photos or PDFs</Button></div>
             {staged.length > 0 && (
@@ -133,7 +133,7 @@ function PaperRow({ f, isAdmin }: { f: TransferPaperFile; isAdmin: boolean }) {
       <div className="min-w-0 flex-1"><p className="truncate text-xs">{f.name}</p><p className="text-xs text-muted-foreground">{f.by ? `Added by ${f.by}` : "Added"} · {when(f.addedAt)}</p></div>
       <a href={`/api/docs/file/${f.id}?download=1`} download className="inline-flex h-8 items-center gap-1.5 rounded-lg border px-2.5 text-sm hover:bg-muted"><Download className="size-4" aria-hidden /> Download</a>
       {isAdmin && <Button type="button" size="sm" variant="ghost" aria-label={`Remove ${f.name}`} onClick={() => setAsk(true)}><Trash2 /></Button>}
-      <AskDialog open={ask} onOpenChange={setAsk} title="Remove this paper?" description="It leaves the list and goes to the Drive trash, where it stays for 30 days." fields={[]} confirm="Remove" danger
+      <AskDialog open={ask} onOpenChange={setAsk} title="Remove this paper?" description="It stays in the Drive trash for 30 days." fields={[]} confirm="Remove" danger
         onConfirm={async () => { const r = await deleteArchiveFileAction(f.id); if (!r.ok) return r.message; toast.success(r.message); router.refresh(); }} />
     </div>
   );

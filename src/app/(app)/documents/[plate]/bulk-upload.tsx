@@ -195,7 +195,7 @@ export function UploadDropzone({ queue, accept = PAPER_ACCEPT, label = "photos",
           <input ref={camera} type="file" accept="image/*" capture="environment" className="sr-only" aria-label="Take a photo" onChange={(e) => { take(e.target.files); e.target.value = ""; }} />
           <Button type="button" size="lg" variant="outline" className="hidden pointer-coarse:inline-flex" onClick={() => camera.current?.click()}><Camera /> Take a photo</Button>
         </div>
-        {queue.screen && <p className="text-xs text-muted-foreground">One photo per paper: if the OR and CR are in one photo, take one photo of each.</p>}
+        {queue.screen && <p className="text-xs text-muted-foreground">One photo per paper: the whole page, flat and well lit.</p>}
       </div>
 
       {waiting.length > 0 && (

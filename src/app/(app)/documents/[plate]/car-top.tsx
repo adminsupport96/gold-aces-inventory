@@ -52,7 +52,7 @@ export function FolderBox({ data, readOnly = false }: { data: CarViewData; readO
     <Card id="folder">
       <CardHeader><CardTitle>{data.match === "none" ? "No folder found for this plate" : "More than one folder matches this plate"}</CardTitle></CardHeader>
       <CardContent className="space-y-3 text-sm">
-        <p className="text-muted-foreground">{data.match === "none" ? "Upload the documents here and the folder is made in Available units for you. Or create or rename the car's folder in Drive so its name ends with the plate in brackets, like “14 Toyota Vios (AAX-3622)”, then search again." : "Choose the right one. The others stay where they are."}</p>
+        <p className="text-muted-foreground">{data.match === "none" ? "Upload the documents here and the folder is made for you. Or name the car's Drive folder with the plate in brackets, like “14 Toyota Vios (AAX-3622)”, then search again." : "Choose the right one. The others stay where they are."}</p>
         {data.candidates.map((c) => (
           <div key={c.id} className="flex flex-wrap items-center gap-2 rounded-lg border p-2.5">
             <span className="min-w-0 flex-1 truncate">{c.name} <span className="text-muted-foreground">({c.root})</span></span>

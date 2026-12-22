@@ -21,7 +21,7 @@ export function ReceiptsCard({ plate, receipts }: { plate: string; receipts: { i
           {receipts.map((r) => <li key={r.id} className="flex items-center gap-3 px-3 py-2"><Receipt className="size-4 text-muted-foreground" aria-hidden /><span className="flex-1">Receipt {r.receiptNo}{r.filed && <span className="block text-xs text-muted-foreground">Saved as an UNSIGNED copy{r.copyName ? `: ${r.copyName}` : ""}</span>}</span>{r.filed ? <span className="flex items-center gap-1 text-amber-800 dark:text-amber-300"><Check className="size-4" aria-hidden />Unsigned copy in the folder</span> : <span className="text-muted-foreground">Not in the folder yet</span>}</li>)}
         </ul>
         <Button variant="outline" disabled={busy || todo === 0} onClick={() => start(async () => { const r = await fileReceiptsAction(plate); if (r.ok) toast.success(r.message); else toast.error(r.message); router.refresh(); })}>{busy ? <Loader2 className="animate-spin" /> : <Receipt />} {todo ? `Save ${todo} receipt${todo === 1 ? "" : "s"} in the car's folder (unsigned)` : "Every receipt is saved in the folder"}</Button>
-        <p className="text-xs text-muted-foreground">Each receipt goes in as a printable page marked UNSIGNED, with its proof photos. They are not scanned as car documents. The signed paper copy is photographed and uploaded by Sales in Sold papers; that is the AR on the checklist.</p>
+        <p className="text-xs text-muted-foreground">Saves a copy marked UNSIGNED. Sales uploads the signed AR in Sold papers; that one counts on the checklist.</p>
       </CardContent>
     </Card>
   );

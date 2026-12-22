@@ -164,7 +164,7 @@ export function ReceiptForm({ receiptNo, userId, today, settings, inventory, liv
                 <ReceiptPaper state={s} company={settings.company} print={settings.print} copy={settings.copyNames[0] ?? "Customer's copy"} />
               </div>
             </div>
-            <p className="px-4 py-2.5 text-xs text-muted-foreground">This is how the receipt prints. It updates as you type.</p>
+            <p className="px-4 py-2.5 text-xs text-muted-foreground">How the receipt prints. It updates as you type.</p>
           </div>
         </aside>
       </div>
@@ -181,7 +181,7 @@ export function ReceiptForm({ receiptNo, userId, today, settings, inventory, liv
           : <Button size="lg" disabled={!canSend} onClick={send} title={missing.length ? "Fill in the missing fields first" : !confirmed ? "Tick the box to confirm you checked everything" : undefined}>{pending ? <Loader2 className="animate-spin" /> : <Send />} <span className="max-sm:hidden">Save the receipt</span><span className="sm:hidden">Save</span></Button>}
       </div>
 
-      <ResponsiveDialog open={!!result} onOpenChange={(o) => { if (!o && result) router.push(`/deals/${result.dealId}`); }} title="Receipt saved" description={result ? `Receipt ${result.receiptNo} · ${formatPeso(t.today)} from ${s.receivedFrom} · deal ${result.dealNo}. It is final: nobody has to approve it.` : undefined}>
+      <ResponsiveDialog open={!!result} onOpenChange={(o) => { if (!o && result) router.push(`/deals/${result.dealId}`); }} title="Receipt saved" description={result ? `Receipt ${result.receiptNo} · ${formatPeso(t.today)} from ${s.receivedFrom} · deal ${result.dealNo}. It is final.` : undefined}>
         {result && (
           <div className="space-y-4">
             <ul className="space-y-2 text-sm">

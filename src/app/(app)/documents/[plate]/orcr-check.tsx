@@ -51,7 +51,7 @@ export function OrcrCheck({ fileId, kind, values: read, unsure, unavailable, cop
       <div className="space-y-1">
         <h3 className="flex items-center gap-2 font-medium"><ShieldCheck className="size-4 text-primary" aria-hidden /> Check the {kind === "cr" ? "CR" : "OR"} against the paper</h3>
         <p className="text-sm text-muted-foreground">
-          {unavailable ? "The reader could not read this photo. Type the details from the paper." : toLook ? `Look at every box. ${toLook} ${toLook === 1 ? "is" : "are"} marked: the reader was not sure, or found nothing.` : "Look at every box against the paper, then confirm."}
+          {unavailable ? "This photo could not be read. Type the details from the paper." : toLook ? `Check every box. ${toLook} ${toLook === 1 ? "is" : "are"} marked: not sure, or not found.` : "Look at every box against the paper, then confirm."}
         </p>
       </div>
 

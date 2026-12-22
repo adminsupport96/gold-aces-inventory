@@ -11,7 +11,7 @@ import { TidyBoard } from "./tidy-board";
 export default function TidyPage() {
   return (
     <div className="space-y-6">
-      <PageHeader title="Tidy up the car details" description="Some cars were written in different ways (45T KMS, DSL, 19...). Here is each value that does not follow the standard format, with the fix. You approve; nothing changes by itself." actions={<Button variant="outline" nativeButton={false} render={<Link href="/cars" />}><ArrowLeft /> Back to Car Inventory</Button>} />
+      <PageHeader title="Tidy up the car details" description="Values not in the standard format, with a suggested fix. Nothing changes until you approve." actions={<Button variant="outline" nativeButton={false} render={<Link href="/cars" />}><ArrowLeft /> Back to Car Inventory</Button>} />
       <Suspense fallback={<PageSkeleton />}><Content /></Suspense>
     </div>
   );

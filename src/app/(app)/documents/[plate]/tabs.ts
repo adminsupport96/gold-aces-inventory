@@ -19,11 +19,11 @@ export const hrefOfAnchor = (plate: string, anchor: string | null) => (anchor &&
  */
 export function tabHint(tab: CarTab, who: { editsIn: boolean; editsOut: boolean; seesSales: boolean; editsTransfer?: boolean; receiver?: string }): string {
   switch (tab) {
-    case "overview": return who.editsIn ? "Where this car stands and the next step. IN documents are the papers the car came with; OUT documents are the papers after the sale." : who.editsOut ? "Where this car stands. After you sell it, add the OUT documents (the signed AR, the buyer's ID, the deed and the payment papers); the IN documents are there for you to read." : "Where this car stands. The IN documents are the papers the car came with, for you to read.";
-    case "documents": return who.editsIn ? "IN documents: upload photos of the papers the car came with, scan them, check what the bot found, then approve. Sales and Online Marketing read them as a reference." : "IN documents: the papers the car came with, for you to read. Buying uploads and checks them.";
-    case "payments": return who.editsOut ? "OUT documents, after the sale: upload the three papers (the buyer's ID, the deed signed with the buyer and the physical AR). The OUT scanner puts each in its place; Sales reviews and approves." : "OUT documents, after the sale: the signed AR, the buyer's ID, the deed and the payment papers.";
-    case "sale": return who.editsTransfer ? `The sale record of this car and the transfer of the originals (OR/CR): hand them to ${who.receiver || "the receiver"}, take them back, release them to the buyer.` : "The sale record of this car and the transfer of the originals (OR/CR) to the buyer, for you to read. Documentation does the transfer.";
-    case "receipts": return "Receipts made in the app for this car (not used for now).";
-    case "details": return who.editsIn ? "About the car (which owner, keys, battery, where it was bought), its record in the register, and its repairs." : "About the car, its record in the register and its repairs.";
+    case "overview": return who.editsIn ? "Where this car stands and what is next." : who.editsOut ? "Where this car stands. After you sell it, add the OUT documents." : "Where this car stands.";
+    case "documents": return who.editsIn ? "The papers the car came with. Upload and check them here." : "The papers the car came with. Read only.";
+    case "payments": return who.editsOut ? "After the sale: upload the buyer's ID, the signed deed and the physical AR." : "After the sale: the signed AR, the buyer's ID, the deed and the payment papers.";
+    case "sale": return who.editsTransfer ? `The sale, and the originals (OR/CR): hand them to ${who.receiver || "the receiver"}, take them back, release them to the buyer.` : "The sale, and where the originals (OR/CR) are. Read only.";
+    case "receipts": return "Receipts made in the app (not used for now).";
+    case "details": return who.editsIn ? "About the car, its record and its repairs." : "About the car, its record and its repairs.";
   }
 }

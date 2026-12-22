@@ -20,7 +20,7 @@ import { RoleSelect } from "./role-select";
 export default function UsersPage() {
   return (
     <div className="space-y-6">
-      <PageHeader title="Users" description="Create accounts, choose each person's role and the modules they can open, reset passwords and disable accounts. Nobody can sign up on their own." />
+      <PageHeader title="Users" description="Create accounts, set roles and access, reset passwords." />
       <Suspense fallback={<PageSkeleton />}>
         <UsersContent />
       </Suspense>

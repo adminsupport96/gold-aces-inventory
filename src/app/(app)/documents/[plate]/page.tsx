@@ -210,16 +210,16 @@ async function Content({ params, searchParams }: { params: PageProps<"/documents
           {canAct && <Suspense fallback={null}><SellerCard car={car} readOnly={false} /></Suspense>}
           {canAct && <Suspense fallback={null}><BuyingArCard car={car} /></Suspense>}
           {canAct && seesBuyingPrice(user.role) && <Suspense fallback={null}><AgreementCard car={car} /></Suspense>}
-          <Card id="approval"><CardHeader><CardTitle className="flex flex-wrap items-center gap-3">Approval{inApproved ? <Pill tone="emerald">Approved</Pill> : <Pill tone="zinc">Not approved yet</Pill>}</CardTitle></CardHeader><CardContent className="space-y-3 text-sm"><p className="text-muted-foreground">{inApproved ? (flow.workflow.approvedByName ? `Approved by ${flow.workflow.approvedByName}.` : "Every needed paper is in.") : "No approving to do: the documents count as approved once every needed paper is in."}</p><div className="space-y-1 border-t pt-3"><p className="text-xs font-medium tracking-wide text-muted-foreground uppercase">Activity on this car</p><ActivityList entries={inActivity} /></div></CardContent></Card>
+          <Card id="approval"><CardHeader><CardTitle className="flex flex-wrap items-center gap-3">Approval{inApproved ? <Pill tone="emerald">Approved</Pill> : <Pill tone="zinc">Not approved yet</Pill>}</CardTitle></CardHeader><CardContent className="space-y-3 text-sm"><p className="text-muted-foreground">{inApproved ? (flow.workflow.approvedByName ? `Approved by ${flow.workflow.approvedByName}.` : "Every needed paper is in.") : "Approval is automatic once every needed paper is in."}</p><div className="space-y-1 border-t pt-3"><p className="text-xs font-medium tracking-wide text-muted-foreground uppercase">Activity on this car</p><ActivityList entries={inActivity} /></div></CardContent></Card>
         </div>
       </div>) : <NoFolder data={data} canAct={canAct} /> },
     ...((transfers || canUpload) && linked ? [{ key: "payments" as CarTab, label: "OUT documents", badge: `${outStageItems.filter((i) => i.present).length}/${outStageItems.filter((i) => !i.optional).length}`, tone: (outToGo ? "amber" : "emerald") as Tone2, node: (
       <div className="space-y-6">
         {buyerName && transfers && <p className="text-sm text-muted-foreground">Buyer <b className="text-foreground">{buyerName}</b>.</p>}
-        {transfers && !sale && <p className="text-sm text-muted-foreground">The sale is not in the passbook yet. Its record (buyer, price, payments) shows here once the passbook has it: there is nothing to upload for it.</p>}
-        <StagePanel stage="out" title="OUT documents" intro="After the sale: upload the three papers (the buyer's ID, the deed of sale signed with the buyer and the physical AR). The OUT scanner puts each in its place; Sales reviews and approves." plate={key} items={outStageItems} loose={outLoose}
+        {transfers && !sale && <p className="text-sm text-muted-foreground">Not in the passbook yet. The sale shows here once it is.</p>}
+        <StagePanel stage="out" title="OUT documents" intro="After the sale, upload the buyer's ID, the signed deed and the physical AR." plate={key} items={outStageItems} loose={outLoose}
           pending={outCheck.pending} failed={outCheck.failed} stuck={outCheck.stuck} scanning={scanningOut} botName="The OUT scanner" approval={approvals.out} rule={stageApprovalRule(outCheck)} canEdit={canUpload} canApprove={approvesOut(user.role)} isAdmin={data.isAdmin}
-          canMoveToSold={!soldCar && stage.rules.moveToSold.allowed && approvesOut(user.role)} uploadTitle="Upload the OUT documents" uploadDescription="After the sale: the buyer's ID, the deed of sale signed with the buyer and the physical AR. One photo for each paper, in any order: the OUT scanner puts each in its place." uploader={<OutUploader plate={key} />} />
+          canMoveToSold={!soldCar && stage.rules.moveToSold.allowed && approvesOut(user.role)} uploadTitle="Upload the OUT documents" uploadDescription="The buyer's ID, the signed deed and the physical AR. One photo per paper, in any order." uploader={<OutUploader plate={key} />} />
         {movesToSold(user.role) && <SoldCard plate={key} location={data.location} items={soldItems} rule={stage.rules.moveToSold} isAdmin={data.isAdmin} openItems={openItems} />}
         <Card id="out-activity"><CardHeader><CardTitle>Activity on the OUT documents</CardTitle></CardHeader><CardContent><ActivityList entries={outActivity} /></CardContent></Card>
       </div>) }] : []),
@@ -229,8 +229,8 @@ async function Content({ params, searchParams }: { params: PageProps<"/documents
         {TRANSFER_STEPS_SHOWN && <HandoffCard isAdmin={data.isAdmin} canEdit={canTransfer} rules={stage.rules} data={handData} />}
         <Suspense fallback={null}><DeedCard car={car} sale={sale} /></Suspense>
         {!TRANSFER_STEPS_SHOWN ? null : data.botMode && linked ? (
-          <StagePanel stage="transfer" title="Papers back from the transfer" intro={`When ${recipient} gives the originals back: upload the new OR, the new CR, the PNP clearance and the macro-etching. The transfer scanner puts each in its place; Documentation reviews and approves, and the car is ready to release to the buyer.`} plate={key} items={transferStageItems} loose={transferLoose}
-            pending={transferCheck.pending} failed={transferCheck.failed} stuck={transferCheck.stuck} scanning={scanningTransfer} botName="The transfer scanner" approval={approvals.transfer} rule={stageApprovalRule(transferCheck)} canEdit={canTransfer} canApprove={canTransfer} isAdmin={data.isAdmin} uploadTitle="Upload the papers back from the transfer" uploadDescription="The new OR, the new CR, the PNP clearance and the macro-etching: photos or PDFs, in any order. The transfer scanner puts each in its place." uploader={<TransferUploader plate={key} />} />
+          <StagePanel stage="transfer" title="Papers back from the transfer" intro={`When ${recipient} gives the originals back, upload the new OR, the new CR, the PNP clearance and the macro-etching.`} plate={key} items={transferStageItems} loose={transferLoose}
+            pending={transferCheck.pending} failed={transferCheck.failed} stuck={transferCheck.stuck} scanning={scanningTransfer} botName="The transfer scanner" approval={approvals.transfer} rule={stageApprovalRule(transferCheck)} canEdit={canTransfer} canApprove={canTransfer} isAdmin={data.isAdmin} uploadTitle="Upload the papers back from the transfer" uploadDescription="The new OR, the new CR, the PNP clearance and the macro-etching, in any order." uploader={<TransferUploader plate={key} />} />
         ) : (
           <TransferPapersCard plate={key} files={newOwnerFiles} canEdit={canTransfer} isAdmin={data.isAdmin} folderLinked={linked} backAtMad={!!flow.workflow.handoffReturnedAt} receiver={recipient} />
         )}
@@ -238,7 +238,7 @@ async function Content({ params, searchParams }: { params: PageProps<"/documents
       </div>) }] : []),
     ...(canUpload && (receipts.length > 0 || data.deal) ? [{ key: "receipts" as CarTab, label: "Receipts", badge: receipts.length ? String(receipts.length) : null, tone: "zinc" as Tone2, node: wanted !== "receipts" ? null /* it asks Drive: built only when opened, as a real link */ : (
       <div className="space-y-6">
-        {receipts.length > 0 ? <ReceiptsCard plate={key} receipts={receipts} /> : <Empty>No receipt made in the app belongs to this car yet.</Empty>}
+        {receipts.length > 0 ? <ReceiptsCard plate={key} receipts={receipts} /> : <Empty>No receipts for this car yet.</Empty>}
         {data.deal && <Card><CardContent className="pt-4 text-sm">Deal <b>{data.deal.dealNo}</b> · {data.deal.buyerName}.{data.dealLinks && <> <Link href={`/deals/${data.deal.id}`} className="underline underline-offset-2">Open the deal</Link> for the money, the receipts and the payments.</>}</CardContent></Card>}
       </div>) }] : []),
     { key: "details", label: "Details", badge: detailsMissing ? String(detailsMissing) : null, tone: "amber", node: (
@@ -260,7 +260,7 @@ function saleOf(list: Transfer[]): Transfer | null { return list.find((t) => t.s
 
 /** The Documents tab of a car with no single folder in Drive yet: the way to find or make it. */
 function NoFolder({ data, canAct }: { data: CarViewData; canAct: boolean }) {
-  return <div className="space-y-4"><Empty>This car has no folder in Drive yet, so there are no papers to check. {canAct ? "Add its documents or link its folder below." : "Documentation adds them."}</Empty><FolderBox data={data} readOnly={!canAct} /></div>;
+  return <div className="space-y-4"><Empty>No Drive folder yet, so there are no papers to check. {canAct ? "Add documents or link its folder below." : "Documentation adds them."}</Empty><FolderBox data={data} readOnly={!canAct} /></div>;
 }
 
 const Empty = ({ children }: { children: React.ReactNode }) => <Card><CardContent className="pt-4 text-sm text-muted-foreground">{children}</CardContent></Card>;
@@ -298,7 +298,7 @@ function RepairsCard({ repairs }: { repairs: CarFacts["repairs"] }) {
         {!repairs.length ? <p className="text-muted-foreground">No repair is recorded for this car.</p> : (
           <ul className="divide-y rounded-lg ring-1 ring-foreground/10">{repairs.map((r) => <li key={r.id} className="flex flex-wrap items-center gap-2 px-3 py-2.5"><span className="min-w-0 flex-1">{r.problem ?? "A repair"}{r.company ? <span className="text-muted-foreground"> · {r.company}</span> : null}</span>{r.approval !== "approved" && <Pill tone="purple">{r.approval}</Pill>}<Pill tone={r.canDisplay === true ? "emerald" : r.canDisplay === false ? "amber" : "zinc"}>{r.canDisplay === true ? "Can be displayed" : r.canDisplay === false ? "Cannot be displayed" : "Display: Unstated"}</Pill><Pill tone={/IN PROGRESS|FOR REPAIR|OPEN|ONGOING/i.test(r.status ?? "") ? "amber" : "zinc"}>{r.status ?? "No status"}</Pill>{r.dueOn && <span className="text-xs text-muted-foreground">due {r.dueOn}</span>}</li>)}</ul>
         )}
-        <p className="mt-3 text-xs text-muted-foreground"><Link href="/repairs" className="underline underline-offset-2">Open Repairs</Link> to see or update its jobs. New repairs are reported to the repairs bot in Telegram (voice or text).</p>
+        <p className="mt-3 text-xs text-muted-foreground"><Link href="/repairs" className="underline underline-offset-2">Open Repairs</Link> to see its jobs. Report new repairs to the repairs bot in Telegram.</p>
       </CardContent>
     </Card>
   );
@@ -323,7 +323,7 @@ async function RegisterOnly({ plate, userId, role, modules, canAct, canUpload, w
   const panels: Panel[] = [
     { key: "overview", label: "Overview", node: <div className="space-y-4"><Overview buyerPapers={null} data={data} facts={facts} sale={sale} steps={hand ? { ...hand, stage: sale?.stage ?? hand.stage } : sale ? { handedOffAt: null, backAt: null, releasedOn: null, deliveredOn: null, stage: sale.stage } : null} approval={{ at: null, by: null }} payments={seesSales(role) ? { count: archive.length, total: archiveTotal(archive) } : null} canSale={!!transfers} detailsMissing={0} carDescription={[register.values.year_model, register.values.make, register.values.model_variant, register.values.color].filter(Boolean).join(" ") || null} /><Suspense fallback={null}><EarlierArrivals plate={key} seesSales={seesSales(role)} /></Suspense></div> },
     { key: "documents", label: "IN documents", node: <NoFolder data={data} canAct={canAct} /> },
-    ...(transfers ? [{ key: "payments" as CarTab, label: "OUT documents", tone: "zinc" as Tone2, node: <Empty>This car has no folder in Drive yet, so there are no OUT documents. Documentation adds the car&apos;s folder first.</Empty> }] : []),
+    ...(transfers ? [{ key: "payments" as CarTab, label: "OUT documents", tone: "zinc" as Tone2, node: <Empty>No Drive folder yet. Documentation adds it first.</Empty> }] : []),
     ...(transfers ? [{ key: "sale" as CarTab, label: "Sale and transfer", badge: TRANSFER_STEPS_SHOWN && sale ? STAGE_LABEL[sale.stage].split(" (")[0].split(",")[0].replace("In process at LTO", "In process") : null, tone: (sale?.flags.length ? "amber" : "zinc") as Tone2, node: (
       <div className="space-y-6">
         {reportsSold(role) && <Suspense fallback={null}><SoldReportCard plate={key} me={{ id: userId, role }} /></Suspense>}

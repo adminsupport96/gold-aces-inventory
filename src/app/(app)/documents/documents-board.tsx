@@ -61,12 +61,12 @@ export function DocumentsBoard({ rows, role, canAct, openDecisions }: { rows: Un
       </div>
       {openDecisions > 0 && (
         <div className="flex flex-wrap items-center gap-3 rounded-lg bg-amber-50 p-3 text-sm text-amber-950 dark:bg-amber-500/10 dark:text-amber-100">
-          <p className="min-w-0 flex-1">{openDecisions} things from the move off the Google Sheet still need a decision.</p>
+          <p className="min-w-0 flex-1">{openDecisions} things from the old Google Sheet still need a decision.</p>
           <Button size="sm" variant="outline" nativeButton={false} render={<Link href="/data-check?tab=move" />}>Open the data check</Button>
         </div>
       )}
 
-      {view === "table" ? (grid === undefined ? <p className="rounded-lg bg-muted p-4 text-sm text-muted-foreground" role="status">Opening the table…</p> : grid === null ? <p className="rounded-lg bg-amber-50 p-4 text-sm text-amber-950 dark:bg-amber-500/10 dark:text-amber-100" role="alert">The table could not be read. Open it again in a moment.</p> : <DocsGrid initial={grid} role={role} />) : (
+      {view === "table" ? (grid === undefined ? <p className="rounded-lg bg-muted p-4 text-sm text-muted-foreground" role="status">Opening the table…</p> : grid === null ? <p className="rounded-lg bg-amber-50 p-4 text-sm text-amber-950 dark:bg-amber-500/10 dark:text-amber-100" role="alert">The table could not be read. Try again in a moment.</p> : <DocsGrid initial={grid} role={role} />) : (
         <>
           <div className="flex items-center gap-2">
             <div className="relative min-w-0 flex-1 sm:max-w-sm"><Search className="pointer-events-none absolute top-1/2 left-2.5 size-4 -translate-y-1/2 text-muted-foreground" aria-hidden />
@@ -109,7 +109,7 @@ export function DocumentsBoard({ rows, role, canAct, openDecisions }: { rows: Un
               <button key={f.label} type="button" onClick={f.clear} className="inline-flex items-center gap-1 rounded-full bg-muted px-2.5 py-0.5 text-xs text-foreground hover:bg-muted/70" aria-label={`Remove the filter ${f.label}`}>{f.label}<X className="size-3" aria-hidden /></button>
             ))}
             {(active.length > 0 || chip !== "all" || q) && <button type="button" className="text-xs underline underline-offset-2" onClick={() => { setChip("all"); setQ(""); setAttention(false); setFolder("all"); setOrDue(false); setPay("all"); setYear("all"); }}>Clear all</button>}
-            {active.length === 0 && chip === "all" && !q && <span>Click a car to see its photos, what is in and what is missing.</span>}
+            {active.length === 0 && chip === "all" && !q && <span>Click a car to see its photos and what is missing.</span>}
           </div>
           {shown.length === 0 ? (
             <EmptyState icon={FolderSync} title="Nothing here" description="Try another stage or another search." />

@@ -18,7 +18,7 @@ import { cn } from "@/lib/utils";
 export default function ClientsPage({ searchParams }: PageProps<"/buyers">) {
   return (
     <div className="space-y-6">
-      <PageHeader title="Buyers & Sellers" description="The clients: the buyers registered from New receipt, and the sellers (each car's registered owner) with their ID and contact details." />
+      <PageHeader title="Buyers & Sellers" description="Buyers from receipts and sellers from each car's CR, with their contact details." />
       <Suspense fallback={<PageSkeleton />}><Content searchParams={searchParams} /></Suspense>
     </div>
   );
@@ -73,7 +73,7 @@ async function Buyers() {
               </TableRow>
             ))}</TableBody>
           </Table>
-        ) : <p className="text-sm text-muted-foreground">No buyers yet. They are registered from New receipt (New buyer).</p>}
+        ) : <p className="text-sm text-muted-foreground">No buyers yet. Add one from New receipt.</p>}
       </CardContent>
     </Card>
   );
@@ -104,7 +104,7 @@ async function Sellers() {
               </TableRow>
             ))}</TableBody>
           </Table>
-        ) : <p className="text-sm text-muted-foreground">No sellers yet. A car&apos;s seller is its registered owner, from the CR on Add a car or the Seller card.</p>}
+        ) : <p className="text-sm text-muted-foreground">No sellers yet. They come from each car&apos;s CR.</p>}
       </CardContent>
     </Card>
   );

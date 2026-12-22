@@ -11,7 +11,7 @@ import { editsCars } from "@/lib/roles";
 import { priceListSheetOn, sheetLock, writeRemarks } from "@/lib/pricelist/sheet";
 
 export type StockResult = { ok: true; message: string } | { ok: false; error: string };
-const SHEET_ONLY: StockResult = { ok: false, error: "Car Inventory is read from the price list sheet: change the price or status there." };
+const SHEET_ONLY: StockResult = { ok: false, error: "Change the price or status in the price list sheet." };
 
 const price = z.union([z.number().int().min(0).max(99_999_999), z.null()]);
 const input = z.object({

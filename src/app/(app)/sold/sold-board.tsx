@@ -63,7 +63,7 @@ export function SoldBoard({ rows, canOpenDocs }: { rows: SoldRow[]; canOpenDocs:
         <div className="flex flex-wrap items-center gap-3 text-sm text-muted-foreground">
           <span>Showing <b className="text-foreground">{shown.length}</b> of {rows.length} rows</span>
           {active ? <button type="button" className="inline-flex items-center gap-1 underline underline-offset-2" onClick={() => setF(EMPTY_SOLD_FILTER)}><X className="size-3.5" /> Clear filters</button> : null}
-          <span className="ml-auto">From the sold units sheet, read only. A car reserved in one month and sold in the next is a row in each.</span>
+          <span className="ml-auto">From the sheet, read only. Reserved one month and sold the next? It shows in both.</span>
         </div>
       </div>
 

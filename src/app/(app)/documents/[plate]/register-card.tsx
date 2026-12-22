@@ -33,7 +33,7 @@ export function RegisterCard({ plate, row, role, canAct, confirmEdits = false }:
   const { confirm, dialog } = useEditConfirm(confirmEdits);
   if (!row) return (
     <Card id="register"><CardHeader><CardTitle>Car record</CardTitle></CardHeader>
-      <CardContent className="space-y-3 text-sm"><p className="text-muted-foreground">This car is not in Gold Aces yet. It is added when its documents are approved{canAct ? ", or press the button once the case is chosen" : ""}.</p>
+      <CardContent className="space-y-3 text-sm"><p className="text-muted-foreground">Not in Gold Aces yet. It is added once its documents are approved{canAct ? ", or press the button once the case is chosen" : ""}.</p>
         {canAct && <Button variant="outline" disabled={busy} onClick={() => start(async () => { const r = await updateRegisterAction(plate); if (r.ok) toast.success(r.message); else toast.error(r.message); router.refresh(); })}>{busy ? <Loader2 className="animate-spin" /> : <RefreshCw />} Add it to Gold Aces</Button>}</CardContent></Card>
   );
   const save = (col: Col, value: string) => {
@@ -66,9 +66,9 @@ export function RegisterCard({ plate, row, role, canAct, confirmEdits = false }:
         {busy && <Loader2 className="size-4 animate-spin text-muted-foreground" aria-label="Saving" />}
         <span className="ml-auto text-xs font-normal text-muted-foreground group-open:hidden">Show</span></summary>
       <CardContent className="pb-4 space-y-5">
-        <p className="text-sm text-muted-foreground">{isAdmin(role) ? "Change any box." : editsPapers(role) ? "Change the notes. The car's details are changed by an Admin. The papers are on the Papers card." : "You can look at this row; you cannot change it."} Every change is saved at once and kept in the history.</p>
+        <p className="text-sm text-muted-foreground">{isAdmin(role) ? "Change any box." : editsPapers(role) ? "You can change the notes. An Admin changes the car's details." : "Read only."}{(isAdmin(role) || editsPapers(role)) && " Saved at once, and kept in the history."}</p>
         {GROUPS.map((g) => <div key={g.title} className="space-y-3"><p className="text-xs font-medium tracking-wide text-muted-foreground uppercase">{g.title}</p><div className="grid gap-3 sm:grid-cols-2">{g.keys.map((k) => COLUMNS.find((c) => c.key === k)).filter((c): c is Col => !!c).map(field)}</div></div>)}
-        {canAct && <div className="space-y-1 border-t pt-4"><Button variant="outline" disabled={busy} onClick={() => start(async () => { const r = await updateRegisterAction(plate); if (r.ok) { toast.success(r.message); router.refresh(); } else toast.error(r.message); })}><RefreshCw /> Fill the papers from this scan</Button><p className="text-xs text-muted-foreground">Sets each paper to what is in the folder and adds the dated scan note. It overwrites those boxes.</p></div>}
+        {canAct && <div className="space-y-1 border-t pt-4"><Button variant="outline" disabled={busy} onClick={() => start(async () => { const r = await updateRegisterAction(plate); if (r.ok) { toast.success(r.message); router.refresh(); } else toast.error(r.message); })}><RefreshCw /> Fill the papers from this scan</Button><p className="text-xs text-muted-foreground">Sets each paper to what is in the folder and adds a dated note. It overwrites those boxes.</p></div>}
       </CardContent>
       </details>
       {dialog}

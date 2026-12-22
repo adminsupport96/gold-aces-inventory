@@ -21,7 +21,7 @@ export function PeoplePanel({ people, botReady, webhook }: { people: PersonRow[]
     <details className="rounded-xl ring-1 ring-foreground/10">
       <summary className="cursor-pointer px-4 py-3 text-sm font-medium">Telegram bot: who may use it ({people.length}){botReady ? "" : " · not connected yet"}</summary>
       <div className="space-y-3 border-t px-4 py-4 text-sm">
-        <p className="text-muted-foreground">People in the repairs group: repairmen report, Approvers and Admins approve. The Telegram id is what the bot shows when someone sends /whoami in the group.</p>
+        <p className="text-muted-foreground">Repairmen report; Approvers and Admins approve. Send /whoami in the group to see a Telegram id.</p>
         {people.length > 0 && (
           <ul className="divide-y rounded-lg ring-1 ring-foreground/10">
             {people.map((p) => (
@@ -39,7 +39,7 @@ export function PeoplePanel({ people, botReady, webhook }: { people: PersonRow[]
               <Button size="sm" disabled={busy || confirm.trim().toUpperCase() !== "SWITCH"} onClick={() => start(async () => { const r = await switchBotAction(confirm); if (r.ok) { toast.success(r.message); setConfirm(""); } else toast.error(r.error); })}>Switch the bot to the app</Button>
               <Button size="sm" variant="outline" disabled={busy} onClick={() => start(async () => { const r = await goBackAction(); if (r.ok) toast.success(r.message); else toast.error(r.error); })}>Turn the bot off</Button>
             </div>
-            <p className="text-xs text-muted-foreground">The bot answers from this app while it is switched on. Turning it off removes the app&apos;s address: nobody receives the group&apos;s messages until you switch it on again.</p>
+            <p className="text-xs text-muted-foreground">While it is on, the bot answers in the group. Turn it off and nobody gets the group&apos;s messages until it is on again.</p>
           </div>
         )}
         <div className="grid gap-2 sm:grid-cols-4">

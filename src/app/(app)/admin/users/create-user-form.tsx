@@ -28,10 +28,10 @@ export function CreateUserForm({ onDone, canMakeAdmin = true }: { onDone?: () =>
       <FormField id="fullName" label="Full name" error={errors.fullName?.message}>
         <Input id="fullName" aria-invalid={!!errors.fullName} {...register("fullName")} />
       </FormField>
-      <FormField id="username" label="Username" error={errors.username?.message} hint="What they type to log in, e.g. jade. Small letters, no spaces.">
+      <FormField id="username" label="Username" error={errors.username?.message} hint="Small letters, no spaces, e.g. jade.">
         <Input id="username" autoComplete="off" autoCapitalize="none" spellCheck={false} aria-invalid={!!errors.username} {...register("username")} />
       </FormField>
-      <FormField id="role" label="Role" hint="Sales, Buying and Documentation work on the cars, Online Marketing only looks (its Manager also moves new units into PRICELIST and prices them), a Sales Manager also sees every due deal, the Admin oversees every module, the Super Admin also runs Settings, Users and Sync jobs.">
+      <FormField id="role" label="Role" hint="Sales, Buying and Documentation work on cars. Online Marketing only looks; its Manager also prices new units. A Sales Manager sees every due deal. The Admin sees every module; the Super Admin also runs Settings, Users and Sync jobs.">
         <NativeSelect id="role" {...register("role")}>
           <option value="sales">Sales</option>
           <option value="buying">Buying</option>
@@ -43,7 +43,7 @@ export function CreateUserForm({ onDone, canMakeAdmin = true }: { onDone?: () =>
           {canMakeAdmin && <option value="super_admin">Super Admin</option>}
         </NativeSelect>
       </FormField>
-      <FormField id="password" label="Temporary password" error={errors.password?.message} hint="At least 8 characters. Use the eye to check what you typed.">
+      <FormField id="password" label="Temporary password" error={errors.password?.message} hint="At least 8 characters.">
         <PasswordInput id="password" autoComplete="new-password" aria-invalid={!!errors.password} {...register("password")} />
       </FormField>
       <FormField id="confirm" label="Confirm password" error={errors.confirm?.message}>

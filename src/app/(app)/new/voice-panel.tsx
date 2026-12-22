@@ -46,7 +46,7 @@ export function VoicePanel({ apply }: { apply: (p: VoiceProposal, overwrite: boo
       setOutcome(result);
       if (!result.filled.length) toast.message("Nothing new to fill in from that. Check the words below.");
     } catch {
-      toast.error("No connection to the voice reader. Try again, or type the details.");
+      toast.error("No connection. Try again, or type the details.");
     } finally { setState("idle"); }
   }
 
@@ -62,7 +62,7 @@ export function VoicePanel({ apply }: { apply: (p: VoiceProposal, overwrite: boo
         stream.getTracks().forEach((t) => t.stop());
         if (timer.current) clearInterval(timer.current);
         const blob = new Blob(chunks.current, { type: rec.mimeType || "audio/webm" });
-        if (blob.size < 2000) { setState("idle"); toast.error("That was too short. Hold on a little longer, then press stop."); return; }
+        if (blob.size < 2000) { setState("idle"); toast.error("Too short. Record a little longer, then press stop."); return; }
         const body = new FormData();
         body.set("audio", new File([blob], "voice", { type: blob.type }));
         void send(body);
@@ -72,7 +72,7 @@ export function VoicePanel({ apply }: { apply: (p: VoiceProposal, overwrite: boo
       setSeconds(0); setState("recording");
       timer.current = setInterval(() => setSeconds((n) => { if (n + 1 >= MAX_SECONDS) rec.stop(); return n + 1; }), 1000);
     } catch {
-      toast.error("The microphone is blocked. Allow it in the browser, or type the details instead.");
+      toast.error("The microphone is blocked. Allow it in the browser, or type instead.");
     }
   }
   const stop = () => recorder.current?.state === "recording" && recorder.current.stop();
@@ -82,7 +82,7 @@ export function VoicePanel({ apply }: { apply: (p: VoiceProposal, overwrite: boo
     <div className="overflow-hidden rounded-xl ring-1 ring-foreground/10">
       <button type="button" onClick={() => setOpen(!open)} aria-expanded={open} className="flex w-full items-center gap-3 px-4 py-3 text-left hover:bg-muted/50">
         <span className="grid size-8 place-items-center rounded-lg bg-muted"><Wand2 className="size-4" /></span>
-        <span className="min-w-0 flex-1"><b className="block text-sm font-medium">Fill it by voice</b><span className="block text-xs text-muted-foreground">Say the details, in English or Tagalog. Only what you really said is filled in.</span></span>
+        <span className="min-w-0 flex-1"><b className="block text-sm font-medium">Fill it by voice</b><span className="block text-xs text-muted-foreground">Say the details in English or Tagalog. Only what you say is filled in.</span></span>
         <ChevronDown className={cn("size-4 transition-transform", open && "rotate-180")} aria-hidden />
       </button>
       {open && (
@@ -110,7 +110,7 @@ export function VoicePanel({ apply }: { apply: (p: VoiceProposal, overwrite: boo
           {proposal && outcome && (
             <div className="space-y-3 text-sm" aria-live="polite">
               <div className="space-y-2 rounded-lg bg-muted p-3">
-                <label htmlFor="heard-text" className="font-medium">I heard (fix any word that is wrong, then read it again):</label>
+                <label htmlFor="heard-text" className="font-medium">I heard (fix any wrong word, then read it again):</label>
                 <textarea id="heard-text" value={heardText} onChange={(e) => setHeardText(e.target.value)} rows={4} maxLength={4000}
                   className="w-full rounded-md border bg-background px-3 py-2 text-sm text-muted-foreground outline-none focus-visible:ring-3 focus-visible:ring-ring/50" />
                 {heardText.trim() !== proposal.transcript.trim() && <Button type="button" size="sm" variant="outline" disabled={state === "reading"} onClick={() => { const body = new FormData(); body.set("text", heardText); void send(body); }}><Wand2 /> Read the corrected words</Button>}

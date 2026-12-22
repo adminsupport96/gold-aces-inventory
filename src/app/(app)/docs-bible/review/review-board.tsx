@@ -30,7 +30,7 @@ export function ReviewBoard({ items, canEdit }: { items: ReviewRow[]; canEdit: b
         {kinds.map((k) => <Button key={k} size="sm" variant={!showDone && kind === k ? "default" : "outline"} onClick={() => { setShowDone(false); setKind(k); }}>{KIND_LABELS[k]} ({open.filter((i) => i.kind === k).length})</Button>)}
         <Button size="sm" variant={showDone ? "default" : "ghost"} className="ml-auto" onClick={() => setShowDone(true)}>Settled ({done.length})</Button>
       </div>
-      {!canEdit && <p className="rounded-lg bg-muted p-3 text-sm">You can look at this list. Documentation and Admin settle the items.</p>}
+      {!canEdit && <p className="rounded-lg bg-muted p-3 text-sm">Read only. Documentation and Admin settle these.</p>}
       {shown.length === 0 ? <p className="text-sm text-muted-foreground">{showDone ? "Nothing has been settled yet." : "Nothing is waiting for a decision."}</p> : (
         <ul className="space-y-3">{shown.map((i) => <Item key={i.id} item={i} canEdit={canEdit && i.status === "open"} />)}</ul>
       )}

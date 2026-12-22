@@ -127,7 +127,7 @@ export async function editDeal(dealId: string, v: Record<string, string>): Promi
   const after = new Map<string, number>();
   for (const r of live) { paid += cents(r.amount); out += cents(r.payout); after.set(r.id, peso(t.due - paid + out)); }
   const balance = t.due - paid + out;
-  if (t.due >= 0 && balance < 0) return { ok: false, error: `Those figures leave the deal overpaid by ${peso(Math.abs(balance)).toLocaleString("en-PH")}: the receipts add up to more than the buyer owes. Fix the payments first.` };
+  if (t.due >= 0 && balance < 0) return { ok: false, error: `Those figures leave the deal overpaid by ${peso(Math.abs(balance)).toLocaleString("en-PH")}. Fix the payments first.` };
 
   // the cars of the deal
   const { data: dus } = await db.from("deal_units").select("id, position, make_type, plate_no, plate_display, color").eq("deal_id", dealId).order("position");
@@ -197,7 +197,7 @@ export async function addEarlierReceipt(dealId: string, v: Record<string, string
   const amount = toCentavos(v.amount ?? "");
   if (!no || !isDay(date)) return { ok: false, error: "The receipt number and date are required." };
   if (!amount || amount <= 0) return { ok: false, error: "The amount is not valid." };
-  if (amount > Math.round(Number(deal.opening_paid ?? 0) * 100)) return { ok: false, error: "That is more than what was recorded as paid before the first receipt. Put that amount in the transaction's \"Paid before the first receipt\" first." };
+  if (amount > Math.round(Number(deal.opening_paid ?? 0) * 100)) return { ok: false, error: "That is more than \"Paid before the first receipt\" on the transaction. Raise that amount first." };
   const method = /^(check|cheque)/i.test(clean(v.method)) ? "check" : "cash";
   const pesos = Number(fromCentavos(amount));
   const { data: r, error } = await db.from("receipts").insert({ deal_id: dealId, receipt_no: no, receipt_date: date, kind, amount: pesos, payout: 0, balance_after: 0, status: "approved", submitted_by: user.id, reviewed_by: user.id, reviewed_at: new Date().toISOString(), notes: [] } as never).select("id").single();

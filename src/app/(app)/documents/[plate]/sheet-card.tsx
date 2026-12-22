@@ -17,18 +17,18 @@ export async function SheetCard({ car }: { car: Car; canAct?: boolean }) {
       <CardContent className="space-y-3 text-sm">
         {"error" in s ? <p className="text-muted-foreground">Could not read the sheet ({s.error}). Reload to try again.</p>
           : s.row !== null ? <>
-              <p>On {s.tab}, row {s.row}. The sheet is the truth for its arrival date, brand, mileage, transmission, fuel, owner order, LTO office, CS no. and spare key: change those on the sheet, and this page follows within a minute.</p>
+              <p>On {s.tab}, row {s.row}. Sheet details (arrival date, mileage, owner order, spare key and others) are changed on the sheet. This page follows within a minute.</p>
               {s.problems.length > 0 && <div role="alert" className="rounded-lg bg-amber-50 p-3 text-amber-900 dark:bg-amber-500/10 dark:text-amber-200">
-                <p className="font-medium">Cells of this row are not in the sheet&apos;s format: the app does not take them until they are fixed on the sheet.</p>
+                <p className="font-medium">Some cells are not in the sheet&apos;s format. Fix them on the sheet first.</p>
                 <SheetProblems problems={s.problems} />
               </div>}
               {s.differences.length > 0 && <div className="rounded-lg bg-amber-50 p-3 text-amber-900 dark:bg-amber-500/10 dark:text-amber-200">
-                <p className="font-medium">The sheet and the papers say it differently. The deed prints the car record&apos;s value; if the sheet is the one that is wrong, fix it there.</p>
+                <p className="font-medium">The sheet and the papers don&apos;t match. The deed uses the car record; if the sheet is wrong, fix it there.</p>
                 <ul className="mt-1 list-disc pl-5">{s.differences.map(([label, app, sheet]) => <li key={label}>{label}: car record {app}, sheet {sheet}</li>)}</ul>
               </div>}
             </>
           : <>
-              <p className="text-muted-foreground">{s.blocker ? `Not on ${s.tab} yet. It goes there by itself, in light red, once its OR and CR are checked.` : `Being added to ${s.tab}, in light red. Reload in a moment.`}</p>
+              <p className="text-muted-foreground">{s.blocker ? `Not on ${s.tab} yet. It goes there once its OR and CR are checked.` : `Being added to ${s.tab}. Reload in a moment.`}</p>
               {s.blocker && <p className="rounded-lg bg-amber-50 p-3 text-amber-900 dark:bg-amber-500/10 dark:text-amber-200">{s.blocker}</p>}
             </>}
       </CardContent>

@@ -15,7 +15,7 @@ export async function ToMoveCard() {
     <Card id="to-move">
       <CardHeader><CardTitle className="flex items-center gap-2"><ArrowRightLeft className="size-5" aria-hidden /> To move to PRICELIST {units.length > 0 && <Pill tone="amber">{units.length}</Pill>}</CardTitle></CardHeader>
       <CardContent className="space-y-3 text-sm">
-        <p className="text-muted-foreground">Units on a NEW UNITS tab that are not on PRICELIST yet (units sold or reserved on the sold units sheet, and units marked TRANSFERRED, are left out). Copy each row into PRICELIST; it leaves this list by itself once its plate is there. DOCS CHECK is column P (FOR CHECKING, VALIDATED): a unit may be moved before it is validated.</p>
+        <p className="text-muted-foreground">New units not on PRICELIST yet. Copy each row there, and it leaves this list. You can move a unit before it is VALIDATED.</p>
         {units.length === 0 ? <p>Every new unit is on PRICELIST.</p> : (
           <ul className="divide-y rounded-lg border">
             {units.map((u) => (

@@ -105,9 +105,9 @@ export function SettingsEditor({ initial, canDelete = false, today }: { initial:
 
       {tab === "colors" && (
         <div className="space-y-5">
-          <p className="text-sm text-muted-foreground">Colors appear as choices on every vehicle card. Brand colors show up when the car&apos;s make matches the brand name. Make and type come from Car Inventory, so they are not edited here.</p>
+          <p className="text-sm text-muted-foreground">The color choices on every car. Brand colors show when the make matches.</p>
           <div className="grid gap-5 xl:grid-cols-2">
-            <ColorList title="Common car colors" hint="The colors cars are most often sold in. Shown for every car, after its brand's own colors" items={cfg.colors.common} onChange={(common) => setColors({ ...cfg.colors, common })} />
+            <ColorList title="Common car colors" hint="Shown for every car, after its brand's own colors" items={cfg.colors.common} onChange={(common) => setColors({ ...cfg.colors, common })} />
             {Object.entries(cfg.colors.brands).map(([brand, list]) => (
               <ColorList key={brand} hint="Factory colors for this brand" items={list as Color[]}
                 title={<Input defaultValue={brand} aria-label="Brand name" className="h-8 w-48 border-transparent font-medium hover:border-input" onBlur={(e) => { const t = e.target.value.trim(); if (t && t !== brand && !cfg.colors.brands[t]) setColors({ ...cfg.colors, brands: Object.fromEntries(Object.entries(cfg.colors.brands).map(([k, v]) => [k === brand ? t : k, v])) }); else e.target.value = brand; }} />}
@@ -133,7 +133,7 @@ export function SettingsEditor({ initial, canDelete = false, today }: { initial:
       {tab === "text" && (
         <div className="grid gap-5 xl:grid-cols-2">
           <Card>
-            <CardHeader><CardTitle>Standard notes</CardTitle><p className="text-sm text-muted-foreground">Printed on every receipt. “On by default” decides whether a new receipt starts with it.</p></CardHeader>
+            <CardHeader><CardTitle>Standard notes</CardTitle><p className="text-sm text-muted-foreground">Printed on every receipt. “On by default” means a new receipt starts with it.</p></CardHeader>
             <CardContent className="space-y-2">
               {cfg.notes.map((n, i) => (
                 <div key={`${i}-${n.text}`} className="flex items-center gap-2">
@@ -155,7 +155,7 @@ export function SettingsEditor({ initial, canDelete = false, today }: { initial:
 
       {tab === "fields" && (
         <div className="grid gap-5 xl:grid-cols-2">
-          <Card><CardHeader><CardTitle>Required fields</CardTitle><p className="text-sm text-muted-foreground">Staff cannot save a receipt until these are filled in. Receipt number, buyer, plate, price and payment are always required.</p></CardHeader>
+          <Card><CardHeader><CardTitle>Required fields</CardTitle><p className="text-sm text-muted-foreground">Needed before a receipt can be saved. Receipt number, buyer, plate, price and payment always are.</p></CardHeader>
             <CardContent>
               <Switch checked={cfg.required.contact} onChange={(v) => set("required", { ...cfg.required, contact: v })} label="Contact number" hint="11 digits starting with 09" />
               <Switch checked={cfg.required.address} onChange={(v) => set("required", { ...cfg.required, address: v })} label="Postal address" />
@@ -175,7 +175,7 @@ export function SettingsEditor({ initial, canDelete = false, today }: { initial:
                   {([["buyGoal", "Units to buy each month", "units"]] as const).map(([k, label, unit]) => (
                     <div key={k} className="space-y-1.5"><Label htmlFor={`dash-${k}`}>{label}</Label><div className="flex"><Input id={`dash-${k}`} defaultValue={cfg.dashboard[k]} inputMode="numeric" className="rounded-r-none text-right" onBlur={(e) => { const v = parseInt(e.target.value, 10); if (v > 0) set("dashboard", { ...cfg.dashboard, [k]: v }); else e.target.value = String(cfg.dashboard[k]); }} /><span className="grid place-items-center rounded-r-lg border border-l-0 bg-muted px-2.5 text-xs text-muted-foreground">{unit}</span></div></div>
                   ))}
-                  <p className="text-xs text-muted-foreground sm:col-span-3">It applies to every month unless you set a different target below.</p>
+                  <p className="text-xs text-muted-foreground sm:col-span-3">For every month without its own target below.</p>
                 </div>
                 <div className="space-y-2">
                   <h4 className="text-sm font-medium">A different target for one month</h4>
@@ -198,10 +198,10 @@ export function SettingsEditor({ initial, canDelete = false, today }: { initial:
                     <div className="space-y-1"><Label htmlFor="new-month" className="text-xs text-muted-foreground">Month</Label><Input id="new-month" name="month" type="month" required className="w-44" /></div>
                     <Button type="submit"><Plus /> Add a month</Button>
                   </form>
-                  <p className="text-xs text-muted-foreground">A month you add starts at the usual targets. Change the numbers, then press Save. Leave a box empty to use the usual target for that one.</p>
+                  <p className="text-xs text-muted-foreground">A new month starts at the usual targets. Leave a box empty to use the usual one.</p>
                 </div>
               </CardContent></Card>
-            <Card><CardHeader><CardTitle>Financing rules</CardTitle><p className="text-sm text-muted-foreground">Used for the default fee and the warnings. Staff can still type any other fee percent.</p></CardHeader>
+            <Card><CardHeader><CardTitle>Financing rules</CardTitle><p className="text-sm text-muted-foreground">For the default fee and the warnings. Staff can type another percent.</p></CardHeader>
               <CardContent className="grid gap-4 sm:grid-cols-2">
                 {([["feeStd", "Standard processing fee", "% of the loan"], ["minDownPct", "Lowest usual down payment", "% of the price"]] as const).map(([k, label, unit]) => (
                   <div key={k} className="space-y-1.5"><Label htmlFor={k}>{label}</Label><div className="flex"><Input id={k} defaultValue={cfg[k]} inputMode="decimal" className="rounded-r-none text-right" onBlur={(e) => { const v = e.target.value.trim(); if (/^\d{1,3}(\.\d{1,2})?$/.test(v) && Number(v) <= 100) set(k, v); else e.target.value = cfg[k]; }} /><span className="grid place-items-center rounded-r-lg border border-l-0 bg-muted px-2.5 text-xs text-muted-foreground">{unit}</span></div></div>
@@ -214,7 +214,7 @@ export function SettingsEditor({ initial, canDelete = false, today }: { initial:
       {tab === "data" && canDelete && <ResetPanel />}
 
       {tab === "reminders" && (
-        <Card className="max-w-xl"><CardHeader><CardTitle>When to remind</CardTitle><p className="text-sm text-muted-foreground">Applies to the whole team, in the app and in the 8:00 Telegram message</p></CardHeader>
+        <Card className="max-w-xl"><CardHeader><CardTitle>When to remind</CardTitle><p className="text-sm text-muted-foreground">For the whole team, in the app and in the 8:00 Telegram message</p></CardHeader>
           <CardContent>
             <Switch checked={cfg.reminders.before7} onChange={(v) => set("reminders", { ...cfg.reminders, before7: v })} label="7 days before the due date" />
             <Switch checked={cfg.reminders.before3} onChange={(v) => set("reminders", { ...cfg.reminders, before3: v })} label="3 days before the due date" />
@@ -225,18 +225,18 @@ export function SettingsEditor({ initial, canDelete = false, today }: { initial:
                 <div key={k} className="space-y-1.5"><Label htmlFor={k}>{label}</Label><div className="flex"><Input id={k} defaultValue={cfg.reminders[k]} inputMode="numeric" className="rounded-r-none text-right" onBlur={(e) => { const v = parseInt(e.target.value, 10); if (v > 0) set("reminders", { ...cfg.reminders, [k]: v }); else e.target.value = String(cfg.reminders[k]); }} /><span className="grid place-items-center rounded-r-lg border border-l-0 bg-muted px-2.5 text-xs text-muted-foreground">{unit}</span></div></div>
               ))}
             </div>
-            <p className="mt-4 text-xs text-muted-foreground">The collateral date of documents we hold also triggers a reminder 7 days ahead.</p>
+            <p className="mt-4 text-xs text-muted-foreground">Documents we hold: also a reminder 7 days before their collateral date.</p>
           </CardContent></Card>
       )}
 
       {tab === "print" && (
         <div className="space-y-5">
           <PrintEditor company={cfg.company} print={cfg.print} today={today} onSave={(patch) => apply({ ...cfg, ...patch })} />
-          <StringList title="Names of the printed copies" hint="Copy 1, 2, 3… are named in this order. Staff can still rename them when printing." items={cfg.copyNames} onChange={(v) => set("copyNames", v)} placeholder="e.g. Bank copy" />
+          <StringList title="Names of the printed copies" hint="Copies are named in this order. Staff can rename them when printing." items={cfg.copyNames} onChange={(v) => set("copyNames", v)} placeholder="e.g. Bank copy" />
         </div>
       )}
 
-      <AskDialog open={reset} onOpenChange={setReset} title="Restore all defaults?" description="Every list, rule and name on this page goes back to how it started. Receipts and deals are not touched." fields={[]} confirm="Restore defaults" danger
+      <AskDialog open={reset} onOpenChange={setReset} title="Restore all defaults?" description="Everything on this page goes back to how it started. Receipts and deals stay." fields={[]} confirm="Restore defaults" danger
         onConfirm={async () => { await apply(structuredClone(DEFAULT_SETTINGS) as AppSettings); }} />
     </div>
   );

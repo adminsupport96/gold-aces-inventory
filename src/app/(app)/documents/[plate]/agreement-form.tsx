@@ -60,7 +60,7 @@ export function AgreementForm({ plate, initial }: { plate: string; initial: Agre
           {box("make_type")}<div className="grid gap-3 sm:grid-cols-3">{box("motor_no")}{box("serial_no")}{box("plate_no")}</div>
         </fieldset>
         <fieldset className="space-y-3"><legend className={LEGEND}>Papers the seller turns over</legend>
-          <p className="text-muted-foreground">Ticked from how the car is held: tick or untick as agreed.</p>
+          <p className="text-muted-foreground">Ticked for you. Change them as agreed.</p>
           <div className="grid gap-2 sm:grid-cols-2">
             {AGREEMENT_PAPERS.map(([k, label]) => <label key={k} className="flex cursor-pointer items-start gap-2"><input type="checkbox" className="mt-0.5 size-4 accent-primary" checked={d.papers.includes(k)} onChange={(e) => set("papers", e.target.checked ? [...d.papers, k] : d.papers.filter((x) => x !== k))} />{label}</label>)}
           </div>
@@ -68,7 +68,7 @@ export function AgreementForm({ plate, initial }: { plate: string; initial: Agre
         </fieldset>
         <fieldset className="space-y-3"><legend className={LEGEND}>Signing</legend>
           <div className="grid gap-3 sm:grid-cols-2">{box("date", undefined, "date")}{box("place")}</div>
-          <p className="text-muted-foreground">The witnesses and the notary&apos;s blanks stay empty, to fill in by hand.</p>
+          <p className="text-muted-foreground">Witnesses and notary: filled in by hand.</p>
         </fieldset>
         <div className="flex flex-wrap gap-2">
           <Button type="button" disabled={L.tooLong.length > 0} onClick={download}>Download agreement (PDF)</Button>

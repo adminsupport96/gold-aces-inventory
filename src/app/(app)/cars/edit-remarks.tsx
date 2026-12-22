@@ -20,7 +20,7 @@ export function EditRemarks({ plate, remarks }: { plate: string; remarks: string
         <Input id={`remarks-${plate}`} value={v} maxLength={200} onChange={(e) => setV(e.target.value)} placeholder="RESERVED - MAFI 12/19" />
         <Button type="submit" disabled={busy || v.trim() === remarks.trim()}>{busy ? "Saving…" : "Save"}</Button>
       </div>
-      <p className="text-xs text-muted-foreground">Type it as in the sheet: RESERVED - NAME 12/19 or SOLD - NAME 12/19. It is written into the car&apos;s PRICELIST row.</p>
+      <p className="text-xs text-muted-foreground">Type it as in the sheet: RESERVED - NAME 12/19 or SOLD - NAME 12/19.</p>
     </form>
   );
 }

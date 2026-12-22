@@ -48,7 +48,7 @@ export function CameraCapture({ open, onOpenChange, onPhoto, multiple = false, t
         setCameras(devices.filter((d) => d.kind === "videoinput").length);
       } catch (e) {
         const name = e instanceof DOMException ? e.name : "";
-        setError(name === "NotAllowedError" ? "The camera was not allowed. Allow it for this site in the browser's settings, or use the phone's camera app."
+        setError(name === "NotAllowedError" ? "The camera is blocked. Allow it in the browser's settings, or use the phone's camera app."
           : name === "NotFoundError" ? "No camera was found on this device." : "The camera could not be opened.");
       } finally { if (!cancelled) setStarting(false); }
     })();

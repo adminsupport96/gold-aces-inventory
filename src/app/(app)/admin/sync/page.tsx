@@ -67,7 +67,7 @@ async function SyncContent({ searchParams }: { searchParams: PageProps<"/admin/s
   const conflict = (job: (typeof jobs)[number]) =>
     isConflict(job) ? (
       <span className="block space-y-2 rounded-lg bg-amber-50 p-3 text-sm text-amber-950 dark:bg-amber-500/10 dark:text-amber-100">
-        <b className="block font-medium">Needs a decision: Car Inventory disagrees with this deal, so nothing was written.</b>
+        <b className="block font-medium">Needs a decision: Car Inventory and this deal don&apos;t match. Nothing was changed.</b>
         <span className="block break-words">{job.last_error!.slice("CONFLICT:".length).trim()}</span>
         <span className="flex flex-wrap items-start gap-2">
           <form action={resolveConflict}>
@@ -79,7 +79,7 @@ async function SyncContent({ searchParams }: { searchParams: PageProps<"/admin/s
               <summary className="cursor-pointer text-sm">Write the app&apos;s note instead…</summary>
               <form action={resolveConflict} className="mt-2 space-y-1">
                 <input type="hidden" name="id" value={job.id} /><input type="hidden" name="choice" value="overwrite" />
-                <p className="text-xs">This replaces what Car Inventory says for that car. Be sure the app is right.</p>
+                <p className="text-xs">This replaces what Car Inventory says. Be sure the app is right.</p>
                 <Button type="submit" size="sm" variant="destructive">Yes, overwrite Car Inventory&apos;s status</Button>
               </form>
             </details>
@@ -105,7 +105,7 @@ async function SyncContent({ searchParams }: { searchParams: PageProps<"/admin/s
       {isSuper(me.role) && <QueuePanel />}
       <PageHeader
         title="Sync jobs"
-        description={`When a receipt is saved, voided or a deal changes, the app updates the car's status, saves the audit copy in Drive and tells Telegram. Jobs that fail are retried automatically, up to ${MAX_ATTEMPTS} times.`}
+        description={`Runs after a receipt or deal changes. Failed jobs retry by themselves, up to ${MAX_ATTEMPTS} times.`}
         actions={
           <>
             {isSuper(me.role) && <Button variant="outline" nativeButton={false} render={<Link href="/admin/golive" />}>Go-live check</Button>}

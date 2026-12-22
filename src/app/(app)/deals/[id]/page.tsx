@@ -114,7 +114,7 @@ async function Content({ params }: { params: PageProps<"/deals/[id]">["params"] 
               <CardHeader><CardTitle>The lender · {deal.institution}</CardTitle></CardHeader>
               <CardContent className="space-y-3">
                 <Kv rows={[["Loan", formatPeso(deal.loan)], ["Processing fee", formatPeso(deal.fee)], ["Loan status", deal.loanStatus === "released" ? <Pill key="l" tone="emerald">Released {deal.loanReleasedOn ? formatDate(deal.loanReleasedOn) : ""}</Pill> : <Pill key="l" tone="teal">Waiting{deal.loanSince ? ` since ${formatDate(deal.loanSince)}` : ""}</Pill>]]} />
-                <p className="text-xs text-muted-foreground">The fee is owed by the buyer to the lender, not to us. The loan is paid to us by the lender and is not in the buyer&apos;s balance.</p>
+                <p className="text-xs text-muted-foreground">The buyer owes the fee to the lender, not us. The lender pays us the loan, so it is not in the buyer&apos;s balance.</p>
                 {isAdmin && deal.status === "open" ? <DealAdminActions mode="deal" dealId={deal.id} today={today} loanStatus={deal.loanStatus} institution={deal.institution ?? ""} loanAmount={formatPeso(deal.loan)} canCancel={false} carFreed={deal.balance <= 0} /> : deal.status === "open" && <p className="text-xs text-muted-foreground">Only the Admin can mark the loan as released.</p>}
               </CardContent>
             </Card>
@@ -124,12 +124,12 @@ async function Content({ params }: { params: PageProps<"/deals/[id]">["params"] 
             <CardHeader><CardTitle>Car Inventory</CardTitle><p className="text-sm text-muted-foreground">What Car Inventory shows for the car</p></CardHeader>
             <CardContent className="space-y-2">
               {deal.units.map((u) => <div key={u.plate_no} className="flex items-center justify-between gap-3 text-sm"><span><b className="font-medium">{u.make_type}</b><br /><span className="font-mono text-xs text-muted-foreground">{u.plate}</span></span><Pill tone={invStatus === "Sold" ? "zinc" : invStatus === "Reserved" ? "amber" : "emerald"}>{invStatus}</Pill></div>)}
-              <p className="text-xs text-muted-foreground">Reserved while anything is unpaid. It becomes Sold only when the buyer&apos;s part is paid{deal.saleType === "financing" ? " and the loan is released" : ""}. A cancelled deal frees the car again.</p>
+              <p className="text-xs text-muted-foreground">Sold only when the buyer&apos;s part is paid{deal.saleType === "financing" ? " and the loan is released" : ""}. Reserved until then. Cancelling frees the car.</p>
             </CardContent>
           </Card>
 
           {deal.lieu > 0 && (
-            <Card size="sm"><CardHeader><CardTitle>Documents held</CardTitle></CardHeader><CardContent className="text-sm text-muted-foreground">We hold the buyer&apos;s documents. {formatPeso(deal.lieu)} is still owed and is paid on or before {deal.lieuUntil ? `${formatDate(deal.lieuUntil)} (${relativeDay(deal.lieuUntil, today)})` : "the date given"}, once the documents are transferred to the buyer. It stays in the balance.</CardContent></Card>
+            <Card size="sm"><CardHeader><CardTitle>Documents held</CardTitle></CardHeader><CardContent className="text-sm text-muted-foreground">We hold the buyer&apos;s documents. {formatPeso(deal.lieu)} is still owed and is paid on or before {deal.lieuUntil ? `${formatDate(deal.lieuUntil)} (${relativeDay(deal.lieuUntil, today)})` : "the date given"}, once the documents are transferred to the buyer.</CardContent></Card>
           )}
 
           {isAdmin && deal.status === "open" && <DealAdminActions mode="deal" dealId={deal.id} today={today} loanStatus="none" institution="" loanAmount="" canCancel />}

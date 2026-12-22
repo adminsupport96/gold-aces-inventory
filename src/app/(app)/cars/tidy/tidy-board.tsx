@@ -39,7 +39,7 @@ export function TidyBoard({ items }: { items: TidyItem[] }) {
         {["all", ...fields].map((f) => <button key={f} type="button" role="tab" aria-selected={field === f} onClick={() => setField(f)} className={`rounded-full border px-3 py-1 text-sm ${field === f ? "border-primary bg-primary text-primary-foreground" : "hover:bg-muted"}`}>{f === "all" ? `All (${items.length})` : `${f} (${items.filter((i) => i.label === f).length})`}</button>)}
         <span className="ml-auto flex gap-2"><Button size="sm" variant="outline" onClick={() => all(true)}>Tick all</Button><Button size="sm" variant="outline" onClick={() => all(false)}>Untick all</Button></span>
       </div>
-      {needChoice > 0 && <p className="rounded-lg bg-amber-50 p-3 text-sm text-amber-900 dark:bg-amber-500/10 dark:text-amber-200">{needChoice} {needChoice === 1 ? "value has" : "values have"} no suggested fix: choose the right one, then tick it.</p>}
+      {needChoice > 0 && <p className="rounded-lg bg-amber-50 p-3 text-sm text-amber-900 dark:bg-amber-500/10 dark:text-amber-200">{needChoice} {needChoice === 1 ? "value has" : "values have"} no suggested fix: choose one, then tick it.</p>}
       <ul className="divide-y rounded-xl ring-1 ring-foreground/10" aria-label="Values to tidy">
         {shown.map((i) => {
           const k = keyOf(i);
@@ -65,7 +65,7 @@ export function TidyBoard({ items }: { items: TidyItem[] }) {
       </ul>
       <div className="sticky bottom-0 -mx-4 flex flex-wrap items-center gap-3 border-t bg-background/95 px-4 py-3 backdrop-blur sm:mx-0 sm:rounded-b-xl">
         <Button disabled={pending || ready.length === 0} onClick={apply}>{pending && <Loader2 className="animate-spin" />} Apply {ready.length} {ready.length === 1 ? "fix" : "fixes"}</Button>
-        <span className="text-sm text-muted-foreground">{items.length} to tidy in all. Each value is checked again when it is saved.</span>
+        <span className="text-sm text-muted-foreground">{items.length} to tidy in all.</span>
       </div>
     </div>
   );

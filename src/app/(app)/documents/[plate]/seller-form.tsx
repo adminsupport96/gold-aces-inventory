@@ -73,7 +73,7 @@ export function SellerForm({ plate, saved, start: begin, car, readOnly, link, an
     } catch (e) { toast.error(`Could not make the file. ${e instanceof Error ? e.message : ""}`); }
   };
   const copyLink = async () => {
-    try { await navigator.clipboard.writeText(link!.url!); toast.success("Link copied. Send it to the seller: it works for 7 days."); }
+    try { await navigator.clipboard.writeText(link!.url!); toast.success("Link copied. It works for 7 days."); }
     catch { toast.error("Could not copy. Hold the link to copy it: " + link!.url); }
   };
   return (
@@ -86,7 +86,7 @@ export function SellerForm({ plate, saved, start: begin, car, readOnly, link, an
             <p className="pt-1 font-medium">About the car:</p>
             <ul className="space-y-0.5">{(Object.keys(answers.about) as (keyof typeof ABOUT_LABEL)[]).map((k) => <li key={k}>{ABOUT_LABEL[k]}: <b>{aboutValue(answers.about![k])}</b></li>)}</ul>
           </>}
-          <p className="text-xs">Being saved: correct any box below if the papers say otherwise. What they said about the car goes into About the car.</p>
+          <p className="text-xs">Being saved. Correct any box below if the papers say otherwise.</p>
         </div>
       )}
       <div className="space-y-1">
@@ -113,8 +113,8 @@ export function SellerForm({ plate, saved, start: begin, car, readOnly, link, an
         <Button type="button" variant="outline" onClick={download} disabled={unsaved}><FileDown className="size-4" aria-hidden /> Download details for the seller</Button>
         {link && <Button type="button" variant="outline" onClick={copyLink} disabled={!link.url}><Copy className="size-4" aria-hidden /> Copy link for the seller</Button>}
       </div>
-      {link && <p className="text-xs text-muted-foreground">{link.why ?? "Open it on your phone or tablet and hand it to the seller: a plain page (no company or app name) where they check and fill their details. What they send is saved here by itself, and you can correct it."}</p>}
-      <p className="text-xs text-muted-foreground">{"A plain PDF with the seller's and the car's details only: no company name, no buyer, no price. Send it or show it to the seller to check."}</p>
+      {link && <p className="text-xs text-muted-foreground">{link.why ?? "Send the link, or open it and hand your phone to the seller. No company name is shown, and their answers are saved here."}</p>}
+      <p className="text-xs text-muted-foreground">{"A PDF of the seller's and the car's details. No company name, buyer or price."}</p>
     </fieldset>
   );
 }

@@ -14,7 +14,7 @@ export async function SoldToMoveCard() {
     <Card id="sold-to-move">
       <CardHeader><CardTitle className="flex items-center gap-2"><Tags className="size-5" aria-hidden /> Sold units to move {Array.isArray(rows) && rows.length > 0 && <Pill tone="amber">{rows.length}</Pill>}</CardTitle></CardHeader>
       <CardContent className="space-y-3 text-sm">
-        <p className="text-muted-foreground">Cars someone said are sold, and cars sold on the sold units sheet or in the app that are still on PRICELIST. Take each off PRICELIST and put it on the sold units sheet: it leaves this list by itself once it is off PRICELIST and SOLD on the sold units sheet.</p>
+        <p className="text-muted-foreground">Sold cars still on PRICELIST. Move each one to the sold units sheet, and it leaves this list.</p>
         {typeof rows === "string" ? <p role="alert" className="text-destructive">{rows}</p> : rows.length === 0 ? <p>Nothing to move.</p> : (
           <ul className="divide-y rounded-lg border">
             {rows.map((r) => (

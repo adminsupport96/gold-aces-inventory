@@ -17,7 +17,7 @@ async function Content({ params }: { params: PageProps<"/documents/[plate]/trans
   if (!t) notFound();
   return (
     <div className="space-y-6">
-      <PageHeader title="Transmittal receipt" description={`Plate ${t.plateDisplay}. The papers and items handed over with the car. Filled in from the car's documents; change anything that is not right, then print.`} />
+      <PageHeader title="Transmittal receipt" description={`Plate ${t.plateDisplay}. Check what is handed over with the car, then print.`} />
       <TransmittalEditor plate={plate} initial={t.saved ?? t.prefill} suggestion={t.prefill} saved={!!t.saved} />
     </div>
   );

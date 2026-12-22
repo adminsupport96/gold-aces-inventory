@@ -79,7 +79,7 @@ export function PrintShell({ print, copyNames, notice, backHref, backLabel = "Ba
         {notice}
         <div className="ml-auto flex gap-2"><Button variant="outline" nativeButton={false} render={<a href={backHref} />}>{backLabel}</Button><Button onClick={() => window.print()}>Print {copies} {copies === 1 ? "copy" : "copies"}</Button></div>
       </div>
-      {small && <p role="status" className="bg-amber-50 px-4 py-2 text-sm text-amber-950 print:hidden">This receipt has a lot on it, so the writing is printed smaller to fit the page. Everything is still on the paper.</p>}
+      {small && <p role="status" className="bg-amber-50 px-4 py-2 text-sm text-amber-950 print:hidden">This is a long receipt, so the writing is smaller to fit the page. Nothing is left out.</p>}
       <div className="grid justify-center gap-8 py-8 print:block print:p-0">
         {sheets.map((idx, k) => (
           <div key={k} className="print-sheet">

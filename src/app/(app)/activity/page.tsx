@@ -15,7 +15,7 @@ const TYPES: [string, string][] = [["", "Everything"], ["receipt.submit", "Recei
 export default function ActivityPage({ searchParams }: PageProps<"/activity">) {
   return (
     <div className="space-y-6">
-      <PageHeader title="Activity log" description="Every receipt, approval, rejection, void, cancellation, refund, loan release and settings change. Nothing here can be edited." />
+      <PageHeader title="Activity log" description="Every receipt, approval and change to a deal or setting. Read only." />
       <Suspense fallback={<PageSkeleton />}><Content searchParams={searchParams} /></Suspense>
     </div>
   );

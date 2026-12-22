@@ -14,7 +14,7 @@ export interface ResetInfo {
 
 export const RESETS: ResetInfo[] = [
   { kind: "transactions", title: "Delete all transactions", phrase: "DELETE ALL TRANSACTIONS",
-    removes: "Every deal and receipt, their payments, the uploaded proof photos, the sync jobs waiting on them, and the car folder links to deals. Deal numbers start again at D1001.",
+    removes: "Every deal and receipt, their payments, proof photos and sync jobs, and the car folder links to deals. Deal numbers start again at D1001.",
     keeps: "Users, settings, the activity log, and everything in Google Sheets and Drive (the inventory sheet is not changed back)." },
   { kind: "sync", title: "Delete sync jobs", phrase: "DELETE SYNC JOBS",
     removes: "The list of pending and finished sync jobs (Drive, Sheets, Telegram, inventory).",

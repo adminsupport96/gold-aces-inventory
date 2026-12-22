@@ -47,7 +47,7 @@ export function AccessDialog({ userId, name, role, grants, denies, locked }: { u
     <>
       <Button type="button" variant="outline" size="sm" onClick={() => { setChoice(initial()); setConfirming(false); setTyped(""); setError(null); setOpen(true); }}>{custom ? "Access (changed)" : "Access"}</Button>
       <ResponsiveDialog open={open} onOpenChange={(o) => (o ? setOpen(true) : close())} title={confirming ? `Confirm the change for ${name}` : `Access for ${name}`}
-        description={confirming ? "Check what will change." : `${ROLE_LABELS[role]} role. Add a module the role does not have, or hide one it has. Hiding always wins.`} className="sm:max-w-xl">
+        description={confirming ? "Check what will change." : `${ROLE_LABELS[role]} role. Add or hide modules for this person. Hiding always wins.`} className="sm:max-w-xl">
         {!confirming ? (
           <div className="space-y-3">
             <ul className="divide-y rounded-lg border">
@@ -68,7 +68,7 @@ export function AccessDialog({ userId, name, role, grants, denies, locked }: { u
                 );
               })}
             </ul>
-            <p className="text-xs text-muted-foreground">Powerful modules: Settings, Users and Sync jobs. Giving one asks you to type GRANT. Wiping data (Settings → Delete data) stays with the Admin role whatever you choose.</p>
+            <p className="text-xs text-muted-foreground">Settings, Users and Sync jobs are powerful: type GRANT to give one. Only the Admin role can wipe data.</p>
             {locked && <p role="alert" className="text-sm text-destructive">You cannot change your own access. Ask another Super Admin.</p>}
             <div className="flex flex-col-reverse gap-2 sm:flex-row sm:justify-end">
               <Button type="button" variant="outline" onClick={close}>Cancel</Button>
@@ -81,7 +81,7 @@ export function AccessDialog({ userId, name, role, grants, denies, locked }: { u
               {gained.length > 0 && <p><b className="font-medium text-emerald-700">{name} will be able to open:</b> {gained.map(label).join(", ")}</p>}
               {lost.length > 0 && <p><b className="font-medium text-destructive">{name} will no longer be able to open:</b> {lost.map(label).join(", ")}</p>}
               {gained.length === 0 && lost.length === 0 && <p>The modules stay the same. Only how they are set changes.</p>}
-              <p className="text-xs text-muted-foreground">It applies the next time they open a page. Everything is written to the activity log.</p>
+              <p className="text-xs text-muted-foreground">Applies the next time they open a page.</p>
             </div>
             {power.length > 0 && (
               <div className="space-y-2 rounded-lg bg-amber-50 p-3 text-sm text-amber-950 dark:bg-amber-500/10 dark:text-amber-100">

@@ -97,7 +97,7 @@ export async function scanCarPhoto(image: { base64: string; mime: string }, line
     throw err;
   }
   const reply = replyOfLines(got);
-  if (!reply) throw new CarScanError("This photo is not an OR or CR the reader knows. Take it straight on with the whole paper in view, or type the details.");
+  if (!reply) throw new CarScanError("This does not look like an OR or CR. Take it again with the whole paper in view, or type the details.");
   const cr = readOrcr("cr", got), or = readOrcr("or", got);
   const known = cr.layout !== "unknown" ? { kind: "cr" as const, ...cr } : { kind: "or" as const, ...or };
   return { ...scanToForm(reply), paper: { kind: known.kind, values: known.values, unsure: known.unsure } };

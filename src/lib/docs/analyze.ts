@@ -46,7 +46,7 @@ export function caseReason(detections: Detection[], types: DocType[]): string {
   if (suggested === "company") return types.includes("board_resolution" as DocType) ? "A board resolution is in the folder." : "The registered owner looks like a company.";
   if (suggested === "repo_bank") return bankSeller ? `The deed names a bank as the seller (${bankSeller.sellerName}).` : owner && looksLikeBank(owner) ? `The registered owner is a bank (${owner}).` : "A secretary's certificate is in the folder.";
   if (suggested === "encumbered") return types.includes("chattel_cancellation") || types.includes("promissory_note") ? "A chattel mortgage cancellation or promissory note is in the folder." : `The CR says it is encumbered to ${lenderOnCr(detections)}.`;
-  return "No bank, company or loan papers were seen. If the car was repossessed or financed, choose that case yourself.";
+  return "No bank, company or loan papers seen. If the car was repossessed or financed, choose that case.";
 }
 
 export interface Analysis { files: FileResult[]; suggestedCase: CaseType; caseReason: string }
@@ -128,7 +128,7 @@ export function analyze(files: FileInput[], folder: FolderContext, deal: DealCon
         if (looksLikePlate(seen) && !nearlySame(seen, folder.plate, 1)) flags.push(`The plate on the ${labelOf(t).toLowerCase()} reads ${d.plate}, but this folder is ${folder.plate}.`);
       }
       if (t === "deed_owner_to_dealer" && d.sellerName && owners.length && !owners.some((o) => sameName(o, d.sellerName))) flags.push(`The seller on the deed (${d.sellerName}) is not the registered owner on the CR (${owners[0]}).`);
-      if (t === "id_unmatched" && d.holderName) flags.push(`${d.holderName} is not the owner, the secretary, the representative or the buyer on file. Choose whose ID this is.`);
+      if (t === "id_unmatched" && d.holderName) flags.push(`${d.holderName} is not anyone on file for this car. Choose whose ID this is.`);
       if (t === "deed_unmatched") flags.push("The buyer on this deed is neither the dealership nor the buyer of this deal. Choose what it is.");
     }
     // a photocopy is accepted for any car (17 Dec 2026): the checklist says the original is to follow. The person's word wins over the reading.
@@ -136,7 +136,7 @@ export function analyze(files: FileInput[], folder: FolderContext, deal: DealCon
     const copies = photocopy ? types.filter((t) => ORIGINAL_ONLY_TYPES.has(t)) : [];
     const original = f.copyChosen ? f.copyChosen === "original" : (f.detections ?? []).some((d) => d.copy === "original" && ORIGINAL_ONLY.has(d.type));
     const originals = original ? types.filter((t) => ORIGINAL_ONLY_TYPES.has(t)) : [];
-    if (f.lookalike) flags.push(`The names or numbers on this photo are exactly the same as on a photo in ${f.lookalike}'s folder. The paper may belong to that car, or the bot may have mixed the photos up. Scan this photo again, or check it yourself.`);
+    if (f.lookalike) flags.push(`This photo has the same names or numbers as one in ${f.lookalike}'s folder. Check which car it belongs to, or scan it again.`);
     if (f.readStatus === "failed") flags.push("Could not read this file. Try reading it again, or choose what it is.");
     if (f.readStatus === "unreadable") flags.push("The picture is too unclear to read. Retake it, or choose what it is.");
     if (f.readStatus === "to_check") flags.push("Waiting for someone to check the details read from this paper.");

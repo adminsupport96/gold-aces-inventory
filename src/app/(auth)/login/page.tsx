@@ -21,8 +21,8 @@ function friendlyError(message: string): string {
 }
 
 const HIGHLIGHTS = [
-  { icon: FileText, text: "Every car's papers in one place, from the first photo to the handoff." },
-  { icon: ShieldCheck, text: "The OR and CR details are read for you, and checked by a person." },
+  { icon: FileText, text: "Every car's papers in one place." },
+  { icon: ShieldCheck, text: "The OR and CR are read for you, then checked by a person." },
   { icon: Bell, text: "Reminders reach the right people on Telegram." },
 ];
 

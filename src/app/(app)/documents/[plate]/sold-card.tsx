@@ -44,7 +44,7 @@ export function SoldCard({ plate, location, items, rule, isAdmin, openItems }: {
           </>
         )}
         <ResponsiveDialog open={open} onOpenChange={setOpen} title={rule.allowed ? "Move to Sold?" : "Move to Sold although things are open?"}
-          description={rule.allowed ? "The whole folder, with every file in it, moves from Available units to Sold units." : "You are an Admin, so you can go past the rule. Nothing is deleted, and the files go with the folder."}>
+          description={rule.allowed ? "The whole folder moves from Available units to Sold units." : "As an Admin you can skip the rule. Nothing is deleted."}>
           <div className="space-y-4">
             {!rule.allowed && rule.reason && <p className="rounded-lg bg-amber-50 p-3 text-sm text-amber-900 dark:bg-amber-500/10 dark:text-amber-200">{rule.reason}</p>}
             {openItems.length > 0 && <ul className="list-disc space-y-1 rounded-lg bg-amber-50 p-3 pl-7 text-sm text-amber-900 dark:bg-amber-500/10 dark:text-amber-200">{openItems.map((m) => <li key={m}>{m}</li>)}</ul>}

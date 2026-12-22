@@ -326,9 +326,9 @@ test("Buying adds photos by typing only the plate: the folder is made, the photo
   const docs = await as(browser, "buying");
   await docs.goto("/documents/add");
   await expect(docs.getByRole("heading", { name: "Add a car" })).toBeVisible();
-  // a plate with no folder: it says a new one will be made
+  // a plate with no folder: nothing is said about one
   await docs.getByLabel("Plate number").fill("zzt 7010");
-  await expect(docs.getByText("There is no folder for this plate yet")).toBeVisible();
+  await expect(docs.getByText(/A folder already exists/)).toHaveCount(0);
   // a plate that already has one: the photos are added to it
   await docs.getByLabel("Plate number").fill("ZZT 7001");
   await expect(docs.getByText(/A folder already exists for this plate/)).toBeVisible();
@@ -379,7 +379,7 @@ test("Buying adds photos by typing only the plate: the folder is made, the photo
   await docs.getByRole("button", { name: "Fit" }).click();
   await expect(docs.getByText("100%")).toBeVisible();
   await dialog.getByRole("button", { name: "Remove this photo" }).first().click();
-  await expect(dialog.getByText(/goes to the Drive trash for 30 days/)).toBeVisible();
+  await expect(dialog.getByText(/stays in the Drive trash for 30 days/)).toBeVisible();
   await dialog.getByRole("button", { name: "Keep it" }).click();
   await expect(dialog.getByRole("button", { name: "Remove this photo" }).first()).toBeVisible();
   const before = (await adminClient().from("folder_files").select("id").eq("plate_no", "ZZT7010")).data?.length ?? 0;

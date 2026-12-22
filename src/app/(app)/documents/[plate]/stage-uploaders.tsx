@@ -26,7 +26,7 @@ export function OutUploader({ plate }: { plate: string }) {
   return (
     <div className="space-y-2">
       <UploadDropzone queue={queue} label="the buyer's ID, the deed and the AR" inputId="doc-photos" lines={(i) => <p className="text-muted-foreground">Saved as: {i.pick === "other" ? "Other paper" : DOC_LABELS[i.pick as DocType] ?? i.pick}.</p>} />
-      <p className="text-xs text-muted-foreground">Three photos: the buyer&apos;s ID, the deed of sale signed with the buyer, and the physical AR. Say what each one is. Keep the whole page in the picture, flat and well lit.</p>
+      <p className="text-xs text-muted-foreground">The buyer&apos;s ID, the signed deed and the physical AR. Whole page, flat and well lit.</p>
     </div>
   );
 }
@@ -45,14 +45,14 @@ export function TransferUploader({ plate }: { plate: string }) {
       const res = await fetch("/api/docs/archive", { method: "POST", body });
       const json = (await res.json().catch(() => ({}))) as { ok?: boolean; error?: string };
       if (!res.ok || !json.ok) throw new Error(json.error ?? "The upload failed. Try again.");
-      return { message: item.pick === "OR" || item.pick === "CR" ? "Saved. Its details are read next; you will be asked to check them." : "Saved." };
+      return { message: item.pick === "OR" || item.pick === "CR" ? "Saved. You'll check its details next." : "Saved." };
     },
     onFinished: () => router.refresh(),
   });
   return (
     <div className="space-y-2">
       <UploadDropzone queue={queue} accept={PDF_OR_IMAGE} label="the papers that came back (OR, CR, PNP clearance, macro-etching)" inputId="transfer-photos" />
-      <p className="text-xs text-muted-foreground">Drop all four papers together, photos or PDFs, and say what each one is. The new OR and CR are read and you check their details.</p>
+      <p className="text-xs text-muted-foreground">Drop all four papers together, photos or PDFs, and say what each one is.</p>
     </div>
   );
 }

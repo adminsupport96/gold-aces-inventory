@@ -58,7 +58,7 @@ test("Sync jobs: the page lists the jobs of the app, and there is no sheet repla
   await page.waitForURL("**/home");
   await page.goto("/admin/sync");
   await expect(page.getByRole("heading", { name: "Sync jobs" })).toBeVisible();
-  await expect(page.getByText(/saves the audit copy in Drive and tells Telegram/)).toBeVisible();
+  await expect(page.getByText(/Runs after a receipt or deal changes/)).toBeVisible();
   await expect(page.getByRole("button", { name: "Replay to the live sheets" })).toHaveCount(0);
   await page.close();
 });

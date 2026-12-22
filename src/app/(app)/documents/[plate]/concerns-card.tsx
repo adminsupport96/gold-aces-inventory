@@ -12,7 +12,7 @@ export async function ConcernsCard({ plate, role }: { plate: string; role: Role 
     <Card id="concerns">
       <CardHeader><CardTitle className="flex items-center gap-2"><MessageSquareWarning className="size-5" aria-hidden /> Concerns{open?.length ? ` (${open.length})` : ""}</CardTitle></CardHeader>
       <CardContent className="space-y-3 text-sm">
-        {open === null && <p className="text-muted-foreground">Concerns cannot be shown just now (the database change 20261218000200 may not be applied yet).</p>}
+        {open === null && <p className="text-muted-foreground">Concerns can&apos;t be shown just now. Try again later.</p>}
         {open?.map((c) => (
           <div key={c.id} className="space-y-1 rounded-lg bg-amber-50 p-3 text-amber-950 dark:bg-amber-500/10 dark:text-amber-100">
             <p>{c.note}</p>

@@ -44,14 +44,14 @@ async function Content() {
 
   return (
     <div className="space-y-6">
-      <PageHeader title="My Telegram" description="Get the messages meant for you in Telegram, one by one. The repairs group chat gets only the new units for repairs and the system problems." />
+      <PageHeader title="My Telegram" description="Get your own Gold Aces messages in Telegram." />
       <div className="max-w-3xl space-y-6">
         <Card>
           <CardHeader><CardTitle className="flex items-center gap-2">Connection {link ? <Badge>Connected</Badge> : <Badge variant="secondary">Not connected</Badge>}</CardTitle></CardHeader>
           <CardContent className="space-y-3 text-sm">
             {!configured && <p className="text-muted-foreground">Telegram is not set up on the server yet. Tell the Admin.</p>}
             {configured && <Connect connected={!!link} username={link?.username ?? null} problem={link?.lastError ?? null} bot={bot} />}
-            <p className="text-xs text-muted-foreground">Use the Telegram account you use on your phone. Quiet hours: nothing is sent from 9 PM to 7 AM Manila time; it waits until 7 AM (a problem alert for the Admin is the only exception).</p>
+            <p className="text-xs text-muted-foreground">Use the account on your phone. Nothing is sent from 9 PM to 7 AM, except problem alerts to the Admin.</p>
           </CardContent>
         </Card>
 
@@ -71,7 +71,7 @@ async function Content() {
           <>
             <Card>
               <CardHeader><CardTitle>Admin: the bot</CardTitle></CardHeader>
-              <CardContent className="text-sm text-muted-foreground">{!configured ? "TELEGRAM_BOT_TOKEN is not set on the server." : `The app only sends with ${bot ? `@${bot}` : "the bot"}: it never reads what people write to it, so the other programs that use the same bot keep working. People connect with a code (above). The group chat (TELEGRAM_CHAT_ID) gets only the new units for repairs and the system problems.`}</CardContent>
+              <CardContent className="text-sm text-muted-foreground">{!configured ? "TELEGRAM_BOT_TOKEN is not set on the server." : `The app only sends with ${bot ? `@${bot}` : "the bot"}; it never reads what people write to it. The group chat gets only the new units for repairs and the system problems.`}</CardContent>
             </Card>
             {chain && <ChainPanel open candidates={chain.candidates} initial={chain.initial} />}
             <Card>

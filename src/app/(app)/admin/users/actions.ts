@@ -183,7 +183,7 @@ export async function deleteUser(userId: string): Promise<{ ok: boolean; message
   if (!canManageUser(actor.role, target.role)) return { ok: false, message: "Only a Super Admin can remove an Admin." };
   if (target.role === "super_admin" && (await adminCount(admin)) <= 1) return { ok: false, message: "That is the only Super Admin." };
   const { error } = await admin.auth.admin.deleteUser(id.data);
-  if (error) return { ok: false, message: `${target.full_name} has receipts, approvals or other work in their name, so they cannot be removed without breaking those records. Disable the account instead: they cannot log in, and everything stays.` };
+  if (error) return { ok: false, message: `${target.full_name} has records in the app, so they cannot be deleted. Disable the account instead.` };
   await admin.from("audit_logs").insert({ actor_id: actor.id, action: "user.delete", entity: "user", entity_id: null, after: { user: id.data, full_name: target.full_name, role: target.role } });
   revalidatePath("/admin/users");
   after(() => userChanged(actor.id, `${target.full_name} (${target.role}) was removed`));

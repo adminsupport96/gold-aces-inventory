@@ -39,7 +39,7 @@ export async function POST(request: Request) {
   try {
     if (process.env.DOCS_FAKE_READER === "1") {
       const fake = fakeScan(file.name);
-      if (!fake.legible) throw new CarScanError("The photo is too blurry or dark to read. Take it again, straight on and with the whole screen or paper in view.");
+      if (!fake.legible) throw new CarScanError("Too blurry or dark to read. Take it again, straight on, with everything in view.");
       return Response.json(scanToForm(fake));
     }
     const base64 = Buffer.from(await file.arrayBuffer()).toString("base64");

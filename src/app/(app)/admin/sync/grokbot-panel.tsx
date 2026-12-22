@@ -18,7 +18,7 @@ export function GrokbotPanel({ missing }: { missing: string[] }) {
       <div className="flex flex-wrap items-center gap-3">
         <Bot className="size-4 text-muted-foreground" aria-hidden />
         <span className="font-medium">Scanner bots</span>
-        {missing.length ? <span className="text-amber-800 dark:text-amber-300">Not set up yet: {missing.join(", ")}</span> : <span className="text-muted-foreground">Each one reads one stage of the car documents. One without its own address uses the first scanner&apos;s.</span>}
+        {missing.length ? <span className="text-amber-800 dark:text-amber-300">Not set up yet: {missing.join(", ")}</span> : <span className="text-muted-foreground">Each scanner reads one stage. One with no address uses the first one&apos;s.</span>}
       </div>
       <div className="flex flex-wrap items-center gap-2">
         {BOTS.map((bot) => (

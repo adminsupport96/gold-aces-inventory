@@ -42,9 +42,9 @@ export async function DeedCard({ car, sale }: { car: Car; sale: Transfer | null 
     <Card id="deed">
       <CardHeader><CardTitle className="flex items-center gap-2"><FileText className="size-5" aria-hidden /> Deed of sale to the buyer</CardTitle></CardHeader>
       <CardContent className="space-y-4">
-        {!sale && <p className="text-sm text-muted-foreground">No sale is recorded for this car yet: type the buyer and the price.</p>}
-        <p className="text-sm text-muted-foreground">Filled from the Seller card (the registered owner Buying recorded), the sale, the registered buyer (Buyers) and the car&apos;s checked CR. Check every blank against the original OR/CR and the IDs, then print it on the pre-printed long bond deed. Nothing here is saved: the deed is the paper.</p>
-        {noSeller && <p className="rounded-lg bg-amber-50 p-3 text-sm text-amber-900 dark:bg-amber-500/10 dark:text-amber-200">The seller is not known yet: check the CR on IN documents and fill the Seller card, or type the seller here.</p>}
+        {!sale && <p className="text-sm text-muted-foreground">No sale recorded yet: type the buyer and the price.</p>}
+        <p className="text-sm text-muted-foreground">Filled in for you. Check every blank against the OR/CR and the IDs, then print it on the long bond deed. Nothing here is saved.</p>
+        {noSeller && <p className="rounded-lg bg-amber-50 p-3 text-sm text-amber-900 dark:bg-amber-500/10 dark:text-amber-200">No seller yet. Check the CR and fill the Seller card, or type the seller here.</p>}
         <DeedForm plate={car.folder.plate_no} initial={initial} open={["place"]} vendorLegend="Seller (vendor): the registered owner on the CR" />
       </CardContent>
     </Card>

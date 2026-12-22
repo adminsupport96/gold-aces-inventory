@@ -44,7 +44,7 @@ describe("car scan: the OCR reader (no AI)", () => {
     expect(r.values).toMatchObject({ plate: "ZZT4821", color: "COOL WHITE", year_model: "2017", fuel: "DIESEL" });
   });
   it("says so when the photo is not an OR or CR it knows", async () => {
-    await expect(scanCarPhoto(img, async () => [{ text: "MV INQUIRY DETAIL", score: 1, x0: 0, y0: 0, x1: 100, y1: 20 }])).rejects.toThrow(/not an OR or CR/);
+    await expect(scanCarPhoto(img, async () => [{ text: "MV INQUIRY DETAIL", score: 1, x0: 0, y0: 0, x1: 100, y1: 20 }])).rejects.toThrow(/does not look like an OR or CR/);
   });
   it("says so when the reader is off", async () => {
     await expect(scanCarPhoto(img, async () => { throw new OcrUnavailable("off"); })).rejects.toBeInstanceOf(CarScanError);

@@ -2,7 +2,6 @@ import { Suspense } from "react";
 import { PageHeader } from "@/components/layout/page-header";
 import { PageSkeleton } from "@/components/shared/page-skeleton";
 import { requireModule } from "@/lib/auth";
-import { pageNote } from "@/lib/page-notes";
 import { editsCars, isSuper } from "@/lib/roles";
 import { manilaToday } from "@/lib/dates";
 import { loadRepairs } from "@/lib/repairs/server";
@@ -34,8 +33,7 @@ async function Content() {
   const chain = chainRows && candidates ? { initial: chainRows.map((c) => ({ userId: c.userId, waitMinutes: c.waitMinutes })), candidates } : null;
   return (
     <>
-      <PageHeader title="Repairs" description="Every repair report on the cars. A car with an open job that is off display stays For repair (not shown, not for sale); a job that is on display leaves the car Available in Car Inventory." />
-      <p className="rounded-lg bg-muted px-3 py-2 text-sm text-muted-foreground">{pageNote("repairs", user.role)}</p>
+      <PageHeader title="Repairs" description="Repair reports for every car." />
       {chain && <ChainPanel candidates={chain.candidates} initial={chain.initial} />}
       {people && <PeoplePanel people={people} botReady={!!process.env.REPAIRS_TELEGRAM_BOT_TOKEN} webhook={webhook} />}
       <RepairsBoard repairs={repairs} today={manilaToday()} canDecide={canDecide} />

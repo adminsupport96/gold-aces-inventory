@@ -43,7 +43,7 @@ export function AboutCard({ plate, details, missing, readOnly = false, confirmEd
             {d.ownerNo && ownerLabel(d.ownerNo) && <p className="text-xs text-muted-foreground">{ownerLabel(d.ownerNo)}</p>}</div>
         </div>
         {txt("ud-note", "Note", "note", 300)}
-        {!readOnly && missing.length > 0 && <p className="text-sm text-muted-foreground">Still blank: {missing.join("; ")}. You can approve with these blank; you will be asked to confirm.</p>}
+        {!readOnly && missing.length > 0 && <p className="text-sm text-muted-foreground">Still blank: {missing.join("; ")}. You can still approve with these blank.</p>}
         {!readOnly && <Button disabled={busy} onClick={() => confirm(() => start(async () => done(await saveDetailsAction(plate, d))))}>{busy ? <Loader2 className="animate-spin" /> : <Save />} Save the details</Button>}
       </fieldset>
       </CardContent>

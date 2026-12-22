@@ -40,7 +40,7 @@ export function BuyerPicker({ chosen, onPick, onClear, missing }: { chosen: { na
       {q.trim().length >= 2 && found && (found.length ? (
         <ul className="divide-y rounded-lg border text-sm">{found.map((b) => (
           <li key={b.id}><button type="button" className="w-full p-2.5 text-left hover:bg-muted" onClick={() => onPick(b)}><span className="font-medium">{b.fullName}</span> <span className="font-mono text-muted-foreground">{showMobile(b.mobile)}</span><span className="block truncate text-xs text-muted-foreground">{b.address}</span></button></li>))}</ul>
-      ) : !searching && <p className="text-sm text-muted-foreground">No registered buyer matches. Press <b>New buyer</b> and let the buyer fill the form.</p>)}
+      ) : !searching && <p className="text-sm text-muted-foreground">No match. Press <b>New buyer</b> and let the buyer fill it in.</p>)}
       {missing && <p className="text-sm text-destructive">Pick the buyer, or register a new one.</p>}
       {form && <BuyerForm onClose={() => setForm(false)} onSaved={(b) => { setForm(false); onPick(b); }} />}
     </div>
@@ -78,7 +78,7 @@ function BuyerForm({ onClose, onSaved }: { onClose: () => void; onSaved: (b: Buy
         <div className="flex items-center justify-between gap-3"><h2 className="font-heading text-xl font-semibold">{phase === "fill" ? "Welcome to Gold Aces" : "Check the buyer's details"}</h2><Button type="button" variant="ghost" size="sm" onClick={onClose}><X /> Close</Button></div>
         {phase === "fill" ? (
           <form className="space-y-5" onSubmit={(e) => { e.preventDefault(); setMessage(null); setPhase("review"); }}>
-            <p className="text-muted-foreground">Please fill in your details for your acknowledgement receipt. When you are done, give the device back to your salesperson.</p>
+            <p className="text-muted-foreground">Please fill in your details, then give the device back to your salesperson.</p>
             {box("fullName", { placeholder: "Juan Dela Cruz" })}
             {box("mobile", { inputMode: "tel", placeholder: "0917 123 4567" })}
             {box("email", { inputMode: "email", placeholder: "juan@gmail.com" })}

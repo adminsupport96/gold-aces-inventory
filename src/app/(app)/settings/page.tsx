@@ -10,7 +10,7 @@ import { SettingsEditor } from "./settings-editor";
 export default function SettingsPage() {
   return (
     <div className="space-y-6">
-      <PageHeader title="Settings" description="Control every list and option the form uses. Changes apply to the next receipt that is filled in." />
+      <PageHeader title="Settings" description="The lists and options on the receipt form. Changes apply to the next receipt." />
       <Suspense fallback={<PageSkeleton />}><Content /></Suspense>
     </div>
   );

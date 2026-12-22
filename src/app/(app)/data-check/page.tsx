@@ -12,7 +12,7 @@ type Search = Promise<{ tab?: string }>;
 export default function DataCheckPage({ searchParams }: { searchParams: Search }) {
   return (
     <div className="space-y-6">
-      <PageHeader title="Data check" description="Everything in Gold Aces that needs a person to decide. Nothing is changed until you choose, and every choice is kept in the car's history." />
+      <PageHeader title="Data check" description="Things that need your decision. Nothing changes until you choose." />
       <Suspense fallback={<PageSkeleton />}><Content searchParams={searchParams} /></Suspense>
     </div>
   );

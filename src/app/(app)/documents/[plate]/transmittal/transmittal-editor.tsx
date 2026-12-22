@@ -55,7 +55,7 @@ export function TransmittalEditor({ plate, initial, suggestion, saved }: { plate
             <div className="space-y-1.5 sm:col-span-2"><Label htmlFor="tm-owner">Complete owner&apos;s name</Label><Input id="tm-owner" value={d.owner} maxLength={150} onChange={(e) => set({ owner: e.target.value })} /></div>
           </CardContent></Card>
 
-        <Card><CardHeader><CardTitle>Papers and items handed over</CardTitle><p className="text-sm text-muted-foreground">Ticked for you when the car&apos;s folder has the paper. Tick anything else that is handed over, and type a number or note where there is a line.</p></CardHeader>
+        <Card><CardHeader><CardTitle>Papers and items handed over</CardTitle><p className="text-sm text-muted-foreground">Already ticked if the paper is in the folder. Tick anything else handed over, and fill in the lines.</p></CardHeader>
           <CardContent className="space-y-1">
             {TRANSMITTAL_ITEMS.map((it) => {
               const on = d.items[it.key]?.on ?? false, fromFolder = !!it.from && !!suggestion.items[it.key]?.on;
@@ -95,10 +95,10 @@ export function TransmittalEditor({ plate, initial, suggestion, saved }: { plate
         <div ref={wrap} className="relative overflow-hidden rounded-xl bg-neutral-200 ring-1 ring-foreground/10 dark:bg-neutral-800" style={{ height: `${Math.round(naturalHeight * scale + 24)}px` }}>
           <div className="absolute top-3 origin-top-left" style={{ transform: `scale(${scale})`, left: `calc(50% - ${(natural * scale) / 2}px)` }}><TransmittalPaper data={d} /></div>
         </div>
-        <p className="text-xs text-muted-foreground">This is how it prints. Print asks for the paper and the number of copies.</p>
+        <p className="text-xs text-muted-foreground">This is how it prints.</p>
       </aside>
 
-      <AskDialog open={reset} onOpenChange={setReset} title="Start again from the folder?" description="Everything on this form goes back to what the car's documents show. Your own changes are lost." fields={[]} confirm="Start again"
+      <AskDialog open={reset} onOpenChange={setReset} title="Start again from the folder?" description="The form goes back to what the car's documents show. Your changes are lost." fields={[]} confirm="Start again"
         onConfirm={async () => { setD(suggestion); setDirty(true); }} />
     </div>
   );

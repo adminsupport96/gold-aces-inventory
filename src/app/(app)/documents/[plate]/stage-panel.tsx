@@ -115,7 +115,7 @@ export function StagePanel(p: StagePanelProps) {
       </CardHeader>
       <CardContent className="space-y-4 text-sm">
         {p.approval && <p className="font-medium">Approved by {p.approval.byName ?? "someone"} on {stamp(p.approval.at)} (Manila time).</p>}
-        {p.scanning && <p className="rounded-lg bg-muted p-3 text-muted-foreground" role="status">{p.botName} is reading the photos. They fill into the list by themselves; you do not need to wait here.</p>}
+        {p.scanning && <p className="rounded-lg bg-muted p-3 text-muted-foreground" role="status">{p.botName} is reading the photos. You don&apos;t need to wait.</p>}
         <ul className="divide-y rounded-lg ring-1 ring-foreground/10" aria-label={p.title}>
           {p.items.map((i) => row(i.key, i.label, i.present, i.files, i.present ? "In" : unchecked ? "Not checked yet" : i.optional ? "Optional" : "Still needed", i.tag, i.copy))}
         </ul>
@@ -132,19 +132,19 @@ export function StagePanel(p: StagePanelProps) {
               <Button variant={p.canMoveToSold ? "outline" : "default"} disabled={stepBusy || (!p.rule.allowed && !(p.rule.adminOverride && p.isAdmin))} onClick={() => approve(false)}>{stepBusy ? <Loader2 className="animate-spin" /> : <BadgeCheck />} {p.canMoveToSold ? "Approve only" : "Approve: all in order"}</Button>
             </div>
             {!p.rule.allowed && p.rule.reason && <p className="text-xs text-muted-foreground">{p.rule.reason}{p.rule.adminOverride && !p.isAdmin ? " Only an Admin can approve before then." : ""}</p>}
-            {p.canMoveToSold && p.rule.allowed && <p className="text-xs text-muted-foreground">All three papers are in and the IN documents are approved: you can approve and move the car to Sold in one go.</p>}
+            {p.canMoveToSold && p.rule.allowed && <p className="text-xs text-muted-foreground">All papers are in. Approve and move the car to Sold in one go.</p>}
           </div>
         )}
-        {p.approval && p.isAdmin && <AdminFixButton plate={p.plate} fix={{ kind: "approval" }} label="Withdraw the approval (Admin)" title="Withdraw the approval?" warning="The stage goes back to Not approved, so a mistake can be corrected and approved again." confirmLabel="Yes, withdraw it" run={() => withdrawStageAction(p.plate, p.stage)} />}
+        {p.approval && p.isAdmin && <AdminFixButton plate={p.plate} fix={{ kind: "approval" }} label="Withdraw the approval (Admin)" title="Withdraw the approval?" warning="Goes back to Not approved, so a mistake can be fixed." confirmLabel="Yes, withdraw it" run={() => withdrawStageAction(p.plate, p.stage)} />}
         {dialog}
       </CardContent>
       {p.canEdit && !locked && <ResponsiveDialog open={uploadOpen} onOpenChange={setUploadOpen} size="lg" title={p.uploadTitle} description={p.uploadDescription}>{p.uploader}</ResponsiveDialog>}
       <PaperViewer
         open={open !== null && (selectedItem !== null || selectedFiles.length > 0)} onOpenChange={(o) => !o && setOpen(null)}
         title={selectedItem ? selectedItem.label : selectedFiles[0]?.name ?? ""}
-        description={selectedItem ? (selectedItem.present ? "The photo of this paper, what was read, and what you can change." : "This paper is not in the list yet.") : "The photo and what was read."}
+        description={selectedItem ? (selectedItem.present ? "The photo, what was read, and what you can change." : "This paper is not in the list yet.") : "The photo and what was read."}
         files={selectedFiles} busy={busy || p.scanning} readOnly={readOnly} run={runNow} runNow={runNow} onSetTypes={setTypes} replace={p.canEdit && p.stage === "out" ? { plate: p.plate, screen: "out" } : undefined}
-        intro={selectedItem && !selectedItem.present && !readOnly ? <p className="text-sm text-muted-foreground">Add a photo of it with the box above, or, if it is in the list under another paper, change that photo from <b>Other photos</b>.</p> : undefined}
+        intro={selectedItem && !selectedItem.present && !readOnly ? <p className="text-sm text-muted-foreground">Add it with the box above. Already in the list? Change its type in <b>Other photos</b>.</p> : undefined}
       />
     </Card>
   );

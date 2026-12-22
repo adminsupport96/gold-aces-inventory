@@ -71,7 +71,7 @@ export function WorkBoard({ open, done, nowIso }: { open: WorkItem[]; done: Work
     <section className="space-y-3" aria-label="My work right now">
       <h2 className="flex items-center gap-2 text-base font-medium">What I am working on{moving && <span className="flex items-center gap-1.5 text-xs font-normal text-muted-foreground" role="status"><Loader2 className="size-3 animate-spin" aria-hidden /> updating by itself</span>}</h2>
       {open.length === 0 ? (
-        <p className="rounded-xl border border-dashed p-6 text-center text-sm text-muted-foreground">Nothing is waiting right now. Photos you upload on a car&apos;s page show up here while they are scanned, and stay here for three days after they are approved.</p>
+        <p className="rounded-xl border border-dashed p-6 text-center text-sm text-muted-foreground">Nothing waiting. Photos show here while they are scanned, and for three days after approval.</p>
       ) : <ul className="space-y-3">{open.map(card)}</ul>}
       {done.length > 0 && (
         <details className="rounded-xl ring-1 ring-foreground/10">

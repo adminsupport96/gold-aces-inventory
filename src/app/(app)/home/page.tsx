@@ -29,7 +29,7 @@ async function Content() {
   const first = (user.fullName ?? user.email).split(/\s+/)[0];
   return (
     <>
-      <PageHeader title={`Hi, ${first}`} description={`${ROLE_LABELS[user.role]} · your own home: what you are working on and what needs you.`} />
+      <PageHeader title={`Hi, ${first}`} description={`${ROLE_LABELS[user.role]} · what needs you now`} />
       <WorkBoard open={open} done={done} nowIso={now.toISOString()} />
       {tiles.length > 0 && (
         <section className="space-y-3" aria-label="Needs my attention">

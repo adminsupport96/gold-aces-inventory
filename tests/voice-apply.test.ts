@@ -46,7 +46,7 @@ describe("filling the form from what was heard", () => {
   it("a plate that is a different car in the inventory is not swapped quietly", () => {
     const r = run({ units: [{ make_type: "Toyota Vios", plate: "ABC1234" }] });
     expect([r.form.units[0].makeType, r.form.units[0].plate]).toEqual(["2023 Toyota Vios 1.3 XLE CVT", "ABC1234"]); // the make is matched by its words; the plate stays as said
-    expect(r.notes[0]).toContain("listed in the inventory as 2022 Mitsubishi Xpander GLS");
+    expect(r.notes[0]).toContain("listed as 2022 Mitsubishi Xpander GLS");
   });
   it("a spoken make that matches one inventory type is written as the inventory spells it; two units fill two cards", () => {
     const r = run({ units: [{ make_type: "Xpander", plate: "ABC 1234" }, { make_type: "Xpander", plate: "ABC5678", color: "black" }] });

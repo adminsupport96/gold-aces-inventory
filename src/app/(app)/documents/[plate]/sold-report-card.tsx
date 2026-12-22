@@ -17,13 +17,13 @@ export async function SoldReportCard({ plate, me }: { plate: string; me: { id: s
           <>
             <p>Asked by <b>{report.reportedBy}</b> on <b>{formatManilaDateTime(report.reportedAt)}</b>.</p>
             {report.releasedAt ? <p className="rounded-lg bg-emerald-50 p-2.5 text-emerald-900 dark:bg-emerald-500/10 dark:text-emerald-200">Papers given to <b>{report.reportedBy}</b> on <b>{formatManilaDateTime(report.releasedAt)}</b>{report.releasedBy && <> by {report.releasedBy}</>}.</p>
-              : <p className="text-muted-foreground">Waiting for the document officer to give the papers. The Sales Manager takes the car off PRICELIST and puts it on the sold units sheet.</p>}
+              : <p className="text-muted-foreground">Waiting for the document officer. The Sales Manager moves the car to the sold units sheet.</p>}
             {report.note && <p className="text-muted-foreground">Note: {report.note}</p>}
             {!report.releasedAt && (report.reportedById === me.id || movesSoldUnits(me.role)) && <WithdrawSoldReport id={report.id} plate={plate} />}
           </>
         ) : (
           <>
-            <p className="text-muted-foreground">When this car is sold, ask here: the document officer gets the request for the papers, and the Sales Manager moves the car to the sold units sheet.</p>
+            <p className="text-muted-foreground">Sold? Ask here for its papers. The document officer and the Sales Manager are told.</p>
             <ReportSoldForm plate={plate} />
           </>
         )}

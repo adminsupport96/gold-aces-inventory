@@ -189,7 +189,7 @@ function EditDetails({ car, suggestions, onDone }: { car: CarRow; suggestions: P
           <div className="grid gap-4 sm:grid-cols-2">{g.keys.map(field)}</div>
         </fieldset>
       ))}
-      <p className="text-xs text-muted-foreground">Every car follows the same formats, so the list reads the same everywhere. What you save here is the one value shown on every screen.</p>
+      <p className="text-xs text-muted-foreground">What you save here shows on every screen.</p>
       <div className="flex flex-wrap gap-2">
         <Button disabled={pending || bad.length > 0 || changed.length === 0} onClick={save}>{pending && <Loader2 className="animate-spin" />} Save the details</Button>
         <Button variant="ghost" disabled={pending} onClick={onDone}>Cancel</Button>

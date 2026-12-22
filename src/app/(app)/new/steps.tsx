@@ -46,7 +46,7 @@ function LieuNote({ s }: { s: FormState }) {
   return (
     <p className="flex flex-wrap items-center gap-x-2 gap-y-1 rounded-lg bg-muted px-3 py-2 text-sm"><ShieldCheck className="size-4 shrink-0" aria-hidden /><b>In lieu of documents</b>
       <span>{s.lieuAmount ? <b className="tabular-nums">{formatPeso(toCentavos(s.lieuAmount) ?? 0)}</b> : "no amount yet"}{s.lieuUntil ? ` to be paid on or before ${formatDate(s.lieuUntil)}` : ""}.</span>
-      <span className="text-xs text-muted-foreground">We hold the buyer&apos;s documents. It stays in the balance and is paid after the documents are transferred.</span></p>
+      <span className="text-xs text-muted-foreground">We hold the buyer&apos;s documents. It stays in the balance and is paid after they are transferred.</span></p>
   );
 }
 const Warn = ({ list }: { list: string[] }) => (<>{list.map((w) => <p key={w} className="flex gap-2 rounded-lg bg-amber-50 p-3 text-sm text-amber-900 dark:bg-amber-500/10 dark:text-amber-200"><TriangleAlert className="mt-0.5 size-4 shrink-0" aria-hidden />{w}</p>)}</>);
@@ -67,7 +67,7 @@ export function StepBuyer({ ctx }: { ctx: Ctx }) {
           onPick={(b) => set({ receivedFrom: b.fullName, contact: showMobile(b.mobile), address: b.address })} onClear={() => set({ receivedFrom: "", contact: "", address: "" })} /></div>}
         {ctx.linked && <div className="sm:col-span-4"><FormField id="receivedFrom" label="Received from"><Input id="receivedFrom" value={s.receivedFrom} disabled /></FormField></div>}
         {ctx.linked && <div className="sm:col-span-2"><FormField id="contact" label="Contact no." hint={!digits ? "11 digits, starting with 09" : digits.length !== 11 ? `${digits.length} of 11 digits` : !digits.startsWith("09") ? "Mobile numbers start with 09" : "11 digits ✓"}><Input id="contact" className="font-mono" inputMode="tel" value={s.contact} aria-invalid={bad(ctx, "contact")} onChange={(e) => set({ contact: e.target.value.replace(/[^\d\s]/g, "") })} onBlur={(e) => set({ contact: prettyPhone(e.target.value) })} placeholder="0917 123 4567" /></FormField></div>}
-        {ctx.picksSeller && !ctx.linked && <div className="sm:col-span-3"><FormField id="soldBy" label="Who sold it" hint="A person with the Sales role: the car says Reserved or Sold by this person." error={bad(ctx, "soldBy") ? "Required" : undefined}>
+        {ctx.picksSeller && !ctx.linked && <div className="sm:col-span-3"><FormField id="soldBy" label="Who sold it" hint="Who sold it: the car shows as Reserved or Sold by this person." error={bad(ctx, "soldBy") ? "Required" : undefined}>
           <NativeSelect id="soldBy" value={s.soldBy} onChange={(e) => set({ soldBy: e.target.value })}><option value="">Choose…</option>{ctx.salespeople.map((p) => <option key={p}>{p}</option>)}</NativeSelect></FormField></div>}
         {ctx.linked && <div className="sm:col-span-6"><FormField id="address" label="Postal address" error={bad(ctx, "address") ? "Required" : undefined}><Input id="address" value={s.address} onChange={(e) => set({ address: e.target.value })} placeholder="Street, barangay, city" /></FormField></div>}
       </CardContent></Card>
@@ -126,7 +126,7 @@ function UnitCard({ ctx, i }: { ctx: Ctx; i: number }) {
           <p className="text-xs text-muted-foreground">{brandColors.length ? "Other common car colors" : "Common car colors"}</p>
           <div className="flex flex-wrap gap-1.5">{commonColors.map(chip)}<Chip dashed selected={showOther} onClick={() => setOtherColor(!otherColor)}><Pencil className="size-3.5" />Other, type your own</Chip></div>
           {showOther && <Input aria-label="Color name" className="max-w-sm" value={customColor ? u.color : ""} onChange={(e) => update({ color: e.target.value })} placeholder="Type the color name" />}
-          <p className="text-xs text-muted-foreground">{brand ? `Names are the ones ${brand} uses. If the car papers say something else, choose Other and type it.` : "Pick the make and type to see that brand's factory color names."}</p>
+          <p className="text-xs text-muted-foreground">{brand ? `${brand}'s own color names. Do the papers say something else? Choose Other.` : "Pick the make and type to see its colors."}</p>
         </div>
       </CardContent>
       <InventoryPicker open={picker} onOpenChange={setPicker} units={inventory} onPick={pick} />
@@ -143,7 +143,7 @@ export function StepVehicles({ ctx }: { ctx: Ctx }) {
           <Button type="button" size="icon" variant="outline" aria-label="Fewer units" disabled={n <= 1} onClick={() => set({ units: s.units.slice(0, n - 1) })}><Minus /></Button>
           <b className="w-8 text-center text-lg" aria-live="polite">{n}</b>
           <Button type="button" size="icon" variant="outline" aria-label="More units" disabled={n >= 10} onClick={() => set({ units: [...s.units, emptyUnit()] })}><Plus /></Button>
-          <p className="text-sm text-muted-foreground">Make and type come from the inventory. Pick the make and type first, then choose the plate from the cars of that type.</p>
+          <p className="text-sm text-muted-foreground">Pick the make and type, then the plate.</p>
         </CardContent></Card>
       {s.units.map((_, i) => <UnitCard key={i} ctx={ctx} i={i} />)}
     </>
@@ -179,7 +179,7 @@ export function StepDeal({ ctx }: { ctx: Ctx }) {
               <div className="sm:col-span-3 space-y-2"><Label htmlFor="dpIn">Down payment or loan</Label>
                 <Seg label="How you know it" value={fin.dpMode} options={[["amount", "DP ₱"], ["percent", "DP %"], ["loan", "Loan ₱"]]} onChange={(m: DpMode) => setFin(switchDpMode(s.price, fin, m))} className="flex" />
                 <MoneyInput id="dpIn" prefix={dpIn} value={fin.dpIn} onChange={(v) => setFin({ ...fin, dpIn: v })} invalid={bad(ctx, "dpIn")} />
-                <p className="text-xs text-muted-foreground">Type whichever you know. The others are worked out. Most lenders ask for about {settings.minDownPct}% down.</p></div>
+                <p className="text-xs text-muted-foreground">Type one and the others are worked out. Most lenders ask for about {settings.minDownPct}% down.</p></div>
               <div className="sm:col-span-3 space-y-2"><Label>Processing fee</Label>
                 <Seg label="Processing fee" value={feeChoice} className="flex"
                   options={[["std", `${settings.feeStd}%`], ["none", "No fee"], ["other", "Other"]]}
@@ -194,13 +194,13 @@ export function StepDeal({ ctx }: { ctx: Ctx }) {
                     : !t.loan ? "Enter the price and the down payment to see the fee."
                     : fin.feeMode === "percent" || feeChoice === "std" ? `${feePct}% of the ${formatPeso(t.loan)} loan = ${formatPeso(t.fee)}.`
                     : `${formatPeso(t.fee)} is ${feePct}% of the ${formatPeso(t.loan)} loan.`}
-                  {" "}The buyer pays it together with the down payment, so it is part of the balance.</p></div>
+                  {" "}Paid with the down payment, so it is part of the balance.</p></div>
               <div className="sm:col-span-6 grid divide-y rounded-lg bg-muted/50 text-sm sm:grid-cols-3 sm:divide-x sm:divide-y-0">
                 {t.dpSet && t.price ? (<>
                   <div className="p-3"><p className="text-[11px] font-medium tracking-wide text-muted-foreground uppercase">Down payment</p><b className="text-base">{formatPeso(t.share)}</b><p className="text-xs text-muted-foreground">{pc(t.share, t.price)}% of the price</p></div>
                   <div className="p-3"><p className="text-[11px] font-medium tracking-wide text-muted-foreground uppercase">Loan{s.institution ? ` from ${s.institution}` : ""}</p><b className="text-base">{formatPeso(t.loan)}</b><p className="text-xs text-muted-foreground">{pc(t.loan, t.price)}% of the price</p></div>
                   <div className="p-3"><p className="text-[11px] font-medium tracking-wide text-muted-foreground uppercase">Processing fee</p><b className="text-base">{formatPeso(t.fee)}</b><p className="text-xs text-muted-foreground">{t.fee && t.loan ? `${feePct}% of the loan${feeChoice === "other" ? " · custom" : ""}` : "none"}</p></div>
-                </>) : <p className="p-3 text-muted-foreground sm:col-span-3">Enter the agreed price and the down payment (or the loan) to see the split.</p>}
+                </>) : <p className="p-3 text-muted-foreground sm:col-span-3">Enter the price and the down payment (or the loan) to see the split.</p>}
               </div>
               <div className="sm:col-span-6"><div className="flex flex-wrap items-center gap-2"><Label>Years to pay</Label>{settings.years.map((y) => <Chip key={y} selected={s.years === y} onClick={() => set({ years: s.years === y ? "" : y })}>{y}</Chip>)}
                 <Input aria-label="Other number of years" className="w-24" inputMode="decimal" placeholder="Other" value={settings.years.includes(s.years) ? "" : s.years} onChange={(e) => set({ years: e.target.value.replace(/[^\d.]/g, "") })} />
@@ -223,7 +223,7 @@ export function StepDeal({ ctx }: { ctx: Ctx }) {
                 <div className="flex items-center justify-between gap-4 rounded-lg p-3 ring-1 ring-foreground/10 sm:col-span-6">
                   <div><p className="font-medium">{t.tv ? (t.due < 0 ? "We pay the buyer" : "Buyer adds cash") : "Additional amount"}</p><p className="text-xs text-muted-foreground">{t.tv ? `${t.dpSet ? "Down payment" : "Agreed price"} ${formatPeso(t.share)} − trade-in ${formatPeso(t.tv)} = ${formatPeso(t.due)}` : "Worked out for you from the price and the trade-in value"}</p></div>
                   <b className="text-xl tabular-nums">{t.tv ? formatPeso(Math.abs(t.due)) : formatPeso(0)}</b></div>
-                <p className="text-xs text-muted-foreground sm:col-span-6">The traded car is not cash. Its value is taken off what the buyer pays, so it is never part of the balance. If the car is worth more than the buyer&apos;s share, the extra becomes what we pay the buyer.</p>
+                <p className="text-xs text-muted-foreground sm:col-span-6">The traded car is taken off what the buyer pays, so it is not in the balance. If it is worth more, we pay the buyer the extra.</p>
               </div>
             )}
           </CardContent></Card>
@@ -232,7 +232,7 @@ export function StepDeal({ ctx }: { ctx: Ctx }) {
       {settings.sections.lieu && (
         <Card><Title icon={<ShieldCheck className="size-4" />} title="In lieu of documents" desc="We keep the buyer's documents until they pay" />
           <CardContent className="space-y-4">
-            <Switch checked={s.hasLieu} onChange={(v) => set({ hasLieu: v })} label="Hold the documents as collateral" hint="Like OR/CR: we keep the buyer's documents. This amount stays in the balance: the buyer pays it once the documents are transferred." />
+            <Switch checked={s.hasLieu} onChange={(v) => set({ hasLieu: v })} label="Hold the documents as collateral" hint="We hold the buyer's documents. This stays in the balance until they are transferred." />
             {s.hasLieu && <div className="grid max-w-xl gap-4 sm:grid-cols-2"><FormField id="lieuAmount" label="Amount to be paid after the documents are transferred" hint="Stays in the balance" error={bad(ctx, "lieuAmount") ? "Required" : undefined}><MoneyInput id="lieuAmount" value={s.lieuAmount} onChange={(v) => set({ lieuAmount: v })} /></FormField>
               <FormField id="lieuUntil" label="Pay on or before" error={bad(ctx, "lieuUntil") ? "Required" : undefined}><Input id="lieuUntil" type="date" value={s.lieuUntil} onChange={(e) => set({ lieuUntil: e.target.value })} /></FormField></div>}
           </CardContent></Card>
@@ -256,7 +256,7 @@ export function StepPayment({ ctx }: { ctx: Ctx }) {
   const b = ctx.ledger.balance;
   return (
     <>
-      {ctx.isAdmin && settings.required.proofs && <label className="flex items-center gap-2 rounded-lg bg-muted/60 p-3 text-sm"><input type="checkbox" checked={s.skipProofs} onChange={(e) => set({ skipProofs: e.target.checked })} /> Save without the proof photos (Admin only, for example when ARs of the past are entered)</label>}
+      {ctx.isAdmin && settings.required.proofs && <label className="flex items-center gap-2 rounded-lg bg-muted/60 p-3 text-sm"><input type="checkbox" checked={s.skipProofs} onChange={(e) => set({ skipProofs: e.target.checked })} /> Save without proof photos (Admin only, for example past ARs)</label>}
       <Card><Title icon={<HandCoins className="size-4" />} title="This payment" desc="What kind of payment, and how the money came in" />
         <CardContent className="space-y-5">
           <LieuNote s={s} />
@@ -267,7 +267,7 @@ export function StepPayment({ ctx }: { ctx: Ctx }) {
           <div className="space-y-3">
             <div className="grid grid-cols-[7rem_1fr] items-center gap-3"><span className="flex items-center gap-2 font-medium"><Banknote className="size-4" aria-hidden /> Cash</span>
               <MoneyInput id="cash" aria-label="Cash amount" value={s.cash} onChange={(v) => set({ cash: v })} invalid={bad(ctx, "cash")} disabled={ctx.cashAuto} /></div>
-            {ctx.cashAuto && <p className="flex flex-wrap items-center gap-2 text-sm text-muted-foreground sm:pl-[7.75rem]">Full payment: cash is exactly what is left to pay, so nothing is left over.<Button type="button" variant="outline" size="sm" onClick={ctx.unlockCash}><Pencil className="size-3.5" /> Edit</Button></p>}
+            {ctx.cashAuto && <p className="flex flex-wrap items-center gap-2 text-sm text-muted-foreground sm:pl-[7.75rem]">Full payment: cash is exactly what is left to pay.<Button type="button" variant="outline" size="sm" onClick={ctx.unlockCash}><Pencil className="size-3.5" /> Edit</Button></p>}
             <div className="sm:pl-[7.75rem]"><ProofBox id="cash-proof" userId={userId} files={s.cashProofs} onChange={(f) => set({ cashProofs: f })} label="Attach photo of the cash" hint="Required when cash is entered" need={proofs && !!t.today && !!s.cash && s.cashProofs.length === 0 || bad(ctx, "cash-proof")} /></div>
             {s.methods.map((m, i) => (
               <div key={i} className="space-y-2 border-t pt-3">
@@ -291,14 +291,14 @@ export function StepPayment({ ctx }: { ctx: Ctx }) {
             <Chip dashed onClick={() => set({ methods: [...s.methods, emptyMethod("check")] })}><Plus className="size-3.5" />Check</Chip>
             {settings.wallets.map((w) => <Chip key={w} dashed onClick={() => set({ methods: [...s.methods, emptyMethod("wallet", w)] })}><Plus className="size-3.5" />{w}</Chip>)}
             <Chip dashed onClick={() => set({ methods: [...s.methods, emptyMethod("wallet")] })}><Pencil className="size-3.5" />Other, type your own</Chip></div>
-          <p className="text-xs text-muted-foreground">Cash is always there. Tap a method to add a row, and use the bin to take one away. Names can be edited.</p>
+          <p className="text-xs text-muted-foreground">Tap a method to add a row. Use the bin to remove one. Names can be edited.</p>
           <div className="flex items-center justify-between border-t-2 border-foreground pt-3 text-base font-semibold"><span>Paid today</span><span className="tabular-nums">{formatPeso(t.today)}</span></div>
           <div className="space-y-1"><Label>The sum of pesos <span className="font-normal text-muted-foreground">written out automatically</span></Label><p className="rounded-lg bg-muted px-3 py-2 font-medium">{words(t.today) || "Fill in an amount above"}</p></div>
         </CardContent></Card>
 
       <Card><Title icon={<Banknote className="size-4" />} title="Balance" desc="What is left after everything received" />
         <CardContent className="space-y-5">
-          <div className="max-w-xs"><FormField id="earlier" label="Earlier payments" hint={ctx.linked ? "Every receipt already on this deal, counted for you." : ctx.earlierLocked ? "Earnest money is the first payment, so nothing was paid before. Press Edit if something was." : "Received before today, for example on a paper receipt."}><div className="flex gap-2"><MoneyInput id="earlier" value={s.earlier} onChange={(v) => set({ earlier: v })} disabled={ctx.linked || ctx.earlierLocked} />{ctx.earlierLocked && <Button type="button" variant="outline" onClick={ctx.unlockEarlier}><Pencil className="size-4" /> Edit</Button>}</div></FormField></div>
+          <div className="max-w-xs"><FormField id="earlier" label="Earlier payments" hint={ctx.linked ? "Every receipt already on this deal, counted for you." : ctx.earlierLocked ? "This is the first payment, so nothing was paid before. Press Edit if something was." : "Received before today, for example on a paper receipt."}><div className="flex gap-2"><MoneyInput id="earlier" value={s.earlier} onChange={(v) => set({ earlier: v })} disabled={ctx.linked || ctx.earlierLocked} />{ctx.earlierLocked && <Button type="button" variant="outline" onClick={ctx.unlockEarlier}><Pencil className="size-4" /> Edit</Button>}</div></FormField></div>
           {t.due < 0 && (
             <div className="space-y-3 rounded-lg bg-amber-50 p-4 text-amber-950 dark:bg-amber-500/10 dark:text-amber-100">
               <p className="font-medium">The buyer&apos;s car is worth more than their share</p>
@@ -317,7 +317,7 @@ export function StepPayment({ ctx }: { ctx: Ctx }) {
                 <><Input aria-label="Due in words" value={s.dueText} onChange={(e) => set({ dueText: e.target.value })} placeholder="e.g. upon release of OR/CR" />
                   <div className="flex flex-wrap gap-1.5">{settings.duePhrases.map((p) => <Chip key={p} dashed onClick={() => set({ dueText: p })}>{p}</Chip>)}</div></>
               )}
-              <p className="text-xs text-muted-foreground">Only needed while a balance is left. Pick a date, or switch to Words.</p>
+              <p className="text-xs text-muted-foreground">Only if a balance is left. Pick a date, or switch to Words.</p>
             </div>
           )}
           <Warn list={ctx.warnings.filter((w) => w.step === 4).map((w) => w.text)} />
@@ -345,21 +345,21 @@ export function StepFinish({ ctx, confirmed, onConfirm }: { ctx: Ctx; confirmed:
   const b = ledger.balance;
   return (
     <>
-      <Card><Title icon={<Coins className="size-4" />} title="Payment details" desc="Every peso, in order. Compare it with the paper before saving." />
+      <Card><Title icon={<Coins className="size-4" />} title="Payment details" desc="Compare every peso with the paper before saving." />
         <CardContent className="space-y-4">
           <details className="rounded-lg border p-3 text-sm"><summary className="cursor-pointer font-medium">How the math works <span className="font-normal text-muted-foreground">· the rules this page follows</span></summary>
             <ol className="mt-3 list-decimal space-y-1.5 pl-5">
-              <li><b>Agreed price</b> is the full price of the unit (all units together).</li>
-              <li><b>Trade-in value</b> comes off the price. It is a car, not cash, so it is never part of the balance.</li>
-              <li><b>Loan</b> (financing) = price − down payment. The lender pays it to us, so it is not in the balance.</li>
-              <li><b>Processing fee</b> (financing only, usually {settings.feeStd}% of the loan, or none, or any amount) is paid by the buyer on top of the down payment. It is part of the amount due.</li>
+              <li><b>Agreed price</b> is the full price, all units together.</li>
+              <li><b>Trade-in value</b> comes off the price. It is a car, not cash, so it is not in the balance.</li>
+              <li><b>Loan</b> = price − down payment. The lender pays it to us, so it is not in the balance.</li>
+              <li><b>Processing fee</b> (financing only, usually {settings.feeStd}% of the loan) is paid by the buyer on top of the down payment. It is part of the amount due.</li>
               <li><b>Amount due from the buyer</b> = down payment (or the whole price on a cash sale) − trade-in + processing fee. Below zero means we pay the buyer.</li>
               <li><b>Balance</b> = amount due − earlier payments − payments today (+ any payout we made to the buyer).</li>
-              <li><b>In lieu of documents</b> is an amount still to be paid once the documents are transferred: it stays in the balance.</li>
+              <li><b>In lieu of documents</b> is paid once the documents are transferred. It stays in the balance.</li>
               <li><b>Proof:</b> price + processing fee = trade-in + loan + received − payout + balance. If this does not add up, saving is blocked.</li>
             </ol></details>
           <Seg label="View" value={view} options={[["details", "Payment details"], ["sources", "Who pays for the price"]]} onChange={setView} />
-          {!t.price ? <p className="rounded-lg border border-dashed p-6 text-center text-sm text-muted-foreground">Nothing to show yet. Fill in the agreed price and the payment.</p> : view === "details" ? <LedgerView ledger={ledger} /> : <SourcesView {...ctx.sources} />}
+          {!t.price ? <p className="rounded-lg border border-dashed p-6 text-center text-sm text-muted-foreground">Nothing yet. Fill in the price and the payment.</p> : view === "details" ? <LedgerView ledger={ledger} /> : <SourcesView {...ctx.sources} />}
         </CardContent></Card>
 
       {settings.sections.remarks && (
@@ -376,7 +376,7 @@ export function StepFinish({ ctx, confirmed, onConfirm }: { ctx: Ctx; confirmed:
               </div>
             )}
             <div className="space-y-2 border-t pt-4"><p className="text-xs font-medium tracking-wider text-muted-foreground uppercase">Standard notes</p>
-              <details className="rounded-lg border p-3"><summary className="cursor-pointer text-sm font-medium">{s.notes.filter((n) => n.on && n.text.trim()).length} standard notes will print <span className="font-normal text-muted-foreground">· tap to review, edit or switch any off</span></summary>
+              <details className="rounded-lg border p-3"><summary className="cursor-pointer text-sm font-medium">{s.notes.filter((n) => n.on && n.text.trim()).length} standard notes will print <span className="font-normal text-muted-foreground">· tap to edit or switch off</span></summary>
                 <div className="mt-3 space-y-2">{s.notes.map((n, i) => (
                   <div key={i} className="flex items-center gap-2 rounded-lg border px-3 py-1.5"><input type="checkbox" aria-label="Print this note" checked={n.on} onChange={(e) => set({ notes: s.notes.map((x, j) => (j === i ? { ...x, on: e.target.checked } : x)) })} />
                     <input aria-label={`Note ${i + 1}`} className={cn("flex-1 bg-transparent text-sm outline-none", !n.on && "text-muted-foreground line-through")} value={n.text} onChange={(e) => set({ notes: s.notes.map((x, j) => (j === i ? { ...x, text: e.target.value } : x)) })} placeholder="Write the note" />
@@ -385,12 +385,12 @@ export function StepFinish({ ctx, confirmed, onConfirm }: { ctx: Ctx; confirmed:
           </CardContent></Card>
       )}
 
-      <Card><Title icon={<ShieldCheck className="size-4" />} title="Check before saving" desc="Read it back against the buyer's ID and the unit's papers" />
+      <Card><Title icon={<ShieldCheck className="size-4" />} title="Check before saving" desc="Read it back against the buyer's ID and the car's papers" />
         <CardContent className="space-y-3">
           {ctx.missing.length > 0 && <div className="rounded-lg bg-amber-50 p-3 text-sm text-amber-950 dark:bg-amber-500/10 dark:text-amber-100"><p className="flex gap-2"><TriangleAlert className="mt-0.5 size-4 shrink-0" aria-hidden /><span><b>Still to fill in:</b> {ctx.missing.map((m, i) => <span key={m.label}>{i > 0 && ", "}<button type="button" className="font-semibold underline" onClick={() => ctx.go(m.target, m.step)}>{m.label}</button></span>)}.</span></p></div>}
           <Warn list={ctx.warnings.map((w) => w.text)} />
           <LieuNote s={s} />
-          {ctx.missing.length === 0 && ctx.warnings.length === 0 && <p className="flex gap-2 rounded-lg bg-emerald-50 p-3 text-sm text-emerald-900 dark:bg-emerald-500/10 dark:text-emerald-200"><CircleCheck className="mt-0.5 size-4 shrink-0" aria-hidden />Everything is filled in, and the price, trade-in, loan and payments add up.</p>}
+          {ctx.missing.length === 0 && ctx.warnings.length === 0 && <p className="flex gap-2 rounded-lg bg-emerald-50 p-3 text-sm text-emerald-900 dark:bg-emerald-500/10 dark:text-emerald-200"><CircleCheck className="mt-0.5 size-4 shrink-0" aria-hidden />Everything is filled in and adds up.</p>}
           <div className="grid gap-x-6 sm:grid-cols-3">
             {cell("Receipt no.", s.receiptNo)}{cell("Received from", s.receivedFrom)}{cell("Contact", s.contact)}
             {s.units.map((u, i) => cell(s.units.length > 1 ? `Unit ${i + 1}` : "Unit", <>{unitLines[i]}</>))}

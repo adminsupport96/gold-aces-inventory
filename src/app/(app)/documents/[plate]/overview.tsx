@@ -70,7 +70,7 @@ export function Overview({ data, facts, sale, steps, approval, canSale, detailsM
             <Line k="Before the sale" v={<>{have} of {before.length} papers in the folder{data.pending ? ` (${data.pending} still to scan)` : ""}</>} />
             {state === "Sold" && soldPapers.length > 0 && <Line k="After the sale" v={`${soldHave} of ${soldPapers.length} papers (the signed AR, the buyer's ID, the deed)`} />}
             <Line k="Approval" v={approval.at ? <span className="text-emerald-800 dark:text-emerald-300">Approved by {approval.by ?? "someone"} on {day(approval.at)}</span> : "Not approved yet"} />
-          </> : <p className="text-muted-foreground">This car has no folder in Drive yet. Add its documents, or link its folder.</p>}
+          </> : <p className="text-muted-foreground">No Drive folder yet. Add documents, or link its folder.</p>}
         </Block>
 
         {canSale ? (

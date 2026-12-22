@@ -73,7 +73,7 @@ export function DeedForm({ plate, initial, open = NONE, vendorLegend = "Seller (
       a.href = url; a.download = `DOAS_${plate}_${new Date().toISOString().slice(0, 10)}_${withForm ? "PREVIEW" : "PRINT"}.pdf`;
       document.body.appendChild(a); a.click(); a.remove();
       setTimeout(() => URL.revokeObjectURL(url), 10_000);
-      setStatus({ ok: true, text: withForm ? "Preview saved." : "Saved. Print it on the pre-printed long bond form at Actual size / 100%, not Fit to page." });
+      setStatus({ ok: true, text: withForm ? "Preview saved." : "Saved. Print it on the pre-printed form at Actual size / 100%." });
     } catch (e) { setStatus({ ok: false, text: `Could not make the file. ${e instanceof Error ? e.message : ""}` }); }
   }
 
@@ -101,7 +101,7 @@ export function DeedForm({ plate, initial, open = NONE, vendorLegend = "Seller (
         </fieldset>
         <fieldset className="space-y-3"><legend className="mb-2 text-xs font-medium tracking-wide text-muted-foreground uppercase">Before printing</legend>
           {L.missing.length > 0 ? <p className="rounded-lg bg-red-50 p-3 text-red-900 dark:bg-red-500/10 dark:text-red-200">Still blank: {L.missing.map((k) => DEED_LABELS[k]).join(", ")}.</p>
-            : L.tooLong.length > 0 && <p className="rounded-lg bg-red-50 p-3 text-red-900 dark:bg-red-500/10 dark:text-red-200">Some entries are too long for the long bond form&apos;s blanks (marked in red): shorten them.</p>}
+            : L.tooLong.length > 0 && <p className="rounded-lg bg-red-50 p-3 text-red-900 dark:bg-red-500/10 dark:text-red-200">Some entries are too long (in red). Shorten them.</p>}
           <label className="flex items-start gap-2"><input type="checkbox" className="mt-1 size-4" checked={verified} onChange={(e) => setVerified(e.target.checked)} /> I checked the motor, chassis and plate numbers against the original OR/CR, and the names against the IDs.</label>
           <div className="flex flex-wrap gap-2">
             {/* only the details, on top of the pre-printed deed Gold Aces already has (owner, 19 Dec 2026: no full deed on plain paper) */}
@@ -121,7 +121,7 @@ export function DeedForm({ plate, initial, open = NONE, vendorLegend = "Seller (
             </g>
           </svg>
         </div>
-        <p className="text-xs text-muted-foreground">The picture shows the pre-printed long bond form: the blue text is what <b>Print on long bond</b> prints, nothing else. Put the pre-printed form in the printer and print at <b>Actual size / 100%</b>, not &quot;Fit to page&quot;.</p>
+        <p className="text-xs text-muted-foreground">The blue text is what <b>Print on long bond</b> prints. Use the pre-printed form, and print at <b>Actual size / 100%</b>, not &quot;Fit to page&quot;.</p>
         <details className="rounded-lg border p-3 text-sm" onToggle={(e) => { if ((e.target as HTMLDetailsElement).open && !offState) setOff(storedOffset()); }}>
           <summary className="cursor-pointer font-medium">Printer alignment</summary>
           <div className="mt-3 grid grid-cols-2 gap-3">
@@ -130,7 +130,7 @@ export function DeedForm({ plate, initial, open = NONE, vendorLegend = "Seller (
                 <Input id={`deed-off-${k}`} type="number" step="0.5" value={off[k]} onChange={(e) => { setOff({ ...off, [k]: e.target.value }); try { localStorage.setItem(k === "x" ? "doas_offX" : "doas_offY", e.target.value); } catch { /* private mode */ } }} /></div>
             ))}
           </div>
-          <p className="mt-2 text-xs text-muted-foreground">Print once on plain long bond, lay it over a blank deed and hold both to the light. Enter how far the text must move; negative numbers move it left or up. This device remembers it.</p>
+          <p className="mt-2 text-xs text-muted-foreground">Print once on plain long bond and hold it over a blank deed. Enter how far the text must move; negative numbers move it left or up. This device remembers it.</p>
         </details>
       </aside>
     </div>

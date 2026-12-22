@@ -199,7 +199,7 @@ export async function rescanFileAction(fileId: string): Promise<Done> {
     const plate = await resetFile(id.data, user.id);
     after(() => runOcrQueue());
     revalidatePath("/documents", "layout");
-    return { ok: true as const, message: `This photo is read again in a moment (${plate}); you are then asked to check it.` };
+    return { ok: true as const, message: `Reading it again (${plate}). You'll check it in a moment.` };
   }, (message) => ({ ok: false as const, message }));
 }
 
@@ -213,7 +213,7 @@ export async function replaceFileAction(oldId: string, newId: string): Promise<D
     const r = await replaceFile(ids.data[0], ids.data[1], user.id);
     await afterReading(r.plate).catch(() => undefined); // the papers' state as after any upload (approved once every needed paper is in)
     revalidatePath("/documents", "layout");
-    return { ok: true as const, message: "Replaced. The old photo is in the Drive trash for 30 days, and the paper's versions show the change." };
+    return { ok: true as const, message: "Replaced. The old photo is in the Drive trash for 30 days." };
   }, (message) => ({ ok: false as const, message }));
 }
 
@@ -226,7 +226,7 @@ export async function removeFileAction(fileId: string): Promise<Done> {
   return guard<Done>(async () => {
     const r = await removeFile(id.data, user.id);
     revalidatePath("/documents", "layout");
-    return { ok: true as const, message: `${r.name} was removed. It is in the Drive trash for 30 days.` };
+    return { ok: true as const, message: `${r.name} was removed. It stays in the Drive trash for 30 days.` };
   }, (message) => ({ ok: false as const, message }));
 }
 
@@ -412,7 +412,7 @@ export async function handoffAction(plate: string, note: string, confirmIncomple
     if (!rule.allowed) return { ok: false as const, message: rule.reason ?? "This cannot be handed off yet." };
     const r = await handoffUnit(p.data, String(note ?? ""), user.id, confirmIncomplete, undefined, Array.isArray(checked) ? checked.map(String) : undefined);
     if (r.ok) { revalidatePath("/documents", "layout");}
-    return outcome(r, "Handed off. You will be reminded every 3 days until it is marked as done.");
+    return outcome(r, "Handed off. You'll be reminded every 3 days until it is done.");
   }, (message) => ({ ok: false as const, message }));
 }
 
@@ -485,7 +485,7 @@ export async function addUnitAction(plate: string, details: unknown, repairs?: u
   const user = await requireModuleFor("documents", addsCars);
   const p = z.string().min(1).max(20).safeParse(plate), d = detailsSchema.safeParse(details), rp = repairsSchema.safeParse(repairs ?? { keys: [], other: {} });
   if (!p.success || !d.success) return { ok: false, message: "Some details are too long or missing." };
-  if (!rp.success) return { ok: false, message: "The repairs list has something it does not know. Reload the page and tick them again." };
+  if (!rp.success) return { ok: false, message: "The repairs list is out of date. Reload the page and tick them again." };
   // the buying prices are kept only from the roles that may see them (the form shows their boxes to those roles only)
   const { bought_as: boughtAs, ...fields } = d.data;
   const typed = seesBuyingPrice(user.role) ? fields : { ...fields, buying_price: undefined, buying_below_price: undefined, buying_payment: undefined };
@@ -508,13 +508,13 @@ export async function addUnitAction(plate: string, details: unknown, repairs?: u
   }
   if (cameBack) {
     const kept = await keepCameBack(p.data, user.id).then(() => null, (e: unknown) => (e instanceof Error ? e.message : "unknown"));
-    if (kept) return { ok: false, message: `Its earlier time round could not be kept (${kept}). Try again.` };
+    if (kept) return { ok: false, message: `Its earlier record could not be kept (${kept}). Try again.` };
     boughtBackNote = "Brought in again as a new arrival: its earlier time round is on the car's page, and its folder and papers stay with it.";
   }
   if (before) {
     const kept = await keepEarlierArrival(p.data, user.id).catch((e: unknown) => ({ error: e instanceof Error ? e.message : "unknown" }));
-    if ("error" in kept) return { ok: false, message: `This car was sold before, but its first time round could not be set aside (${kept.error}). Try again.` };
-    boughtBackNote = kept.folderName ? `Bought back: its first folder is now "${kept.folderName}" in Drive, shown on the car's page as an earlier arrival.` : "Bought back: its first time round is shown on the car's page as an earlier arrival.";
+    if ("error" in kept) return { ok: false, message: `Its first record could not be set aside (${kept.error}). Try again.` };
+    boughtBackNote = kept.folderName ? `Bought back. Its first folder is now "${kept.folderName}" in Drive.` : "Bought back. Its first time here is kept on the car's page.";
   }
   // not in the app but on a new units tab, and this arrival is later than that row's: the row is the earlier time round's, the car gets a new one
   let keptRow: string | null = null;
@@ -525,9 +525,9 @@ export async function addUnitAction(plate: string, details: unknown, repairs?: u
       const u = await newUnitOnSheet(p.data), now = String(checked.fields.arrival_date ?? "").slice(0, 10);
       if (u?.arrived && now > u.arrived) {
         keptRow = await keepSheetRow(p.data, u.arrived, user.id);
-        boughtBackNote = `Added as a new arrival: its earlier row (${u.tab}, row ${u.row}) stays as it is and the car gets a new row.`;
+        boughtBackNote = `Added as a new arrival. Its earlier row (${u.tab}, row ${u.row}) stays.`;
       }
-    } catch (e) { return { ok: false, message: `The car's earlier row on the price list sheet could not be checked (${e instanceof Error ? e.message : "unknown"}). Try again.` }; }
+    } catch (e) { return { ok: false, message: `Its earlier row on the price list sheet could not be checked (${e instanceof Error ? e.message : "unknown"}). Try again.` }; }
   }
   const added = await addUnit(p.data, typed, user.id, !!before || cameBack);
   if (!added.ok) { if (keptRow) await dropKept(keptRow).catch((e) => console.error("earlier row:", e instanceof Error ? e.message : e)); return added; }
@@ -540,7 +540,7 @@ export async function addUnitAction(plate: string, details: unknown, repairs?: u
     if (!set) caseNote = `Its case (${CASE_LABELS[boughtAs]}) could not be saved yet: choose it on the car's page (IN documents).`;
   }
   // the car goes on the new units tab by itself once its OR and CR are checked (src/lib/pricelist/send.ts, from afterReading)
-  const sheetNote = priceListSheetOn() ? "It goes on the price list sheet's new units tab by itself, in light red, once its OR and CR are checked." : undefined;
+  const sheetNote = priceListSheetOn() ? "It goes on the new units tab once its OR and CR are checked." : undefined;
   // and on PRICELIST at once, in gray, for New cars to price (22 Dec 2026); a failure is said, the car stays saved
   const listNote = await putOnPriceList(added.plate, user.id);
   const r = { ...added, sheetNote: [sheetNote, listNote, caseNote].filter(Boolean).join(" ") || undefined, boughtBackNote };
@@ -559,7 +559,7 @@ export async function addUnitAction(plate: string, details: unknown, repairs?: u
   const rep = await reportRepairs({ plate: r.plate, ym: d.data.year_model, items, source: "app", reportedBy: user.fullName ?? undefined }, { name: user.fullName ?? "Buying", userId: user.id }).catch((e) => ({ ok: false as const, error: e instanceof Error ? e.message : "unknown" }));
   revalidatePath("/repairs");
   if (rep.ok) after(tellRepairs);
-  return { ...r, repairNote: rep.ok ? `${items.length} repair ${items.length === 1 ? "line was" : "lines were"} sent to Repairs, waiting for approval.` : `The car is saved, but the repairs were not sent (${rep.error}). Report them on the Repairs page.` };
+  return { ...r, repairNote: rep.ok ? `${items.length} repair ${items.length === 1 ? "line" : "lines"} sent to Repairs for approval.` : `The car is saved, but the repairs were not sent (${rep.error}). Report them on the Repairs page.` };
 }
 
 /** The batch is in: the staff get one message that the scan is finished. */
@@ -646,7 +646,7 @@ export async function adminFixAction(plate: string, fix: unknown): Promise<Done>
     const r = await adminFix(p.data, f.data, user.id);
     if (!r.ok) return { ok: false as const, message: "error" in r ? r.error : "Could not do that." };
     revalidatePath("/documents", "layout");
-    return { ok: true as const, message: { approval: "The approval was withdrawn. Approve again when the documents are right.", "handoff-edit": "The handoff was updated.", "step-back": "The transfer went back one step.", "handoff-reopen": "Marked as not back yet. The reminders start again.", "handoff-undo": "The handoff was taken back." }[f.data.kind] };
+    return { ok: true as const, message: { approval: "Approval withdrawn. Approve again when the documents are right.", "handoff-edit": "The handoff was updated.", "step-back": "The transfer went back one step.", "handoff-reopen": "Marked as not back yet. The reminders start again.", "handoff-undo": "The handoff was taken back." }[f.data.kind] };
   }, (message) => ({ ok: false as const, message }));
 }
 
@@ -735,7 +735,7 @@ export async function approveTransferAction(plate: string, confirmIncomplete: bo
     if (before && !before.handedOffAt) await handoffUnit(p.data, "Recorded when the papers back from the transfer were approved.", user.id, true).catch(() => undefined);
     await returnUnit(p.data, user.id).catch(() => undefined);
     revalidatePath("/documents", "layout");
-    return { ok: true as const, message: "The papers are approved and back at Gold Aces. The car is ready to be released to the buyer." };
+    return { ok: true as const, message: "Approved. The car is ready to release to the buyer." };
   }, (message) => ({ ok: false as const, message }));
 }
 
@@ -760,7 +760,7 @@ export async function scanStageAction(plate: string, stage: "out" | "transfer"):
   await createAdminClient().from("folder_files").update({ read_status: "pending", read_error: null }).eq("plate_no", key).eq("stage", stage).eq("read_status", "failed").in("archive_tag", ["OR", "CR"]);
   revalidatePath(`/documents/${key}`);
   after(() => runOcrQueue());
-  return { ok: true, message: "The OR and CR waiting are read in a moment; you are then asked to check them." };
+  return { ok: true, message: "The OR and CR are being read. You'll check them next." };
 }
 
 
@@ -809,7 +809,7 @@ export async function sellerLinkAction(plate: string): Promise<{ url: string | n
   if (!p.success || !editsPapers(user.role)) return { url: null, why: "Buying and Documentation open the seller's form." };
   const key = normalizePlate(p.data);
   const car = await loadCar(key).catch(() => null);
-  if (!car) return { url: null, why: "The car's folder is not ready yet: add the OR or CR photo first." };
+  if (!car) return { url: null, why: "No folder yet: add the OR or CR photo first." };
   return sellerLinkFor(key, (await loadSeller(car)).hasRecord);
 }
 

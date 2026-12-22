@@ -64,7 +64,7 @@ export function EditStock({ car, locations, onClose }: { car: CarRow; locations:
           <div className="space-y-1"><Label htmlFor="e-person">For whom? (the salesperson, e.g. DAVID)</Label><Input id="e-person" value={f.person} onChange={(e) => set("person", e.target.value.toUpperCase())} aria-invalid={needsPerson} /></div>
         )}
         {(state === "Reserved" || state === "Sold" || f.agreedPrice.trim() !== "") && (
-          <div className="space-y-1"><Label htmlFor="e-agreed">Agreed price</Label><Input id="e-agreed" value={f.agreedPrice} maxLength={60} onChange={(e) => set("agreedPrice", e.target.value)} placeholder="₱ 471,000" /><p className="text-xs text-muted-foreground">The price agreed with the buyer. Type it the way you know it (an amount, or a few words).</p></div>
+          <div className="space-y-1"><Label htmlFor="e-agreed">Agreed price</Label><Input id="e-agreed" value={f.agreedPrice} maxLength={60} onChange={(e) => set("agreedPrice", e.target.value)} placeholder="₱ 471,000" /><p className="text-xs text-muted-foreground">The price agreed with the buyer: an amount or a few words.</p></div>
         )}
         <div className="space-y-1"><Label htmlFor="e-note">Note (optional)</Label><Input id="e-note" value={f.note} onChange={(e) => set("note", e.target.value)} placeholder="e.g. 48V battery arrived, installation in progress" /></div>
       </fieldset>
@@ -84,7 +84,7 @@ export function EditStock({ car, locations, onClose }: { car: CarRow; locations:
           <div className="space-y-1"><Label htmlFor="e-location">Location</Label><Input id="e-location" list="e-locations" value={f.location} onChange={(e) => set("location", e.target.value.toUpperCase())} /><datalist id="e-locations">{locations.map((l) => <option key={l} value={l} />)}</datalist></div>
           <div className="space-y-1"><Label htmlFor="e-tools">Tools</Label><Input id="e-tools" value={f.tools} onChange={(e) => set("tools", e.target.value)} /></div>
         </div>
-        <p className="text-xs text-muted-foreground">The car&apos;s details (year, make, model, color, mileage...) are changed with Edit details by an Admin. Its papers and OR date are in Car documents.</p>
+        <p className="text-xs text-muted-foreground">An Admin changes the other details with Edit details. The papers are in Car documents.</p>
       </fieldset>
 
       <div className="flex flex-wrap items-center gap-2">

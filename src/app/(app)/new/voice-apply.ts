@@ -54,7 +54,7 @@ export function applyVoice(form: FormState, fin: FinUi, v: VoiceExtraction, o: {
       if (inv?.makeType && hu.make_type) {
         const said = key(hu.make_type).split(" ").filter((w) => w.length > 2 && !/^\d+$/.test(w));
         if (said.length && !said.some((w) => key(inv!.makeType!).includes(w))) {
-          notes.push(`${inv.plate} is listed in the inventory as ${inv.makeType}, but you said ${hu.make_type}. Check which one is right.`);
+          notes.push(`${inv.plate} is listed as ${inv.makeType}, but you said ${hu.make_type}. Check which one is right.`);
           inv = undefined;
         }
       }

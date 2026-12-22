@@ -26,7 +26,7 @@ export function Connect({ connected, username, problem, bot }: { connected: bool
       {open && (
         <div className="space-y-3 rounded-lg bg-muted/50 p-3">
           <p><b>1.</b> In Telegram, open {bot ? <a className="font-medium underline" href={`https://t.me/${bot}`} target="_blank" rel="noopener noreferrer">@{bot}</a> : "the Gold Aces bot"} and press <b>Start</b> (once).</p>
-          <p><b>2.</b> Your Telegram ID: in Telegram, open <a className="font-medium underline" href="https://t.me/userinfobot" target="_blank" rel="noopener noreferrer">@userinfobot</a> and press Start; it answers with your ID (a number). Type it here:</p>
+          <p><b>2.</b> Open <a className="font-medium underline" href="https://t.me/userinfobot" target="_blank" rel="noopener noreferrer">@userinfobot</a> in Telegram and press Start. Type the ID number it sends you here:</p>
           <form className="flex flex-wrap gap-2" onSubmit={(e) => { e.preventDefault(); start(async () => { const r = await sendCodeAction(id); say(r); if (r.ok) setSent(true); }); }}>
             <Input aria-label="Telegram ID" inputMode="numeric" placeholder="e.g. 123456789" className="w-48" value={id} onChange={(e) => { setId(e.target.value); setSent(false); }} />
             <Button type="submit" disabled={pending || !id.trim()}>{pending && !sent ? <Loader2 className="animate-spin" /> : <Send />} Send me a code</Button>

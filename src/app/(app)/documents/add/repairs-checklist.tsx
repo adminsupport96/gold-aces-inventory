@@ -24,7 +24,7 @@ export function RepairsChecklist({ ticks, onChange }: { ticks: RepairTicks; onCh
   return (
     <details className="rounded-lg border p-3 text-sm">
       <summary className="cursor-pointer font-medium">Repairs needed (optional){count ? `: ${count}` : ""}</summary>
-      <p className="mt-2 text-xs text-muted-foreground">Type what the car needs, or pick it from the list. When you save the car, they go to Repairs as one report waiting for approval; once approved, the car is For repair. Left is the driver&apos;s side.</p>
+      <p className="mt-2 text-xs text-muted-foreground">Type or pick what the car needs. It goes to Repairs for approval when you save. Left is the driver&apos;s side.</p>
       <div className="mt-3 inline-flex rounded-lg border p-0.5" role="group" aria-label="How to add the repairs">
         {([["type", "Type them"], ["list", "Pick from a list"]] as const).map(([m, label]) => (
           <Button key={m} type="button" size="sm" variant={mode === m ? "default" : "ghost"} aria-pressed={mode === m} onClick={() => setMode(m)}>{label}</Button>
@@ -33,7 +33,7 @@ export function RepairsChecklist({ ticks, onChange }: { ticks: RepairTicks; onCh
       {mode === "type" ? (
         <div className="mt-3 space-y-1.5">
           <textarea id="repairs-typed" className={AREA} rows={5} maxLength={TYPED_MAX} aria-label="Repairs needed, one per row" placeholder={"One repair per row, e.g.\nRepaint front bumper\nChange 4 tires\nAircon not cold"} value={ticks.typed ?? ""} onChange={(e) => onChange({ ...ticks, typed: e.target.value })} />
-          <p className="text-xs text-muted-foreground">Each row is one line of the report.{listed ? ` Also sent: ${listed} picked from the list.` : ""}</p>
+          <p className="text-xs text-muted-foreground">Each row is one repair.{listed ? ` Also sent: ${listed} picked from the list.` : ""}</p>
         </div>
       ) : (
       <div className="mt-3 space-y-4">

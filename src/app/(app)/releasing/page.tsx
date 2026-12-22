@@ -12,7 +12,7 @@ import { GivenButton } from "./given-button";
 export default function ReleasingPage() {
   return (
     <div className="space-y-6">
-      <PageHeader title="Releasing docs" description="Sold cars whose papers a salesperson asked for. Give the originals to the salesperson, then mark it here." />
+      <PageHeader title="Releasing docs" description="Give the papers to the salesperson, then mark them here." />
       <Suspense fallback={<PageSkeleton />}><Content /></Suspense>
     </div>
   );
@@ -35,7 +35,7 @@ async function Content() {
               <div className="space-y-0.5"><Car r={r} /><p className="text-muted-foreground">Asked by <b className="text-foreground">{r.reportedBy}</b> on {formatManilaDateTime(r.reportedAt)}</p>{r.note && <p className="text-muted-foreground">Note: {r.note}</p>}</div>
               <GivenButton id={r.id} plate={r.plate} to={r.reportedBy} />
             </li>))}</ul>
-            : <p className="text-sm text-muted-foreground">Nothing waiting. When a salesperson asks for a sold car&apos;s releasing docs, it shows here.</p>}
+            : <p className="text-sm text-muted-foreground">Nothing waiting. Requests from salespeople show here.</p>}
         </CardContent>
       </Card>
       <Card>

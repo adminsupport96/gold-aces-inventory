@@ -11,7 +11,7 @@ import { SoldBoard } from "./sold-board";
 export default function SoldUnitsPage() {
   return (
     <div className="space-y-6">
-      <PageHeader title="Sold units" description="Every reservation and sale of the sold units sheet, month by month, read only. Change them in the sheet, then reload this page." />
+      <PageHeader title="Sold units" description="Reservations and sales, month by month. Change them in the sheet, then reload." />
       <Suspense fallback={<PageSkeleton />}><Content /></Suspense>
     </div>
   );

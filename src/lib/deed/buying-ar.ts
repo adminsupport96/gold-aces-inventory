@@ -13,14 +13,14 @@ export interface ArInput {
   date: string; place: string; breakdown: string; total: string;
 }
 
-const pesos = (n: number) => n.toLocaleString("en-US", { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+export const pesos = (n: number) => n.toLocaleString("en-US", { minimumFractionDigits: 2, maximumFractionDigits: 2 });
 /** "SIX HUNDRED FORTY THOUSAND PESOS ONLY (640,000.00) in Cheque" */
 export function amountLine(amount: string, method: string): string {
   const a = parsePrice(amount);
   return a ? `${inWords(a)} ONLY (${pesos(a)})${clean(method) ? ` in ${clean(method)}` : ""}` : "";
 }
 export const ordinal = (d: number) => d + (d % 100 >= 11 && d % 100 <= 13 ? "th" : ["th", "st", "nd", "rd"][d % 10] ?? "th");
-const MONTHS = ["January", "February", "March", "April", "May", "June", "July", "August", "September", "October", "November", "December"];
+export const MONTHS = ["January", "February", "March", "April", "May", "June", "July", "August", "September", "October", "November", "December"];
 /** The breakdown's first lines: the agreed (buying) price, then whatever was paid or is left. */
 export const breakdownStart = (buyingPrice: number | null) => (buyingPrice ? `Agreed price ${pesos(buyingPrice)}` : "");
 
@@ -62,7 +62,7 @@ function paragraph(parts: (string | { v: string; min: number })[], y: number, in
 }
 
 /** The value on a fixed line, smaller when it is too long (never below 7 pt); `center`: in the middle of the `max` wide line. */
-function fit(t: string, x: number, y: number, max: number, size: number, w: ArWidth, ops: ArOp[], center = false) {
+export function fit(t: string, x: number, y: number, max: number, size: number, w: ArWidth, ops: ArOp[], center = false) {
   const v = clean(t); if (!v) return;
   let s = size; while (s > 7 && w(v, s, "fill") > max) s -= 0.5;
   ops.push({ t: v, x: center ? x + Math.max(0, max - w(v, s, "fill")) / 2 : x, y, size: s, font: "fill" });

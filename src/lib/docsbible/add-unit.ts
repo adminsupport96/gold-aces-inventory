@@ -1,6 +1,7 @@
 // A new car enters the Docs Bible through the "Add a car" form: its details, then its document photos. Pure rules: what the form asks for
 // and how what was typed becomes the register row. The same words and formats the old sheet used (2-digit year, AT/MT, DO/BANK...).
 import { checkBody, checkBuyingSource, checkFuel, checkMileage, checkSpareKey, checkTrans } from "@/lib/cars/standards";
+import { isBuyingPayment } from "@/lib/cars/buying-payment";
 import { parseMoney } from "@/lib/cars/model";
 import { dateOf, text } from "./normalize";
 
@@ -10,12 +11,14 @@ export const CONTACT_ERROR = "Type a phone number, like 0917 123 4567.";
 /** An email, loosely: something@something, 120 at most. */
 export const emailOk = (v: string) => v.length <= 120 && /^[^\s@]+@[^\s@]+$/.test(v);
 
-/** What the Add a car form must have besides the details (the DocsBot upload does not ask these): how the car is held and which owner sells it.
+/** What the Add a car form must have besides the details (the DocsBot upload does not ask these): how the car is held, which owner sells it and whether
+ *  the seller is fully paid (every role that adds cars sees the buying price: addsCars, seesBuyingPrice).
  *  The seller's contact and email are the seller's to give, on the seller's form (19 Dec 2026): Buying does not know them. */
-export function askedOnAddACar(boughtAs: string | undefined, fields: Pick<UnitDetailsInput, "owner_no">): Record<string, string> {
+export function askedOnAddACar(boughtAs: string | undefined, fields: Pick<UnitDetailsInput, "owner_no" | "buying_payment">): Record<string, string> {
   return {
     ...(boughtAs ? {} : { bought_as: "Choose how the car is held: Regular, Encumbered, Company, or Company + financed." }),
     ...(fields.owner_no?.trim() ? {} : { owner_no: "Choose the owner: first, second, third or later." }),
+    ...(fields.buying_payment ? {} : { buying_payment: "Choose whether the seller is fully paid or the car is only reserved." }),
   };
 }
 
@@ -33,6 +36,8 @@ export interface UnitDetailsInput {
   reg_owner_address?: string;
   /** the buying side's prices, whole pesos: never the selling prices (the caller drops them for a role that may not see them) */
   buying_price?: string; buying_below_price?: string;
+  /** whether the seller is fully paid or the car only reserved (buying-payment.ts), kept to the same roles as the prices */
+  buying_payment?: string;
 }
 
 export const REQUIRED_DETAILS: { key: keyof UnitDetailsInput; label: string }[] = [
@@ -52,7 +57,7 @@ export function yearModel(raw: string): string | null {
   return null;
 }
 
-export type CheckedUnit = { ok: true; fields: Record<string, string | null>; prices: { buying_price: number | null; buying_below_price: number | null } } | { ok: false; errors: Record<string, string> };
+export type CheckedUnit = { ok: true; fields: Record<string, string | null>; prices: { buying_price: number | null; buying_below_price: number | null; buying_payment: string | null } } | { ok: false; errors: Record<string, string> };
 
 /**
  * What the form typed becomes the register row's columns, or the list of what is missing or wrong. Today is the arrival date unless one is typed.
@@ -83,6 +88,8 @@ export function checkNewUnit(input: UnitDetailsInput, today: string, required: r
     pesos[k] = typed === null ? null : parseMoney(typed.replace(/^PHP/i, ""));
     if (typed !== null && (pesos[k] === null || pesos[k]! > 99_999_999)) errors[k] = "Type the amount in whole pesos, like 450,000.";
   }
+  const payment = text(input.buying_payment);
+  if (payment !== null && !isBuyingPayment(payment)) errors.buying_payment = "Choose Fully paid or Reserved.";
   if (Object.keys(errors).length) return { ok: false, errors };
   return {
     ok: true,
@@ -94,6 +101,6 @@ export function checkNewUnit(input: UnitDetailsInput, today: string, required: r
       ...(text(input.reg_owner_address) !== null ? { reg_owner_address: upper(input.reg_owner_address, 300) } : {}),
       ...(text(input.seller_id_type) !== null || text(input.seller_id_no) !== null ? { seller_id_type: text(input.seller_id_type)?.slice(0, 60) ?? null, seller_id_no: upper(input.seller_id_no, 60), seller_id_expiry: idExpiry.value ?? null } : {}),
     },
-    prices: { buying_price: pesos.buying_price, buying_below_price: pesos.buying_below_price },
+    prices: { buying_price: pesos.buying_price, buying_below_price: pesos.buying_below_price, buying_payment: payment },
   };
 }

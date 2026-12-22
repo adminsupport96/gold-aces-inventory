@@ -12,7 +12,7 @@ import { ActivityList } from "./activity-list";
 import { loadCarActivity, loadReplacements } from "@/lib/docs/activity";
 import { versionsOf } from "@/lib/docs/versions";
 import type { ActivityEntry } from "@/lib/docs/activity-text";
-import { approvesOut, isAdmin, movesToSold, reportsSold, seesSales, type Role } from "@/lib/roles";
+import { approvesOut, isAdmin, movesToSold, reportsSold, seesBuyingPrice, seesSales, type Role } from "@/lib/roles";
 import { loadStageApprovals } from "@/lib/docs/stage-approval";
 import { hasWarning, stageApprovalRule } from "@/lib/docs/stage";
 import { getSettings } from "@/lib/data";
@@ -61,7 +61,8 @@ import { SheetCard } from "./sheet-card";
 import { DeedCard } from "./deed-card";
 import { SoldReportCard } from "./sold-report-card";
 import { SellerCard } from "./seller-card";
-import { BuyingArCard } from "./buying-ar-card";
+import { AgreementCard, BuyingArCard } from "./buying-ar-card";
+import { BoughtPriceCard } from "./bought-price-card";
 import { ConcernsCard } from "./concerns-card";
 import type { CarViewData, FileView } from "./types";
 import { isStuckRead, kindOfFile } from "@/lib/docs/ocr/fields";
@@ -205,8 +206,10 @@ async function Content({ params, searchParams }: { params: PageProps<"/documents
         <PapersCard approved={inApproved} data={data} rules={stage.rules} readOnly={!canAct} confirmEdits={data.isAdmin && data.location === "sold"} register={register ? { id: register.id, values: register.values } : null} canEditRegister={canAct} differs={register && car.folder.case_source === "manual" ? registerDiff(car, register.values) : null} />
         <div className="space-y-6">
           <Suspense fallback={null}><SheetCard car={car} canAct={canAct} /></Suspense>
+          {canAct && seesBuyingPrice(user.role) && <Suspense fallback={null}><BoughtPriceCard plate={key} /></Suspense>}
           {canAct && <Suspense fallback={null}><SellerCard car={car} readOnly={false} /></Suspense>}
           {canAct && <Suspense fallback={null}><BuyingArCard car={car} /></Suspense>}
+          {canAct && seesBuyingPrice(user.role) && <Suspense fallback={null}><AgreementCard car={car} /></Suspense>}
           <Card id="approval"><CardHeader><CardTitle className="flex flex-wrap items-center gap-3">Approval{inApproved ? <Pill tone="emerald">Approved</Pill> : <Pill tone="zinc">Not approved yet</Pill>}</CardTitle></CardHeader><CardContent className="space-y-3 text-sm"><p className="text-muted-foreground">{inApproved ? (flow.workflow.approvedByName ? `Approved by ${flow.workflow.approvedByName}.` : "Every needed paper is in.") : "No approving to do: the documents count as approved once every needed paper is in."}</p><div className="space-y-1 border-t pt-3"><p className="text-xs font-medium tracking-wide text-muted-foreground uppercase">Activity on this car</p><ActivityList entries={inActivity} /></div></CardContent></Card>
         </div>
       </div>) : <NoFolder data={data} canAct={canAct} /> },

@@ -1,0 +1,82 @@
+"use client";
+
+import { useMemo, useState } from "react";
+import { Button } from "@/components/ui/button";
+import { Input } from "@/components/ui/input";
+import { Label } from "@/components/ui/label";
+import { NativeSelect } from "@/components/ui/native-select";
+import { AGREEMENT_PAGE, AGREEMENT_PAPERS, agreementFileName, agreementLayout, balanceOf, type AgreementInput } from "@/lib/deed/agreement";
+import { downloadPaper, PaperPreview, usePaperWidth } from "./paper-print";
+
+type TextKey = Exclude<keyof AgreementInput, "papers">;
+const LABELS: Record<TextKey, string> = {
+  seller_name: "Seller name", seller_status: "Seller is", seller_address: "Seller address", buyer_name: "Buyer name (Gold Aces)", buyer_status: "Buyer is", buyer_address: "Buyer address",
+  reservation: "Reservation paid", price: "Agreed price", balance: "Balance", office: "Papers go to the office of",
+  make_type: "Make / Type", motor_no: "Engine no.", serial_no: "Chassis no.", plate_no: "Plate number", date: "Date signed", place: "Place",
+};
+const LEGEND = "mb-2 text-xs font-medium tracking-wide text-muted-foreground uppercase";
+
+/** The agreement when the car is only reserved with its seller: prefilled, checked by a person, printed whole on 8.5 x 13 bond. Nothing is saved. */
+export function AgreementForm({ plate, initial }: { plate: string; initial: AgreementInput }) {
+  const [edits, setEdits] = useState<Partial<AgreementInput>>({}); // only what a person typed: the rest follows the car (its CR read, its price)
+  const d = useMemo(() => { const x = { ...initial, ...edits }; return { ...x, balance: edits.balance ?? balanceOf(x.price, x.reservation) }; }, [initial, edits]);
+  const width = usePaperWidth();
+  const [status, setStatus] = useState<{ ok: boolean; text: string } | null>(null);
+  const L = useMemo(() => agreementLayout(d, width), [d, width]);
+  const set = (k: keyof AgreementInput, v: string | string[]) => setEdits((e) => ({ ...e, [k]: v }));
+
+  async function download() {
+    setStatus({ ok: true, text: "Preparing the file…" });
+    try {
+      await downloadPaper(AGREEMENT_PAGE, (w) => agreementLayout(d, w).ops, "Agreement", agreementFileName(plate, d.date || new Date().toISOString().slice(0, 10)));
+      setStatus({ ok: true, text: "Saved. Print it on long bond (8.5 x 13) at Actual size / 100%." });
+    } catch (e) { setStatus({ ok: false, text: `Could not make the file. ${e instanceof Error ? e.message : ""}` }); }
+  }
+  const box = (k: TextKey, hint?: string, type?: string) => (
+    <div className="space-y-1">
+      <Label htmlFor={`ag-${k}`}>{LABELS[k]}{hint && <span className="font-normal text-muted-foreground"> · {hint}</span>}</Label>
+      <Input id={`ag-${k}`} type={type} value={d[k]} aria-invalid={L.tooLong.includes(k) || undefined} onChange={(e) => set(k, e.target.value)} />
+      {L.tooLong.includes(k) && <p className="text-xs text-destructive">Too long for its blank: shorten it.</p>}
+    </div>
+  );
+  const civil = (k: "seller_status" | "buyer_status") => (
+    <div className="space-y-1"><Label htmlFor={`ag-${k}`}>{LABELS[k]}</Label>
+      <NativeSelect id={`ag-${k}`} value={d[k]} onChange={(e) => set(k, e.target.value)}><option value="">single/married (cross out by hand)</option><option value="single">Single</option><option value="married">Married</option></NativeSelect></div>
+  );
+
+  return (
+    <div className="grid gap-6 lg:grid-cols-[minmax(0,1fr)_minmax(0,420px)]">
+      <div className="space-y-5 text-sm">
+        <fieldset className="space-y-3"><legend className={LEGEND}>The payment</legend>
+          <div className="grid gap-3 sm:grid-cols-3">{box("reservation", "type it")}{box("price")}{box("balance", "worked out")}</div>
+        </fieldset>
+        <fieldset className="space-y-3"><legend className={LEGEND}>The seller</legend>
+          <div className="grid gap-3 sm:grid-cols-2">{box("seller_name")}{civil("seller_status")}</div>{box("seller_address")}
+        </fieldset>
+        <fieldset className="space-y-3"><legend className={LEGEND}>The buyer</legend>
+          <div className="grid gap-3 sm:grid-cols-2">{box("buyer_name")}{civil("buyer_status")}</div>{box("buyer_address")}
+        </fieldset>
+        <fieldset className="space-y-3"><legend className={LEGEND}>The car, from the CR</legend>
+          {box("make_type")}<div className="grid gap-3 sm:grid-cols-3">{box("motor_no")}{box("serial_no")}{box("plate_no")}</div>
+        </fieldset>
+        <fieldset className="space-y-3"><legend className={LEGEND}>Papers the seller turns over</legend>
+          <p className="text-muted-foreground">Ticked from how the car is held: tick or untick as agreed.</p>
+          <div className="grid gap-2 sm:grid-cols-2">
+            {AGREEMENT_PAPERS.map(([k, label]) => <label key={k} className="flex cursor-pointer items-start gap-2"><input type="checkbox" className="mt-0.5 size-4 accent-primary" checked={d.papers.includes(k)} onChange={(e) => set("papers", e.target.checked ? [...d.papers, k] : d.papers.filter((x) => x !== k))} />{label}</label>)}
+          </div>
+          {box("office")}
+        </fieldset>
+        <fieldset className="space-y-3"><legend className={LEGEND}>Signing</legend>
+          <div className="grid gap-3 sm:grid-cols-2">{box("date", undefined, "date")}{box("place")}</div>
+          <p className="text-muted-foreground">The witnesses and the notary&apos;s blanks stay empty, to fill in by hand.</p>
+        </fieldset>
+        <div className="flex flex-wrap gap-2">
+          <Button type="button" disabled={L.tooLong.length > 0} onClick={download}>Download agreement (PDF)</Button>
+          <Button type="button" variant="ghost" onClick={() => { setEdits({}); setStatus(null); }}>Start again from the car</Button>
+        </div>
+        {status && <p className={status.ok ? "text-muted-foreground" : "text-destructive"} role="status">{status.text}</p>}
+      </div>
+      <PaperPreview page={AGREEMENT_PAGE} ops={L.ops} label="Live preview of the agreement" />
+    </div>
+  );
+}

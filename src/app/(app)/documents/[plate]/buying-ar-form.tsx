@@ -1,58 +1,32 @@
 "use client";
 
-import { useEffect, useMemo, useState } from "react";
+import { useMemo, useState } from "react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { NativeSelect } from "@/components/ui/native-select";
-import { amountLine, AR_PAGE, arFileName, arLayout, roughArWidth, type ArFont, type ArInput, type ArWidth } from "@/lib/deed/buying-ar";
+import { amountLine, AR_PAGE, arFileName, arLayout, type ArInput } from "@/lib/deed/buying-ar";
+import { downloadPaper, PaperPreview, usePaperWidth } from "./paper-print";
 
 const LABELS: Record<keyof ArInput, string> = {
   received_by: "Received by (the seller)", amount: "Amount received", method: "Paid in", from: "Payment from", paying_for: "Paying for",
   make_type: "Make / Type", motor_no: "Motor No.", serial_no: "Serial No.", color: "Color", plate_no: "Plate No.",
   date: "Date received", place: "Place", breakdown: "Breakdown (one line each)", total: "Total",
 };
-const SVG_FONT: Record<ArFont, { family: string; weight: number }> = {
-  serif: { family: "'Times New Roman',Times,serif", weight: 400 }, serifBold: { family: "'Times New Roman',Times,serif", weight: 700 },
-  sansBold: { family: "Helvetica,Arial,sans-serif", weight: 700 }, fill: { family: "Helvetica,Arial,sans-serif", weight: 400 },
-};
-
 /** The acknowledgment receipt the seller signs when Gold Aces pays for the car: prefilled, checked by a person, printed whole on short bond. Nothing is saved. */
 export function BuyingArForm({ plate, initial }: { plate: string; initial: ArInput }) {
-  const [d, setD] = useState(initial);
-  const [width, setWidth] = useState<ArWidth>(() => roughArWidth);
+  const [edits, setEdits] = useState<Partial<ArInput>>({}); // only what a person typed: the rest follows the car (its CR read, its price)
+  const d = useMemo(() => ({ ...initial, ...edits }), [initial, edits]);
+  const width = usePaperWidth();
   const [status, setStatus] = useState<{ ok: boolean; text: string } | null>(null);
 
-  // the real fonts' widths, so the preview wraps the way the paper does
-  useEffect(() => {
-    void import("pdf-lib").then(async ({ PDFDocument, StandardFonts }) => {
-      const doc = await PDFDocument.create();
-      const f = { serif: await doc.embedFont(StandardFonts.TimesRoman), serifBold: await doc.embedFont(StandardFonts.TimesRomanBold), sansBold: await doc.embedFont(StandardFonts.HelveticaBold), fill: await doc.embedFont(StandardFonts.Helvetica) };
-      setWidth(() => (t: string, s: number, font: ArFont) => f[font].widthOfTextAtSize(t, s));
-    }).catch(() => undefined);
-  }, []);
-
   const L = useMemo(() => arLayout(d, width), [d, width]);
-  const set = (k: keyof ArInput, v: string) => setD({ ...d, [k]: v });
+  const set = (k: keyof ArInput, v: string) => setEdits((e) => ({ ...e, [k]: v }));
 
   async function download() {
     setStatus({ ok: true, text: "Preparing the file…" });
     try {
-      const { PDFDocument, StandardFonts, rgb } = await import("pdf-lib");
-      const doc = await PDFDocument.create();
-      const f = { serif: await doc.embedFont(StandardFonts.TimesRoman), serifBold: await doc.embedFont(StandardFonts.TimesRomanBold), sansBold: await doc.embedFont(StandardFonts.HelveticaBold), fill: await doc.embedFont(StandardFonts.Helvetica) };
-      const page = doc.addPage([AR_PAGE.width, AR_PAGE.height]);
-      const H = AR_PAGE.height;
-      for (const o of arLayout(d, (t, s, font) => f[font].widthOfTextAtSize(t, s)).ops) {
-        if ("t" in o) page.drawText(o.t, { x: o.x, y: H - o.y, size: o.size, font: f[o.font], color: rgb(0, 0, 0) });
-        else page.drawLine({ start: { x: o.x1, y: H - o.y1 }, end: { x: o.x2, y: H - o.y2 }, thickness: 0.7, color: rgb(0, 0, 0) });
-      }
-      doc.setTitle("Acknowledgment Receipt");
-      const url = URL.createObjectURL(new Blob([new Uint8Array(await doc.save())], { type: "application/pdf" }));
-      const a = document.createElement("a");
-      a.href = url; a.download = arFileName(plate, d.date || new Date().toISOString().slice(0, 10));
-      document.body.appendChild(a); a.click(); a.remove();
-      setTimeout(() => URL.revokeObjectURL(url), 10_000);
+      await downloadPaper(AR_PAGE, (w) => arLayout(d, w).ops, "Acknowledgment Receipt", arFileName(plate, d.date || new Date().toISOString().slice(0, 10)));
       setStatus({ ok: true, text: "Saved. Print it on short bond (Letter) at Actual size / 100%." });
     } catch (e) { setStatus({ ok: false, text: `Could not make the file. ${e instanceof Error ? e.message : ""}` }); }
   }
@@ -93,19 +67,11 @@ export function BuyingArForm({ plate, initial }: { plate: string; initial: ArInp
         </fieldset>
         <div className="flex flex-wrap gap-2">
           <Button onClick={download}>Download AR (PDF)</Button>
-          <Button variant="ghost" onClick={() => { setD(initial); setStatus(null); }}>Start again from the car</Button>
+          <Button variant="ghost" onClick={() => { setEdits({}); setStatus(null); }}>Start again from the car</Button>
         </div>
         {status && <p className={status.ok ? "text-muted-foreground" : "text-destructive"} role="status">{status.text}</p>}
       </div>
-      <aside className="lg:sticky lg:top-4 lg:self-start">
-        <div className="overflow-hidden rounded border bg-white" aria-label="Live preview of the acknowledgment receipt">
-          <svg viewBox={`0 0 ${AR_PAGE.width} ${AR_PAGE.height}`} className="block h-auto w-full">
-            {L.ops.map((o, i) => "t" in o
-              ? <text key={i} x={o.x.toFixed(2)} y={o.y.toFixed(2)} fontSize={o.size} fontFamily={SVG_FONT[o.font].family} fontWeight={SVG_FONT[o.font].weight} fill="#000">{o.t}</text>
-              : <line key={i} x1={o.x1} y1={o.y1} x2={o.x2} y2={o.y2} stroke="#000" strokeWidth={0.7} />)}
-          </svg>
-        </div>
-      </aside>
+      <PaperPreview page={AR_PAGE} ops={L.ops} label="Live preview of the acknowledgment receipt" />
     </div>
   );
 }

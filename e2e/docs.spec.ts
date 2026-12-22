@@ -304,17 +304,15 @@ test("Add a car: the CR photo fills the empty boxes, saves nothing yet, and wait
   await docs.goto("/documents/add");
   await docs.getByLabel("Plate number").fill("ZZT 7011");
   await expect(docs.getByText("This plate is not in Gold Aces yet")).toBeVisible();
-  await docs.getByLabel("Color *").fill("black"); // what is already typed is kept
   await expect(async () => { await docs.locator("#paper-cr").setInputFiles({ name: "blurry.jpg", mimeType: "image/jpeg", buffer: JPEG }); await expect(docs.getByText(/too blurry/)).toBeVisible({ timeout: 4000 }); }).toPass({ timeout: 30_000 });
   await docs.locator("#paper-cr").setInputFiles({ name: "lto.jpg", mimeType: "image/jpeg", buffer: JPEG });
   await expect(docs.getByText(/Filled from the photo/)).toBeVisible({ timeout: 30_000 });
   await expect(docs.getByLabel("Brand *")).toHaveValue("NISSAN");
   await expect(docs.getByLabel("Make *")).toHaveValue("TERRA 2.5L EL M");
   await expect(docs.getByLabel("Model (year) *")).toHaveValue("2019");
-  await expect(docs.getByLabel("Color *")).toHaveValue("black");
   await expect(docs.getByText("CR photo added.")).toBeVisible(); // filed as the CR when the car is saved
   await expect(docs.getByRole("group", { name: "Is the CR the original or a photocopy?" })).toBeVisible(); // said here, so it uploads by itself on saving
-  await expect(docs.getByRole("button", { name: "Save the car and upload 1 document" })).toBeVisible();
+  await expect(docs.getByRole("button", { name: /^Save the car/ })).toHaveCount(0); // only at the end of step 3
   // nothing was saved: no folder row, no file, no car
   const db = adminClient();
   expect((await db.from("folder_files").select("id").eq("plate_no", "ZZT7011")).data?.length ?? 0).toBe(0);
@@ -339,15 +337,14 @@ test("Buying adds photos by typing only the plate: the folder is made, the photo
   await docs.getByLabel("Plate number").fill("ZZT 7010");
   // the car is added to the Docs Bible first: the details are needed, and the photos wait for them
   await expect(docs.getByText("This plate is not in Gold Aces yet")).toBeVisible();
-  await expect(docs.getByText("Save the car first, then add its documents.")).toBeVisible();
-  await expect(async () => { await docs.getByRole("button", { name: "Save the car" }).click(); await expect(docs.getByText("Type the brand.")).toBeVisible({ timeout: 3000 }); }).toPass({ timeout: 30_000 }); // the page may still be waking up
+  await expect(async () => { await docs.getByRole("button", { name: /^Next/ }).click(); await expect(docs.getByText("Type the brand.")).toBeVisible({ timeout: 3000 }); }).toPass({ timeout: 30_000 }); // step 1 to Car, then Car stops at its missing boxes
   await docs.getByLabel("Brand *").fill("toyota"); await docs.getByLabel("Make *").fill("vios 1.3 e");
   await docs.getByLabel("Model (year) *").fill("2019"); await docs.getByLabel("Color *").fill("white");
   await docs.getByLabel("Body type *").selectOption("SEDAN"); // the PRICELIST section (22 Dec 2026)
+  await docs.waitForTimeout(600); await docs.getByRole("button", { name: /^Next/ }).click();
   // how Gold Aces buys it: the case and the owner are asked every time (they decide the papers to collect)
-  await docs.getByRole("radio", { name: /Regular/ }).check(); await docs.getByRole("radio", { name: "Second owner" }).check();
+  await docs.getByRole("radio", { name: /Regular/ }).check(); await docs.getByRole("radio", { name: "Second owner" }).check(); await docs.locator("#u-buying_payment").selectOption("reserved");
   await expect(docs.getByText("OR for transfer (2nd owner)")).toBeVisible();
-  await docs.getByLabel("Seller's contact *").fill("0917 123 4567"); await docs.getByLabel("Seller's email *").fill("seller@example.com");
   await expect(async () => { await docs.locator("#staged-photos").setInputFiles({ name: "y.jpg", mimeType: "image/jpeg", buffer: JPEG }); await expect(docs.getByText("1 photo chosen")).toBeVisible({ timeout: 3000 }); }).toPass({ timeout: 30_000 }); // chosen in the form: it goes to Drive right after the car is saved
   await docs.getByRole("button", { name: "Save the car and upload 1 document" }).click();
   await expect(docs.getByText(/is in Gold Aces/)).toBeVisible();

@@ -44,7 +44,7 @@ describe("the Add a car form", () => {
   });
   it("keeps the buying prices apart from the selling prices, in whole pesos", () => {
     const r = checkNewUnit({ ...base, buying_price: "₱450,000", buying_below_price: "PHP 430000" }, "2026-12-05");
-    expect(r.ok && r.prices).toEqual({ buying_price: 450_000, buying_below_price: 430_000 });
+    expect(r.ok && r.prices).toEqual({ buying_price: 450_000, buying_below_price: 430_000, buying_payment: null });
     expect(r.ok && Object.keys(r.fields)).not.toContain("list_price"); // the selling price is set in New cars to price, never here
     expect(checkNewUnit(base, "2026-12-05")).toMatchObject({ ok: true, prices: { buying_price: null, buying_below_price: null } });
     expect(checkNewUnit({ ...base, buying_price: "about 450k", buying_below_price: "0" }, "2026-12-05")).toMatchObject({ ok: false, errors: { buying_price: expect.any(String), buying_below_price: expect.any(String) } });
@@ -90,11 +90,18 @@ describe("Add a car: the seller's contact and email (16 Dec 2026)", () => {
     const none = checkNewUnit(base, "2026-12-17");
     expect(none.ok && none.fields).toMatchObject({ seller_email: null });
   });
+  it("keeps whether the seller is fully paid or the car only reserved, with the prices (22 Dec 2026)", () => {
+    const r = checkNewUnit({ ...base, buying_payment: "reserved" }, "2026-12-22");
+    expect(r.ok && r.prices.buying_payment).toBe("reserved");
+    expect(r.ok && "buying_payment" in r.fields).toBe(false); // never among the details every role gets back
+    expect(checkNewUnit({ ...base, buying_payment: "half" }, "2026-12-22")).toMatchObject({ ok: false, errors: { buying_payment: expect.any(String) } });
+  });
   it("the form asks for how the car is held and the owner; the seller's contact and email are on the seller's form (19 Dec 2026)", () => {
     expect(askedOnAddACar("", {})).toEqual({
       bought_as: "Choose how the car is held: Regular, Encumbered, Company, or Company + financed.",
       owner_no: "Choose the owner: first, second, third or later.",
+      buying_payment: "Choose whether the seller is fully paid or the car is only reserved.",
     });
-    expect(askedOnAddACar("clean", { owner_no: "1" })).toEqual({});
+    expect(askedOnAddACar("clean", { owner_no: "1", buying_payment: "reserved" })).toEqual({});
   });
 });

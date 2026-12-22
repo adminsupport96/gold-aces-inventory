@@ -46,6 +46,9 @@ import { loadSeller, saveSeller } from "@/lib/docs/seller-server";
 import { fixConcern, raiseConcern } from "@/lib/docs/concerns";
 import { sellerLinkFor } from "@/lib/docs/seller-link";
 import type { SellerKey } from "@/lib/docs/seller";
+import { isBuyingPayment } from "@/lib/cars/buying-payment";
+import { loadBuyingForms, type BuyingForms } from "@/lib/deed/buying-forms";
+import { carRecordOf, carRecords } from "@/lib/docs/ocr/car-record";
 
 export type Done = { ok: true; message: string } | { ok: false; message: string };
 const plateSchema = z.string().min(5).max(20);
@@ -299,6 +302,25 @@ export async function saveSellerAction(plate: string, input: unknown): Promise<D
   }, (message) => ({ ok: false as const, message }));
 }
 
+/** Whether the seller is fully paid or the car only reserved, chosen on the car's page (the roles that see the buying price). The history says it
+ *  changed, not what it says: every role reads the history. */
+export async function setBuyingPaymentAction(plate: string, value: string): Promise<Done> {
+  const user = await requireModuleFor("documents", seesBuyingPrice);
+  const p = plateSchema.safeParse(plate);
+  if (!p.success || !isBuyingPayment(value)) return { ok: false, message: "Choose Fully paid or Reserved." };
+  const key = normalizePlate(p.data);
+  return guard<Done>(async () => {
+    const admin = createAdminClient();
+    const record = await carRecordOf(admin, key);
+    if (!record) return { ok: false as const, message: "This car is not in Car Inventory yet." };
+    const { error } = await carRecords(admin).update({ buying_payment: value, updated_by: user.id, last_change_source: "app" }).eq("id", record.id);
+    if (error) return { ok: false as const, message: `Could not save: ${error.message}` };
+    await admin.from("audit_logs").insert({ actor_id: user.id, action: "docs.buying_payment", entity: "unit_folder", entity_id: null, after: { plate: key } });
+    revalidatePath(`/documents/${key}`);
+    return { ok: true as const, message: "Saved." };
+  }, (message) => ({ ok: false as const, message }));
+}
+
 export async function setCaseAction(plate: string, value: string): Promise<Done> {
   const user = await requireModule("documents");
   const p = plateSchema.safeParse(plate);
@@ -449,7 +471,7 @@ const detailsSchema = z.object({
   body_type: z.string().max(60).optional(), trans: z.string().max(10).optional(), fuel: z.string().max(40).optional(), mileage: z.string().max(40).optional(), category: z.string().max(60).optional(),
   reg_owner_name: z.string().max(160).optional(), reg_owner_address: z.string().max(300).optional(), buying_source: z.string().max(40).optional(), spare_key: z.string().max(40).optional(), cs_no: z.string().max(40).optional(),
   mo_file: z.string().max(120).optional(), awarded_to: z.string().max(120).optional(), encumbrance: z.string().max(120).optional(), arrival_date: z.string().max(20).optional(),
-  buying_price: z.string().max(30).optional(), buying_below_price: z.string().max(30).optional(),
+  buying_price: z.string().max(30).optional(), buying_below_price: z.string().max(30).optional(), buying_payment: z.enum(["paid", "reserved"]).optional(),
   seller_contact: z.string().max(60).optional(), seller_email: z.string().max(120).optional(), or_expiry: z.string().max(20).optional(), owner_no: z.string().max(2).optional(),
   seller_id_type: z.string().max(60).optional(), seller_id_no: z.string().max(60).optional(), seller_id_expiry: z.string().max(20).optional(),
   /** how Gold Aces buys it: the car's case (Regular = clean), saved on its folder */
@@ -466,7 +488,7 @@ export async function addUnitAction(plate: string, details: unknown, repairs?: u
   if (!rp.success) return { ok: false, message: "The repairs list has something it does not know. Reload the page and tick them again." };
   // the buying prices are kept only from the roles that may see them (the form shows their boxes to those roles only)
   const { bought_as: boughtAs, ...fields } = d.data;
-  const typed = seesBuyingPrice(user.role) ? fields : { ...fields, buying_price: undefined, buying_below_price: undefined };
+  const typed = seesBuyingPrice(user.role) ? fields : { ...fields, buying_price: undefined, buying_below_price: undefined, buying_payment: undefined };
   // the form always asks how the car is held and which owner sold it: they decide the papers to collect
   const asked = askedOnAddACar(boughtAs, fields);
   if (Object.keys(asked).length) { const c = checkNewUnit(typed, manilaToday()); return { ok: false, message: "Some details are missing or wrong.", errors: { ...(c.ok ? {} : c.errors), ...asked } }; }
@@ -789,6 +811,14 @@ export async function sellerLinkAction(plate: string): Promise<{ url: string | n
   const car = await loadCar(key).catch(() => null);
   if (!car) return { url: null, why: "The car's folder is not ready yet: add the OR or CR photo first." };
   return sellerLinkFor(key, (await loadSeller(car)).hasRecord);
+}
+
+/** The end of Add a car: what the seller's acknowledgment receipt and the reservation agreement start with. */
+export async function buyingFormsAction(plate: string): Promise<BuyingForms | null> {
+  await requireModuleFor("documents", seesBuyingPrice);
+  const p = plateSchema.safeParse(plate);
+  const car = p.success ? await loadCar(normalizePlate(p.data)) : null;
+  return car ? loadBuyingForms(car) : null;
 }
 
 /** "Raise a concern" (18 Dec 2026): anyone who sees the car; the Buying team is told on Telegram. */

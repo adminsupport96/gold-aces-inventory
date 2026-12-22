@@ -22,7 +22,7 @@ test("every role can open Car Inventory, search and filter it", async ({ browser
   await expect(sales.getByText(/^Showing \d+ of \d+ cars/)).toBeVisible({ timeout: 40_000 });
   const all = await count(sales);
   expect(all).toBeGreaterThan(10);
-  await expect(sales.getByText("Can be sold")).toBeVisible();
+  await expect(sales.getByText("Can be sold").first()).toBeVisible();
 
   // search narrows the list, clearing brings it back
   await sales.getByLabel("Search cars").fill("toyota");

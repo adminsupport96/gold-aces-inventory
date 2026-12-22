@@ -92,7 +92,7 @@ function View({ role, modules, name, badges = {}, pathname }: Props & { pathname
           <div className="flex items-center">
             <ThemeToggle />
             <Button variant="ghost" size="icon" aria-label="My Telegram notifications" nativeButton={false} render={<Link href="/telegram" />}><Send /></Button>
-            <ChangePasswordButton icon />
+            <ChangePasswordButton />
             <form action={logout}>
               <Button type="submit" variant="ghost" size="icon" aria-label="Log out">
                 <LogOut />

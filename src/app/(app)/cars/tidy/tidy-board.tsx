@@ -63,7 +63,7 @@ export function TidyBoard({ items }: { items: TidyItem[] }) {
           );
         })}
       </ul>
-      <div className="sticky bottom-0 -mx-4 flex flex-wrap items-center gap-3 border-t bg-background/95 px-4 py-3 backdrop-blur sm:mx-0 sm:rounded-b-xl">
+      <div className="sticky bottom-above-bar lg:bottom-0 -mx-4 flex flex-wrap items-center gap-3 border-t bg-background/95 px-4 py-3 backdrop-blur sm:mx-0 sm:rounded-b-xl">
         <Button disabled={pending || ready.length === 0} onClick={apply}>{pending && <Loader2 className="animate-spin" />} Apply {ready.length} {ready.length === 1 ? "fix" : "fixes"}</Button>
         <span className="text-sm text-muted-foreground">{items.length} to tidy in all.</span>
       </div>

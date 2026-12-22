@@ -11,8 +11,8 @@ import { changeMyPassword } from "@/lib/auth-actions";
 import { changePasswordSchema } from "@/lib/forms";
 import { useActionForm } from "@/lib/use-action-form";
 
-/** Change my password: an icon in the side menu (`icon`), a full-width button in the phone's More sheet. */
-export function ChangePasswordButton({ icon = false, className }: { icon?: boolean; className?: string }) {
+/** Change my password: an icon in the side menu; the phone's More draws its own row (`trigger`). */
+export function ChangePasswordButton({ trigger }: { trigger?: (open: () => void) => React.ReactNode }) {
   const [open, setOpen] = useState(false);
   const { form, onSubmit, serverError, pending } = useActionForm({
     schema: changePasswordSchema,
@@ -28,9 +28,9 @@ export function ChangePasswordButton({ icon = false, className }: { icon?: boole
 
   return (
     <>
-      {icon
-        ? <Button type="button" variant="ghost" size="icon" aria-label="Change my password" title="Change my password" onClick={() => setOpen(true)}><KeyRound /></Button>
-        : <Button type="button" variant="outline" className={className} onClick={() => setOpen(true)}><KeyRound /> Change my password</Button>}
+      {trigger
+        ? trigger(() => setOpen(true))
+        : <Button type="button" variant="ghost" size="icon" aria-label="Change my password" title="Change my password" onClick={() => setOpen(true)}><KeyRound /></Button>}
       <ResponsiveDialog open={open} onOpenChange={setOpen} title="Change my password" description="Type your current password, then the new one twice.">
         <form onSubmit={onSubmit} noValidate className="space-y-4">
           <FormField id="my-pw-current" label="Current password" error={errors.current?.message}>

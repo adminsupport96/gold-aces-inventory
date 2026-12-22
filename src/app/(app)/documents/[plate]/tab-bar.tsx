@@ -35,7 +35,7 @@ export function CarTabs({ tabs, fallback }: { tabs: TabItem[]; fallback: string 
   const cls = (on: boolean) => cn("flex items-center gap-2 border-b-2 px-3 py-3 text-sm font-medium whitespace-nowrap transition-colors", on ? "border-primary text-foreground" : "border-transparent text-muted-foreground hover:text-foreground");
   return (
     <>
-      <nav aria-label="The car's page" className="sticky top-14 z-20 -mx-4 border-b bg-background/95 px-4 backdrop-blur sm:-mx-6 sm:px-6 lg:top-0 lg:-mx-8 lg:px-8">
+      <nav aria-label="The car's page" className="sticky top-14 z-20 -mx-4 border-b bg-page/95 px-4 backdrop-blur sm:-mx-6 sm:px-6 lg:top-0 lg:-mx-8 lg:px-8">
         <ul role="tablist" className="flex gap-1 overflow-x-auto">
           {tabs.map((t) => {
             const inner = <>{t.label}{t.badge && <span className={cn("rounded-full px-1.5 py-0.5 text-[11px] leading-none font-medium", TONE[t.tone ?? "zinc"])}>{t.badge}</span>}</>;

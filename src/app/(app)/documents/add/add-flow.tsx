@@ -472,7 +472,7 @@ function AddOneCar({ suggestions, initialPlate = "", fromSheet = null, buyingPri
               </div>
             </CardContent>
           </Card>
-          <div className="sticky bottom-20 z-10 space-y-2 rounded-xl bg-background/95 p-2 shadow-lg ring-1 ring-foreground/15 backdrop-blur sm:p-3 lg:bottom-4">
+          <div className="sticky bottom-above-bar z-10 space-y-2 rounded-xl bg-background/95 p-2 shadow-lg ring-1 ring-foreground/15 backdrop-blur sm:p-3 lg:bottom-4">
             {formError && <p className="flex gap-2 rounded-lg bg-amber-50 p-3 text-sm text-amber-900 dark:bg-amber-500/10 dark:text-amber-200" role="alert"><CircleAlert className="mt-0.5 size-4 shrink-0" aria-hidden />{formError}</p>}
             <div className="flex items-center gap-2 sm:gap-3">
               <Button type="button" variant="outline" size="lg" aria-label="Back" disabled={at === 1 || saving} onClick={() => go(at - 1)}><ChevronLeft /><span className="max-sm:hidden"> Back</span></Button>

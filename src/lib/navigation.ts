@@ -29,6 +29,8 @@ export interface NavItem {
   id: ModuleId;
   href: string;
   label: string;
+  /** one word for the phone's tab bar, when the label is longer */
+  short?: string;
   icon: LucideIcon;
   group: "Overview" | "Receipts" | "Cars" | "Administration";
   roles: Role[];
@@ -56,23 +58,23 @@ export const NAV_ITEMS: NavItem[] = [
   { id: "dashboard", href: "/dashboard", label: "Dashboard", icon: LayoutDashboard, group: "Overview", roles: [], anyOf: ["dash_buy"] }, // opens on its Buy tab
   // the Dashboard's tab, given or hidden on the Users page (Sell and Payments read Google Sheets and were removed, 7 Dec 2026)
   { id: "dash_buy", href: "/dashboard/buy", label: "Dashboard: Buy", icon: LayoutDashboard, group: "Overview", roles: SUPER, menu: false },
-  { id: "activity", href: "/activity", label: "Activity log", icon: History, group: "Administration", roles: ADMINS },
-  { id: "new", href: "/new", label: "New receipt", icon: Receipt, group: "Receipts", roles: ALL }, // every role makes the AR (17 Dec 2026)
-  { id: "deals", href: "/deals", label: "Transactions", icon: Car, group: "Receipts", roles: ALL },
+  { id: "activity", href: "/activity", label: "Activity log", short: "Activity", icon: History, group: "Administration", roles: ADMINS },
+  { id: "new", href: "/new", label: "New receipt", short: "Receipt", icon: Receipt, group: "Receipts", roles: ALL }, // every role makes the AR (17 Dec 2026)
+  { id: "deals", href: "/deals", label: "Transactions", short: "Deals", icon: Car, group: "Receipts", roles: ALL },
   // 19 Dec 2026: registered buyers, contact details and promotions consent; Sales only search them from New receipt
   // 21 Dec 2026: Buyers & Sellers, one page for the clients (the sellers tab for those who handle the papers: roles.ts seesSellers)
-  { id: "buyers", href: "/buyers", label: "Buyers & Sellers", icon: Contact, group: "Receipts", roles: [...ADMINS, "sales_manager", "buying", "documentation"] },
+  { id: "buyers", href: "/buyers", label: "Buyers & Sellers", short: "Clients", icon: Contact, group: "Receipts", roles: [...ADMINS, "sales_manager", "buying", "documentation"] },
   { id: "reminders", href: "/reminders", label: "Reminders", icon: Bell, group: "Receipts", roles: [...SUPER, "sales_manager"], badge: "reminders" },
-  { id: "cars", href: "/cars", label: "Car Inventory", icon: CarFront, group: "Cars", roles: ALL },
-  { id: "pricing", href: "/new-cars", label: "New cars to price", icon: Tag, group: "Cars", roles: [...ADMINS, "marketing_manager"], badge: "pricing" }, // a new car waits here until an Admin sets its price; then it goes into Car Inventory
+  { id: "cars", href: "/cars", label: "Car Inventory", short: "Cars", icon: CarFront, group: "Cars", roles: ALL },
+  { id: "pricing", href: "/new-cars", label: "New cars to price", short: "To price", icon: Tag, group: "Cars", roles: [...ADMINS, "marketing_manager"], badge: "pricing" }, // a new car waits here until an Admin sets its price; then it goes into Car Inventory
   { id: "documents", href: "/documents", label: "Car documents (act)", icon: FolderCheck, group: "Cars", roles: ["super_admin", "admin", "buying", "documentation"], menu: false }, // the IN documents: scan, check, approve: the menu entry is "register" below
-  { id: "register", href: "/documents", label: "Car documents", icon: BookOpenCheck, group: "Cars", roles: ALL },
+  { id: "register", href: "/documents", label: "Car documents", short: "Papers", icon: BookOpenCheck, group: "Cars", roles: ALL },
   { id: "add", href: "/documents/add", label: "Add a car", icon: CirclePlus, group: "Cars", roles: [], via: "documents", onlyFor: addsCars }, // Buying and the Admins (19 Dec 2026): the way in to add a car and its IN documents
   { id: "repairs", href: "/repairs", label: "Repairs", icon: Wrench, group: "Cars", roles: ALL },
   // the sold units sheet, read only (15 Dec 2026): buyers, prices and payments; Online Marketing only if given on the Users page
-  { id: "soldinfo", href: "/sold", label: "Sold units", icon: BadgeCheck, group: "Cars", roles: [...ADMINS, "sales_manager"] },
+  { id: "soldinfo", href: "/sold", label: "Sold units", short: "Sold", icon: BadgeCheck, group: "Cars", roles: [...ADMINS, "sales_manager"] },
   // the document officer's list (19 Dec 2026): sold cars whose releasing docs a salesperson asked for, then the ones given
-  { id: "releasing", href: "/releasing", label: "Releasing docs", icon: FolderCheck, group: "Cars", roles: [], via: "transfer" },
+  { id: "releasing", href: "/releasing", label: "Releasing docs", short: "Releasing", icon: FolderCheck, group: "Cars", roles: [], via: "transfer" },
   { id: "upload", href: "/upload-documents", label: "Sold papers (add)", icon: Upload, group: "Cars", roles: ["super_admin", "admin", "documentation", "sales", "sales_manager", "marketing", "marketing_manager"], menu: false }, // the OUT documents: the module that lets someone add the sold papers on a car page of Car documents
   { id: "transfer", href: "/documents", label: "Sale and transfer (act)", icon: FolderCheck, group: "Cars", roles: ["super_admin", "admin", "documentation"], menu: false }, // hand the originals to the transfer liaison, take them back, release them to the buyer
   { id: "settings", href: "/settings", label: "Settings", icon: Settings, group: "Administration", roles: SUPER },
@@ -120,11 +122,13 @@ export function navGroups(role: Role, modules?: readonly ModuleId[]): { label: N
     .filter((group) => group.items.length > 0);
 }
 
-/** Phone tab bar: the first four items; anything beyond goes in the "More" sheet. */
+/** The phone's four tabs, in this order when the person has them; then the rest of their menu fills the places left. */
+const PHONE_TABS: ModuleId[] = ["home", "cars", "register", "new", "deals"];
+/** Phone tab bar: four tabs; anything beyond goes in the "More" sheet, in the sidebar's order. Add a car is the + in the top bar instead (addCarButton). */
 export function tabBarItems(role: Role, modules?: readonly ModuleId[]): { tabs: NavItem[]; more: NavItem[] } {
-  // in the sidebar's order; Add a car is the floating button instead (addCarButton)
   const items = navGroups(role, modules).flatMap((g) => g.items).filter((i) => i.id !== "add");
-  return { tabs: items.slice(0, 4), more: items.slice(4) };
+  const tabs = [...PHONE_TABS.flatMap((id) => items.filter((i) => i.id === id)), ...items.filter((i) => !PHONE_TABS.includes(i.id))].slice(0, 4);
+  return { tabs, more: items.filter((i) => !tabs.includes(i)) };
 }
 
 /** Whether the floating Add a car button shows: for whoever may add a car, everywhere but the Add a car page. */

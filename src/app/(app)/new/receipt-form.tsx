@@ -169,7 +169,7 @@ export function ReceiptForm({ receiptNo, userId, today, settings, inventory, liv
         </aside>
       </div>
 
-      <div className="sticky bottom-20 z-10 flex items-center gap-2 rounded-xl bg-background/95 p-2 shadow-lg ring-1 ring-foreground/15 backdrop-blur sm:gap-3 sm:p-3 lg:bottom-4">
+      <div className="sticky bottom-above-bar z-10 flex items-center gap-2 rounded-xl bg-background/95 p-2 shadow-lg ring-1 ring-foreground/15 backdrop-blur sm:gap-3 sm:p-3 lg:bottom-4">
         <Button variant="outline" size="lg" aria-label="Back" onClick={() => show(step - 1)} disabled={step === 1}><ChevronLeft /><span className="max-sm:hidden"> Back</span></Button>
         <div className="mr-auto flex min-w-0 gap-3 text-xs sm:gap-6 sm:text-sm">
           {step >= 3 && <div><small className="block text-[11px] tracking-wide text-muted-foreground uppercase">{step === 3 ? "Agreed price" : "Paid today"}</small><b className="tabular-nums">{formatPeso(step === 3 ? t.price : t.today)}</b></div>}

@@ -10,7 +10,7 @@ import { FoldCard } from "./fold-card";
 export async function ConcernsCard({ plate, role }: { plate: string; role: Role }) {
   const open = await openConcerns(plate).catch(() => null);
   return (
-    <FoldCard id="concerns" icon={<MessageSquareWarning />} tint="max-lg:bg-orange-600" title={`Concerns${open?.length ? ` (${open.length})` : ""}`} open={!!open?.length}>
+    <FoldCard id="concerns" icon={<MessageSquareWarning />} tint="bg-orange-600" title={`Concerns${open?.length ? ` (${open.length})` : ""}`} open={!!open?.length} className={open?.length ? "order-first" : "max-lg:order-first"}>
       <CardContent className="space-y-3 text-sm">
         {open === null && <p className="text-muted-foreground">Concerns can&apos;t be shown just now. Try again later.</p>}
         {open?.map((c) => (

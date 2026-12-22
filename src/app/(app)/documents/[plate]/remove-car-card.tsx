@@ -24,7 +24,7 @@ export function RemoveCarCard({ plate, name }: { plate: string; name: string }) 
   return (
     <Card id="remove-car" className="gap-0 py-0">
       <details className="group">
-      <summary className="flex cursor-pointer list-none flex-wrap items-center gap-3 p-4 font-heading text-base font-medium max-lg:p-3"><CardIcon tint="max-lg:bg-rose-600" phoneOnly><Trash2 /></CardIcon>Remove this car (Admin)<FoldMark /></summary>
+      <summary className="flex cursor-pointer list-none flex-wrap items-center gap-3 px-4 py-3 font-heading text-base font-medium transition-colors hover:bg-muted max-lg:p-3"><CardIcon tint="bg-rose-600"><Trash2 /></CardIcon>Remove this car (Admin)<FoldMark /></summary>
       <CardContent className="pb-4 space-y-3 text-sm">
         <p className="text-muted-foreground">For a car added by mistake or twice. It leaves every list, and its photos stay in the Drive trash for 30 days. A car with an AR can&apos;t be removed.</p>
         {sure ? (

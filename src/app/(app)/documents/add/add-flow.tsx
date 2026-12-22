@@ -2,7 +2,7 @@
 
 import { useEffect, useRef, useState } from "react";
 import Link from "next/link";
-import { Banknote, Camera, CircleAlert, ClipboardList, Files, FolderOpen, ChevronLeft, ChevronRight, Gauge, ImageUp, Loader2, CarFront, Check, RectangleEllipsis, ScanLine, UserRound } from "lucide-react";
+import { Banknote, Camera, CircleAlert, ClipboardList, Files, FileSignature, FolderOpen, ChevronLeft, ChevronRight, Gauge, ImageUp, Loader2, CarFront, Check, RectangleEllipsis, ScanLine, UserRound } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
@@ -31,7 +31,7 @@ import { OrcrCheck } from "../[plate]/orcr-check";
 import { AgreementForm } from "../[plate]/agreement-form";
 import { BuyingArForm } from "../[plate]/buying-ar-form";
 import { FoldChevron } from "../[plate]/card-icon";
-import { PaperFold } from "../[plate]/paper-fold";
+import { FoldCard } from "../[plate]/fold-card";
 import type { BuyingForms } from "@/lib/deed/buying-forms";
 import { checkOrcrInput, type OrcrField } from "@/lib/docs/ocr/fields";
 import type { ConfirmInput } from "@/lib/docs/ocr/confirm";
@@ -564,7 +564,7 @@ function SellerPapers({ plate, uploading }: { plate: string; uploading: boolean 
   }, [plate, uploading, tries]);
   if (forms === "failed") return <p className="rounded-lg bg-amber-50 p-3 text-sm text-amber-900 dark:bg-amber-500/10 dark:text-amber-200">The acknowledgment receipt and the agreement could not be filled in. <button type="button" className="underline underline-offset-2" onClick={() => { setForms(null); setTries((n) => n + 1); }}>Try again</button>, or open them on the car&apos;s page.</p>;
   if (!forms) return <p className="flex items-center gap-2 text-sm text-muted-foreground" role="status"><Loader2 className="size-4 animate-spin" aria-hidden /> {uploading ? "The acknowledgment receipt and the agreement show here once the photos are uploaded." : "Filling in the acknowledgment receipt and the agreement..."}</p>;
-  const ar = <PaperFold key="ar" id="buying-ar" title="Acknowledgment receipt" hint="the seller signs when paid"><BuyingArForm plate={plate} initial={forms.ar} /></PaperFold>;
-  const agreement = <PaperFold key="agreement" id="agreement" title="Agreement" hint="when the car is only reserved"><AgreementForm plate={plate} initial={forms.agreement} /></PaperFold>;
+  const ar = <FoldCard icon={<FileSignature />} tint="bg-yellow-700" key="ar" id="buying-ar" title="Acknowledgment receipt" hint="the seller signs when paid"><CardContent><BuyingArForm plate={plate} initial={forms.ar} /></CardContent></FoldCard>;
+  const agreement = <FoldCard icon={<FileSignature />} tint="bg-yellow-700" key="agreement" id="agreement" title="Agreement" hint="when the car is only reserved"><CardContent><AgreementForm plate={plate} initial={forms.agreement} /></CardContent></FoldCard>;
   return <>{forms.payment === "reserved" ? [agreement, ar] : [ar, agreement]}</>;
 }

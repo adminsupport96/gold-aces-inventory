@@ -23,7 +23,7 @@ export function SoldCard({ plate, location, items, rule, isAdmin, openItems }: {
     toast.error("error" in r ? r.error : "Could not move it."); setOpen(false);
   }
   return (
-    <FoldCard id="sold" icon={<FolderInput />} tint="max-lg:bg-teal-700" phoneIcon title="Sold papers and the Sold folder" end={sold ? <Pill tone="teal" className="lg:ml-1">In Sold units</Pill> : <Pill tone="zinc" className="ml-1 max-lg:hidden">In Available units</Pill>}>
+    <FoldCard id="sold" icon={<FolderInput />} tint="bg-teal-700" title="Sold papers and the Sold folder" open={!sold && rule.allowed} end={sold ? <Pill tone="teal">In Sold units</Pill> : <Pill tone="zinc">In Available units</Pill>}>
       <CardContent className="space-y-3 text-sm">
         <ul className="divide-y rounded-lg ring-1 ring-foreground/10">
           {items.map((i) => (

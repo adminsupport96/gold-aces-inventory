@@ -16,7 +16,7 @@ export async function EarlierArrivals({ plate, seesSales }: { plate: string; see
         const files = a.files.filter((f) => seesSales || !f.payment); // the first sale's payment papers: the roles that see sales
         return (
           <Card key={a.id} id={`earlier-${a.id}`}>
-            <CardHeader><CardTitle className="flex items-center gap-2 max-lg:gap-3"><CardIcon tint="max-lg:bg-stone-600"><History /></CardIcon> Earlier arrival{a.soldOn ? ` · sold ${day(a.soldOn)}` : ""}</CardTitle></CardHeader>
+            <CardHeader><CardTitle className="flex items-center gap-2 max-lg:gap-3"><CardIcon tint="bg-stone-600"><History /></CardIcon> Earlier arrival{a.soldOn ? ` · sold ${day(a.soldOn)}` : ""}</CardTitle></CardHeader>
             <CardContent className="space-y-3 text-sm">
               <p className="text-muted-foreground">{a.soldOn || a.buyer ? "From before we sold this car and bought it back. Read only." : "From the last time this car was here. Read only."}</p>
               <dl className="grid gap-x-6 gap-y-2 sm:grid-cols-3">

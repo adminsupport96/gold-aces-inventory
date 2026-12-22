@@ -5,18 +5,20 @@ import { UploadButton } from "./upload-button";
 import { useTransition } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { ExternalLink, FileText, Loader2, RefreshCw } from "lucide-react";
+import { ExternalLink, FileText, IdCard, Key, Loader2, RefreshCw } from "lucide-react";
 import { toast } from "sonner";
+import { findPlate } from "@/components/layout/plate-finder";
 import { Pill, type Tone } from "@/components/shared/status-badge";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
+import { cn } from "@/lib/utils";
 import { chooseFolderAction, relinkAction } from "../actions";
 import type { CarViewData } from "./types";
 
 const STATUS_TONE: Record<string, Tone> = { complete: "emerald", missing: "amber", review: "red", unread: "blue", unlinked: "zinc" };
 
 /** The line under the car's name (where it is, its AR, links), what the bots are doing for it, and the folder chooser when it has no single folder. */
-export function CarTop({ data, readOnly = false, folderBox = true }: { data: CarViewData; readOnly?: boolean; folderBox?: boolean }) {
+export function CarTop({ data, readOnly = false, folderBox = true, canSell = false }: { data: CarViewData; readOnly?: boolean; folderBox?: boolean; /** a car for sale, and this person makes receipts */ canSell?: boolean }) {
   const orState = data.orState;
   return (
     <div className="space-y-4">
@@ -25,10 +27,13 @@ export function CarTop({ data, readOnly = false, folderBox = true }: { data: Car
         {data.match === "linked" && <Pill tone={STATUS_TONE[data.statusKey] ?? "grey"}>{data.statusLabel}</Pill>}
         {orState.state !== "unknown" && <Pill tone={orState.state === "overdue" ? "red" : orState.state === "soon" ? "amber" : "grey"}>{orLabel(orState)}{data.orExpiry ? ` (${data.orExpiry})` : ""}</Pill>}
         {data.deal ? (data.dealLinks ? <Link href={`/deals/${data.deal.id}`} className="text-sm underline underline-offset-2">AR {data.deal.dealNo} · {data.deal.buyerName}{data.deal.hasReceipt ? "" : " (no AR yet)"}</Link> : <span className="text-sm">AR {data.deal.dealNo} · {data.deal.buyerName}{data.deal.hasReceipt ? "" : " (no AR yet)"}</span>) : <span className="text-sm text-muted-foreground">No AR for this car yet</span>}
-        {!readOnly && <div className="ml-auto flex flex-wrap gap-2 max-lg:w-full max-lg:*:flex-1">
-          <Button variant="outline" size="sm" nativeButton={false} render={<Link href={`/documents/${data.plate}/transmittal`} />}><FileText /> Transmittal receipt</Button>
-          {data.folderUrl && <Button variant="outline" size="sm" nativeButton={false} render={<a href={data.folderUrl} target="_blank" rel="noreferrer" />}><ExternalLink /> Open the folder</Button>}
-        </div>}
+        <div className={cn("flex w-full flex-wrap gap-2 max-lg:*:flex-1 lg:pt-1", readOnly && "max-lg:hidden")}>
+          {/* the side menu answers with them: only a computer has it */}
+          <Button type="button" variant="outline" size="sm" className="max-lg:hidden" onClick={() => findPlate(data.plate)}><IdCard /> OR and CR</Button>
+          {canSell && <Button variant="outline" size="sm" className="max-lg:hidden" nativeButton={false} render={<Link href={`/new?plate=${data.plate}`} />}><Key /> Sell this car</Button>}
+          {!readOnly && <Button variant="outline" size="sm" nativeButton={false} render={<Link href={`/documents/${data.plate}/transmittal`} />}><FileText /> Transmittal receipt</Button>}
+          {!readOnly && data.folderUrl && <Button variant="outline" size="sm" nativeButton={false} render={<a href={data.folderUrl} target="_blank" rel="noreferrer" />}><ExternalLink /> Open the folder</Button>}
+        </div>
       </div>
 
       {data.botWork.length > 0 && (

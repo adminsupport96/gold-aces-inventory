@@ -13,7 +13,7 @@ export async function SellerCard({ car, readOnly }: { car: Car; readOnly: boolea
   // the seller's link (18 Dec 2026): a plain page at a neutral address where the seller checks and fills their details
   const link = sellerLinkFor(car.folder.plate_no, view.hasRecord);
   return (
-    <FoldCard id="seller" icon={<UserRound />} tint="max-lg:bg-indigo-600" title="Seller" end={view.warnings.length > 0 && <Pill tone="amber" className="lg:hidden">{view.warnings.length} to check</Pill>}>
+    <FoldCard id="seller" icon={<UserRound />} tint="bg-indigo-600" title="Seller" end={view.warnings.length > 0 && <Pill tone="amber">{view.warnings.length} to check</Pill>}>
       <CardContent className="space-y-4">
         <p className="text-sm text-muted-foreground">Filled from the CR and the owner&apos;s ID. Changes save by themselves.</p>
         {!view.hasRecord && <p className="rounded-lg bg-amber-50 p-3 text-sm text-amber-900 dark:bg-amber-500/10 dark:text-amber-200">Not in Car Inventory yet, so nothing can be saved here.</p>}

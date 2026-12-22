@@ -12,6 +12,7 @@ import { Input } from "@/components/ui/input";
 import { NativeSelect } from "@/components/ui/native-select";
 import { SECTIONS } from "@/lib/cars/sections";
 import { canEditColumn, COLUMNS, GRID_CLASSIFICATIONS, STOCK_STATE_VALUES, type Col, type GridRow } from "@/lib/docsbible/grid";
+import { useDesktop } from "@/lib/use-desktop";
 import { editsPapers, isAdmin, type Role } from "@/lib/roles";
 import { PAPER_VALUES } from "@/lib/docsbible/normalize";
 import { saveCellAction } from "../../docs-bible/actions";
@@ -30,6 +31,7 @@ export function RegisterCard({ plate, row, role, canAct, confirmEdits = false }:
   const router = useRouter();
   const [values, setValues] = useState<Record<string, string | null>>(row?.values ?? {});
   const [busy, start] = useTransition();
+  const desktop = useDesktop(); // open on a computer, where it is the Details tab; a row on a phone
   const [nonce, setNonce] = useState(0); // a box whose change was not confirmed is drawn again from the saved value
   const { confirm, dialog } = useEditConfirm(confirmEdits);
   if (!row) return (
@@ -61,14 +63,14 @@ export function RegisterCard({ plate, row, role, canAct, confirmEdits = false }:
   };
   return (
     <Card id="register" className="gap-0 py-0">
-      <details className="group">
-      <summary className="flex cursor-pointer list-none flex-wrap items-center gap-3 p-4 font-heading text-base font-medium max-lg:flex-nowrap max-lg:p-3"><CardIcon tint="max-lg:bg-blue-600" phoneOnly><BookOpenCheck /></CardIcon><span>Car record<span className="max-lg:hidden">: notes and the car&apos;s details</span></span>
+      <details className="group" open={desktop}>
+      <summary className="flex cursor-pointer list-none flex-wrap items-center gap-3 px-4 py-3 font-heading text-base font-medium transition-colors hover:bg-muted max-lg:flex-nowrap max-lg:p-3"><CardIcon tint="bg-blue-600"><BookOpenCheck /></CardIcon><span>Car record<span className="max-lg:hidden">: notes and the car&apos;s details</span></span>
         {row.complete && <Pill tone={row.complete === "COMPLETE" ? "emerald" : "amber"}>{row.complete}</Pill>}
         {busy && <Loader2 className="size-4 animate-spin text-muted-foreground" aria-label="Saving" />}
         <FoldMark /></summary>
       <CardContent className="pb-4 space-y-5">
         <p className="text-sm text-muted-foreground">{isAdmin(role) ? "Change any box." : editsPapers(role) ? "You can change the notes. An Admin changes the car's details." : "Read only."}{(isAdmin(role) || editsPapers(role)) && " Saved at once, and kept in the history."}</p>
-        {GROUPS.map((g) => <div key={g.title} className="space-y-3"><p className="text-xs font-medium tracking-wide text-muted-foreground uppercase">{g.title}</p><div className="grid gap-3 sm:grid-cols-2">{g.keys.map((k) => COLUMNS.find((c) => c.key === k)).filter((c): c is Col => !!c).map(field)}</div></div>)}
+        {GROUPS.map((g) => <div key={g.title} className="space-y-3"><p className="text-xs font-medium tracking-wide text-muted-foreground uppercase">{g.title}</p><div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4">{g.keys.map((k) => COLUMNS.find((c) => c.key === k)).filter((c): c is Col => !!c).map(field)}</div></div>)}
         {canAct && <div className="space-y-1 border-t pt-4"><Button variant="outline" disabled={busy} onClick={() => start(async () => { const r = await updateRegisterAction(plate); if (r.ok) { toast.success(r.message); router.refresh(); } else toast.error(r.message); })}><RefreshCw /> Fill the papers from this scan</Button><p className="text-xs text-muted-foreground">Sets each paper to what is in the folder and adds a dated note. It overwrites those boxes.</p></div>}
       </CardContent>
       </details>

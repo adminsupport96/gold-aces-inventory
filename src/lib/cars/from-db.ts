@@ -26,7 +26,7 @@ const text = (v: string | null | undefined) => (v ?? "").replace(/\s+/g, " ").tr
 /** What is left of the status cell when its status part (RESERVED - NAME 11/2) is taken out. */
 export const noteOf = (remarks: string): string => applyStatus(remarks, "Available", { receiptNo: "", people: [], date: "" });
 
-const availabilityOfState = (s: StockState): Availability => (s === "Reserved" ? "reserved" : s === "Sold" ? "sold" : s === "For repair" ? "repair" : s === "Sell as is" ? "asis" : s === "Not for sale" ? "notforsale" : "available");
+export const availabilityOfState = (s: StockState): Availability => (s === "Reserved" ? "reserved" : s === "Sold" ? "sold" : s === "For repair" ? "repair" : s === "Sell as is" ? "asis" : s === "Not for sale" ? "notforsale" : "available");
 
 export function carRowOf(s: StockFacts, u: CarFacts, today: string, extra: { agreedPrice?: number | null } = {}): CarRow {
   const state = u.stock_state ?? null;

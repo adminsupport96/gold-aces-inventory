@@ -2,7 +2,7 @@
 
 import { useState, useTransition } from "react";
 import { useRouter } from "next/navigation";
-import { BadgeCheck, Camera, Check, ChevronRight, CircleAlert, FolderInput, FolderOutput, Loader2, ScanText, X } from "lucide-react";
+import { BadgeCheck, Camera, FolderInput, FolderOutput, Loader2, ScanText } from "lucide-react";
 import { toast } from "sonner";
 import { ResponsiveDialog } from "@/components/shared/responsive-dialog";
 import { Pill } from "@/components/shared/status-badge";
@@ -13,6 +13,7 @@ import { paperOfType } from "@/lib/docs/transfer-papers";
 import { approveOutAction, approveTransferAction, scanStageAction, setFileTypesAction, setStageFileTypeAction, withdrawStageAction } from "../actions";
 import { CardIcon } from "./card-icon";
 import { AdminFixButton } from "./admin-fix";
+import { PaperList, PaperRow } from "./paper-list";
 import { PaperViewer } from "./paper-viewer";
 import type { FileView } from "./types";
 import { useStep } from "./use-step";
@@ -25,8 +26,6 @@ const stamp = (iso: string) => new Date(iso).toLocaleString("en-PH", { month: "s
 export interface StagePanelProps {
   stage: "out" | "transfer";
   title: string;
-  /** what this stage is, for the person who has not seen it before */
-  intro: string;
   plate: string;
   items: StageItem[];
   /** photos that are on no line of the list yet (waiting for the bot, or it could not tell what they are) */
@@ -78,33 +77,10 @@ export function StagePanel(p: StagePanelProps) {
     return setStageFileTypeAction(id, "transfer", paper);
   });
 
-  const row = (key: string, title: string, present: boolean | null, files: FileView[], state: string, tag?: StageItem["tag"], copy?: StageItem["copy"]) => {
-    const warn = files.reduce((n, f) => n + f.flags.length, 0);
-    return (
-      <li key={key}>
-        <button type="button" onClick={() => setOpen(key)} className="flex w-full flex-wrap items-center gap-x-3 gap-y-1 px-3 py-2.5 text-left text-sm hover:bg-muted/50 focus-visible:bg-muted/50">
-          <span className={present === null ? "text-muted-foreground" : present ? "text-emerald-700" : unchecked ? "text-muted-foreground" : "text-amber-700"} aria-hidden>{present ? <Check className="size-4" /> : present === null ? <CircleAlert className="size-4" /> : <X className="size-4" />}</span>
-          <span className="min-w-[9rem] flex-1 break-words">{title}</span>
-          {tag && <Pill tone={tag.tone}>{tag.label}</Pill>}
-          {copy && <Pill tone={copy === "original" ? "emerald" : "amber"}>{copy === "original" ? "Original" : "Photocopy"}</Pill>}
-          {warn > 0 && <Pill tone="amber">{warn} to check</Pill>}
-          <span className="hidden gap-1 sm:flex">{files.slice(0, 2).map((f) => (
-            <span key={f.id} className="grid size-7 place-items-center overflow-hidden rounded border bg-muted">
-              {/* eslint-disable-next-line @next/next/no-img-element */}
-              <img src={`/api/docs/file/${f.id}?size=thumb`} alt="" loading="lazy" className="max-h-7 max-w-7 object-contain" style={f.rotation ? { transform: `rotate(${f.rotation}deg)` } : undefined} />
-            </span>
-          ))}</span>
-          <span className={present === null ? "text-muted-foreground" : present ? "text-emerald-800 dark:text-emerald-300" : unchecked ? "text-muted-foreground" : "text-amber-800 dark:text-amber-300"}>{state}</span>
-          <ChevronRight className="hidden size-4 text-muted-foreground sm:block" aria-hidden />
-        </button>
-      </li>
-    );
-  };
-
   return (
     <Card id={`stage-${p.stage}`}>
       <CardHeader>
-        <CardTitle className="flex flex-wrap items-center gap-3"><CardIcon tint="max-lg:bg-teal-700" phoneOnly><FolderOutput /></CardIcon>{p.title}
+        <CardTitle className="flex flex-wrap items-center gap-3"><CardIcon tint="bg-teal-700"><FolderOutput /></CardIcon>{p.title}
           <span className="text-sm font-normal text-muted-foreground">{unchecked ? "Not final until every photo is read" : `${have} of ${needed} in`}</span>
           {p.approval ? <Pill tone="emerald">Approved</Pill> : <Pill tone="zinc">Not approved yet</Pill>}
           <span className="ml-auto flex flex-wrap gap-2 max-lg:grid max-lg:w-full max-lg:grid-cols-2 max-lg:*:px-2">
@@ -112,18 +88,15 @@ export function StagePanel(p: StagePanelProps) {
             {p.canEdit && !locked && p.failed + p.stuck > 0 && <Button size="sm" disabled={busy} onClick={scan}>{busy ? <Loader2 className="animate-spin" /> : <ScanText />}{label}</Button>}
           </span>
         </CardTitle>
-        <p className="text-sm text-muted-foreground max-lg:hidden">{p.intro}</p>
       </CardHeader>
       <CardContent className="space-y-4 text-sm">
         {p.approval && <p className="font-medium">Approved by {p.approval.byName ?? "someone"} on {stamp(p.approval.at)} (Manila time).</p>}
         {p.scanning && <p className="rounded-lg bg-muted p-3 text-muted-foreground" role="status">{p.botName} is reading the photos. You don&apos;t need to wait.</p>}
-        <ul className="divide-y rounded-lg ring-1 ring-foreground/10" aria-label={p.title}>
-          {p.items.map((i) => row(i.key, i.label, i.present, i.files, i.present ? "In" : unchecked ? "Not checked yet" : i.optional ? "Optional" : "Still needed", i.tag, i.copy))}
-        </ul>
+        <PaperList title={p.title} unchecked={unchecked} onOpen={setOpen} items={p.items.map((i) => ({ ...i, state: i.present ? "In" : unchecked ? "Not checked yet" : i.optional ? "Optional" : "Still needed" }))} />
         {p.loose.length > 0 && (
           <div className="space-y-1.5">
             <p className="text-xs font-medium tracking-wide text-muted-foreground uppercase">Other photos</p>
-            <ul className="divide-y rounded-lg ring-1 ring-foreground/10">{p.loose.map((f) => row(`file:${f.id}`, f.name, null, [f], f.readStatus === "pending" ? "Not read yet" : f.readStatus === "failed" ? "Could not read" : f.readStatus === "unreadable" ? "Too unclear" : "Say what it is"))}</ul>
+            <ul className="divide-y rounded-lg ring-1 ring-foreground/10">{p.loose.map((f) => <PaperRow key={f.id} onOpen={setOpen} paper={{ key: `file:${f.id}`, label: f.name, present: null, files: [f], state: f.readStatus === "pending" ? "Not read yet" : f.readStatus === "failed" ? "Could not read" : f.readStatus === "unreadable" ? "Too unclear" : "Say what it is" }} />)}</ul>
           </div>
         )}
         {!p.approval && p.canApprove && total > 0 && (

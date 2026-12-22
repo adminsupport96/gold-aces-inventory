@@ -40,7 +40,7 @@ export async function DeedCard({ car, sale }: { car: Car; sale: Transfer | null 
   };
   const noSeller = !s?.name;
   return (
-    <FoldCard id="deed" icon={<FileText />} tint="max-lg:bg-violet-600" title="Deed of sale to the buyer">
+    <FoldCard id="deed" icon={<FileText />} tint="bg-violet-600" title="Deed of sale to the buyer" wide>
       <CardContent className="space-y-4">
         {!sale && <p className="text-sm text-muted-foreground">No sale recorded yet: type the buyer and the price.</p>}
         <p className="text-sm text-muted-foreground">Filled in for you. Check every blank against the OR/CR and the IDs, then print it on the long bond deed. Nothing here is saved.</p>

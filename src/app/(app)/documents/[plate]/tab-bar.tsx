@@ -32,14 +32,14 @@ export function CarTabs({ tabs, fallback }: { tabs: TabItem[]; fallback: string 
     window.addEventListener("hashchange", go);
     return () => window.removeEventListener("hashchange", go);
   }, [active.key, tabs]); // eslint-disable-line react-hooks/exhaustive-deps
-  const cls = (on: boolean) => cn("flex items-center gap-2 border-b-2 px-3 py-3 text-sm font-medium whitespace-nowrap transition-colors max-lg:h-10 max-lg:rounded-full max-lg:border-0 max-lg:px-3.5 max-lg:py-0", on ? "border-primary text-foreground max-lg:bg-foreground max-lg:text-background" : "border-transparent text-muted-foreground hover:text-foreground max-lg:bg-card max-lg:text-foreground");
+  const cls = (on: boolean) => cn("flex h-8 items-center gap-2 rounded-full px-3.5 text-sm font-medium whitespace-nowrap transition-colors max-lg:h-10", on ? "bg-foreground text-background lg:bg-card lg:text-foreground lg:shadow-sm dark:lg:bg-zinc-500" : "max-lg:bg-card lg:hover:bg-background/60");
   // the open tab is brought into view on a phone, where the tabs do not all fit
   const bar = useRef<HTMLUListElement>(null);
   useEffect(() => { const ul = bar.current, on = ul?.querySelector<HTMLElement>("[aria-selected=true]")?.parentElement; if (ul && on) ul.scrollLeft = on.offsetLeft - (ul.clientWidth - on.offsetWidth) / 2; }, [active.key]);
   return (
     <>
-      <nav aria-label="The car's page" className="sticky top-14 z-20 -mx-4 bg-page/95 backdrop-blur sm:-mx-6 lg:top-0 lg:-mx-8 lg:border-b lg:px-8">
-        <ul ref={bar} role="tablist" className="relative flex gap-1 overflow-x-auto max-lg:[scrollbar-width:none] max-lg:gap-1.5 max-lg:px-4 max-lg:py-2 sm:max-lg:px-6">
+      <nav aria-label="The car's page" className="sticky top-14 z-20 -mx-4 bg-page/95 backdrop-blur sm:-mx-6 lg:top-0 lg:-mx-8 lg:px-8 lg:py-2">
+        <ul ref={bar} role="tablist" className="relative flex gap-0.5 overflow-x-auto max-lg:[scrollbar-width:none] lg:w-fit lg:max-w-full lg:rounded-full lg:bg-secondary lg:p-1 max-lg:gap-1.5 max-lg:px-4 max-lg:py-2 sm:max-lg:px-6">
           {tabs.map((t) => {
             const inner = <>{t.label}{t.badge && <span className={cn("rounded-full px-1.5 py-0.5 text-[11px] leading-none font-medium", TONE[t.tone ?? "zinc"], active.key === t.key && "max-lg:bg-background/20! max-lg:text-inherit!")}>{t.badge}</span>}</>;
             return (
@@ -53,7 +53,7 @@ export function CarTabs({ tabs, fallback }: { tabs: TabItem[]; fallback: string 
         </ul>
       </nav>
       {active.hint && <p className="text-sm text-muted-foreground">{active.hint}</p>}
-      <div key={active.key} id={`tab-${active.key}`} role="tabpanel" className="lg:pt-2">{active.node}</div>
+      <div key={active.key} id={`tab-${active.key}`} role="tabpanel" >{active.node}</div>
     </>
   );
 }

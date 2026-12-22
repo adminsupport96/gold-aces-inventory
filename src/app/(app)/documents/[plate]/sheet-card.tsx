@@ -15,7 +15,7 @@ export async function SheetCard({ car }: { car: Car; canAct?: boolean }) {
   if (!("error" in s) && s.row === null && !s.blocker && s.preview) after(() => sendWhenReady(car.folder.plate_no).catch((e) => console.error("new units row:", e instanceof Error ? e.message : e)));
   const look = !("error" in s) && s.row !== null && s.problems.length + s.differences.length > 0;
   return (
-    <FoldCard id="sheet" icon={<Sheet />} tint="max-lg:bg-green-700" title="Price list sheet" open={look} end={<Pill tone={look ? "amber" : "zinc"} className="lg:hidden">{"error" in s ? "Can't read it" : look ? "To fix" : s.row !== null ? `Row ${s.row}` : "Not on it yet"}</Pill>}>
+    <FoldCard id="sheet" icon={<Sheet />} tint="bg-green-700" title="Price list sheet" open={look} end={<Pill tone={look ? "amber" : "zinc"}>{"error" in s ? "Can't read it" : look ? "To fix" : s.row !== null ? `Row ${s.row}` : "Not on it yet"}</Pill>}>
       <CardContent className="space-y-3 text-sm">
         {"error" in s ? <p className="text-muted-foreground">Could not read the sheet ({s.error}). Reload to try again.</p>
           : s.row !== null ? <>

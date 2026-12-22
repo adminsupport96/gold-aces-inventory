@@ -12,7 +12,7 @@ export async function SoldReportCard({ plate, me }: { plate: string; me: { id: s
   const report = await openReportOf(plate).catch(() => null);
   return (
     <Card id="sold-report">
-      <CardHeader><CardTitle className="flex items-center gap-2 max-lg:gap-3"><CardIcon tint="max-lg:bg-green-700"><Tags /></CardIcon> Sold: request the releasing docs</CardTitle></CardHeader>
+      <CardHeader><CardTitle className="flex items-center gap-2 max-lg:gap-3"><CardIcon tint="bg-green-700"><Tags /></CardIcon> Sold: request the releasing docs</CardTitle></CardHeader>
       <CardContent className="space-y-2 text-sm">
         {report ? (
           <>

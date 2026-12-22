@@ -201,6 +201,7 @@ test("an AR finds its car folder; Documentation checks the papers, Sales adds th
   await expect(outList.getByText("In", { exact: true }).first()).toBeVisible();
   // the activity history: who did what, with the date and time; each tab has its own (the OUT uploads are on the OUT tab, not on the IN documents)
   await docs.goto("/documents/ZZT7001?tab=payments");
+  await docs.getByRole("button", { name: "Activity on the OUT documents" }).click(); // long cards are folded
   const activity = docs.locator("#out-activity").getByRole("list", { name: "Activity on this car" });
   await expect(activity).toContainText("Uploaded an OUT document, read as"); // what Sales added, and what it was read as
   await expect(activity.locator("time").first()).toBeVisible();
@@ -284,6 +285,7 @@ test("an AR finds its car folder; Documentation checks the papers, Sales adds th
 
   // a car that is not approved cannot be moved (only an Admin may go past that), and it says why
   await docs.goto("/documents/ZZT7002?tab=payments");
+  await docs.getByRole("button", { name: /^Sold papers and the Sold folder/ }).click(); // folded while the car cannot be moved
   await expect(docs.getByRole("button", { name: "Move to Sold", exact: true })).toBeDisabled();
   await expect(docs.getByText(/Approve the documents first\./).first()).toBeVisible();
   await expect(docs.getByRole("button", { name: /Move anyway/ })).toHaveCount(0); // that button is the Admin's

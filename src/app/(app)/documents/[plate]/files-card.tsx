@@ -3,7 +3,7 @@
 import { TYPE_COLUMN } from "@/lib/docsbible/marks";
 import { useState, useTransition } from "react";
 import { useRouter } from "next/navigation";
-import { Check, ChevronRight, Download, FolderCheck, Loader2, Minus, RefreshCw, ScanText, ShieldCheck, X } from "lucide-react";
+import { Download, FolderCheck, Loader2, RefreshCw, ScanText, ShieldCheck } from "lucide-react";
 import { toast } from "sonner";
 import { Pill } from "@/components/shared/status-badge";
 import { Button } from "@/components/ui/button";
@@ -12,6 +12,7 @@ import { NativeSelect } from "@/components/ui/native-select";
 import type { Rules } from "@/lib/docs/stage";
 import { CASE_LABELS, CHOOSABLE_CASES } from "@/lib/docs/types";
 import { saveCellAction } from "../../docs-bible/actions";
+import { PaperList, PaperRow } from "./paper-list";
 import { PaperViewer, typeLabel } from "./paper-viewer";
 import { UploadButton } from "./upload-button";
 import { useEditConfirm } from "./edit-confirm";
@@ -68,31 +69,12 @@ export function PapersCard({ approved = false, data, rules, readOnly = false, co
   const col = selectedItem ? SLOT_COLUMN[selectedItem.key] : undefined;
   const regValue = col && register ? register.values[col] ?? null : null;
 
-  const row = (key: string, title: string, present: boolean | null, fileIds: string[], state: string) => {
-    const warn = flagCount(fileIds);
-    return (
-      <li key={key}>
-        <button type="button" onClick={() => setOpen(key)} className="flex w-full flex-wrap items-center gap-x-3 gap-y-1 px-3 py-2.5 text-left text-sm hover:bg-muted/50 focus-visible:bg-muted/50">
-          <span className={present === null ? "text-muted-foreground" : present ? "text-emerald-700" : unchecked ? "text-muted-foreground" : "text-amber-700"} aria-hidden>{present ? <Check className="size-4" /> : unchecked && !present ? <Minus className="size-4" /> : <X className="size-4" />}</span>
-          <span className="min-w-[9rem] flex-1 break-words">{title}</span>
-          {warn > 0 && <Pill tone="amber">{warn} to check</Pill>}
-          <span className="hidden gap-1 sm:flex">{fileIds.slice(0, 2).map((id) => (
-            <span key={id} className="grid size-7 place-items-center overflow-hidden rounded border bg-muted">
-              {/* eslint-disable-next-line @next/next/no-img-element */}
-              <img src={`/api/docs/file/${id}?size=thumb`} alt="" loading="lazy" className="max-h-7 max-w-7 object-contain" style={byId.get(id)?.rotation ? { transform: `rotate(${byId.get(id)!.rotation}deg)` } : undefined} />
-            </span>
-          ))}</span>
-          <span className={present === null ? "text-muted-foreground" : present ? "text-emerald-800 dark:text-emerald-300" : unchecked ? "text-muted-foreground" : "text-amber-800 dark:text-amber-300"}>{state}</span>
-          <ChevronRight className="hidden size-4 text-muted-foreground sm:block" aria-hidden />
-        </button>
-      </li>
-    );
-  };
+  const filesOf = (ids: string[]) => ids.map((id) => byId.get(id)).filter((f): f is FileView => !!f);
 
   return (
-    <Card id="papers">
+    <Card id="papers" className="col-span-full">
       <CardHeader>
-        <CardTitle className="flex flex-wrap items-center gap-3"><CardIcon tint="max-lg:bg-blue-600" phoneOnly><FolderCheck /></CardIcon>IN documents
+        <CardTitle className="flex flex-wrap items-center gap-3"><CardIcon tint="bg-blue-600"><FolderCheck /></CardIcon>IN documents
           <span className="text-sm font-normal text-muted-foreground">{!data.scanned ? "Looking at the folder…" : unchecked ? "Not final until every photo is scanned" : `${inFolder} of ${needed} in the folder`}</span>
           {approved ? <Pill tone="emerald">Approved</Pill> : <Pill tone="zinc">Not approved yet</Pill>}
           <span className="ml-auto flex flex-wrap gap-2 max-lg:grid max-lg:w-full max-lg:grid-cols-2 max-lg:*:px-2">
@@ -121,7 +103,7 @@ export function PapersCard({ approved = false, data, rules, readOnly = false, co
           </div>
         )}
         <div className={`flex flex-col gap-3 rounded-lg p-3 text-sm sm:flex-row sm:flex-wrap sm:items-center ${chosen ? "bg-muted" : "bg-amber-50 text-amber-950 dark:bg-amber-500/10 dark:text-amber-100"}`}>
-          <label className="flex items-center gap-2 font-medium max-lg:whitespace-nowrap max-sm:flex-col max-sm:items-stretch">Seller type
+          <label className="flex shrink-0 items-center gap-2 font-medium whitespace-nowrap max-sm:flex-col max-sm:items-stretch">Seller type
             <NativeSelect aria-label="Seller type" className="w-full sm:w-44" value={chosen ? data.caseType : ""} disabled={busy || readOnly} onChange={(e) => choose(e.target.value)}>
               {!chosen && <option value="" disabled>Choose…</option>}
               {(chosen && !CHOOSABLE_CASES.includes(data.caseType) ? [data.caseType, ...CHOOSABLE_CASES] : CHOOSABLE_CASES).map((c) => <option key={c} value={c}>{CASE_LABELS[c]}</option>)}
@@ -131,49 +113,19 @@ export function PapersCard({ approved = false, data, rules, readOnly = false, co
         </div>
         {data.files.length === 0 && data.items.length === 0 ? <p className="text-sm text-muted-foreground">{data.scanned ? <>No photos in this folder yet. Use <b>Add documents</b>.</> : "Looking at the folder…"}</p> : (
           <>
-            {groups.map(([title, list]) => {
-              // the papers in come first, each as its own card (never folded away); what is still to add is listed under them (21 Dec 2026)
-              const state = (i: (typeof list)[number]) => i.toFollow ? "Photocopy: original to follow" : i.present ? "In the folder" : unchecked ? "Not checked yet" : i.key === "stencil" ? "Optional" : i.optional ? "Not yet" : "Missing";
-              const have = list.filter((i) => i.present), missing = list.filter((i) => !i.present);
-              return list.length > 0 && (
-                <div key={title} className="space-y-3">
-                  <p className="text-xs font-medium tracking-wide text-muted-foreground uppercase">{title}</p>
-                  {have.length > 0 && (
-                    <ul className="grid gap-2 max-lg:gap-0 max-lg:divide-y sm:max-lg:grid-cols-1 sm:grid-cols-2 lg:grid-cols-3" aria-label={`${title}: in the folder`}>{have.map((i) => {
-                      const warn = flagCount(i.fileIds), id = i.fileIds[0];
-                      return (
-                        <li key={i.key}>
-                          <button type="button" onClick={() => setOpen(i.key)} className="flex w-full items-center gap-3 rounded-lg p-2.5 text-left text-sm ring-1 ring-emerald-600/25 hover:bg-muted/50 focus-visible:bg-muted/50 max-lg:px-0 max-lg:ring-0 dark:ring-emerald-400/25">
-                            <span className="grid size-12 shrink-0 place-items-center overflow-hidden rounded border bg-muted">
-                              {/* eslint-disable-next-line @next/next/no-img-element */}
-                              {id ? <img src={`/api/docs/file/${id}?size=thumb`} alt="" loading="lazy" className="max-h-12 max-w-12 object-contain" style={byId.get(id)?.rotation ? { transform: `rotate(${byId.get(id)!.rotation}deg)` } : undefined} /> : <Check className="size-5 text-emerald-700" aria-hidden />}
-                            </span>
-                            <span className="min-w-0 flex-1">
-                              <span className="block break-words font-medium">{i.label}</span>
-                              <span className={`flex items-center gap-1 text-xs ${i.toFollow ? "text-amber-800 dark:text-amber-300" : "text-emerald-800 dark:text-emerald-300"}`}><Check className="size-3.5" aria-hidden /> {state(i)}</span>
-                            </span>
-                            <span className="flex shrink-0 flex-col items-end gap-1">
-                              {i.copy && <Pill tone={i.copy === "original" ? "emerald" : "amber"}>{i.copy === "original" ? "Original" : "Photocopy"}</Pill>}
-                              {warn > 0 && <Pill tone="amber">{warn} to check</Pill>}
-                            </span>
-                          </button>
-                        </li>
-                      );
-                    })}</ul>
-                  )}
-                  {missing.length > 0 ? (
-                    <div className="space-y-1.5">
-                      <p className="text-xs text-muted-foreground">Still to add ({missing.length})</p>
-                      <ul className="divide-y rounded-lg ring-1 ring-foreground/10">{missing.map((i) => row(i.key, i.label, i.present, i.fileIds, state(i)))}</ul>
-                    </div>
-                  ) : <p className="rounded-lg bg-emerald-50 p-3 text-sm text-emerald-900 dark:bg-emerald-500/10 dark:text-emerald-200">Every paper is in.</p>}
-                </div>
-              );
-            })}
+            {groups.map(([title, list]) => list.length > 0 && (
+              <div key={title} className="space-y-3">
+                <p className="text-xs font-medium tracking-wide text-muted-foreground uppercase">{title}</p>
+                <PaperList title={title} unchecked={unchecked} onOpen={setOpen} items={list.map((i) => ({
+                  key: i.key, label: i.label, present: i.present, toFollow: i.toFollow, copy: i.copy, files: filesOf(i.fileIds),
+                  state: i.toFollow ? "Photocopy: original to follow" : i.present ? "In the folder" : unchecked ? "Not checked yet" : i.key === "stencil" ? "Optional" : i.optional ? "Not yet" : "Missing",
+                }))} />
+              </div>
+            ))}
             {others.length > 0 && (
               <div className="space-y-1.5">
                 <p className="text-xs font-medium tracking-wide text-muted-foreground uppercase">Other photos</p>
-                <ul className="divide-y rounded-lg ring-1 ring-foreground/10">{others.map((f) => row(`file:${f.id}`, f.name, null, [f.id], f.readStatus === "pending" && !f.manual ? "Say what this is" : f.readStatus === "pending" || f.readStatus === "reading" ? "Being read…" : f.readStatus === "to_check" ? "Waiting to be checked" : f.readStatus === "failed" ? "Could not read" : f.readStatus === "unreadable" ? "Too unclear" : f.types.length === 0 ? "Nothing recognised" : f.types.map(typeLabel).join(", ")))}</ul>
+                <ul className="divide-y rounded-lg ring-1 ring-foreground/10">{others.map((f) => <PaperRow key={f.id} onOpen={setOpen} paper={{ key: `file:${f.id}`, label: f.name, present: null, files: [f], state: f.readStatus === "pending" && !f.manual ? "Say what this is" : f.readStatus === "pending" || f.readStatus === "reading" ? "Being read…" : f.readStatus === "to_check" ? "Waiting to be checked" : f.readStatus === "failed" ? "Could not read" : f.readStatus === "unreadable" ? "Too unclear" : f.types.length === 0 ? "Nothing recognised" : f.types.map(typeLabel).join(", ") }} />)}</ul>
               </div>
             )}
           </>

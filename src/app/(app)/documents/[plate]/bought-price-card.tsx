@@ -15,7 +15,7 @@ export async function BoughtPriceCard({ plate }: { plate: string }) {
   const r = data as { buying_price: unknown; buying_below_price: unknown; buying_payment: unknown };
   const status = isBuyingPayment(r.buying_payment) ? r.buying_payment : "";
   return (
-    <FoldCard id="bought-price" icon={<Banknote />} tint="max-lg:bg-emerald-700" title="Buying price" end={<Pill tone={status === "paid" ? "emerald" : "amber"} className="lg:hidden">{BUYING_PAYMENTS.find(([k]) => k === status)?.[1] ?? "Not answered"}</Pill>}>
+    <FoldCard id="bought-price" icon={<Banknote />} tint="bg-emerald-700" title="Buying price" end={<Pill tone={status === "paid" ? "emerald" : "amber"}>{BUYING_PAYMENTS.find(([k]) => k === status)?.[1] ?? "Not answered"}</Pill>}>
       <CardContent className="grid gap-4 text-sm sm:grid-cols-3">
         <div><p className="text-muted-foreground">Buying price</p><p className="font-medium tabular-nums">{pesos(r.buying_price)}</p></div>
         <div><p className="text-muted-foreground">Below price</p><p className="font-medium tabular-nums">{pesos(r.buying_below_price)}</p></div>

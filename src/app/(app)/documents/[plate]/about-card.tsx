@@ -30,7 +30,7 @@ export function AboutCard({ plate, details, missing, readOnly = false, confirmEd
   return (
     <Card id="about" className="gap-0 py-0">
       <details className="group">
-      <summary className="flex cursor-pointer list-none flex-wrap items-center gap-3 p-4 font-heading text-base font-medium max-lg:p-3"><CardIcon tint="max-lg:bg-amber-700" phoneOnly><ClipboardList /></CardIcon>About the car
+      <summary className="flex cursor-pointer list-none flex-wrap items-center gap-3 px-4 py-3 font-heading text-base font-medium transition-colors hover:bg-muted max-lg:p-3"><CardIcon tint="bg-amber-700"><ClipboardList /></CardIcon>About the car
         {missing.length ? <Pill tone="amber">{missing.length} to fill in</Pill> : <Pill tone="emerald">All filled in</Pill>}
         <FoldMark /></summary>
       <CardContent className="pb-4 space-y-4"><fieldset disabled={readOnly} className="m-0 min-w-0 space-y-4 border-0 p-0">

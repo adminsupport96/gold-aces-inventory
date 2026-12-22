@@ -316,7 +316,7 @@ export function AddFlow({ suggestions, initialPlate = "", fromSheet = null, buyi
                   <p role="status" className="text-xs">{scan.filled.length ? <>Filled from the photo: {scan.filled.map((k) => SCAN_LABEL[k]).join(", ")}. Please check them.</> : "Nothing new to fill: those boxes already have values."}{scan.unread.length > 0 && <> Could not read: {scan.unread.map((k) => SCAN_LABEL[k]).join(", ")}.</>}</p>
                 )}
               </div>
-              <SellerId crOwner={details.reg_owner_name ?? ""} photos={idPhotos} onPhotos={setIdPhotos} onOwnerName={(n) => setDetails((d) => (d.reg_owner_name ? d : { ...d, reg_owner_name: n }))} onAddress={(a) => setDetails((d) => ({ ...d, reg_owner_address: a }))}
+              <SellerId crOwner={details.reg_owner_name ?? ""} photos={idPhotos} onPhotos={setIdPhotos} onOwnerName={(n, onlyIfEmpty) => setDetails((d) => (onlyIfEmpty && d.reg_owner_name ? d : { ...d, reg_owner_name: n }))} address={details.reg_owner_address ?? ""} onAddress={(a) => setDetails((d) => ({ ...d, reg_owner_address: a }))}
                 value={{ seller_id_type: details.seller_id_type ?? "", seller_id_no: details.seller_id_no ?? "", seller_id_expiry: details.seller_id_expiry ?? "" }}
                 onChange={(v) => setDetails((d) => ({ ...d, ...v }))} />
               {["seller_id_type", "seller_id_no", "seller_id_expiry"].filter((k) => errors[k]).map((k) => <p key={k} className="text-xs text-destructive">{errors[k]}</p>)}

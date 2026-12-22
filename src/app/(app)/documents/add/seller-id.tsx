@@ -7,6 +7,7 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { NativeSelect } from "@/components/ui/native-select";
 import { CameraCapture } from "@/components/shared/camera-capture";
+import { sameName } from "@/lib/docs/names";
 import { idExpires, listedId, OTHER_ID, SELLER_IDS, type SellerIdReading } from "@/lib/docs/seller-id";
 import { IMAGE_ACCEPT, prepareImage } from "../upload-photos";
 
@@ -39,11 +40,18 @@ export function IdTypeField({ idPrefix, value, onChange, label = "ID type", erro
  * its expiry. The front's photo is read for that type to fill the empty boxes, to give the holder's name (into the CR owner's box when empty)
  * and to say whether it names the CR's owner.
  */
-export function SellerId({ value, onChange, photos, onPhotos, crOwner, onOwnerName, onAddress }: { value: SellerIdValue; onChange: (v: SellerIdValue) => void; photos: Partial<Record<IdSide, File>>; onPhotos: (p: Partial<Record<IdSide, File>>) => void; crOwner: string; onOwnerName: (name: string) => void; onAddress: (address: string) => void }) {
+export function SellerId({ value, onChange, photos, onPhotos, crOwner, onOwnerName, address, onAddress }: { value: SellerIdValue; onChange: (v: SellerIdValue) => void; photos: Partial<Record<IdSide, File>>; onPhotos: (p: Partial<Record<IdSide, File>>) => void; crOwner: string; onOwnerName: (name: string, /** the CR may have filled the box while the ID was read: it stays */ onlyIfEmpty?: boolean) => void; address: string; onAddress: (address: string) => void }) {
   const [camera, setCamera] = useState<IdSide | null>(null);
   const [chosen, setChosen] = useState(!!value.seller_id_type); // Others with its name not typed yet still counts as chosen
-  const [read, setRead] = useState<{ busy: boolean; note: string | null; name: string | null; address?: string | null; nameCut?: boolean; nameMatches: boolean | null }>({ busy: false, note: null, name: null, nameMatches: null });
+  const [read, setRead] = useState<{ busy: boolean; note: string | null; name: string | null; /** the CR owner's box holds this name: it was empty, and follows a correction here */ ownerFilled?: boolean; nameCut?: boolean; nameMatches: boolean | null }>({ busy: false, note: null, name: null, nameMatches: null });
   const set = (k: keyof SellerIdValue, v: string) => onChange({ ...value, [k]: v });
+
+  /** The name corrected by hand: compared with the CR's owner again, or put in the owner's box when that one came from the ID. */
+  function editName(name: string) {
+    const ownerFilled = !crOwner.trim() || (!!read.ownerFilled && crOwner === read.name);
+    if (ownerFilled) onOwnerName(name);
+    setRead((r) => ({ ...r, name, ownerFilled, nameCut: false, nameMatches: ownerFilled || !name.trim() ? null : sameName(name, crOwner) }));
+  }
 
   function choose(side: IdSide, file: File) {
     onPhotos({ ...photos, [side]: file });
@@ -64,10 +72,10 @@ export function SellerId({ value, onChange, photos, onPhotos, crOwner, onOwnerNa
       if (r.idNo && !next.seller_id_no) next.seller_id_no = r.idNo;
       if (r.expiry && !next.seller_id_expiry) next.seller_id_expiry = r.expiry;
       onChange(next);
-      if (r.name && !crOwner.trim()) onOwnerName(r.name);
+      if (r.name && !crOwner.trim()) onOwnerName(r.name, true);
       onAddress(r.address ?? ""); // a new photo's address replaces the last one's
       const got = [r.idNo && "number", r.expiry && "expiry", r.name && "name", r.address && "address"].filter(Boolean);
-      setRead({ busy: false, name: r.name, address: r.address, nameCut: r.nameCut, nameMatches: r.nameMatches, note: got.length ? `Read from the photo: ${got.join(", ")}. Check them against the ID.` : "Nothing could be read from the photo: type the ID's number." });
+      setRead({ busy: false, name: r.name, ownerFilled: !!r.name && !crOwner.trim(), nameCut: r.nameCut, nameMatches: r.nameMatches, note: got.length ? `Read from the photo: ${got.join(", ")}. Check them against the ID.` : "Nothing could be read from the photo: type the ID's number." });
     } catch { setRead({ busy: false, note: "The ID could not be read. Type its number.", name: null, nameMatches: null }); }
   }
 
@@ -93,8 +101,10 @@ export function SellerId({ value, onChange, photos, onPhotos, crOwner, onOwnerNa
       </div>
       {read.busy && <p className="flex items-center gap-2 text-xs text-muted-foreground" role="status"><Loader2 className="size-3.5 animate-spin" aria-hidden /> Reading the ID...</p>}
       {read.note && !read.busy && <p className="text-xs" role="status">{read.note}</p>}
-      {read.name && !read.busy && <p className="text-xs">Name on the ID: <b>{read.name}</b></p>}
-      {read.address && !read.busy && <p className="text-xs">Address on the ID: <b>{read.address}</b> <span className="text-muted-foreground">(the owner&apos;s address when the CR gives none)</span></p>}
+      {read.note && !read.busy && <div className="grid gap-4 sm:grid-cols-2">
+        <div className="space-y-1.5"><Label htmlFor="u-id_name">Name on the ID</Label><Input id="u-id_name" maxLength={160} autoComplete="off" autoCapitalize="characters" value={read.name ?? ""} onChange={(e) => editName(e.target.value)} /></div>
+        <div className="space-y-1.5"><Label htmlFor="u-id_address">Address on the ID</Label><Input id="u-id_address" maxLength={300} autoComplete="off" autoCapitalize="characters" value={address} onChange={(e) => onAddress(e.target.value)} /><p className="text-xs text-muted-foreground">Saved as the owner&apos;s address when the CR gives none.</p></div>
+      </div>}
       {read.nameCut && !read.busy && <p className="flex gap-1.5 rounded-md bg-amber-50 p-2 text-xs text-amber-900 dark:bg-amber-500/10 dark:text-amber-200" role="alert"><CircleAlert className="mt-0.5 size-3.5 shrink-0" aria-hidden /> Glare on the photo hides part of the name. Take the front again, tilted away from the light, or check the name against the ID.</p>}
       {read.nameMatches === true && <p className="flex items-center gap-1.5 text-xs text-emerald-800 dark:text-emerald-300"><Check className="size-3.5" aria-hidden /> The ID names the CR&apos;s owner ({crOwner}).</p>}
       {read.nameMatches === false && <p className="flex gap-1.5 rounded-md bg-amber-50 p-2 text-xs text-amber-900 dark:bg-amber-500/10 dark:text-amber-200" role="alert"><CircleAlert className="mt-0.5 size-3.5 shrink-0" aria-hidden /> The ID does not seem to name the CR&apos;s owner ({crOwner}). The seller on the deed must be the registered owner: check the name on the ID.</p>}

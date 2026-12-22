@@ -12,7 +12,7 @@ const COLUMN: Record<DocsField, string> = { classification: "classification", cr
 
 async function carInput(plate: string) {
   const car = await loadCar(plate);
-  if (!car) throw new Error("This car is not in Car documents.");
+  if (!car) throw new Error("This car is not in Documents.");
   const present = new Set(car.analysis.files.flatMap((f) => f.types));
   const flags = [...new Set(car.analysis.files.flatMap((f) => f.flags))];
   const { details } = await loadWorkflow(plate);

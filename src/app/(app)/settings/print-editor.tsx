@@ -88,7 +88,7 @@ export function PrintEditor({ company, print, onSave, today }: { company: Compan
             {text("footerNote", "Note at the bottom", 200)}
             <div className="grid gap-3 sm:grid-cols-2">{text("buyerLabel", "Left signature line", 40)}{text("receiverLabel", "Right signature line", 40)}</div>
             {text("transmittalReceiver", "Transfer liaison: who takes the originals", 100)}
-            {text("sheetReceiverName", "Car documents: the receiver's short name in the sheet notes", 20)}
+            {text("sheetReceiverName", "Documents: the receiver's short name in the sheet notes", 20)}
             <div className="space-y-1.5"><Label htmlFor="pr-color">Color of the receipt number</Label><div className="flex items-center gap-2"><input id="pr-color" type="color" value={pr.numberColor} onChange={(e) => setPr({ ...pr, numberColor: e.target.value })} onBlur={() => savePr(pr)} className="h-9 w-14 cursor-pointer rounded border bg-transparent" /><code className="text-xs text-muted-foreground">{pr.numberColor}</code></div></div>
             <div className="space-y-1.5"><Label htmlFor="pr-first">First receipt number</Label><Input id="pr-first" type="number" min={1} className="font-mono" value={pr.firstReceiptNo} onChange={(e) => setPr({ ...pr, firstReceiptNo: Math.max(1, Math.floor(Number(e.target.value)) || 1) })} onBlur={() => savePr(pr)} /><p className="text-xs text-muted-foreground">The first receipt gets this number, and the next ones count up. Raise it to jump ahead.</p></div>
           </CardContent></Card>

@@ -62,7 +62,7 @@ function View({ role, modules, name, badges = {}, pathname }: Props & { pathname
   const mine = "flex h-9 w-full items-center gap-2.5 rounded-lg px-2 text-left text-sm font-medium hover:bg-foreground/5 [&_svg]:size-4 [&_svg]:text-muted-foreground";
 
   return (
-    <div className="mac flex h-full flex-col rounded-[18px] border border-black/5 bg-[#f5f5f7] shadow-[0_1px_2px_rgb(0_0_0/0.03),0_8px_24px_rgb(0_0_0/0.04)] dark:border-white/10 dark:bg-[#1c1c1e]">
+    <div className="flex h-full flex-col rounded-[18px] border border-black/5 bg-[#f5f5f7] shadow-[0_1px_2px_rgb(0_0_0/0.03),0_8px_24px_rgb(0_0_0/0.04)] dark:border-white/10 dark:bg-[#1c1c1e]">
       <div className="px-3 pt-4 pb-3">
         <Brand className="mb-3 px-1.5 [&_img]:h-9" />
         {modules.includes("register") && <PlateFinder />}

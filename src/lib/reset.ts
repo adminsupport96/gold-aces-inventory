@@ -13,7 +13,7 @@ export interface ResetInfo {
 }
 
 export const RESETS: ResetInfo[] = [
-  { kind: "transactions", title: "Delete all transactions", phrase: "DELETE ALL TRANSACTIONS",
+  { kind: "transactions", title: "Delete all deals", phrase: "DELETE ALL DEALS",
     removes: "Every deal and receipt, their payments, proof photos and sync jobs, and the car folder links to deals. Deal numbers start again at D1001.",
     keeps: "Users, settings, the activity log, and everything in Google Sheets and Drive (the inventory sheet is not changed back)." },
   { kind: "sync", title: "Delete sync jobs", phrase: "DELETE SYNC JOBS",
@@ -22,11 +22,11 @@ export const RESETS: ResetInfo[] = [
   { kind: "activity", title: "Delete the activity log", phrase: "DELETE ACTIVITY LOG",
     removes: "Every line of the activity log. One line saying who cleared it is added.",
     keeps: "Deals, receipts, users and settings." },
-  { kind: "documents", title: "Delete the car documents list", phrase: "DELETE CAR DOCUMENTS LIST",
+  { kind: "documents", title: "Delete the documents list", phrase: "DELETE CAR DOCUMENTS LIST",
     removes: "The app's list of car folders and the files it has read and sorted.",
     keeps: "The files and folders in Google Drive. The list is rebuilt when Documentation refreshes the folders (the photos are read again)." },
   { kind: "everything", title: "Delete everything above", phrase: "DELETE EVERYTHING",
-    removes: "All of the above in one go: transactions, sync jobs, the activity log and the car documents list.",
+    removes: "All of the above in one go: deals, sync jobs, the activity log and the documents list.",
     keeps: "Users and their roles, the settings, and everything in Google Sheets and Drive." },
 ];
 

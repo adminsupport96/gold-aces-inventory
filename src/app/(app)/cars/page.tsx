@@ -17,7 +17,7 @@ import { CarsBoard } from "./cars-board";
 
 export default function CarsPage() {
   return (
-    <div className="wide-page mac max-lg:space-y-6">
+    <div className="wide-page max-lg:space-y-6">
       <div className="lg:hidden"><PageHeader title="Car Inventory" description={priceListSheetOn() ? "Cars in stock and sold. Change prices in the sheet, then reload." : "Cars in stock and sold. Open a car for its details."} /></div>
       <Suspense fallback={<div className="lg:p-6"><PageSkeleton /></div>}><Content /></Suspense>
     </div>
@@ -68,7 +68,7 @@ async function Content() {
       )}
       {openChecks > 0 && (
         <div className={NOTICE}>
-          <p className="min-w-0 flex-1">{openChecks} {openChecks === 1 ? "thing" : "things"} to check: Car Inventory and Car documents don&apos;t match, or a value could not be read.</p>
+          <p className="min-w-0 flex-1">{openChecks} {openChecks === 1 ? "thing" : "things"} to check: Car Inventory and Documents don&apos;t match, or a value could not be read.</p>
           <Button size="sm" variant="outline" nativeButton={false} render={<Link href="/data-check?tab=differences" />}>Open the data check</Button>
         </div>
       )}

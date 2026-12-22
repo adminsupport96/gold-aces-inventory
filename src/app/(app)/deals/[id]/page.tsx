@@ -53,11 +53,11 @@ async function Content({ params }: { params: PageProps<"/deals/[id]">["params"] 
         title={<>{deal.buyerName} <span className="font-normal text-muted-foreground">· {deal.unitName}</span></>}
         description={`Deal ${deal.dealNo} · ${deal.plates} · opened ${formatDate(deal.createdAt.slice(0, 10))} by ${deal.createdByName}`}
         actions={<>
-          <Button variant="outline" nativeButton={false} render={<Link href="/deals" />}>All transactions</Button>
+          <Button variant="outline" nativeButton={false} render={<Link href="/deals" />}>All deals</Button>
           {deal.status === "open" && deal.balance > 0 && <Button nativeButton={false} render={<Link href={`/new?deal=${deal.id}`} />}><Plus /> Add a payment</Button>}
         </>}
       />
-      <div className="grid gap-6 xl:grid-cols-[minmax(0,1fr)_22rem] xl:items-start">
+      <div className="grid grid-cols-1 gap-6 xl:grid-cols-[minmax(0,1fr)_22rem] xl:items-start">
         <div className="space-y-6">
           <Card>
             <CardHeader><CardTitle className="flex items-center justify-between gap-3">Where the money stands <DealStatusBadge status={status} /></CardTitle>

@@ -84,7 +84,7 @@ export function EditStock({ car, locations, onClose }: { car: CarRow; locations:
           <div className="space-y-1"><Label htmlFor="e-location">Location</Label><Input id="e-location" list="e-locations" value={f.location} onChange={(e) => set("location", e.target.value.toUpperCase())} /><datalist id="e-locations">{locations.map((l) => <option key={l} value={l} />)}</datalist></div>
           <div className="space-y-1"><Label htmlFor="e-tools">Tools</Label><Input id="e-tools" value={f.tools} onChange={(e) => set("tools", e.target.value)} /></div>
         </div>
-        <p className="text-xs text-muted-foreground">An Admin changes the other details with Edit details. The papers are in Car documents.</p>
+        <p className="text-xs text-muted-foreground">An Admin changes the other details with Edit details. The papers are in Documents.</p>
       </fieldset>
 
       <div className="flex flex-wrap items-center gap-2">

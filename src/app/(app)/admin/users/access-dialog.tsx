@@ -61,7 +61,7 @@ export function AccessDialog({ userId, name, role, grants, denies, locked }: { u
                     <div className="min-w-0"><p className="text-sm font-medium">{i.label}{SENSITIVE.includes(i.id) && <span className="ml-1.5 rounded bg-amber-100 px-1.5 py-0.5 text-[10px] font-medium text-amber-900">powerful</span>}</p>
                       <p className="text-xs text-muted-foreground">{has ? "Can open" : "Cannot open"}{inRole ? " · in the role" : ""}</p></div>
                     {floor ? <span className="text-xs text-muted-foreground">Always on for Admins</span> : (
-                      <div className="w-40"><NativeSelect aria-label={`${i.label} for ${name}`} value={choice[i.id]} onChange={(e) => setChoice({ ...choice, [i.id]: e.target.value as Choice })}>
+                      <div className="w-48"><NativeSelect aria-label={`${i.label} for ${name}`} value={choice[i.id]} onChange={(e) => setChoice({ ...choice, [i.id]: e.target.value as Choice })}>
                         {inRole ? <><option value="role">Included by the role</option><option value="hide">Hide</option></> : <><option value="role">Not included</option><option value="allow">Allow</option></>}
                       </NativeSelect></div>
                     )}

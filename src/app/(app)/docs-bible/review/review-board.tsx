@@ -26,9 +26,9 @@ export function ReviewBoard({ items, canEdit }: { items: ReviewRow[]; canEdit: b
   return (
     <div className="space-y-4">
       <div className="flex flex-wrap items-center gap-2">
-        <Button size="sm" variant={!showDone && kind === "all" ? "default" : "outline"} onClick={() => { setShowDone(false); setKind("all"); }}>All open ({open.length})</Button>
-        {kinds.map((k) => <Button key={k} size="sm" variant={!showDone && kind === k ? "default" : "outline"} onClick={() => { setShowDone(false); setKind(k); }}>{KIND_LABELS[k]} ({open.filter((i) => i.kind === k).length})</Button>)}
-        <Button size="sm" variant={showDone ? "default" : "ghost"} className="ml-auto" onClick={() => setShowDone(true)}>Settled ({done.length})</Button>
+        <Button role="tab" aria-selected={!showDone && kind === "all"} size="sm" variant={!showDone && kind === "all" ? "default" : "outline"} onClick={() => { setShowDone(false); setKind("all"); }}>All open ({open.length})</Button>
+        {kinds.map((k) => <Button key={k} role="tab" aria-selected={!showDone && kind === k} size="sm" variant={!showDone && kind === k ? "default" : "outline"} onClick={() => { setShowDone(false); setKind(k); }}>{KIND_LABELS[k]} ({open.filter((i) => i.kind === k).length})</Button>)}
+        <Button role="tab" aria-selected={showDone} size="sm" variant={showDone ? "default" : "ghost"} className="ml-auto" onClick={() => setShowDone(true)}>Settled ({done.length})</Button>
       </div>
       {!canEdit && <p className="rounded-lg bg-muted p-3 text-sm">Read only. Documentation and Admin settle these.</p>}
       {shown.length === 0 ? <p className="text-sm text-muted-foreground">{showDone ? "Nothing has been settled yet." : "Nothing is waiting for a decision."}</p> : (

@@ -47,10 +47,10 @@ export function EditDeal({ deal }: { deal: EditDealData }) {
   ];
   return (
     <>
-      <Button variant="outline" onClick={() => setOpen(true)}><Pencil /> Edit transaction {deal.dealNo}</Button>
-      <AskDialog open={open} onOpenChange={setOpen} title={`Edit transaction ${deal.dealNo}`} description="Super Admin only. Balances and the sale record are worked out again, and the change is logged. Payments, receipt numbers and dates are changed on each receipt."
+      <Button variant="outline" onClick={() => setOpen(true)}><Pencil /> Edit deal {deal.dealNo}</Button>
+      <AskDialog open={open} onOpenChange={setOpen} title={`Edit deal ${deal.dealNo}`} description="Super Admin only. Balances and the sale record are worked out again, and the change is logged. Payments, receipt numbers and dates are changed on each receipt."
         fields={fields} confirm="Save the changes"
-        onConfirm={async (v) => { const r = await editDeal(deal.id, v); if (!r.ok) return r.error; toast.success("The transaction was updated."); router.refresh(); }} />
+        onConfirm={async (v) => { const r = await editDeal(deal.id, v); if (!r.ok) return r.error; toast.success("The deal was updated."); router.refresh(); }} />
     </>
   );
 }

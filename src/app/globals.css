@@ -179,32 +179,42 @@
 /* Hide brand (hide-brand.tsx): the logo keeps its room, so nothing moves */
 html[data-hide-brand] .brand { visibility: hidden; }
 
-html:has(.app-shell) { --font-geist-sans: -apple-system, system-ui, sans-serif; } /* the device's own letters */
+html:has(.app-shell, .login-page) { --font-geist-sans: -apple-system, system-ui, sans-serif; } /* the device's own letters */
 
-/* The app on a computer (from 1024 px, 22 Dec 2026), like a Mac app: gold main buttons, soft grays, round buttons. Only inside .mac: the sidebar and
-   the pages already redesigned (Car Inventory). The other pages keep their look until their turn. */
-@media (width >= 64rem) {
-  .mac { --primary: #f5b800; --primary-foreground: #2b1f00; --ring: #b07c00; --muted: #f5f5f7; --secondary: #ebebf0; --accent: #f0f0f5; --muted-foreground: #636368; --border: #e3e3e8; --input: #d9d9df; }
-  .dark .mac { --primary: #ffc933; --ring: #ffc933; --muted: #1f1f21; --secondary: #3a3a3c; --accent: #2c2c2e; --muted-foreground: #aeaeb4; --border: #38383a; --input: #48484a; }
-  .mac .text-primary { color: #7a5600; }
-  .dark .mac .text-primary { color: var(--primary); }
-  .mac [data-slot="button"] { border-radius: 999px; }
+/* The signed-in app (.app-shell) and its login page (.login-page, 22 Dec 2026), feeling like an Apple app: gold main buttons and soft grays, on phones and computers. On <html>, so windows
+   that open over the page have it too. The seller's form is left out: it must not look like Gold Aces. */
+@media screen {
+  html:has(.app-shell, .login-page) { --primary: #f5b800; --primary-foreground: #2b1f00; --ring: #b07c00; --muted: #f5f5f7; --secondary: #ebebf0; --accent: #f0f0f5; --muted-foreground: #636368; --border: #e3e3e8; --input: #d9d9df; }
+  html.dark:has(.app-shell, .login-page) { --primary: #ffc933; --primary-foreground: #2b1f00; --ring: #ffc933; --muted: #1f1f21; --secondary: #3a3a3c; --accent: #2c2c2e; --muted-foreground: #aeaeb4; --border: #38383a; --input: #48484a; }
+  html:has(.app-shell, .login-page) .text-primary { color: #7a5600; } /* gold words cannot be read on white */
+  html.dark:has(.app-shell, .login-page) .text-primary { color: var(--primary); }
 }
 
-/* The app on a phone or tablet (below 1024 px, 22 Dec 2026): white cards without lines on a light gray page, rounder, with gold for the main buttons.
-   Only inside the signed-in app (.app-shell): the seller's form must not look like Gold Aces. A computer keeps its look. */
+/* A computer (from 1024 px), like a Mac app: round buttons, and gray cards without lines on a white page. A box inside a card is white; so is a table, which
+   keeps its line. The filters picked are gray, not gold. A page that draws its own (wide-page: Car Inventory) is left as it is. */
+@media screen and (width >= 64rem) {
+  html:has(.app-shell) { --font-geist-mono: var(--font-geist-sans); }
+  html:has(.app-shell, .login-page) [data-slot="button"] { border-radius: 1.25rem; }
+  .app-shell main:not(:has(.wide-page)) {
+    .ring-foreground\/10 { --card: #f5f5f7; --muted: #e9e9ee; --border: #dcdce2; --color-zinc-100: #e4e4e9; --tw-ring-color: transparent; }
+    .ring-foreground\/10 .ring-foreground\/10, .ring-foreground\/10:has(> table) { --card: var(--background); --muted: #f5f5f7; --tw-ring-color: var(--border); }
+    [role="tab"]:is(.rounded-full, [data-slot="button"]) { border-color: transparent; }
+    [role="tab"]:is(.rounded-full, [data-slot="button"]).bg-primary { background-color: var(--secondary); color: var(--foreground); font-weight: 600; }
+  }
+  .dark .app-shell main:not(:has(.wide-page)) {
+    .ring-foreground\/10 { --card: #1c1c1e; --muted: #2c2c2e; --border: #3a3a3c; }
+    .ring-foreground\/10 .ring-foreground\/10, .ring-foreground\/10:has(> table) { --card: var(--background); --muted: #1f1f21; }
+  }
+  @layer components { .app-shell main:not(:has(.wide-page)) .ring-foreground\/10 { background-color: var(--card); } }
+  .app-shell main :is([type="checkbox"], [type="radio"]) { accent-color: var(--primary); }
+  html:not(.dark) .app-shell main :is(input, select, textarea).bg-transparent { background-color: #fff; }
+}
+
+/* A phone or tablet (below 1024 px): white cards without lines on a light gray page, rounder. */
 @media screen and (width < 64rem) {
-  html:has(.app-shell) {
-    --radius: 1rem; --page: #f2f2f7; --primary: #f5b800; --primary-foreground: #2b1f00; --ring: #b07c00;
-    --muted: #f0f0f5; --secondary: #ebebf0; --accent: #f0f0f5; --muted-foreground: #636368; --border: #e3e3e8; --input: #d9d9df;
-  }
-  html.dark:has(.app-shell) {
-    --page: #000; --background: #1c1c1e; --card: #1c1c1e; --popover: #1c1c1e; --primary: #ffc933; --primary-foreground: #2b1f00; --ring: #ffc933;
-    --muted: #2c2c2e; --secondary: #3a3a3c; --accent: #2c2c2e; --muted-foreground: #aeaeb4; --border: #38383a; --input: #48484a;
-  }
+  html:has(.app-shell) { --radius: 1rem; --page: #f2f2f7; --muted: #f0f0f5; }
+  html.dark:has(.app-shell) { --page: #000; --background: #1c1c1e; --card: #1c1c1e; --popover: #1c1c1e; --muted: #2c2c2e; }
   html:has(.app-shell) body { background: var(--page); }
-  html:has(.app-shell) .text-primary { color: #7a5600; } /* gold words cannot be read on white */
-  html.dark:has(.app-shell) .text-primary { color: var(--primary); }
   /* the outlined boxes of every page become cards; a box inside a card keeps its line */
   .app-shell main .ring-foreground\/10:not(.ring-foreground\/10 *) { --tw-ring-color: transparent; }
   @layer components { .app-shell main .ring-foreground\/10 { background-color: var(--card); } }

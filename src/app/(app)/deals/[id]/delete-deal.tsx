@@ -16,7 +16,7 @@ export function DeleteDeal({ dealId, dealNo, receipts, proofs }: { dealId: strin
   return (
     <Card size="sm" className="gap-0 py-0">
       <details className="group">
-        <summary className="flex cursor-pointer list-none flex-wrap items-center gap-3 p-4 font-heading text-base font-medium">Delete this transaction (Admin)<span className="ml-auto text-xs font-normal text-muted-foreground group-open:hidden">Show</span></summary>
+        <summary className="flex cursor-pointer list-none flex-wrap items-center gap-3 p-4 font-heading text-base font-medium">Delete this deal (Admin)<span className="ml-auto text-xs font-normal text-muted-foreground group-open:hidden">Show</span></summary>
         <CardContent className="space-y-3 pb-4 text-sm">
           <p className="text-muted-foreground">For a test or a mistake. It cannot be undone in the app.</p>
           <ul className="list-disc space-y-1 pl-5 text-muted-foreground">
@@ -28,7 +28,7 @@ export function DeleteDeal({ dealId, dealNo, receipts, proofs }: { dealId: strin
           <Button variant="destructive" onClick={() => setOpen(true)}><Trash2 /> Delete {dealNo}</Button>
         </CardContent>
       </details>
-      <AskDialog open={open} onOpenChange={setOpen} title={`Delete transaction ${dealNo}?`} description="Everything listed above is deleted. Type the deal number to confirm."
+      <AskDialog open={open} onOpenChange={setOpen} title={`Delete deal ${dealNo}?`} description="Everything listed above is deleted. Type the deal number to confirm."
         fields={[{ id: "no", label: `Type ${dealNo}`, required: true }]} confirm="Yes, delete it" danger
         onConfirm={async (v) => { const r = await deleteDeal(dealId, v.no); if (!r.ok) return r.error; toast.success(r.message); router.push("/deals"); router.refresh(); }} />
     </Card>

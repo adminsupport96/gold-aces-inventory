@@ -58,7 +58,7 @@ async function Content({ searchParams }: { searchParams: PageProps<"/activity">[
   return (
     <>
       <div className="flex flex-wrap gap-1.5">
-        {TYPES.map(([k, label]) => <Button key={k} size="sm" variant={type === k ? "default" : "outline"} className={cn("rounded-full")} nativeButton={false} render={<Link href={k ? `/activity?type=${k}` : "/activity"} />}>{label}</Button>)}
+        {TYPES.map(([k, label]) => <Button key={k} role="tab" aria-selected={type === k} size="sm" variant={type === k ? "default" : "outline"} className={cn("rounded-full")} nativeButton={false} render={<Link href={k ? `/activity?type=${k}` : "/activity"} />}>{label}</Button>)}
       </div>
       <div className="overflow-x-auto rounded-xl ring-1 ring-foreground/10">
         <table className="w-full text-sm"><thead className="bg-muted/50 text-left text-xs tracking-wide text-muted-foreground uppercase"><tr><th className="px-4 py-2.5">When</th><th className="px-4 py-2.5">Who</th><th className="px-4 py-2.5">What</th><th /></tr></thead><tbody>

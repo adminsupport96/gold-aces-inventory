@@ -13,7 +13,7 @@ export default function DealsPage() {
   return (
     <div className="space-y-6">
       <PageHeader
-        title="Transactions"
+        title="Deals"
         description="Every sale, its payments and what is still owed."
       />
       <Suspense fallback={<PageSkeleton />}><Content /></Suspense>

@@ -99,7 +99,7 @@ export async function editDeal(dealId: string, v: Record<string, string>): Promi
   const db = createAdminClient();
   const { data: deal } = await db.from("deals").select("*").eq("id", dealId).maybeSingle();
   if (!deal) return { ok: false, error: "That deal was not found." };
-  if (deal.status === "cancelled") return { ok: false, error: "A cancelled transaction cannot be changed." };
+  if (deal.status === "cancelled") return { ok: false, error: "A cancelled deal cannot be changed." };
   const name = clean(v.buyer), address = clean(v.address), contact = clean(v.contact);
   if (!name) return { ok: false, error: "The buyer's name is required." };
   const money = (k: string) => (clean(v[k]) ? toCentavos(v[k]) : 0);
@@ -142,7 +142,7 @@ export async function editDeal(dealId: string, v: Record<string, string>): Promi
     const { data: car } = await (db as unknown as SupabaseClient).from("docs_units_current").select("plate_no").eq("plate_no", u.plate).limit(1);
     if (!car?.length) return { ok: false, error: `${u.display} is not in the car list. Add the car first, or check the plate.` };
     const { data: clash } = await db.from("deal_units").select("id").eq("plate_no", u.plate).eq("active", true).neq("deal_id", dealId).limit(1);
-    if (clash?.length) return { ok: false, error: `${u.display} already has another live transaction.` };
+    if (clash?.length) return { ok: false, error: `${u.display} already has another live deal.` };
   }
 
   const loan = financing ? t.loan : 0;
@@ -197,7 +197,7 @@ export async function addEarlierReceipt(dealId: string, v: Record<string, string
   const amount = toCentavos(v.amount ?? "");
   if (!no || !isDay(date)) return { ok: false, error: "The receipt number and date are required." };
   if (!amount || amount <= 0) return { ok: false, error: "The amount is not valid." };
-  if (amount > Math.round(Number(deal.opening_paid ?? 0) * 100)) return { ok: false, error: "That is more than \"Paid before the first receipt\" on the transaction. Raise that amount first." };
+  if (amount > Math.round(Number(deal.opening_paid ?? 0) * 100)) return { ok: false, error: "That is more than \"Paid before the first receipt\" on the deal. Raise that amount first." };
   const method = /^(check|cheque)/i.test(clean(v.method)) ? "check" : "cash";
   const pesos = Number(fromCentavos(amount));
   const { data: r, error } = await db.from("receipts").insert({ deal_id: dealId, receipt_no: no, receipt_date: date, kind, amount: pesos, payout: 0, balance_after: 0, status: "approved", submitted_by: user.id, reviewed_by: user.id, reviewed_at: new Date().toISOString(), notes: [] } as never).select("id").single();
@@ -221,7 +221,7 @@ export async function editReceipt(receiptId: string, v: Record<string, string>):
   if (!rc) return { ok: false, error: "That receipt was not found." };
   if (rc.status === "void") return { ok: false, error: "A voided receipt cannot be changed." };
   const { data: deal } = await db.from("deals").select("*").eq("id", rc.deal_id).maybeSingle();
-  if (!deal || deal.status === "cancelled") return { ok: false, error: "That transaction is cancelled and cannot be changed." };
+  if (!deal || deal.status === "cancelled") return { ok: false, error: "That deal is cancelled and cannot be changed." };
   const no = clean(v.no), date = clean(v.date);
   if (!no) return { ok: false, error: "The receipt number is required." };
   if (!isDay(date)) return { ok: false, error: "The receipt date is not a valid date." };

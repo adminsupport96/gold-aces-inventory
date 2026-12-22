@@ -54,23 +54,20 @@ export default function LoginPage() {
   });
 
   return (
-    <main className="min-h-svh lg:grid lg:grid-cols-2">
+    <main className="login-page min-h-svh lg:grid lg:grid-cols-2">
       {/* Brand panel: desktop only. */}
-      <section className="relative hidden overflow-hidden bg-primary p-12 text-primary-foreground lg:flex lg:flex-col lg:justify-between xl:p-16">
-        <div aria-hidden className="pointer-events-none absolute -top-24 -right-24 size-[28rem] rounded-full bg-primary-foreground/10 blur-3xl" />
+      <section className="relative hidden overflow-hidden bg-[#1c1c1e] p-12 text-white lg:flex lg:flex-col lg:justify-between xl:p-16">
+        <div aria-hidden className="pointer-events-none absolute -top-24 -right-24 size-[28rem] rounded-full bg-[#f5b800]/15 blur-3xl" />
         <div className="relative">
-          {/* the panel is the page's "primary", the other way round from the page: the bright logo on a light page's dark panel, and back */}
           {/* eslint-disable-next-line @next/next/no-img-element */}
-          <img src="/brand/gold-aces-logo-light.png" alt="Gold Aces" className="brand h-20 w-auto dark:hidden" />
-          {/* eslint-disable-next-line @next/next/no-img-element */}
-          <img src="/brand/gold-aces-logo-dark.png" alt="" aria-hidden className="brand hidden h-20 w-auto dark:block" />
+          <img src="/brand/gold-aces-logo-light.png" alt="Gold Aces" className="brand h-20 w-auto" />
         </div>
 
         <div className="relative max-w-md space-y-8">
           <h2 className="text-4xl font-semibold tracking-tight text-balance">Receipts, cars and papers, all in one app.</h2>
           <ul className="space-y-4">
             {HIGHLIGHTS.map(({ icon: Icon, text }) => (
-              <li key={text} className="flex items-start gap-3 text-primary-foreground/80">
+              <li key={text} className="flex items-start gap-3 text-white/80">
                 <Icon className="mt-0.5 size-5 shrink-0" aria-hidden />
                 <span className="text-sm">{text}</span>
               </li>

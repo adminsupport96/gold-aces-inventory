@@ -101,8 +101,6 @@ async function SyncContent({ searchParams }: { searchParams: PageProps<"/admin/s
 
   return (
     <>
-      {isSuper(me.role) && <GrokbotPanel missing={grokbotMissing()} />}
-      {isSuper(me.role) && <QueuePanel />}
       <PageHeader
         title="Sync jobs"
         description={`Runs after a receipt or deal changes. Failed jobs retry by themselves, up to ${MAX_ATTEMPTS} times.`}
@@ -165,6 +163,8 @@ async function SyncContent({ searchParams }: { searchParams: PageProps<"/admin/s
           </div>
         )}
       />
+      {isSuper(me.role) && <GrokbotPanel missing={grokbotMissing()} />}
+      {isSuper(me.role) && <QueuePanel />}
     </>
   );
 }

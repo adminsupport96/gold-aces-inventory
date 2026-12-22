@@ -56,7 +56,7 @@ const plateSchema = z.string().min(5).max(20);
 /** The rules for this car right now. The server enforces them, so pressing a button out of order never works, whatever the page showed. */
 async function rulesFor(plate: string) {
   const stage = await stageFor(plate);
-  if (!stage) throw new Error("This car is not in Car documents.");
+  if (!stage) throw new Error("This car is not in Documents.");
   return stage.rules;
 }
 

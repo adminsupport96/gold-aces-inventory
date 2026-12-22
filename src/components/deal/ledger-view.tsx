@@ -11,8 +11,8 @@ function Row({ row }: { row: LedgerRow }) {
     <div className={cn("flex items-start justify-between gap-6 border-t px-4 py-2.5 first:border-t-0", row.kind === "sub" && "bg-muted font-semibold", row.kind === "total" && BAR[(row.tone as keyof typeof BAR) ?? "owe"], row.tone === "we" && row.kind === "sub" && "text-amber-800")}>
       <div className="min-w-0">
         <p className={cn(row.kind !== "sub" && row.kind !== "total" && "font-medium")}>{row.label}</p>
-        {row.detail && <p className={cn("text-xs", row.kind === "total" ? "text-white/70" : "text-muted-foreground")}>{row.detail}</p>}
-        {row.note && <p className={cn("text-xs font-normal", row.kind === "total" ? "text-white/70" : "text-muted-foreground")}>{row.note}</p>}
+        {row.detail && <p className={cn("text-xs", row.kind === "total" ? "opacity-75" : "text-muted-foreground")}>{row.detail}</p>}
+        {row.note && <p className={cn("text-xs font-normal", row.kind === "total" ? "opacity-75" : "text-muted-foreground")}>{row.note}</p>}
       </div>
       <p className={cn("shrink-0 tabular-nums whitespace-nowrap", row.kind === "less" && "text-muted-foreground", row.kind === "total" && "text-xl font-semibold")}>{amount}</p>
     </div>

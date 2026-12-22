@@ -197,7 +197,7 @@ export function PapersCard({ approved = false, data, rules, readOnly = false, co
           {selectedItem && !selectedItem.present && !readOnly && <p className="text-sm text-muted-foreground">Add it with <b>Upload documents</b> at the top of the Papers card. Already in the folder? Change its type in <b>Other photos</b>.</p>}
           {register && col && (
             <div className="space-y-2 rounded-lg bg-muted p-3 text-sm">
-              <p className="font-medium">Car documents says</p>
+              <p className="font-medium">Documents says</p>
               {canEditRegister
                 ? <NativeSelect aria-label={`Car record: ${selectedItem?.label}`} value={regValue ?? ""} disabled={busy} onChange={(e) => run(async () => { const r = await saveCellAction(register.id, col, e.target.value, regValue); return { ok: r.ok, message: r.ok ? "Saved." : r.message ?? "Could not save." }; })}><option value="">(empty)</option>{REG_CHOICES.map((c) => <option key={c} value={c}>{c}</option>)}</NativeSelect>
                 : <span className={`rounded px-1.5 py-0.5 text-xs font-medium ${regValue ? REG_CHIP[regValue] : ""}`}>{regValue ?? "(empty)"}</span>}

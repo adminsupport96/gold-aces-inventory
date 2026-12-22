@@ -39,13 +39,13 @@ export function compareOrDates(plate: string, docs: string | null, sources: OrSo
   const byDate = new Map<string, string[]>();
   for (const s of dated) byDate.set(s.date, [...(byDate.get(s.date) ?? []), s.name]);
   if (!docs) {
-    if (byDate.size === 1) { const [[date, names]] = [...byDate]; return [{ kind: "fill", plate, value: date, docsValue: null, sources: names, message: `OR expiry: Car documents had none; ${names.join(" and ")} say${names.length === 1 ? "s" : ""} ${date}.` }]; }
+    if (byDate.size === 1) { const [[date, names]] = [...byDate]; return [{ kind: "fill", plate, value: date, docsValue: null, sources: names, message: `OR expiry: Documents had none; ${names.join(" and ")} say${names.length === 1 ? "s" : ""} ${date}.` }]; }
     if (byDate.size > 1) {
       const first = dated[0];
-      return [{ kind: "disagree", plate, value: first.date, docsValue: null, sources: dated.map((d) => d.name), message: `OR expiry: Car documents has none and the sheets disagree: ${[...byDate].map(([d, n]) => `${d} (${n.join(", ")})`).join(" / ")}.` }];
+      return [{ kind: "disagree", plate, value: first.date, docsValue: null, sources: dated.map((d) => d.name), message: `OR expiry: Documents has none and the sheets disagree: ${[...byDate].map(([d, n]) => `${d} (${n.join(", ")})`).join(" / ")}.` }];
     }
     return [];
   }
   const counts = (d: string, names: string[]) => d !== docs && (names.some((n) => dated.find((s) => s.name === n)?.kind !== "older") || d > docs);
-  return [...byDate].filter(([d, names]) => counts(d, names)).map(([d, names]) => ({ kind: "differs" as const, plate, value: d, docsValue: docs, sources: names, message: `OR expiry: ${names.join(" and ")} say${names.length === 1 ? "s" : ""} ${d}, Car documents says ${docs}.` }));
+  return [...byDate].filter(([d, names]) => counts(d, names)).map(([d, names]) => ({ kind: "differs" as const, plate, value: d, docsValue: docs, sources: names, message: `OR expiry: ${names.join(" and ")} say${names.length === 1 ? "s" : ""} ${d}, Documents says ${docs}.` }));
 }

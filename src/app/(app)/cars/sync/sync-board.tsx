@@ -17,7 +17,7 @@ import { settleAction } from "./actions";
 
 const HELP: Partial<Record<SyncField, string>> = {
   docs_code: "Kept as typed. Say what this code means, then press Noted.",
-  unmatched: "In Car Inventory but not in Car documents. Add it, or link it to the right plate.",
+  unmatched: "In Car Inventory but not in Documents. Add it, or link it to the right plate.",
   odd_value: "Odd value, kept as typed. Fix it on the car, then press Noted.",
 };
 
@@ -42,8 +42,8 @@ function ItemRow({ item }: { item: SyncRow }) {
       {HELP[item.field] && item.status === "open" && <p className="text-xs text-muted-foreground">{HELP[item.field]}</p>}
       {item.status === "open" && (
         <div className="flex flex-wrap gap-2">
-          {choices.includes("list") && <Button size="sm" disabled={pending} onClick={() => run("list")}>{pending && <Loader2 className="animate-spin" />} {multiSource ? "Use the other sheet&apos;s" : "Use the price list&apos;s"}</Button>}
-          {choices.includes("docs") && <Button size="sm" variant="outline" disabled={pending} onClick={() => run("docs")}>{multiSource ? "Use the car record&apos;s" : "Keep Gold Aces&apos;s"}</Button>}
+          {choices.includes("list") && <Button size="sm" disabled={pending} onClick={() => run("list")}>{pending && <Loader2 className="animate-spin" />} {multiSource ? "Use the other sheet's" : "Use the price list's"}</Button>}
+          {choices.includes("docs") && <Button size="sm" variant="outline" disabled={pending} onClick={() => run("docs")}>{multiSource ? "Use the car record's" : "Keep the app's"}</Button>}
           {item.field === "unmatched" && <Button size="sm" disabled={pending} onClick={() => run("add")}>{pending && <Loader2 className="animate-spin" />} Add this car to Gold Aces</Button>}
           {item.field === "unmatched" && (
             <span className="flex items-center gap-1.5">
@@ -69,12 +69,12 @@ export function SyncBoard({ items }: { items: SyncRow[] }) {
   return (
     <div className="space-y-4">
       <div className="flex flex-wrap items-center gap-1.5">
-        <Button size="sm" variant={!showDone && field === "all" ? "default" : "outline"} onClick={() => { setShowDone(false); setField("all"); }}>All open ({open.length})</Button>
-        {fields.map((f) => <Button key={f} size="sm" variant={!showDone && field === f ? "default" : "outline"} onClick={() => { setShowDone(false); setField(f); }}>{FIELD_LABELS[f]} ({open.filter((i) => i.field === f).length})</Button>)}
-        <Button size="sm" variant={showDone ? "default" : "outline"} className="ml-auto" onClick={() => setShowDone(true)}>Settled ({done.length})</Button>
+        <Button role="tab" aria-selected={!showDone && field === "all"} size="sm" variant={!showDone && field === "all" ? "default" : "outline"} onClick={() => { setShowDone(false); setField("all"); }}>All open ({open.length})</Button>
+        {fields.map((f) => <Button key={f} role="tab" aria-selected={!showDone && field === f} size="sm" variant={!showDone && field === f ? "default" : "outline"} onClick={() => { setShowDone(false); setField(f); }}>{FIELD_LABELS[f]} ({open.filter((i) => i.field === f).length})</Button>)}
+        <Button role="tab" aria-selected={showDone} size="sm" variant={showDone ? "default" : "outline"} className="ml-auto" onClick={() => setShowDone(true)}>Settled ({done.length})</Button>
       </div>
       {cars.length === 0 ? (
-        <EmptyState icon={CircleCheck} title={showDone ? "Nothing settled yet" : "Car Inventory and Car documents agree"} description={showDone ? "Settled items show here." : "Car Inventory and Car documents match for every car."} />
+        <EmptyState icon={CircleCheck} title={showDone ? "Nothing settled yet" : "Car Inventory and Documents agree"} description={showDone ? "Settled items show here." : "Car Inventory and Documents match for every car."} />
       ) : (
         <div className="space-y-3">
           {cars.map(([plate, list]) => (

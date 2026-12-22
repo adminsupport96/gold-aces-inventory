@@ -58,7 +58,7 @@ test("an AR finds its car folder; Documentation checks the papers, Sales adds th
 
   const docs = await as(browser, "docs");
   await docs.goto("/documents");
-  await expect(docs.getByRole("heading", { name: "Car documents" })).toBeVisible();
+  await expect(docs.getByRole("heading", { name: "Documents", exact: true })).toBeVisible();
   // the two with no single folder need a person (the list also holds the real folders, so no counts here)
   await docs.getByLabel("Search cars").fill("ZZT");
   await expect(docs.getByRole("link", { name: /ZZT.?7002/ }).first()).toContainText("Folder not linked");
@@ -140,7 +140,7 @@ test("an AR finds its car folder; Documentation checks the papers, Sales adds th
 
   // Sales: the plate leads to the right car, then the papers go in
   const sales = await as(browser, "sales");
-  await expect(sales.getByRole("link", { name: "Car documents" }).first()).toBeVisible(); // everyone can look, nobody but Documentation and Admin can act
+  await expect(sales.getByRole("link", { name: "Documents", exact: true }).first()).toBeVisible(); // everyone can look, nobody but Documentation and Admin can act
   const viewer = await as(browser, "marketing");
   await viewer.goto("/documents/ZZT7001/transmittal"); // Online Marketing only look: no transmittal
   await expect(viewer.getByText("You don't have access to this page.")).toBeVisible();
@@ -172,7 +172,7 @@ test("an AR finds its car folder; Documentation checks the papers, Sales adds th
   expect((await refused.json()).error).toMatch(/no folder in Drive for this plate/); // a plate with no car folder is refused (a car with no sale yet is fine: the AR is one of the three OUT photos)
   // the old page is gone: its address leads to Car documents
   await sales.goto("/upload-documents");
-  await expect(sales.getByRole("heading", { name: "Car documents" })).toBeVisible();
+  await expect(sales.getByRole("heading", { name: "Documents", exact: true })).toBeVisible();
   await expect(sales.getByRole("link", { name: "Upload documents" })).toHaveCount(0);
   await sales.goto("/documents/ZZT7001?tab=payments");
 
@@ -414,7 +414,7 @@ test("each role sees only its own pages", async ({ browser }) => {
 
   const admin = await as(browser, "admin");
   await admin.goto("/documents");
-  await expect(admin.getByRole("heading", { name: "Car documents" })).toBeVisible();
+  await expect(admin.getByRole("heading", { name: "Documents", exact: true })).toBeVisible();
   await admin.close();
 });
 
@@ -468,12 +468,12 @@ test("an Admin deletes a whole transaction: only after typing the deal number, a
   // only an Admin sees the box
   const docs = await as(browser, "docs");
   await docs.goto(`/deals/${ar.deal_id}`);
-  await expect(docs.getByText("Delete this transaction (Admin)")).toHaveCount(0);
+  await expect(docs.getByText("Delete this deal (Admin)")).toHaveCount(0);
   await docs.close();
 
   const admin = await as(browser, "admin");
   await admin.goto(`/deals/${ar.deal_id}`);
-  await admin.getByText("Delete this transaction (Admin)").click();
+  await admin.getByText("Delete this deal (Admin)").click();
   await admin.getByRole("button", { name: `Delete ${deal.deal_no}` }).click();
   const dialog = admin.getByRole("dialog");
   await dialog.getByLabel(`Type ${deal.deal_no}`).fill("D0");
@@ -561,7 +561,7 @@ test("A saved receipt makes the sale record of its car, or joins the one that is
   await expect(admin.getByRole("link", { name: /ZZT7030: In process/ })).toBeVisible({ timeout: 20_000 });
   // deleting the transaction deletes the record it made
   await admin.goto(`/deals/${a.deal_id}`);
-  await admin.getByText("Delete this transaction (Admin)").click();
+  await admin.getByText("Delete this deal (Admin)").click();
   const dealNo = (await db.from("deals").select("deal_no").eq("id", a.deal_id).single()).data.deal_no;
   await admin.getByRole("button", { name: `Delete ${dealNo}` }).click();
   await admin.getByRole("dialog").getByLabel(`Type ${dealNo}`).fill(dealNo);

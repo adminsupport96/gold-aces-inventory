@@ -74,7 +74,7 @@ function Report({ plate, jobs, today, canDecide, pending }: { plate: string; job
       <header className="flex flex-wrap items-center gap-x-3 gap-y-1 border-b px-4 py-3 text-sm">
         {first.unitId ? <Link href={`/documents/${plate}`} className="font-semibold underline-offset-2 hover:underline">{plate}</Link> : <span className="font-semibold">{plate}</span>}
         {car && <span className="text-muted-foreground">{car}</span>}
-        {!first.unitId && <Pill tone="zinc">Not in Car documents</Pill>}
+        {!first.unitId && <Pill tone="zinc">Not in Documents</Pill>}
         {first.reportedBy && pending && <span className="text-muted-foreground">reported by {first.reportedBy}</span>}
         {pending && canDecide && (
           <span className="ml-auto flex flex-wrap items-center gap-2">
@@ -129,7 +129,7 @@ export function RepairsBoard({ repairs, today, canDecide }: { repairs: Repair[];
         {tile("Late", late.size, "cars with a job past its due date", late.size ? "text-red-700 dark:text-red-300" : "")}
       </div>
       <div className="flex flex-wrap items-center gap-2">
-        {TABS.map(([t, label]) => <Button key={t} size="sm" variant={tab === t ? "default" : "outline"} onClick={() => setTab(t)}>{label} ({counts[t]})</Button>)}
+        {TABS.map(([t, label]) => <Button key={t} role="tab" aria-selected={tab === t} size="sm" variant={tab === t ? "default" : "outline"} onClick={() => setTab(t)}>{label} ({counts[t]})</Button>)}
         {tab === "open" && <label className="flex items-center gap-2 text-sm"><input type="checkbox" className="size-4" checked={offOnly} onChange={(e) => setOffOnly(e.target.checked)} />Off display only</label>}
         <Input aria-label="Search repairs" className="h-9 w-full sm:ml-auto sm:w-56" placeholder="Search plate or problem" value={q} onChange={(e) => setQ(e.target.value)} />
       </div>

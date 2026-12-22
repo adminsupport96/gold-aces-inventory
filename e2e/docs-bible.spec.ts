@@ -26,7 +26,7 @@ test.afterAll(remove);
 test("Documentation edits a paper cell with undo and history; the car's identity is read only; Sales only look", async ({ browser }) => {
   const docs = await as(browser, "docs");
   await docs.goto("/documents");
-  await expect(docs.getByRole("heading", { name: "Car documents" })).toBeVisible();
+  await expect(docs.getByRole("heading", { name: "Documents", exact: true })).toBeVisible();
   await docs.getByRole("tab", { name: /Table/ }).click();
   await docs.getByLabel("Search").fill(PLATE);
   await expect(docs.getByText("1 of ", { exact: false })).toBeVisible();

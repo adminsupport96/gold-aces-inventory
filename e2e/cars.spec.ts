@@ -83,7 +83,7 @@ test("the Admin's go-live check runs and reports on the settings, the database a
   await expect(admin.getByRole("heading", { name: "Database", exact: true })).toBeVisible();
   await expect(admin.getByRole("heading", { name: "Car Inventory (database)" })).toBeVisible();
   await expect(admin.getByText("Cars in Car Inventory")).toBeVisible();
-  await expect(admin.getByRole("heading", { name: "Car documents (database)" })).toBeVisible();
+  await expect(admin.getByRole("heading", { name: "Documents (database)" })).toBeVisible();
   await expect(admin.getByRole("heading", { name: "Cut-over" })).toBeVisible(); // the old sheet is checked for changes made after the move
   await admin.close();
 

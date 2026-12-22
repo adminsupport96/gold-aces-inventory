@@ -15,7 +15,7 @@ import { ToMoveCard } from "./to-move-card";
 export default function NewCarsPage() {
   return (
     <div className="space-y-6">
-      <PageHeader title="New cars to price" description={priceListSheetOn() ? "Set a price. It is saved to the car's PRICELIST row." : "Set a price, and the car goes into Car Inventory."} />
+      <PageHeader title="Prices" description={priceListSheetOn() ? "Set a price. It is saved to the car's PRICELIST row." : "Set a price, and the car goes into Car Inventory."} />
       <Suspense fallback={<PageSkeleton />}><Content /></Suspense>
     </div>
   );

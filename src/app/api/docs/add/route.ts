@@ -21,7 +21,7 @@ const SCREEN = "in" as const;
 export async function POST(request: Request) {
   const user = await getCurrentUser();
   if (!user) return fail("Not logged in", 401);
-  if (!user.modules.includes("documents")) return fail("You do not have the Car documents module.", 403);
+  if (!user.modules.includes("documents")) return fail("You do not have the Documents module.", 403);
 
   const form = await request.formData().catch(() => null);
   const plate = String(form?.get("plate") ?? "").slice(0, 20);

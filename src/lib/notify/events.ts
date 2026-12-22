@@ -42,7 +42,7 @@ export async function receiptSaved(receiptId: string): Promise<void> {
 export async function transactionDeleted(actorId: string, what: { dealNo: string; buyer: string; receipts: number }): Promise<void> {
   try {
     const who = await nameOf(actorId);
-    await tell({ category: "void_cancel", except: actorId, text: `🗑 Transaction deleted\n${what.dealNo} · ${what.buyer} · ${what.receipts} ${what.receipts === 1 ? "receipt" : "receipts"}\nBy ${who}.` });
+    await tell({ category: "void_cancel", except: actorId, text: `🗑 Deal deleted\n${what.dealNo} · ${what.buyer} · ${what.receipts} ${what.receipts === 1 ? "receipt" : "receipts"}\nBy ${who}.` });
   } catch (e) { console.warn(`[notify] transaction deleted: ${e instanceof Error ? e.message : "unknown"}`); }
 }
 

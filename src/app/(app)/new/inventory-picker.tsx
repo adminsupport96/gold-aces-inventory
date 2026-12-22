@@ -39,7 +39,7 @@ export function InventoryPicker({ open, onOpenChange, units, onPick }: { open: b
             <Input autoFocus value={q} onChange={(e) => setQ(e.target.value)} placeholder="Make, model, plate or color" className="pl-8" aria-label="Search the cars" /></div>
           <NativeSelect value={make} onChange={(e) => setMake(e.target.value)} aria-label="Make"><option value="">All makes</option>{makes.map((m) => <option key={m}>{m}</option>)}</NativeSelect>
         </div>
-        <div className="flex gap-1.5">{[true, false].map((v) => <Button key={String(v)} size="sm" variant={availableOnly === v ? "default" : "outline"} className="rounded-full" onClick={() => setAvailableOnly(v)}>{v ? "Available" : "All"}</Button>)}</div>
+        <div className="flex gap-1.5">{[true, false].map((v) => <Button key={String(v)} role="tab" aria-selected={availableOnly === v} size="sm" variant={availableOnly === v ? "default" : "outline"} className="rounded-full" onClick={() => setAvailableOnly(v)}>{v ? "Available" : "All"}</Button>)}</div>
         <div className="max-h-80 space-y-2 overflow-y-auto">
           {groups.length === 0 ? <p className="py-8 text-center text-sm text-muted-foreground">{units.length === 0 ? "The cars could not be read. Type the car yourself." : "Nothing matches. Try another word, or type the car yourself."}</p> : groups.map(([name, list]) => {
             const available = list.filter((u) => u.status === "Available").length;

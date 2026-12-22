@@ -5,6 +5,7 @@ import Link from "next/link";
 import { Search } from "lucide-react";
 import { DealStatusBadge } from "@/components/shared/status-badge";
 import { Input } from "@/components/ui/input";
+import { NativeSelect } from "@/components/ui/native-select";
 import { cn } from "@/lib/utils";
 import { formatPeso } from "@/lib/rules/money";
 import { formatDate } from "@/lib/dates";
@@ -58,14 +59,14 @@ export function DealsBoard({ deals, today }: { deals: BoardDeal[]; today: string
           <Search className="pointer-events-none absolute top-1/2 left-2.5 size-4 -translate-y-1/2 text-muted-foreground" aria-hidden />
           <Input value={q} onChange={(e) => setQ(e.target.value)} placeholder="Search buyer, plate, car, receipt no. or salesperson" className="pl-8" aria-label="Search deals" />
         </div>
-        <select value={month} onChange={(e) => setMonth(e.target.value)} aria-label="Filter by month" className="h-9 rounded-lg border bg-background px-2.5 text-sm">
+        <div><NativeSelect value={month} onChange={(e) => setMonth(e.target.value)} aria-label="Filter by month">
           <option value="all">All months</option>
           {months.map((m) => <option key={m} value={m}>{new Date(`${m}-01T00:00:00Z`).toLocaleDateString("en-PH", { month: "long", year: "numeric", timeZone: "UTC" })}</option>)}
           {deals.some((d) => !d.month) && <option value="none">No date</option>}
-        </select>
-        <div className="flex flex-wrap gap-1.5" role="group" aria-label="Filter by status">
+        </NativeSelect></div>
+        <div className="flex flex-wrap gap-1.5" role="tablist" aria-label="Filter by status">
           {FILTERS.map((f) => (
-            <button key={f} type="button" onClick={() => setFilter(f)} aria-pressed={filter === f}
+            <button key={f} type="button" role="tab" onClick={() => setFilter(f)} aria-selected={filter === f}
               className={cn("rounded-full border px-3 py-1 text-sm font-medium transition-colors", filter === f ? "border-primary bg-primary text-primary-foreground" : "text-muted-foreground hover:bg-muted hover:text-foreground")}>
               {f === "all" ? "All" : STATUS_LABELS[f]} <span className="text-xs opacity-70">{count(f)}</span>
             </button>

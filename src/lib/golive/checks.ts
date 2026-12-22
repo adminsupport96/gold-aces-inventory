@@ -52,7 +52,7 @@ async function priceListDatabase(): Promise<Check[]> {
   if (stock.error) return [fail(A, "Car Inventory columns", "not there yet", "Apply migrations 35 to 40.")];
   const out: Check[] = [stock.count ? ok(A, "Cars in Car Inventory", `${stock.count}`) : fail(A, "Cars in Car Inventory", "none: the stock list was not moved yet", "Apply migration 40.")];
   const open = await db.from("car_sync_items").select("id", { count: "exact", head: true }).eq("status", "open");
-  out.push((open.count ?? 0) === 0 ? ok(A, "Data check", "Car Inventory and Car documents agree") : warn(A, "Data check", `${open.count} item${open.count === 1 ? "" : "s"} still to settle`, "Car Inventory → Data check."));
+  out.push((open.count ?? 0) === 0 ? ok(A, "Data check", "Car Inventory and Documents agree") : warn(A, "Data check", `${open.count} item${open.count === 1 ? "" : "s"} still to settle`, "Car Inventory → Data check."));
   const noPrice = await db.from("docs_units").select("id", { count: "exact", head: true }).eq("in_stock", true).is("list_price", null);
   if (noPrice.count) out.push(warn(A, "Cars without a price", `${noPrice.count}`, "Open the car in Car Inventory and type its price."));
   return out;
@@ -83,11 +83,11 @@ async function repairsBot(): Promise<Check[]> {
 
 /** The Docs Bible in the database: the cars, the data check, and today's saved copy. */
 async function docsBibleDatabase(): Promise<Check[]> {
-  const A = "Car documents (database)", db = createAdminClient() as unknown as { from: (t: string) => any }; // eslint-disable-line @typescript-eslint/no-explicit-any
+  const A = "Documents (database)", db = createAdminClient() as unknown as { from: (t: string) => any }; // eslint-disable-line @typescript-eslint/no-explicit-any
   const cars = await db.from("docs_units_current").select("id", { count: "exact", head: true });
   const open = await db.from("docs_review_items").select("id", { count: "exact", head: true }).eq("status", "open");
-  const out: Check[] = [cars.count ? ok(A, "Cars in Gold Aces", `${cars.count}`) : fail(A, "Cars in Gold Aces", "none: the data was not moved yet", "Restore the cars from a saved copy (Car documents → Saved copies).")];
-  out.push((open.count ?? 0) === 0 ? ok(A, "Data check", "nothing is waiting for a decision") : warn(A, "Data check", `${open.count} item${open.count === 1 ? "" : "s"} still need a decision`, "Car documents → Data check."));
+  const out: Check[] = [cars.count ? ok(A, "Cars in Gold Aces", `${cars.count}`) : fail(A, "Cars in Gold Aces", "none: the data was not moved yet", "Restore the cars from a saved copy (Documents → Saved copies).")];
+  out.push((open.count ?? 0) === 0 ? ok(A, "Data check", "nothing is waiting for a decision") : warn(A, "Data check", `${open.count} item${open.count === 1 ? "" : "s"} still need a decision`, "Documents → Data check."));
   const { data: files } = await createAdminClient().storage.from("docs-backups").list("", { limit: 5, sortBy: { column: "name", order: "desc" } });
   out.push(files?.length ? ok(A, "Daily saved copy", `the latest is ${files[0].name}`) : warn(A, "Daily saved copy", "no saved copy yet", "Apply migration 32; the scheduled run saves one a day."));
   return out;
@@ -105,14 +105,14 @@ async function drive(): Promise<Check[]> {
   const seen = new Map<string, number>();
   for (const f of [...avail, ...sold]) { const p = plateOfFolderName(f.name); if (p) seen.set(p, (seen.get(p) ?? 0) + 1); }
   const dups = [...seen.values()].filter((n) => n > 1).length;
-  if (dups) out.push(warn(A, "Plates with several folders", `${dups}`, "A person chooses the right one in Car documents."));
+  if (dups) out.push(warn(A, "Plates with several folders", `${dups}`, "A person chooses the right one in Documents."));
   return out;
 }
 
 export async function runGoLiveChecks(): Promise<Check[]> {
   const parts = await Promise.all([
     Promise.resolve(settings()), safe("Database", "Database", database), safe("Car Inventory (database)", "Car Inventory", priceListDatabase), safe("Repairs bot", "Repairs bot", repairsBot),
-    safe("Car documents (database)", "Car documents", docsBibleDatabase), safe("Drive folders", "Drive", drive),
+    safe("Documents (database)", "Documents", docsBibleDatabase), safe("Drive folders", "Drive", drive),
   ]);
   return parts.flat();
 }

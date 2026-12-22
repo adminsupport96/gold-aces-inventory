@@ -62,15 +62,15 @@ export const NAV_ITEMS: NavItem[] = [
   { id: "dash_buy", href: "/dashboard/buy", label: "Dashboard: Buy", icon: LayoutDashboard, group: "Overview", roles: SUPER, menu: false },
   { id: "activity", href: "/activity", label: "Activity log", short: "Activity", icon: History, group: "Administration", roles: ADMINS },
   { id: "new", href: "/new", label: "Sell a car", short: "Sell", icon: Key, group: "Receipts", roles: ALL }, // every role makes the AR (17 Dec 2026)
-  { id: "deals", href: "/deals", label: "Transactions", short: "Deals", side: "Deals", icon: Car, group: "Receipts", roles: ALL },
+  { id: "deals", href: "/deals", label: "Deals", icon: Car, group: "Receipts", roles: ALL },
   // 19 Dec 2026: registered buyers, contact details and promotions consent; Sales only search them from Sell a car
   // 21 Dec 2026: Buyers & Sellers, one page for the clients (the sellers tab for those who handle the papers: roles.ts seesSellers)
   { id: "buyers", href: "/buyers", label: "Buyers & Sellers", short: "Clients", icon: Contact, group: "Receipts", roles: [...ADMINS, "sales_manager", "buying", "documentation"] },
   { id: "reminders", href: "/reminders", label: "Reminders", icon: Bell, group: "Receipts", roles: [...SUPER, "sales_manager"], badge: "reminders" },
   { id: "cars", href: "/cars", label: "Car Inventory", short: "Cars", side: "Inventory", icon: CarFront, group: "Cars", roles: ALL },
-  { id: "pricing", href: "/new-cars", label: "New cars to price", short: "To price", side: "Prices", icon: Tag, group: "Cars", roles: [...ADMINS, "marketing_manager"], badge: "pricing" }, // a new car waits here until an Admin sets its price; then it goes into Car Inventory
-  { id: "documents", href: "/documents", label: "Car documents (act)", icon: FolderCheck, group: "Cars", roles: ["super_admin", "admin", "buying", "documentation"], menu: false }, // the IN documents: scan, check, approve: the menu entry is "register" below
-  { id: "register", href: "/documents", label: "Car documents", short: "Papers", side: "Documents", icon: BookOpenCheck, group: "Cars", roles: ALL },
+  { id: "pricing", href: "/new-cars", label: "Prices", icon: Tag, group: "Cars", roles: [...ADMINS, "marketing_manager"], badge: "pricing" }, // a new car waits here until an Admin sets its price; then it goes into Car Inventory
+  { id: "documents", href: "/documents", label: "Documents (act)", icon: FolderCheck, group: "Cars", roles: ["super_admin", "admin", "buying", "documentation"], menu: false }, // the IN documents: scan, check, approve: the menu entry is "register" below
+  { id: "register", href: "/documents", label: "Documents", icon: BookOpenCheck, group: "Cars", roles: ALL },
   { id: "add", href: "/documents/add", label: "Add a car", icon: Plus, group: "Cars", roles: [], via: "documents", onlyFor: addsCars }, // Buying and the Admins (19 Dec 2026): the way in to add a car and its IN documents
   { id: "repairs", href: "/repairs", label: "Repairs", icon: Wrench, group: "Cars", roles: ALL },
   // the sold units sheet, read only (15 Dec 2026): buyers, prices and payments; Online Marketing only if given on the Users page

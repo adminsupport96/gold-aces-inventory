@@ -67,7 +67,7 @@ export async function fileCarReceipts(plate: string): Promise<{ filed: number; s
 export async function fileDealReceipts(dealId: string): Promise<{ plates: string[]; filed: number; skipped: number }> {
   const { data: folders } = await createAdminClient().from("unit_folders").select("plate_no, folder_id").eq("deal_id", dealId);
   const linked = (folders ?? []).filter((f) => f.folder_id);
-  if (!linked.length) throw new Error("This deal's car has no folder in Drive yet. Link the folder in Car documents first.");
+  if (!linked.length) throw new Error("This deal's car has no folder in Drive yet. Link the folder in Documents first.");
   let filed = 0, skipped = 0;
   for (const f of linked) { const r = await fileCarReceipts(f.plate_no as string); filed += r.filed; skipped += r.skipped; }
   return { plates: linked.map((f) => f.plate_no as string), filed, skipped };

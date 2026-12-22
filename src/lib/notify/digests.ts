@@ -20,7 +20,7 @@ export function weeklyText(today: string, s: WeeklyStats, link: string): string 
     "",
     `Receipts this week: ${s.receiptsSaved}`,
     `Overdue deals: ${s.overdueDeals}${s.overdueDeals ? ` (${s.overdueBalance} to collect)` : ""}`,
-    `Car documents: ${s.carsNeedScan} to scan or check, ${s.carsHandedOff} papers still with the receiver, ${s.reviewOpen} in the data check`,
+    `Documents: ${s.carsNeedScan} to scan or check, ${s.carsHandedOff} papers still with the receiver, ${s.reviewOpen} in the data check`,
     "",
     link,
   ].join("\n");

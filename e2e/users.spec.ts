@@ -39,11 +39,11 @@ test("Settings → Delete data: each button needs its exact words (nothing is de
   await page.goto("/settings");
   await page.getByRole("tab", { name: "Delete data" }).click();
   await expect(page.getByText("Deleted data cannot be brought back.")).toBeVisible();
-  await page.getByRole("button", { name: "Delete all transactions…" }).click();
+  await page.getByRole("button", { name: "Delete all deals…" }).click();
   const dialog = page.getByRole("dialog");
-  await dialog.getByLabel(/Type DELETE ALL TRANSACTIONS/).fill("delete all transactions");
-  await dialog.getByRole("button", { name: "Delete all transactions", exact: true }).click();
-  await expect(dialog.getByText(/Type DELETE ALL TRANSACTIONS exactly/)).toBeVisible(); // wrong words: refused, and nothing is deleted
+  await dialog.getByLabel(/Type DELETE ALL DEALS/).fill("delete all deals");
+  await dialog.getByRole("button", { name: "Delete all deals", exact: true }).click();
+  await expect(dialog.getByText(/Type DELETE ALL DEALS exactly/)).toBeVisible(); // wrong words: refused, and nothing is deleted
   await dialog.getByRole("button", { name: "Cancel" }).click();
   await expect(page.getByRole("dialog")).toHaveCount(0);
   await page.close();

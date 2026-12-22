@@ -35,7 +35,7 @@ export async function deleteTransaction(dealId: string, actorId: string, typedDe
   const admin = createAdminClient();
   const db = admin as unknown as Db;
   const preview = await previewDelete(dealId);
-  if (!preview) return { ok: false, message: "That transaction was not found." };
+  if (!preview) return { ok: false, message: "That deal was not found." };
   if (typedDealNo.trim().toUpperCase() !== preview.dealNo.toUpperCase()) return { ok: false, message: `Type the deal number (${preview.dealNo}) to confirm.` };
 
   // what is in the car folders now (read before the rows are gone)
@@ -60,7 +60,7 @@ export async function deleteTransaction(dealId: string, actorId: string, typedDe
   } catch (e) { warnings.push(`The car folder could not be read, so its AR copies were left: ${e instanceof Error ? e.message : "unknown"}`); }
 
   const { data, error } = await db.rpc("delete_deal", { p_actor: actorId, p_deal_id: dealId });
-  if (error) return { ok: false, message: /not_admin/.test(error.message) ? "Only an Admin can delete a transaction." : `Could not delete it: ${error.message.slice(0, 160)}` };
+  if (error) return { ok: false, message: /not_admin/.test(error.message) ? "Only an Admin can delete a deal." : `Could not delete it: ${error.message.slice(0, 160)}` };
   const out = data as { deal_no: string; buyer: string; storage_paths: string[]; audit_folders: string[]; plates: string[]; receipt_nos: string[] };
 
   let storageRemoved = 0, driveTrashed = 0;

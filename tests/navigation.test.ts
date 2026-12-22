@@ -46,17 +46,17 @@ describe("navigation", () => {
   });
 
   it("the phone tab bar shows four items and puts the rest in More", () => {
-    expect(tabBarItems("marketing").tabs.map((i) => i.label)).toEqual(["Home", "Car Inventory", "Car documents", "Sell a car"]);
-    expect(tabBarItems("marketing").more.map((i) => i.label)).toEqual(["Repairs", "Transactions"]);
+    expect(tabBarItems("marketing").tabs.map((i) => i.label)).toEqual(["Home", "Car Inventory", "Documents", "Sell a car"]);
+    expect(tabBarItems("marketing").more.map((i) => i.label)).toEqual(["Repairs", "Deals"]);
     // the same four for every role (22 Dec 2026); Add a car is the + in the top bar, not a tab
-    expect(tabBarItems("buying").tabs.map((i) => i.label)).toEqual(["Home", "Car Inventory", "Car documents", "Sell a car"]);
-    expect(tabBarItems("buying").more.map((i) => i.label)).toEqual(["Repairs", "Transactions", "Buyers & Sellers"]);
-    expect(tabBarItems("sales").tabs.map((i) => i.label)).toEqual(["Home", "Car Inventory", "Car documents", "Sell a car"]); // the rest is in More
-    expect(tabBarItems("sales", roleModules("sales").filter((m) => m !== "home")).tabs.map((i) => i.short ?? i.label)).toEqual(["Cars", "Papers", "Sell", "Deals"]);
+    expect(tabBarItems("buying").tabs.map((i) => i.label)).toEqual(["Home", "Car Inventory", "Documents", "Sell a car"]);
+    expect(tabBarItems("buying").more.map((i) => i.label)).toEqual(["Repairs", "Deals", "Buyers & Sellers"]);
+    expect(tabBarItems("sales").tabs.map((i) => i.label)).toEqual(["Home", "Car Inventory", "Documents", "Sell a car"]); // the rest is in More
+    expect(tabBarItems("sales", roleModules("sales").filter((m) => m !== "home")).tabs.map((i) => i.short ?? i.label)).toEqual(["Cars", "Documents", "Sell", "Deals"]);
     expect(tabBarItems("sales", ["cars", "repairs"]).tabs.map((i) => i.label)).toEqual(["Car Inventory", "Repairs"]); // fewer pages, fewer tabs
     const admin = tabBarItems("super_admin");
-    expect(admin.tabs.map((i) => i.label)).toEqual(["Home", "Car Inventory", "Car documents", "Sell a car"]);
-    expect(admin.more.map((i) => i.label)).toEqual(["Dashboard", "New cars to price", "Repairs", "Sold units", "Releasing docs", "Transactions", "Buyers & Sellers", "Reminders", "Activity log", "Settings", "Users", "Sync jobs"]);
+    expect(admin.tabs.map((i) => i.label)).toEqual(["Home", "Car Inventory", "Documents", "Sell a car"]);
+    expect(admin.more.map((i) => i.label)).toEqual(["Dashboard", "Prices", "Repairs", "Sold units", "Releasing docs", "Deals", "Buyers & Sellers", "Reminders", "Activity log", "Settings", "Users", "Sync jobs"]);
   });
 
   it("with Home and the Dashboard off, every role starts on Car Inventory, and on the next page when that is hidden (22 Dec 2026)", () => {

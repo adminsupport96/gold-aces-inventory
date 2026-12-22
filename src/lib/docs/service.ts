@@ -134,7 +134,7 @@ export async function previewCarFolder(plateInput: string, deps: DocsDeps = defa
     return { state: "existing", plate, plateDisplay: row.plate_display, folderName: row.folder_name ?? row.plate_display, location: row.location as Root, files: count ?? 0, inInventory: !!unit };
   }
   const found = await deps.bridge.findFolder(plate);
-  if (found.length > 1) return { state: "several", message: "More than one folder in Drive has this plate. Choose the right one in Car documents first." };
+  if (found.length > 1) return { state: "several", message: "More than one folder in Drive has this plate. Choose the right one in Documents first." };
   if (found.length === 1) return { state: "existing", plate, plateDisplay: display, folderName: found[0].name, location: found[0].root, files: 0, inInventory: !!unit };
   return { state: "new", plate, plateDisplay: display, folderName: folderNameFor(display, unit), inInventory: !!unit };
 }
@@ -151,7 +151,7 @@ export async function ensureCarFolder(plateInput: string, deps: DocsDeps = defau
   const { data: row } = await deps.admin.from("unit_folders").select("*").eq("plate_no", plate).maybeSingle();
   if (row?.match_status === "linked" && row.folder_id) return { plate, plateDisplay: row.plate_display, folderName: row.folder_name ?? row.plate_display, folderUrl: row.folder_url, location: row.location as Root, created: false, inInventory: !!unit };
   const found = await deps.bridge.findFolder(plate);
-  if (found.length > 1) throw new Error("More than one folder in Drive has this plate. Choose the right one in Car documents first.");
+  if (found.length > 1) throw new Error("More than one folder in Drive has this plate. Choose the right one in Documents first.");
   const folder = found.length === 1 ? { ...found[0], created: false } : await deps.bridge.createFolder(folderNameFor(display, unit));
   const { error } = await deps.admin.from("unit_folders").upsert({ plate_no: plate, plate_display: (row?.plate_display ?? display), ...folderFields(folder), match_status: "linked", candidates: [] }, { onConflict: "plate_no" });
   if (error) throw new Error(`Could not save the folder link: ${error.message}`);

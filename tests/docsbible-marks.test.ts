@@ -14,14 +14,14 @@ describe("paper marks are never empty", () => {
   });
   it("shows No for an empty box the case needs, and N/A for one it does not", () => {
     const r = finishMarks(car(), []);
-    expect(r).toMatchObject({ cr: "No", or_receipt: "No", deed: "No", sellers_id: "No", chattel: "N/A", sec_cert: "N/A", stencil: "N/A" });
-    expect(finishMarks(car({ classification: "Repo (bank)" }), [])).toMatchObject({ chattel: "No", sec_cert: "No", sec_ids: "No", promissory: "N/A" });
+    expect(r).toMatchObject({ cr: "No", or_receipt: "No", deed: "N/A", sellers_id: "No", chattel: "N/A", sec_cert: "N/A", stencil: "N/A" });
+    expect(finishMarks(car({ classification: "Repo (bank)" }), [])).toMatchObject({ deed: "No", chattel: "No", sec_cert: "No", sec_ids: "No", promissory: "N/A" });
   });
   it("keeps what a person marked, including the old sheet's Yes for a car with no photos", () => {
     const r = finishMarks(car({ cr: "To follow", or_receipt: "Yes", deed: "N/A" }), []);
     expect(r).toMatchObject({ cr: "To follow", or_receipt: "Yes", deed: "N/A" });
   });
-  it("treats a car with no classification as needing the four basic papers", () => {
+  it("treats a car with no classification as needing the three basic papers", () => {
     expect(finishMarks(car({ classification: "Not classified (legacy)" }), [])).toMatchObject({ cr: "No", chattel: "N/A" });
   });
 });

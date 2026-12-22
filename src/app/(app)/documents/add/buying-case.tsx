@@ -2,7 +2,7 @@
 
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
-import { DOC_LABELS, NEEDED_WHEN_BUYING, REQUIRED_BY_CASE, secondOrs } from "@/lib/docs/types";
+import { DOC_LABELS, REQUIRED_BY_CASE, secondOrs } from "@/lib/docs/types";
 
 export type BoughtAs = "clean" | "encumbered" | "company" | "company_encumbered";
 const HELD: [BoughtAs, string, string][] = [
@@ -17,7 +17,6 @@ export interface BuyingAnswers { boughtAs: BoughtAs | ""; owner_no: string; mo_f
 export function BuyingCase({ value, errors, onChange }: { value: BuyingAnswers; errors: Record<string, string>; onChange: (next: BuyingAnswers) => void }) {
   const set = (k: keyof BuyingAnswers, v: string) => onChange({ ...value, [k]: v });
   const papers = value.boughtAs ? [...REQUIRED_BY_CASE[value.boughtAs], ...secondOrs(value.boughtAs, value.owner_no ? Number(value.owner_no) : null)] : [];
-  const needed = papers.filter((t) => NEEDED_WHEN_BUYING.includes(t)), ifAny = papers.filter((t) => !NEEDED_WHEN_BUYING.includes(t));
   const financed = value.boughtAs === "encumbered" || value.boughtAs === "company_encumbered";
   const err = (k: string) => errors[k] && <p className="text-xs text-destructive">{errors[k]}</p>;
   return (
@@ -49,12 +48,9 @@ export function BuyingCase({ value, errors, onChange }: { value: BuyingAnswers; 
       {papers.length > 0 && (
         <div className="rounded-md bg-muted/50 p-2.5">
           <p className="font-medium">Papers needed</p>
-          <ul className="mt-1 list-disc space-y-0.5 pl-5">{needed.map((t) => <li key={t}>{DOC_LABELS[t]}</li>)}</ul>
-          {ifAny.length > 0 && <>
-            <p className="mt-2 font-medium">If the seller has them <span className="font-normal text-muted-foreground">(optional)</span></p>
-            <ul className="mt-1 list-disc space-y-0.5 pl-5 text-muted-foreground">{ifAny.map((t) => <li key={t}>{DOC_LABELS[t]}</li>)}</ul>
-          </>}
+          <ul className="mt-1 list-disc space-y-0.5 pl-5">{papers.map((t) => <li key={t}>{DOC_LABELS[t]}</li>)}</ul>
           <p className="mt-2 text-xs text-muted-foreground">
+            Upload whatever the seller has on hand now. The rest can be added later on the car&apos;s page.{" "}
             A photocopy of any paper is accepted when the original comes later: mark its photo as a photocopy, and the car&apos;s checklist says the original is to follow until it is added.
             {Number(value.owner_no) >= 2 && " A second owner brings 2 ORs: the second one says TRANSFER."}
             {financed && " An encumbered car's OR for the cancellation says CANCELLATION."}

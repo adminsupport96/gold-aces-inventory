@@ -67,7 +67,7 @@ const looksLikePlate = (v: string) => /^[A-Z]{3}\d{3,4}$/.test(v);
 /** Papers that must be the original, not a xerox. IDs are not on this list: a copy of an ID is normal. */
 const ORIGINAL_ONLY = new Set(["official_receipt", "certificate_of_registration", "deed_of_sale", "chattel_cancellation", "secretary_certificate", "board_resolution"]);
 /** The same papers as the checklist names them: a photocopy of one of these is accepted, the original to follow. */
-const ORIGINAL_ONLY_TYPES = new Set<DocType>(["official_receipt", "certificate_of_registration", "or_transfer", "or_cancellation", "deed_owner_to_dealer", "deed_closed", "deed_to_buyer", "deed_unmatched", "chattel_cancellation", "secretary_certificate", "board_resolution"]);
+const ORIGINAL_ONLY_TYPES = new Set<DocType>(["official_receipt", "certificate_of_registration", "or_transfer", "or_cancellation", "deed_owner_to_dealer", "deed_company", "deed_closed", "deed_to_buyer", "deed_unmatched", "chattel_cancellation", "secretary_certificate", "board_resolution"]);
 const VEHICLE_PAPERS = new Set(["official_receipt", "certificate_of_registration", "deed_of_sale", "stencil"]); // the stencil carries the chassis or motor number, so it is compared with the papers too
 /** The same person written in any order gives the same key. */
 const nameKey = (n: string | null | undefined) => normName(n).split(" ").filter(Boolean).sort().join(" ");

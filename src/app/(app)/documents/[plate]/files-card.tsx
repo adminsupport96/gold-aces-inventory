@@ -132,7 +132,7 @@ export function PapersCard({ approved = false, data, rules, readOnly = false, co
           <>
             {groups.map(([title, list]) => {
               // the papers in come first, each as its own card (never folded away); what is still to add is listed under them (21 Dec 2026)
-              const state = (i: (typeof list)[number]) => i.toFollow ? "Photocopy: original to follow" : i.present ? "In the folder" : unchecked ? "Not checked yet" : i.optional ? "Optional" : "Missing";
+              const state = (i: (typeof list)[number]) => i.toFollow ? "Photocopy: original to follow" : i.present ? "In the folder" : unchecked ? "Not checked yet" : i.key === "stencil" ? "Optional" : i.optional ? "Not yet" : "Missing";
               const have = list.filter((i) => i.present), missing = list.filter((i) => !i.present);
               return list.length > 0 && (
                 <div key={title} className="space-y-3">

@@ -19,7 +19,7 @@ export const TRANSMITTAL_ITEMS: TransmittalItem[] = [
   { key: "cr", label: "Original copy of Certificate of Registration #", line: true, side: "left", from: ["certificate_of_registration"] },
   { key: "or", label: "Original copy of LTO Official Receipt #", line: true, side: "left", from: ["official_receipt"] },
   { key: "deed", label: "Original/Photocopy of Notarized Deed of Sale", line: true, side: "left", from: ["deed_owner_to_dealer", "deed_to_buyer"] },
-  { key: "companyDeed", label: "Original/Photocopy of Company Deed of Sale (as needed)", line: true, side: "left" },
+  { key: "companyDeed", label: "Original/Photocopy of Company Deed of Sale (as needed)", line: true, side: "left", from: ["deed_company"] },
   { key: "ownerId", label: "IDs of Owner with 3 specimen signatures", line: true, side: "left", from: ["owner_id", "representative_id"] },
   { key: "buyerId", label: "IDs of Buyer with 3 specimen signatures", line: true, side: "left", from: ["buyer_id"] },
   { key: "stencils", label: "Set of Stencils", line: true, side: "left" },

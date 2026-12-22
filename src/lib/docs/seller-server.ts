@@ -5,34 +5,38 @@ import { formatPlate } from "@/lib/cars/standards";
 import { deedCarLines, type DeedInput } from "@/lib/deed/layout";
 import { detectionsOf, type Car } from "./car";
 import { carRecordOf, carRecords } from "./ocr/car-record";
-import { checkSeller, SELLER_COLUMN, sellerStart, sellerWarnings, withAbout, withAnswers, type AboutAnswers, type Seller, type SellerKey } from "./seller";
+import { checkSeller, cleanWho, SELLER_COLUMN, sellerStart, sellerWarnings, withAbout, withAnswers, type AboutAnswers, type Seller, type SellerKey, WHO, WHO_KEYS, type WhoAnswers } from "./seller";
 import { DETAIL_COLUMNS, detailsFromRow, type DetailColumns } from "./details-record";
 import type { UnitDetails } from "./details";
 import { docsDb } from "@/lib/docsbible/review-server";
 
 type Admin = ReturnType<typeof createAdminClient>;
 export type CarLines = Pick<DeedInput, "make_type" | "motor_no" | "serial_no" | "color" | "plate_no">;
-/** What the seller sent: their details, and (`about`) what they said about the car. */
-export type Answers = Partial<Record<SellerKey, string>> & { about?: AboutAnswers };
+/** What the seller sent: their details, (`about`) what they said about the car, and (`who`) whether they own it and receive the payment. */
+export type Answers = Partial<Record<SellerKey, string>> & { about?: AboutAnswers; who?: WhoAnswers };
+const WHO_COLUMNS = WHO_KEYS.map((k) => WHO[k].column).join(", ");
 /** `answers`: what the seller sent through the seller's link, waiting for Buying to use and save (null when none). */
-export interface SellerView { saved: Seller; start: Seller; warnings: string[]; car: CarLines; hasRecord: boolean; answers: Answers | null; answeredAt: string | null }
+export interface SellerView { saved: Seller; start: Seller; warnings: string[]; car: CarLines; hasRecord: boolean; answers: Answers | null; answeredAt: string | null; /** saved, with what the seller sent over it */ who: WhoAnswers }
 
 /** The seller's details for the Seller card: the car record's saved columns, else the checked CR's and the owner's ID's readings. */
 export async function loadSeller(car: Car, admin: Admin = createAdminClient()): Promise<SellerView> {
   const plate = car.folder.plate_no;
   const record = await carRecordOf(admin, plate).catch(() => null);
   // the seller's link's two columns are read on their own: before migration 20261218000100 is applied, the card still shows the saved details
-  const [{ data }, { data: sent }] = record ? await Promise.all([
+  const [{ data }, { data: sent }, { data: whoRow }] = record ? await Promise.all([
     carRecords(admin).select(Object.values(SELLER_COLUMN).join(", ")).eq("id", record.id).maybeSingle(),
     carRecords(admin).select("seller_answers, seller_answered_at").eq("id", record.id).maybeSingle(),
-  ]) : [{ data: null }, { data: null }];
+    carRecords(admin).select(WHO_COLUMNS).eq("id", record.id).maybeSingle(), // on their own too: migration 20261222000100
+  ]) : [{ data: null }, { data: null }, { data: null }];
   const extra = (sent ?? {}) as Record<string, unknown>;
   const unit = { ...(record?.values ?? {}), ...((data as Record<string, string | null> | null) ?? {}) };
   const answers = extra.seller_answers && typeof extra.seller_answers === "object" ? extra.seller_answers as Answers : null;
   const ids = car.files.flatMap((f) => f.doc_types.filter((t) => t === "owner_id" || t === "representative_id")
     .flatMap((type) => (detectionsOf(f.details) ?? []).filter((d) => d.type === "government_id").slice(0, 1).map((detection) => ({ type, detection }))));
+  const row = (whoRow ?? {}) as unknown as Record<string, unknown>;
+  const who = { ...cleanWho(Object.fromEntries(WHO_KEYS.map((k) => [k, row[WHO[k].column]]))), ...cleanWho(answers?.who) };
   const { saved, start } = sellerStart(unit, ids, car.caseType);
-  return { saved, start, warnings: sellerWarnings(withAnswers(start, answers), manilaToday()), car: deedCarLines(unit, formatPlate(plate)), hasRecord: !!record, answers, answeredAt: answers ? (extra.seller_answered_at as string | null) ?? null : null };
+  return { saved, start, warnings: sellerWarnings(withAnswers(start, answers), manilaToday(), who), car: deedCarLines(unit, formatPlate(plate)), hasRecord: !!record, answers, answeredAt: answers ? (extra.seller_answered_at as string | null) ?? null : null, who };
 }
 
 /** The car's About-the-car answers as saved (the seller's form starts from them). */
@@ -50,7 +54,13 @@ export async function saveSeller(plate: string, input: Partial<Record<SellerKey,
   const patch = Object.fromEntries((Object.keys(SELLER_COLUMN) as SellerKey[]).map((k) => [SELLER_COLUMN[k], checked.value[k]]));
   // what the seller said about the car goes into About the car with this save (Buying saw it in the "seller sent" box)
   const { data: waiting } = await carRecords(admin).select("seller_answers").eq("id", record.id).maybeSingle();
-  const about = ((waiting as { seller_answers?: Answers | null } | null)?.seller_answers ?? {}).about;
+  const { about, who: rawWho } = (waiting as { seller_answers?: Answers | null } | null)?.seller_answers ?? {};
+  // who is selling, first: when it cannot be kept (migration 20261222000100 not applied) nothing is saved, so the answers still wait
+  const who = cleanWho(rawWho);
+  if (Object.keys(who).length) {
+    const { error } = await carRecords(admin).update({ ...Object.fromEntries(WHO_KEYS.filter((k) => who[k]).map((k) => [WHO[k].column, who[k]])), updated_by: actor, last_change_source: "app" }).eq("id", record.id);
+    if (error) return { ok: false, message: `Could not save who is selling: ${error.message}` };
+  }
   if (about && Object.keys(about).length) {
     const { saveDetails } = await import("./workflow");
     await saveDetails(plate, withAbout(await loadAbout(plate), about), actor);

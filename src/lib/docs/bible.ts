@@ -47,7 +47,7 @@ export function desiredValues(i: BibleInput): Partial<Record<Exclude<DocsField, 
     classification: SHEET_CLASS[c],
     cr: want(has(i, "certificate_of_registration"), true),
     or: want(has(i, "official_receipt"), true),
-    deed: want(has(i, "deed_owner_to_dealer"), true),
+    deed: want(has(i, "deed_owner_to_dealer", "deed_company"), true), // never N/A by itself: that would overwrite a Yes the staff typed
     sellers_id: want(has(i, "owner_id", "representative_id"), true),
     sec_cert: want(has(i, "secretary_certificate"), secretary),
     sec_ids: want(has(i, "secretary_id"), secretary),

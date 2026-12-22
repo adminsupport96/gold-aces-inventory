@@ -58,6 +58,17 @@ describe("the seller's About-the-car answers", () => {
   });
 });
 
+describe("who is selling (22 Dec 2026)", () => {
+  it("keeps only yes and no, and warns Buying on a no", async () => {
+    const { cleanWho } = await import("@/lib/docs/seller");
+    expect(cleanWho({ isOwner: "yes", getsPayment: "maybe", other: "no" })).toEqual({ isOwner: "yes" });
+    expect(cleanWho(null)).toEqual({});
+    const seller = { name: "A", address: "", idType: "", idNo: "", idExpiry: "", contact: "09170000000", email: "a@b.com" };
+    expect(sellerWarnings(seller, "2026-12-22", { isOwner: "yes", getsPayment: "yes" })).toEqual([]);
+    expect(sellerWarnings(seller, "2026-12-22", { isOwner: "no", getsPayment: "no" })).toEqual(["The seller says they are not the owner of the car.", "The seller says someone else receives the payment."]);
+  });
+});
+
 describe("the seller's link key (19 Dec 2026)", () => {
   it("works without GrokBot: made from the Supabase key, or its own setting first", () => {
     vi.stubEnv("GROKBOT_CALLBACK_SECRET", ""); vi.stubEnv("SELLER_LINK_SECRET", ""); vi.stubEnv("SUPABASE_SERVICE_ROLE_KEY", "service-key");

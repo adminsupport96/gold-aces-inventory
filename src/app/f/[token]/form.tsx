@@ -6,7 +6,7 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { NativeSelect } from "@/components/ui/native-select";
-import type { AboutAnswers, SellerKey } from "@/lib/docs/seller";
+import { WHO, WHO_KEYS, type AboutAnswers, type SellerKey, type WhoAnswers } from "@/lib/docs/seller";
 import { idExpires } from "@/lib/docs/seller-id";
 import { IdTypeField } from "@/app/(app)/documents/add/seller-id";
 import { sendSellerAnswersAction } from "./actions";
@@ -23,9 +23,10 @@ const BOX: Record<SellerKey, [string, React.InputHTMLAttributes<HTMLInputElement
 
 type YesNoKey = "casaMaintained"; // the EV questions are for staff only (About the car), not the seller (21 Dec 2026)
 
-export function SellerAnswersForm({ token, asked, start, about: aboutStart }: { token: string; asked: SellerKey[]; start: Partial<Record<SellerKey, string>>; about: AboutAnswers }) {
+export function SellerAnswersForm({ token, asked, start, about: aboutStart, who: whoStart }: { token: string; asked: SellerKey[]; start: Partial<Record<SellerKey, string>>; about: AboutAnswers; who: WhoAnswers }) {
   const [d, setD] = useState<Partial<Record<SellerKey, string>>>(Object.fromEntries(asked.map((k) => [k, start[k] ?? ""])));
   const [about, setAbout] = useState<AboutAnswers>(aboutStart);
+  const [who, setWho] = useState<WhoAnswers>(whoStart);
   const set = (patch: AboutAnswers) => setAbout((a) => ({ ...a, ...patch }));
   // yes / no questions about the car
   const yn = (k: YesNoKey, label: string) => (
@@ -41,13 +42,23 @@ export function SellerAnswersForm({ token, asked, start, about: aboutStart }: { 
   const [busy, go] = useTransition();
   if (sent) return <p className="rounded-lg bg-muted p-4 text-sm" role="status">Thank you. We received your details. You can hand the device back now.</p>;
   const send = () => go(async () => {
-    const r = await sendSellerAnswersAction(token, { ...d, about });
+    const r = await sendSellerAnswersAction(token, { ...d, about, who });
     if (r.ok) { setSent(true); return; }
     setErrors(r.errors ?? {}); setMessage(r.message);
   });
   return (
     <form className="space-y-4" onSubmit={(e) => { e.preventDefault(); send(); }}>
       <fieldset disabled={busy} className="m-0 space-y-4 border-0 p-0">
+        {WHO_KEYS.map((k) => (
+          <fieldset key={k} className="m-0 space-y-2 border-0 p-0">
+            <legend className="text-sm font-medium">{WHO[k].question}</legend>
+            <div className="flex gap-3">{(["yes", "no"] as const).map((v) => (
+              <label key={v} className="flex flex-1 cursor-pointer items-center gap-2 rounded-lg border px-3 py-2.5 text-sm has-checked:border-primary has-checked:bg-muted">
+                <input type="radio" name={`f-${k}`} value={v} checked={who[k] === v} onChange={() => setWho((w) => ({ ...w, [k]: v }))} className="size-4 accent-primary" /> {v === "yes" ? "Yes" : "No"}
+              </label>
+            ))}</div>
+          </fieldset>
+        ))}
         {asked.map((k) => k === "idType" ? (
           <IdTypeField key={k} idPrefix="f" label={BOX[k][0]} value={d[k] ?? ""} error={errors[k]} onChange={(t) => setD({ ...d, idType: t })} />
         ) : k === "idExpiry" && !idExpires(d.idType || "Others") ? null : (

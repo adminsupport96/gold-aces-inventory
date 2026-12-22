@@ -5,7 +5,7 @@ import { Copy, FileDown, Loader2, Save } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
-import type { AboutAnswers, AboutKey, Seller, SellerKey } from "@/lib/docs/seller";
+import { WHO, WHO_KEYS, type AboutAnswers, type AboutKey, type Seller, type SellerKey, type WhoAnswers } from "@/lib/docs/seller";
 import type { CarLines } from "@/lib/docs/seller-server";
 import { sellerSheet, sellerSheetFileName } from "@/lib/deed/seller-sheet";
 import { formatPlate } from "@/lib/cars/standards";
@@ -28,7 +28,7 @@ const aboutValue = (v: string | undefined) => ({ yes: "Yes", no: "No" } as Recor
 
 /** The seller's details, as the papers give them, checked and saved by a person. */
 /** `saved`: what is saved (the PDF prints it); `start`: what the boxes begin with (the ID's reading, unsaved, until the ID is saved once). */
-export function SellerForm({ plate, saved, start: begin, car, readOnly, link, answers, answeredAt }: { plate: string; saved: Seller; start: Seller; car: CarLines; readOnly: boolean; link: { url: string | null; why: string | null } | null; answers: (Partial<Record<SellerKey, string>> & { about?: AboutAnswers }) | null; answeredAt: string | null }) {
+export function SellerForm({ plate, saved, start: begin, car, readOnly, link, answers, answeredAt, who }: { plate: string; saved: Seller; start: Seller; car: CarLines; readOnly: boolean; link: { url: string | null; why: string | null } | null; answers: (Partial<Record<SellerKey, string>> & { about?: AboutAnswers }) | null; answeredAt: string | null; who: WhoAnswers }) {
   const { busy, start, done } = useStep();
   // what the seller sent fills the boxes by itself, unsaved: Buying checks it against the papers and saves
   const [d, setD] = useState<Seller>(answers ? { ...begin, ...Object.fromEntries(BOXES.filter(([k]) => answers[k]).map(([k]) => [k, answers[k]!])) } : begin);
@@ -71,6 +71,9 @@ export function SellerForm({ plate, saved, start: begin, car, readOnly, link, an
         <p className="text-xs text-muted-foreground">Registered owner <span className="text-muted-foreground">(from the checked CR)</span></p>
         <p className="font-medium">{d.name || <span className="text-muted-foreground">Not yet: check the CR first.</span>}</p>
       </div>
+      <dl className="grid gap-4 sm:grid-cols-2">
+        {WHO_KEYS.map((k) => <div key={k} className="space-y-1"><dt className="text-xs text-muted-foreground">{WHO[k].label} (from the seller&apos;s form)</dt><dd className="font-medium">{aboutValue(who[k]) || <span className="text-muted-foreground">Not answered yet</span>}</dd></div>)}
+      </dl>
       <div className="grid gap-4 sm:grid-cols-2">
         {BOXES.map(([k, label, hint, attrs]) => (
           <div key={k} className={`space-y-1.5 ${k === "address" ? "sm:col-span-2" : ""}`}>

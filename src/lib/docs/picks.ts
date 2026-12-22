@@ -25,7 +25,7 @@ export function isOrcrPick(screen: Screen, value: string): OrcrKind | null {
   return value === "official_receipt" ? "or" : value === "certificate_of_registration" ? "cr" : null;
 }
 
-const ORIGINAL_WANTED = new Set(["official_receipt", "certificate_of_registration", "or_transfer", "or_cancellation", "deed_owner_to_dealer", "deed_closed", "deed_to_buyer", "chattel_cancellation", "secretary_certificate", "board_resolution"]);
+const ORIGINAL_WANTED = new Set(["official_receipt", "certificate_of_registration", "or_transfer", "or_cancellation", "deed_owner_to_dealer", "deed_company", "deed_closed", "deed_to_buyer", "chattel_cancellation", "secretary_certificate", "board_resolution"]);
 /** Original or Photocopy is asked for every paper whose original is wanted (17 Dec 2026: a copy is accepted, the original to follow); only the OR and CR wait for the answer. */
 export const asksCopy = (screen: Screen, value: string): boolean => !!isOrcrPick(screen, value) || (screen !== "transfer" && ORIGINAL_WANTED.has(value));
 

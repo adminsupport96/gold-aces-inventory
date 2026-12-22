@@ -36,7 +36,7 @@ async function Content({ params }: Params) {
         <p className="text-sm text-muted-foreground">For the sale of your car{carLine ? `: ${carLine}` : ""}. Please check each detail, correct it if needed, and fill in what is missing.</p>
         {view.start.name && <p className="pt-2 text-sm">Registered owner: <b>{view.start.name}</b></p>}
       </div>
-      <SellerAnswersForm token={token} asked={SELLER_KEYS} start={{ ...view.start, ...(view.answers ?? {}) }} about={{ ...about, note: "", ...(view.answers?.about ?? {}) }} /* the staff's own note is never shown to the seller */ />
+      <SellerAnswersForm token={token} who={view.who} asked={SELLER_KEYS} start={{ ...view.start, ...(view.answers ?? {}) }} about={{ ...about, note: "", ...(view.answers?.about ?? {}) }} /* the staff's own note is never shown to the seller */ />
     </Shell>
   );
 }

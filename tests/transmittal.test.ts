@@ -26,6 +26,7 @@ describe("the transmittal starts from the documents workflow", () => {
   it("a company car also gets the company deed, a clean one does not; the buyer's papers show once sold", () => {
     expect(prefillTransmittal({ ...src, caseType: "company", types: ["deed_owner_to_dealer", "secretary_certificate", "secretary_id"] as never[] }).items).toMatchObject({ companyDeed: { on: true }, secCert: { on: true }, secId: { on: true } });
     expect(prefillTransmittal({ ...src, types: ["deed_owner_to_dealer"] as never[] }).items.companyDeed).toBeUndefined();
+    expect(prefillTransmittal({ ...src, caseType: "encumbered_bank", types: ["deed_company"] as never[] }).items).toMatchObject({ companyDeed: { on: true } });
     expect(prefillTransmittal({ ...src, types: ["buyer_id", "deed_to_buyer"] as never[] }).items).toMatchObject({ buyerId: { on: true }, deed: { on: true } });
   });
 });

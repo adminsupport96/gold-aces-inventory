@@ -32,7 +32,7 @@ let photoNo = 0;
 type OrcrPick = "official_receipt" | "certificate_of_registration";
 const ORCR: [OrcrPick, string, string][] = [["certificate_of_registration", "CR", "Certificate of registration"], ["official_receipt", "OR", "Official receipt"]];
 const KIND = { certificate_of_registration: "cr", official_receipt: "or" } as const;
-const EVERY_CAR: [string, string][] = [["OR", "the official receipt (OR)"], ["CR", "the certificate of registration (CR)"], ["ID", "the seller's ID"], ["deed", "the deed of sale from the owner"], ["stencil", "the stencil"]];
+const EVERY_CAR: [string, string][] = [["OR", "the official receipt (OR)"], ["CR", "the certificate of registration (CR)"], ["ID", "the seller's ID"], ["stencil", "the stencil"]];
 type Reading = { values: Partial<Record<OrcrField, string>>; unsure: OrcrField[] };
 
 /** The new car: its plate and details in one form, then the documents. Each photo is filed and read; when the batch ends the team is told once. */
@@ -376,7 +376,7 @@ export function AddFlow({ suggestions, initialPlate = "", fromSheet = null, buyi
             <div className="space-y-1 rounded-lg bg-muted p-3 text-xs text-muted-foreground">
               <p className="font-medium text-foreground">Add every paper you have, so the car is ready to scan:</p>
               {sentFirst.length > 0 && <p>Already added above: {sentFirst.map((k) => EVERY_CAR.find(([x]) => x === k)![1]).join(", ")}.</p>}
-              <p>Every car: {EVERY_CAR.filter(([k]) => !sentFirst.includes(k)).map(([, label]) => label).join(", ")}. A bank or financed car: also the chattel mortgage cancellation or the promissory note. A company: also the secretary&apos;s certificate and the IDs.</p>
+              <p>Every car: {EVERY_CAR.filter(([k]) => !sentFirst.includes(k)).map(([, label]) => label).join(", ")}. A bank or financed car: also the company deed of sale, the chattel mortgage cancellation and the promissory note. A company: also the company deed of sale, the secretary&apos;s certificate and the IDs.</p>
               <p>One photo for each paper, and say what each one is. Keep each page whole, flat and well lit. You can add more later.</p>
             </div>
             {finished && <p className="flex flex-wrap items-center gap-3 text-sm">Saved. An OR or CR checked here is filed as checked; one not checked waits on the car&apos;s page. The other papers can be added there any day. <Button size="sm" nativeButton={false} render={<Link href={`/documents/${finished}`} />}>Open this car</Button></p>}

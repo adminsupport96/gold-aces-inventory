@@ -35,7 +35,7 @@ const isOrcr = (f: FileView) => !!f.check || f.types.some((t) => t === "official
 
 /** The types a person may choose, in the order of the work: IN documents, OUT documents, the extra papers, and "other". */
 const TYPE_GROUPS: [string, DocType[]][] = [
-  ["IN documents (the papers the car came with)", ["official_receipt", "certificate_of_registration", "owner_id", "deed_owner_to_dealer", "chattel_cancellation", "promissory_note", "secretary_certificate", "secretary_id", "representative_id", "board_resolution", "stencil"]],
+  ["IN documents (the papers the car came with)", ["official_receipt", "certificate_of_registration", "owner_id", "deed_owner_to_dealer", "deed_company", "chattel_cancellation", "promissory_note", "secretary_certificate", "secretary_id", "representative_id", "board_resolution", "stencil"]],
   ["OUT documents (after the sale)", ["buyer_id", "deed_to_buyer", "acknowledgement_receipt", "transmittal_receipt"]],
   ["Other papers", ["spa", "ex_oficio_sheriff", "voluntary_documents", "secretary_certificate_jfp", "notarized_undertaking", "sec_document", "deed_closed", "other"]],
 ];

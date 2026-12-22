@@ -1,6 +1,6 @@
 "use server";
 
-import { checkAnswers, cleanAbout, SELLER_KEYS, type SellerKey } from "@/lib/docs/seller";
+import { checkAnswers, cleanAbout, cleanWho, SELLER_KEYS, type SellerKey } from "@/lib/docs/seller";
 import { plateOfSellerToken, sellerSecret } from "@/lib/docs/seller-link";
 import { loadSeller, saveSellerAnswers } from "@/lib/docs/seller-server";
 import { loadCar } from "@/lib/docs/service";
@@ -17,9 +17,10 @@ export async function sendSellerAnswersAction(token: string, input: unknown): Pr
     if (!car) return { ok: false, message: GONE };
     if (!(await loadSeller(car)).hasRecord) return { ok: false, message: GONE };
     const about = cleanAbout((input as { about?: unknown } | null)?.about);
-    const checked = checkAnswers(SELLER_KEYS, input, !Object.keys(about).length);
+    const who = cleanWho((input as { who?: unknown } | null)?.who);
+    const checked = checkAnswers(SELLER_KEYS, input, !Object.keys(about).length && !Object.keys(who).length);
     if (!checked.ok) return { ok: false, message: "Some boxes need a look.", errors: checked.errors };
-    return (await saveSellerAnswers(plate, { ...checked.value, ...(Object.keys(about).length ? { about } : {}) })) ? { ok: true } : { ok: false, message: GONE };
+    return (await saveSellerAnswers(plate, { ...checked.value, ...(Object.keys(about).length ? { about } : {}), ...(Object.keys(who).length ? { who } : {}) })) ? { ok: true } : { ok: false, message: GONE };
   } catch {
     return { ok: false, message: "Could not send just now. Please try again in a minute." };
   }

@@ -41,8 +41,22 @@ export function withAnswers(start: Seller, answers: Partial<Record<SellerKey, st
   return { ...start, ...Object.fromEntries(SELLER_KEYS.filter((k) => answers?.[k]).map((k) => [k, answers![k]!])) };
 }
 
-export function sellerWarnings(seller: Seller, today: string): string[] {
+/** Who is selling (22 Dec 2026): asked on the seller's form, yes or no; kept on the car record when Buying saves. */
+export const WHO = {
+  isOwner: { column: "seller_is_owner", question: "Are you the owner of the car?", label: "Seller is the owner", no: "The seller says they are not the owner of the car." },
+  getsPayment: { column: "seller_gets_payment", question: "Are you the one receiving the payment?", label: "Seller receives the payment", no: "The seller says someone else receives the payment." },
+} as const;
+export type WhoKey = keyof typeof WHO;
+export type WhoAnswers = Partial<Record<WhoKey, "yes" | "no">>;
+export const WHO_KEYS = Object.keys(WHO) as WhoKey[];
+export function cleanWho(raw: unknown): WhoAnswers {
+  const r = (raw && typeof raw === "object" ? raw : {}) as Record<string, unknown>;
+  return Object.fromEntries(WHO_KEYS.filter((k) => r[k] === "yes" || r[k] === "no").map((k) => [k, r[k]])) as WhoAnswers;
+}
+
+export function sellerWarnings(seller: Seller, today: string, who: WhoAnswers = {}): string[] {
   return [
+    ...WHO_KEYS.filter((k) => who[k] === "no").map((k) => WHO[k].no),
     ...(seller.idExpiry && seller.idExpiry < today ? [`The owner's ID expired on ${seller.idExpiry}.`] : []),
     ...(seller.contact ? [] : ["No contact number for the seller yet."]),
     ...(seller.email ? [] : ["No email for the seller yet."]),

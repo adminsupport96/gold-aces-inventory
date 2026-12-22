@@ -179,7 +179,14 @@ describe("the checklist", () => {
     expect(checklist("company", a.files).missing.map((m) => m.key)).toEqual(["representative_id", "ack_photo", "buyer_id", "deed_to_buyer"]);
     const company = checklist("company_encumbered", []);
     expect(company.missing.filter((m) => m.stage === "available").map((m) => m.key)).toEqual(["official_receipt", "certificate_of_registration", "representative_id"]);
-    for (const key of ["board_resolution", "chattel_cancellation", "deed_owner_to_dealer", "secretary_certificate"]) expect(company.items.find((i) => i.key === key)).toMatchObject({ optional: true });
+    for (const key of ["board_resolution", "chattel_cancellation", "deed_company", "secretary_certificate"]) expect(company.items.find((i) => i.key === key)).toMatchObject({ optional: true });
+  });
+  it("no case asks for the open deed; a company or financed car asks for the company deed of sale (the owner, 22 Dec 2026)", () => {
+    const keys = (c: Parameters<typeof checklist>[0]) => checklist(c, []).items.map((i) => i.key);
+    for (const c of CASES) expect([c, keys(c).includes("deed_owner_to_dealer"), keys(c).includes("deed_company")]).toEqual([c, false, c !== "clean"]);
+    // an open deed already uploaded still shows
+    const open = analyze([file(null, { readStatus: "done", manualTypes: ["deed_owner_to_dealer"] })], folder, deal);
+    expect(checklist("clean", open.files).items.find((i) => i.key === "deed_owner_to_dealer")).toMatchObject({ present: true, optional: true });
   });
   it("a car already in the app only loses missing papers with the new rule", () => {
     const OLD_NEEDED = new Set(["official_receipt", "certificate_of_registration", "owner_id", "deed_owner_to_dealer", "chattel_cancellation", "promissory_note", "secretary_certificate", "secretary_id", "representative_id", "board_resolution", "or_transfer", "or_cancellation", "ack_photo", "buyer_id", "deed_to_buyer"]);

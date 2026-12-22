@@ -13,3 +13,19 @@ Done on 17 Dec 2026: photocopy papers (original to follow), IN documents open to
    - Tested with real samples (samples/ids/, kept out of git): PhilSys, driver's license, PRC, passport. All four read right on the front; the license name is cut by glare in my sample, so it warns.
    - Still to test (no samples yet): UMID, SSS ID, Seaman's Book, Voter's ID, Alien ID (ACR I-Card), Postal ID. For Voter's, Alien and Postal the number is not read at all yet (its format is not known): it is typed by hand. Put one photo of each in its samples/ids/ folder.
    - Not added yet: the new MySSS Card (replaces UMID since Oct 2025): needs a sample to know what its front says.
+
+3. PRICELIST tab: the app and the managers editing at the same moment (22 Dec 2026). Skipped for now. Do it before the live app is switched to the real sheet.
+   - The problem: Add a car inserts a new row, then fills it in a second step. If a manager adds, deletes or sorts rows between the two (about a second), the details can be written over another car's row.
+   - Same problem, smaller: the first price (New cars to price) and the status/remarks (Car Inventory). They check the plate before and after and warn me, but the warning comes after the write.
+   - The fix: add the car in one single request (the row and its details together). For the price, the status and clearing the gray, put a hidden tag on the car's row and write to the tagged row, not to a row number. Still to test: does the tag hold when someone sorts the list?
+   - Test on the test copy only: add, delete and sort rows while the app writes, then compare every other car before and after.
+   - Two small ones to fix with it: a car added as the very last one in VAN may not be counted in the total, and a new row copies red or crossed-out text from the car above it.
+   - PRICELIST tab only. NEW UNITS stays as it is.
+   - Until it is fixed, if a row looks wrong: File > Version history in Google Sheets.
+
+4. Later idea: the Marketing Manager works in the app instead of the PRICELIST sheet (22 Dec 2026).
+   - First do number 3. Then a Price List page in the app that works like the sheet: same sections, columns, order and colors, click a cell and type, saves by itself, copy and paste, undo, history.
+   - Move one task at a time: adding a car, then status and remarks, then prices, then removing or moving a car. After each one, lock those cells in the sheet. Each kind of data is edited in one place only.
+   - At the end the PRICELIST tab is view only and the app keeps it updated.
+   - Move on only when the manager says the app is as quick as the sheet. The manager tries it on the test copy first.
+   - Still to ask: what the manager does most often in PRICELIST, and on a computer or a phone?

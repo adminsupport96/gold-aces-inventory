@@ -3,6 +3,7 @@ import { Brand } from "@/components/layout/brand";
 import { AddCarButton } from "@/components/layout/add-car-button";
 import { BottomTabBar } from "@/components/layout/bottom-tab-bar";
 import { SidebarNav } from "@/components/layout/sidebar-nav";
+import { TestModeNotice } from "@/components/layout/test-mode-notice";
 import type { CurrentUser } from "@/lib/auth";
 import { countAwaitingPrice } from "@/lib/cars/read";
 import { addCarButton, type ModuleId } from "@/lib/navigation";
@@ -27,14 +28,14 @@ export async function AppShell({ user, children }: { user: CurrentUser; children
       </aside>
 
       <div className="lg:pl-64 print:pl-0">
-        <header className="sticky top-0 z-30 flex h-14 items-center justify-between gap-3 bg-page/85 px-4 backdrop-blur-lg sm:px-6 lg:hidden print:hidden">
+        <header className="sticky top-0 z-30 flex h-[calc(3.5rem+env(safe-area-inset-top))] items-center justify-between gap-3 bg-page/85 px-4 pt-[env(safe-area-inset-top)] backdrop-blur-lg sm:px-6 lg:hidden print:hidden">
           <Brand mark />
           <AddCarButton role={user.role} modules={user.modules} inHeader />
         </header>
 
         <main className={`mx-auto w-full max-w-6xl px-4 pt-2 sm:px-6 lg:px-8 lg:pt-10 print:max-w-none print:p-0 pb-safe-bar ${fab ? "lg:pb-24" : "lg:pb-10"}`}>
           <LiveRefresh />
-          {priceListTestMode() && <p className="mb-4 rounded-lg bg-amber-100 px-3 py-2 text-sm text-amber-950 dark:bg-amber-500/15 dark:text-amber-100 print:hidden" role="status">Test mode: new rows and prices go to a copy of the price list sheet, and it changes no car here.</p>}
+          {priceListTestMode() && <TestModeNotice />}
           {children}
         </main>
       </div>

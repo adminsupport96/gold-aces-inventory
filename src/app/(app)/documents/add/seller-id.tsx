@@ -1,7 +1,7 @@
 "use client";
 
 import { useState } from "react";
-import { Camera, Check, CircleAlert, ImageUp, Loader2 } from "lucide-react";
+import { Camera, Check, CircleAlert, IdCard, ImageUp, Loader2 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
@@ -9,7 +9,9 @@ import { NativeSelect } from "@/components/ui/native-select";
 import { CameraCapture } from "@/components/shared/camera-capture";
 import { sameName } from "@/lib/docs/names";
 import { idExpires, listedId, OTHER_ID, SELLER_IDS, type SellerIdReading } from "@/lib/docs/seller-id";
+import { cn } from "@/lib/utils";
 import { IMAGE_ACCEPT, prepareImage } from "../upload-photos";
+import { CARD, PAIR, Title } from "./phone";
 
 export interface SellerIdValue { seller_id_type: string; seller_id_no: string; seller_id_expiry: string }
 export type IdSide = "front" | "back";
@@ -80,18 +82,18 @@ export function SellerId({ value, onChange, photos, onPhotos, crOwner, onOwnerNa
   }
 
   return (
-    <div className="space-y-3 rounded-lg border border-dashed p-3 text-sm">
+    <div className={cn("space-y-3 rounded-lg border border-dashed p-3 text-sm", CARD)}>
       <CameraCapture open={camera !== null} onOpenChange={(o) => { if (!o) setCamera(null); }} title={camera === "back" ? "Back of the ID" : "Front of the ID"} hint="The whole ID in the frame, flat and well lit." onPhoto={(f) => { if (camera) choose(camera, f); }} />
-      <p className="font-medium">Seller&apos;s ID</p>
+      <p className="font-medium"><Title tint="max-lg:bg-indigo-600" icon={<IdCard />}>Seller&apos;s ID</Title></p>
       <p className="text-xs text-muted-foreground">Choose the ID type, then add the front, and the back if it has one.</p>
       <div className="grid gap-4 sm:grid-cols-2"><IdTypeField idPrefix="u-seller" value={value.seller_id_type} onChange={(t, picked) => { setChosen(picked); set("seller_id_type", t); }} /></div>
       {chosen && <>
       <div className="grid min-w-0 gap-3 sm:grid-cols-2">
         {SIDES.map(([side, label]) => (
-          <div key={side} className="min-w-0 space-y-2 rounded-md bg-muted/50 p-2.5">
+          <div key={side} className="min-w-0 space-y-2 rounded-md bg-muted/50 p-2.5 max-lg:rounded-none max-lg:border-t max-lg:bg-transparent max-lg:px-0 max-lg:pt-3 max-lg:pb-0">
             <p className="font-medium">{label}</p>
             <input type="file" accept={IMAGE_ACCEPT} className="sr-only" id={`id-${side}`} aria-label={`Choose a photo of the ID's ${side}`} onChange={(e) => { const f = e.target.files?.[0]; e.target.value = ""; if (f) choose(side, f); }} />
-            <div className="flex flex-wrap items-center gap-2">
+            <div className={cn("flex flex-wrap items-center gap-2", PAIR)}>
               <Button type="button" size="sm" variant={side === "front" ? "default" : "outline"} disabled={read.busy} onClick={() => setCamera(side)}><Camera /> Take a photo</Button>
               <Button type="button" size="sm" variant="outline" disabled={read.busy} onClick={() => document.getElementById(`id-${side}`)?.click()}><ImageUp /> Choose a photo</Button>
             </div>

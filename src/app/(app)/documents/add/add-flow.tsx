@@ -2,7 +2,7 @@
 
 import { useEffect, useRef, useState } from "react";
 import Link from "next/link";
-import { Camera, CircleAlert, FolderOpen, ChevronLeft, ChevronRight, ImageUp, Loader2, CarFront, Check } from "lucide-react";
+import { Banknote, Camera, CircleAlert, ClipboardList, Files, FolderOpen, ChevronLeft, ChevronRight, Gauge, ImageUp, Loader2, CarFront, Check, RectangleEllipsis, ScanLine, UserRound } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
@@ -22,6 +22,7 @@ import { CameraCapture } from "@/components/shared/camera-capture";
 import { RepairsChecklist } from "./repairs-checklist";
 import { BuyingCase, PaperFacts, type BoughtAs } from "./buying-case";
 import { SellerId, type IdSide } from "./seller-id";
+import { CARD, LEGEND, LONG, PAIR, ROW, ROWS, Title } from "./phone";
 import type { RepairTicks } from "@/lib/repairs/checklist";
 import { addUnitAction, buyingFormsAction, finishAddAction, previewAddAction, sellerLinkAction, unitStatusAction } from "../actions";
 import { IMAGE_ACCEPT, PAPER_ACCEPT, prepareImage } from "../upload-photos";
@@ -29,6 +30,7 @@ import { photoNoteOf, UploadDropzone, useUploadQueue } from "../[plate]/bulk-upl
 import { OrcrCheck } from "../[plate]/orcr-check";
 import { AgreementForm } from "../[plate]/agreement-form";
 import { BuyingArForm } from "../[plate]/buying-ar-form";
+import { FoldChevron } from "../[plate]/card-icon";
 import { PaperFold } from "../[plate]/paper-fold";
 import type { BuyingForms } from "@/lib/deed/buying-forms";
 import { checkOrcrInput, type OrcrField } from "@/lib/docs/ocr/fields";
@@ -294,7 +296,7 @@ function AddOneCar({ suggestions, initialPlate = "", fromSheet = null, buyingPri
     const saveAs = checked?.ok && checked.value && checked.value !== value.trim() ? checked.value : null;
     const list = LISTS[k];
     return (
-      <div className="space-y-1.5">
+      <div className={cn("space-y-1.5", k === "reg_owner_name" || k === "buying_source" ? LONG : ROW)}>
         <Label htmlFor={`u-${k}`}>{(std?.label ?? PLAIN[k] ?? k)}{required ? " *" : ""}</Label>
         {std?.options ? (
           <NativeSelect id={`u-${k}`} value={value} onChange={(e) => set(k, e.target.value)}><option value="">Choose…</option>{std.options.map((o) => <option key={o} value={o}>{k === "spare_key" ? std.show(o) : o}</option>)}</NativeSelect>
@@ -328,28 +330,29 @@ function AddOneCar({ suggestions, initialPlate = "", fromSheet = null, buyingPri
             return (
               <li key={name}>
                 <button type="button" disabled={!open || active} aria-current={active ? "step" : undefined} onClick={() => go(n)}
-                  className={cn("flex w-full flex-col items-center gap-1 rounded-lg border p-1.5 text-center transition-colors lg:flex-row lg:gap-2.5 lg:p-2.5 lg:text-left", active ? "border-primary bg-primary text-primary-foreground" : open ? "hover:bg-muted" : "text-muted-foreground")}>
-                  <span className={cn("grid size-6 shrink-0 place-items-center rounded-full text-xs font-semibold", active ? "bg-primary-foreground/20" : done ? "bg-emerald-100 text-emerald-800" : "bg-muted")}>{done ? <Check className="size-3.5" aria-label="Done" /> : n}</span>
-                  <span className="min-w-0 text-[11px] leading-tight font-medium sm:text-sm">{name}<small className={cn("hidden truncate text-xs font-normal lg:block", active ? "text-primary-foreground/70" : "text-muted-foreground")}>{hint}</small></span>
+                  className={cn("flex w-full flex-col items-center gap-1.5 rounded-lg py-2 transition-colors outline-none before:h-1.5 before:w-full before:rounded-full focus-visible:ring-2 focus-visible:ring-ring lg:flex-row lg:gap-2.5 lg:border lg:p-2.5 lg:text-left lg:before:hidden",
+                    active ? "before:bg-primary lg:border-primary lg:bg-primary lg:text-primary-foreground" : cn(done ? "before:bg-emerald-600" : "before:bg-foreground/15", open ? "lg:hover:bg-muted" : "text-muted-foreground"))}>
+                  <span className={cn("hidden size-6 shrink-0 lg:grid place-items-center rounded-full text-xs font-semibold", active ? "bg-primary-foreground/20" : done ? "bg-emerald-100 text-emerald-800" : "bg-muted")}>{done ? <Check className="size-3.5" aria-label="Done" /> : n}</span>
+                  <span className={cn("min-w-0 text-[13px] leading-tight font-medium sm:text-sm", active && "max-lg:font-bold")}>{done && <Check className="mr-0.5 inline size-3.5 text-emerald-700 lg:hidden dark:text-emerald-400" aria-label="Done" />}{name}<small className={cn("hidden truncate text-xs font-normal lg:block", active ? "text-primary-foreground/70" : "text-muted-foreground")}>{hint}</small></span>
                 </button>
               </li>
             );
           })}
         </ol>
-        <div className="mt-2 h-1.5 overflow-hidden rounded-full bg-muted" aria-hidden><div className="h-full rounded-full bg-emerald-600 transition-[width] duration-300 motion-reduce:transition-none" style={{ width: `${(at / ADD_STEPS.length) * 100}%` }} /></div>
+        <div className="mt-2 hidden h-1.5 overflow-hidden rounded-full bg-muted lg:block" aria-hidden><div className="h-full rounded-full bg-emerald-600 transition-[width] duration-300 motion-reduce:transition-none" style={{ width: `${(at / ADD_STEPS.length) * 100}%` }} /></div>
       </nav>
 
       {at !== FINISH_STEP && (
         <form className="space-y-5" noValidate onSubmit={(e) => { e.preventDefault(); if (!saving && !scan.busy && !looking) next(); }}>
-          <Card>
-            <CardHeader><CardTitle className="flex items-center gap-2"><CarFront className="size-5" aria-hidden /> {["The plate and papers", "The car's details", "Buying and repairs"][at - 1]}</CardTitle></CardHeader>
-            <CardContent>
+          <Card className="max-lg:overflow-visible max-lg:bg-transparent max-lg:py-0">
+            <CardHeader className="max-lg:hidden"><CardTitle className="flex items-center gap-2"><CarFront className="size-5" aria-hidden /> {["The plate and papers", "The car's details", "Buying and repairs"][at - 1]}</CardTitle></CardHeader>
+            <CardContent className="max-lg:px-0">
               <div hidden={at !== 1} className="space-y-4">
-                <div className="max-w-xs space-y-1.5">
-                  <Label htmlFor="add-plate">Plate number *</Label>
+                <div className={cn("max-w-xs space-y-1.5 max-lg:max-w-none max-lg:space-y-2", CARD)}>
+                  <Label htmlFor="add-plate"><Title tint="max-lg:bg-amber-700" icon={<RectangleEllipsis />}>Plate number *</Title></Label>
                   <div className="relative">
-                    <Input id="add-plate" value={plate} disabled={queue.busy} autoComplete="off" autoCapitalize="characters" placeholder="e.g. NKF4771" className="pr-9" onChange={(e) => { setPlate(formatPlate(e.target.value)); setSaved(null); setFinished(null); }} />
-                    {looking && <Loader2 className="absolute top-2.5 right-3 size-4 animate-spin text-muted-foreground" aria-label="Looking" />}
+                    <Input id="add-plate" value={plate} disabled={queue.busy} autoComplete="off" autoCapitalize="characters" placeholder="e.g. NKF4771" className="pr-9 max-lg:h-12 max-lg:text-xl max-lg:font-semibold max-lg:placeholder:font-normal" onChange={(e) => { setPlate(formatPlate(e.target.value)); setSaved(null); setFinished(null); }} />
+                    {looking && <Loader2 className="absolute top-2.5 right-3 size-4 animate-spin text-muted-foreground max-lg:top-4" aria-label="Looking" />}
                   </div>
                   {queue.busy && <p className="text-xs text-muted-foreground">The plate is locked while the photos upload.</p>}
                 </div>
@@ -369,23 +372,23 @@ function AddOneCar({ suggestions, initialPlate = "", fromSheet = null, buyingPri
                     {sheetNotice}
                     {again && unit?.exists && <p className="flex gap-2 rounded-lg bg-amber-50 p-3 text-sm text-amber-950 dark:bg-amber-500/10 dark:text-amber-100" role="status"><CircleAlert className="mt-0.5 size-4 shrink-0" aria-hidden /><span>This car is already in the app: {unit.name}{unit.arrival ? `, arrived ${unit.arrival.slice(0, 10)}` : ""}. Saving adds it again as a new arrival. Only do this if it really left and came back; otherwise it is counted twice. <button type="button" className="underline underline-offset-2" onClick={() => setAgain(false)}>Cancel</button></span></p>}
                     {boughtBack && unit?.exists && <p className="flex gap-2 rounded-lg bg-blue-50 p-3 text-sm text-blue-950 dark:bg-blue-500/10 dark:text-blue-100"><CircleAlert className="mt-0.5 size-4 shrink-0" aria-hidden /><span>We sold this car{boughtBack.on ? ` (${boughtBack.on})` : ""}{boughtBack.buyer ? ` to ${boughtBack.buyer}` : ""}: {unit.name}. Saving adds it as bought back. Its first papers and sale stay on the car&apos;s page.</span></p>}
-                    <p className="text-sm text-muted-foreground">{boughtBack || again ? "Type the details as the car is now." : unit ? "This plate is not in the app yet." : "Type the plate, then the car's details."} Only the boxes marked * are needed. The rest can wait.</p>
-                    <div className="space-y-3 rounded-lg border border-dashed p-3 text-sm">
-                      <p className="font-medium">CR and OR</p>
+                    <p className="text-sm text-muted-foreground max-lg:px-3">{boughtBack || again ? "Type the details as the car is now." : unit ? "This plate is not in the app yet." : "Type the plate, then the car's details."} Only the boxes marked * are needed. The rest can wait.</p>
+                    <div className={cn("space-y-3 rounded-lg border border-dashed p-3 text-sm", CARD)}>
+                      <p className="font-medium"><Title tint="max-lg:bg-blue-600" icon={<ScanLine />}>CR and OR</Title></p>
                       <p className="text-xs text-muted-foreground">Add the CR and OR photos. They fill in the next steps.</p>
                       {/* one under the other: each holds the paper's whole check (a side-by-side pair was cut off on a phone) */}
                       <div className="grid min-w-0 grid-cols-1 gap-3">
                         {ORCR.map(([pick, short, long]) => (
-                          <div key={pick} className="min-w-0 space-y-2 rounded-md bg-muted/50 p-2.5">
+                          <div key={pick} className="min-w-0 space-y-2 rounded-md bg-muted/50 p-2.5 max-lg:rounded-none max-lg:border-t max-lg:bg-transparent max-lg:px-0 max-lg:pt-3 max-lg:pb-0">
                             <p className="font-medium">{short} <span className="font-normal text-muted-foreground">({long})</span></p>
                             <input type="file" accept={IMAGE_ACCEPT} className="sr-only" id={`paper-${short.toLowerCase()}`} aria-label={`Choose a photo of the ${short}`} onChange={(e) => { const f = e.target.files?.[0]; e.target.value = ""; if (f) choosePaper(pick, f); }} />
-                            <div className="flex flex-wrap items-center gap-2">
+                            <div className={cn("flex flex-wrap items-center gap-2", PAIR)}>
                               <Button type="button" size="sm" disabled={scan.busy} onClick={() => setCamera(pick)}><Camera /> Take a photo</Button>
                               <Button type="button" variant="outline" size="sm" disabled={scan.busy} onClick={() => document.getElementById(`paper-${short.toLowerCase()}`)?.click()}><ImageUp /> Choose a photo</Button>
                             </div>
                             {orcr[pick] && <p className="flex items-center gap-1.5 text-xs text-muted-foreground"><Check className="size-3.5" aria-hidden /> {short} photo added. <button type="button" className="underline underline-offset-2" onClick={() => { setOrcr(({ [pick]: _gone, ...rest }) => { void _gone; return rest; }); forget(pick); }}>Remove</button></p>}
                             {orcr[pick] && (
-                              <div className="flex flex-wrap items-center gap-2" role="group" aria-label={`Is the ${short} the original or a photocopy?`}>
+                              <div className={cn("flex flex-wrap items-center gap-2", PAIR)} role="group" aria-label={`Is the ${short} the original or a photocopy?`}>
                                 {(["original", "photocopy"] as const).map((c) => (
                                   <Button key={c} type="button" size="sm" variant={orcrCopy[pick] === c ? "default" : "outline"} aria-pressed={orcrCopy[pick] === c} onClick={() => { setOrcrCopy((x) => ({ ...x, [pick]: c })); setChecks((x) => (x[pick] ? { ...x, [pick]: { ...x[pick]!, copy: c } } : x)); setFormError(null); }}>{c === "original" ? "Original" : "Photocopy"}</Button>
                                 ))}
@@ -418,22 +421,22 @@ function AddOneCar({ suggestions, initialPlate = "", fromSheet = null, buyingPri
                     <SellerId crOwner={details.reg_owner_name ?? ""} photos={idPhotos} onPhotos={setIdPhotos} onOwnerName={(n, onlyIfEmpty) => setDetails((d) => (onlyIfEmpty && d.reg_owner_name ? d : { ...d, reg_owner_name: n }))} address={details.reg_owner_address ?? ""} onAddress={(a) => setDetails((d) => ({ ...d, reg_owner_address: a }))}
                       value={{ seller_id_type: details.seller_id_type ?? "", seller_id_no: details.seller_id_no ?? "", seller_id_expiry: details.seller_id_expiry ?? "" }}
                       onChange={(v) => setDetails((d) => ({ ...d, ...v }))} />
-                    {["seller_id_type", "seller_id_no", "seller_id_expiry"].filter((k) => errors[k]).map((k) => <p key={k} className="text-xs text-destructive">{errors[k]}</p>)}
+                    {["seller_id_type", "seller_id_no", "seller_id_expiry"].filter((k) => errors[k]).map((k) => <p key={k} className="text-xs text-destructive max-lg:px-3">{errors[k]}</p>)}
                   </>
                 )}
               </div>
               <div hidden={at !== 2} className="space-y-4">
-                <p className="text-sm text-muted-foreground">Check each box. Only the ones marked * are needed.</p>
-                <fieldset className="space-y-3">
-                  <legend className="mb-1 text-xs font-medium tracking-wide text-muted-foreground uppercase">The car</legend>
-                  <div className="grid gap-4 sm:grid-cols-2">{field("make")}{field("model_variant")}{field("year_model")}{field("color")}{field("body_type")}{field("fuel")}{field("reg_owner_name")}</div>
+                <p className="text-sm text-muted-foreground max-lg:px-3">Check each box. Only the ones marked * are needed.</p>
+                <fieldset className={cn("space-y-3", CARD)}>
+                  <legend className={cn("mb-1 text-xs font-medium tracking-wide text-muted-foreground uppercase", LEGEND)}><Title tint="max-lg:bg-amber-700" icon={<CarFront />}>The car</Title></legend>
+                  <div className={cn("grid gap-4 sm:grid-cols-2", ROWS)}>{field("make")}{field("model_variant")}{field("year_model")}{field("color")}{field("body_type")}{field("fuel")}{field("reg_owner_name")}</div>
                 </fieldset>
                 <PaperFacts errors={errors}
                   value={{ boughtAs, owner_no: details.owner_no ?? "", mo_file: details.mo_file ?? "", or_expiry: details.or_expiry ?? "", encumbrance: details.encumbrance ?? "" }}
                   onChange={(n) => { setDetails({ ...details, mo_file: n.mo_file, or_expiry: n.or_expiry, encumbrance: n.encumbrance }); answered("mo_file", "or_expiry", "encumbrance"); }} />
-                <fieldset className="space-y-3">
-                  <legend className="mb-1 text-xs font-medium tracking-wide text-muted-foreground uppercase">What it is like (optional)</legend>
-                  <div className="grid gap-4 sm:grid-cols-2">{field("trans")}{field("mileage")}{field("spare_key")}</div>
+                <fieldset className={cn("space-y-3", CARD)}>
+                  <legend className={cn("mb-1 text-xs font-medium tracking-wide text-muted-foreground uppercase", LEGEND)}><Title tint="max-lg:bg-violet-600" icon={<Gauge />}>What it is like (optional)</Title></legend>
+                  <div className={cn("grid gap-4 sm:grid-cols-2", ROWS)}>{field("trans")}{field("mileage")}{field("spare_key")}</div>
                 </fieldset>
               </div>
               <div hidden={at !== SAVE_STEP} className="space-y-4">
@@ -442,11 +445,11 @@ function AddOneCar({ suggestions, initialPlate = "", fromSheet = null, buyingPri
                   value={{ boughtAs, owner_no: details.owner_no ?? "", mo_file: details.mo_file ?? "", or_expiry: details.or_expiry ?? "", encumbrance: details.encumbrance ?? "" }}
                   onChange={(n) => { setBoughtAs(n.boughtAs); setDetails({ ...details, owner_no: n.owner_no }); answered(n.boughtAs !== boughtAs ? "bought_as" : "owner_no"); }} />
                 {buyingPrices && (
-                  <fieldset className="rounded-lg border p-3 text-sm">
-                    <legend className="px-1 font-medium">Buying price</legend>
-                    <p className="mb-3 text-xs text-muted-foreground">What we paid, not the selling price. Only Buying and the Admins see this.</p>
-                    <div className="grid gap-4 sm:grid-cols-2">{field("buying_price")}{field("buying_below_price")}
-                      <div className="space-y-1.5">
+                  <fieldset className={cn("rounded-lg border p-3 text-sm", CARD)}>
+                    <legend className={cn("px-1 font-medium", LEGEND)}><Title tint="max-lg:bg-green-700" icon={<Banknote />}>Buying price</Title></legend>
+                    <p className="mb-3 text-xs text-muted-foreground max-sm:mb-1">What we paid, not the selling price. Only Buying and the Admins see this.</p>
+                    <div className={cn("grid gap-4 sm:grid-cols-2", ROWS)}>{field("buying_price")}{field("buying_below_price")}
+                      <div className={cn("space-y-1.5", ROW)}>
                         <Label htmlFor="u-buying_payment">Payment to the seller *</Label>
                         <NativeSelect id="u-buying_payment" value={details.buying_payment ?? ""} aria-invalid={!!errors.buying_payment} onChange={(e) => set("buying_payment", e.target.value)}><option value="">Choose…</option>{BUYING_PAYMENTS.map(([k, label]) => <option key={k} value={k}>{label}</option>)}</NativeSelect>
                         {errors.buying_payment ? <p className="text-xs text-destructive">{errors.buying_payment}</p> : <p className="text-xs text-muted-foreground">Can be changed later on the car&apos;s page.</p>}
@@ -454,21 +457,21 @@ function AddOneCar({ suggestions, initialPlate = "", fromSheet = null, buyingPri
                     </div>
                   </fieldset>
                 )}
-                <details className="rounded-lg border p-3 text-sm"><summary className="cursor-pointer font-medium">Buying details (optional, can be filled in later)</summary>
-                  <div className="mt-3 grid gap-4 sm:grid-cols-2">{field("buying_source")}{field("arrival_date")}{field("cs_no")}{field("awarded_to")}{field("category")}</div></details>
+                <details className={cn("group rounded-lg border p-3 text-sm", CARD)}><summary className="cursor-pointer font-medium max-lg:flex max-lg:list-none max-lg:items-center max-lg:gap-3"><Title tint="max-lg:bg-indigo-600" icon={<ClipboardList />}>Buying details <span className="max-lg:block max-lg:text-xs max-lg:font-normal max-lg:text-muted-foreground">(optional, can be filled in later)</span></Title><FoldChevron /></summary>
+                  <div className={cn("mt-3 grid gap-4 sm:grid-cols-2", ROWS)}>{field("buying_source")}{field("arrival_date")}{field("cs_no")}{field("awarded_to")}{field("category")}</div></details>
                 <RepairsChecklist ticks={repairs} onChange={setRepairs} />{/* always: the repairs group is told even with Repairs switched off (19 Dec 2026) */}
-                <div className="space-y-2 rounded-lg border p-3 text-sm">
-                  <p className="font-medium">Other papers (photos)</p>
+                <div className={cn("space-y-2 rounded-lg border p-3 text-sm", CARD)}>
+                  <p className="font-medium"><Title tint="max-lg:bg-sky-700" icon={<Files />}>Other papers (photos)</Title></p>
                   <p className="text-xs text-muted-foreground">Choose them now and they upload when you save the car. Or add them later.</p>
                   <input ref={stagedInput} type="file" accept={PAPER_ACCEPT} multiple className="sr-only" id="staged-photos" onChange={(e) => { const chosen = Array.from(e.target.files ?? []); setStaged((s) => [...s, ...chosen]); e.target.value = ""; }} />
-                  <div className="flex flex-wrap items-center gap-2">
+                  <div className={cn("flex flex-wrap items-center gap-2", PAIR)}>
                     <Button type="button" variant="outline" size="sm" onClick={() => setCamera("papers")}><Camera /> Take photos</Button>
                     <Button type="button" variant="outline" size="sm" onClick={() => stagedInput.current?.click()}><ImageUp /> Choose photos</Button>
                     {staged.length > 0 && <span className="text-muted-foreground">{staged.length} {staged.length === 1 ? "photo" : "photos"} chosen</span>}
                     {staged.length > 0 && <button type="button" className="text-xs underline underline-offset-2" onClick={() => setStaged([])}>Clear</button>}
                   </div>
                 </div>
-                <p className="rounded-lg bg-muted p-3 text-sm">You are about to save <b>{[details.year_model.slice(-2), details.make, details.model_variant].filter(Boolean).join(" ")} ({plate})</b>{details.color ? `, ${details.color}` : ""}.</p>
+                <p className="rounded-lg bg-muted p-3 text-sm max-lg:rounded-xl max-lg:bg-card">You are about to save <b>{[details.year_model.slice(-2), details.make, details.model_variant].filter(Boolean).join(" ")} ({plate})</b>{details.color ? `, ${details.color}` : ""}.</p>
               </div>
             </CardContent>
           </Card>
@@ -476,7 +479,7 @@ function AddOneCar({ suggestions, initialPlate = "", fromSheet = null, buyingPri
             {formError && <p className="flex gap-2 rounded-lg bg-amber-50 p-3 text-sm text-amber-900 dark:bg-amber-500/10 dark:text-amber-200" role="alert"><CircleAlert className="mt-0.5 size-4 shrink-0" aria-hidden />{formError}</p>}
             <div className="flex items-center gap-2 sm:gap-3">
               <Button type="button" variant="outline" size="lg" aria-label="Back" disabled={at === 1 || saving} onClick={() => go(at - 1)}><ChevronLeft /><span className="max-sm:hidden"> Back</span></Button>
-              <span className="mr-auto text-xs text-muted-foreground sm:text-sm" role="status">{scan.busy ? "Reading the photo..." : looking ? "Looking up the plate..." : `Step ${at} of ${ADD_STEPS.length}`}</span>
+              <span className="mr-auto text-xs text-muted-foreground sm:text-sm max-sm:whitespace-nowrap" role="status">{scan.busy ? "Reading the photo..." : looking ? "Looking up the plate..." : `Step ${at} of ${ADD_STEPS.length}`}</span>
               {at === SAVE_STEP
                 ? <Button type="submit" size="lg" disabled={saving}>{saving ? <Loader2 className="animate-spin" /> : <CarFront />} <span>Save the car{waiting ? <span className="max-sm:hidden"> and upload {waiting} {waiting === 1 ? "document" : "documents"}</span> : ""}</span></Button>
                 : <Button type="submit" size="lg" disabled={scan.busy || looking}><span className="sm:hidden">Next</span><span className="max-sm:hidden">Next: {ADD_STEPS[known ? FINISH_STEP - 1 : at][0]}</span> <ChevronRight /></Button>}
@@ -494,7 +497,7 @@ function AddOneCar({ suggestions, initialPlate = "", fromSheet = null, buyingPri
           {preview && (preview.state === "invalid" || preview.state === "several") && <p className="flex gap-2 rounded-lg bg-amber-50 p-3 text-sm text-amber-900 dark:bg-amber-500/10 dark:text-amber-200"><CircleAlert className="mt-0.5 size-4 shrink-0" aria-hidden />{preview.message}</p>}
           {ready && inBible && (
             <Card>
-              <CardHeader><CardTitle>The documents</CardTitle></CardHeader>
+              <CardHeader><CardTitle><Title tint="max-lg:bg-blue-600" icon={<Files />}>The documents</Title></CardTitle></CardHeader>
               <CardContent className="space-y-4">
                 <UploadDropzone queue={queue} label="photos of the documents" inputId="add-photos" lines={(i) => (
                   <p className="text-muted-foreground">Saved as: {i.pick ? (DOC_LABELS[i.pick as DocType] ?? i.pick) : "?"}{i.pick === "official_receipt" || i.pick === "certificate_of_registration" ? ". Not checked here? Check it on the car's page." : "."}</p>
@@ -512,7 +515,7 @@ function AddOneCar({ suggestions, initialPlate = "", fromSheet = null, buyingPri
           {/* right after saving (the folder is made with the car), even while the photos upload */}
           {(saved || ready) && <SellerStep plate={saved ?? plate} />}
           {buyingPrices && (saved || ready) && <SellerPapers plate={saved ?? plate} uploading={queue.busy} />}
-          <div className="flex flex-wrap gap-2">
+          <div className="flex flex-wrap gap-2 max-sm:[&>button]:h-12 max-sm:[&>button]:flex-1">
             {known && <Button type="button" variant="outline" size="lg" disabled={queue.busy} onClick={() => go(1)}><ChevronLeft /> Back</Button>}
             <Button type="button" variant="outline" size="lg" disabled={queue.busy} onClick={onAnother}><CarFront /> Add another car</Button>
           </div>
@@ -528,7 +531,7 @@ function SellerStep({ plate }: { plate: string }) {
   useEffect(() => { void sellerLinkAction(plate).then(setLink, () => setLink({ url: null, why: "Could not open the seller's form. Use the Seller card on the car's page." })); }, [plate]);
   return (
     <Card>
-      <CardHeader><CardTitle>The seller&apos;s details</CardTitle></CardHeader>
+      <CardHeader><CardTitle><Title tint="max-lg:bg-indigo-600" icon={<UserRound />}>The seller&apos;s details</Title></CardTitle></CardHeader>
       <CardContent className="space-y-3 text-sm">
         <p className="text-muted-foreground">Hand this phone to the seller to fill in their details. The form shows no company name.</p>
         <div className="flex flex-wrap gap-2">

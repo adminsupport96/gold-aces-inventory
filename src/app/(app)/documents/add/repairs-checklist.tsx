@@ -1,13 +1,17 @@
 "use client";
 import { useState } from "react";
+import { Wrench } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { OTHER_MAX, REPAIR_GROUPS, searchRepairs, TYPED_MAX, type RepairItem, type RepairTicks } from "@/lib/repairs/checklist";
+import { cn } from "@/lib/utils";
+import { FoldChevron } from "../[plate]/card-icon";
+import { CARD, Title } from "./phone";
 
 const AREA = "min-h-28 w-full rounded-lg border border-input bg-transparent px-2.5 py-2 text-base outline-none focus-visible:border-ring focus-visible:ring-3 focus-visible:ring-ring/50 md:text-sm";
 
 const Tick = ({ item, ticks, toggle, children }: { item: RepairItem; ticks: RepairTicks; toggle: (k: string) => void; children?: React.ReactNode }) => (
-  <label className="flex cursor-pointer items-center gap-2"><input type="checkbox" className="size-4 accent-primary" checked={ticks.keys.includes(item.key)} onChange={() => toggle(item.key)} />{children ?? item.label}</label>
+  <label className="flex cursor-pointer items-center gap-2 max-lg:min-h-9"><input type="checkbox" className="size-4 accent-primary" checked={ticks.keys.includes(item.key)} onChange={() => toggle(item.key)} />{children ?? item.label}</label>
 );
 
 /** What the car needs fixed, typed (one per row) or ticked from the list, while adding it (21 Dec 2026: both, typing first). Saving the car
@@ -22,8 +26,8 @@ export function RepairsChecklist({ ticks, onChange }: { ticks: RepairTicks; onCh
   const count = listed + typedRows;
 
   return (
-    <details className="rounded-lg border p-3 text-sm">
-      <summary className="cursor-pointer font-medium">Repairs needed (optional){count ? `: ${count}` : ""}</summary>
+    <details className={cn("group rounded-lg border p-3 text-sm", CARD)}>
+      <summary className="cursor-pointer font-medium max-lg:flex max-lg:list-none max-lg:items-center max-lg:gap-3"><Title tint="max-lg:bg-red-600" icon={<Wrench />}>Repairs needed (optional){count ? `: ${count}` : ""}</Title><FoldChevron /></summary>
       <p className="mt-2 text-xs text-muted-foreground">Type or pick what the car needs. It goes to Repairs for approval when you save. Left is the driver&apos;s side.</p>
       <div className="mt-3 inline-flex rounded-lg border p-0.5" role="group" aria-label="How to add the repairs">
         {([["type", "Type them"], ["list", "Pick from a list"]] as const).map(([m, label]) => (

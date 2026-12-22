@@ -8,7 +8,9 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { checkOrcrValue, FIELDS_OF, orcrLabel, REQUIRED, type OrcrField, type OrcrKind } from "@/lib/docs/ocr/fields";
 import type { ConfirmInput } from "@/lib/docs/ocr/confirm";
+import { cn } from "@/lib/utils";
 import { confirmOrcrAction } from "../actions";
+import { LONG, ROW, ROWS } from "../add/phone";
 
 type Submit = (input: ConfirmInput) => Promise<{ ok: true; message: string } | { ok: false; message: string; fields?: Partial<Record<OrcrField, string>> }>;
 
@@ -47,7 +49,7 @@ export function OrcrCheck({ fileId, kind, values: read, unsure, unavailable, cop
   });
 
   return (
-    <section aria-label={`Check the ${kind.toUpperCase()}`} className="min-w-0 space-y-4 rounded-lg border-2 border-primary/30 p-3">
+    <section aria-label={`Check the ${kind.toUpperCase()}`} className={cn("min-w-0 space-y-4 rounded-lg border-2 border-primary/30 p-3", copyOutside && "max-lg:border-0 max-lg:p-0 max-lg:pt-1")}>
       <div className="space-y-1">
         <h3 className="flex items-center gap-2 font-medium"><ShieldCheck className="size-4 text-primary" aria-hidden /> Check the {kind === "cr" ? "CR" : "OR"} against the paper</h3>
         <p className="text-sm text-muted-foreground">
@@ -55,7 +57,7 @@ export function OrcrCheck({ fileId, kind, values: read, unsure, unavailable, cop
         </p>
       </div>
 
-      <div className="grid gap-3">
+      <div className={cn("grid gap-3", ROWS)}>
         {fields.map((f) => {
           const v = values[f] ?? "";
           const live = v.trim() ? checkOrcrValue(f, v) : null;
@@ -64,9 +66,9 @@ export function OrcrCheck({ fileId, kind, values: read, unsure, unavailable, cop
           const error = errors[f];
           const id = `orcr-${fileId}-${f}`;
           return (
-            <div key={f} className="space-y-1">
-              <label htmlFor={id} className="flex items-center gap-2 text-sm font-medium">
-                {orcrLabel(kind, f)}{required.includes(f) && <span className="text-destructive" aria-hidden>*</span>}
+            <div key={f} className={cn("space-y-1", f === "ownerName" || f === "ownerAddress" ? LONG : ROW, "min-[22rem]:max-sm:[&>div]:col-span-2")}>
+              <label htmlFor={id} className="flex items-center gap-2 text-sm font-medium max-sm:block max-sm:leading-tight">
+                {orcrLabel(kind, f)}{" "}{required.includes(f) && <span className="text-destructive" aria-hidden>*</span>}{" "}
                 {marked && !error && <span className="inline-flex items-center gap-1 text-xs font-normal text-amber-800 dark:text-amber-300"><CircleAlert className="size-3.5" aria-hidden />Check this one</span>}
               </label>
               <Input id={id} value={v} maxLength={f === "ownerAddress" ? 300 : 80} aria-invalid={!!error || undefined} aria-describedby={error || odd ? `${id}-why` : undefined}

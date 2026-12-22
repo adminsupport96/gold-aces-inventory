@@ -185,11 +185,11 @@ export function UploadDropzone({ queue, accept = PAPER_ACCEPT, label = "photos",
       <div
         onDragOver={(e) => { e.preventDefault(); setOver(true); }} onDragLeave={() => setOver(false)}
         onDrop={(e) => { e.preventDefault(); setOver(false); take(e.dataTransfer.files); }}
-        className={`flex flex-col items-center gap-3 rounded-xl border-2 border-dashed p-5 text-center transition ${over ? "border-primary bg-primary/5" : "border-muted-foreground/30"}`}
+        className={`flex flex-col items-center gap-3 rounded-xl border-2 border-dashed p-5 text-center transition max-lg:border-[1.5px] max-lg:p-3 ${over ? "border-primary bg-primary/5" : "border-muted-foreground/30"}`}
       >
-        <FolderUp className="size-8 text-muted-foreground" aria-hidden />
-        <p className="text-sm"><b className="font-medium">Drop {label} here</b><span className="text-muted-foreground"> or choose as many as you like (up to {queue.max} at a time).</span></p>
-        <div className="flex flex-wrap items-center justify-center gap-2">
+        <FolderUp className="size-8 text-muted-foreground max-lg:hidden" aria-hidden />
+        <p className="text-sm"><b className="font-medium max-lg:hidden">Drop {label} here</b><span className="text-muted-foreground"><span className="max-lg:hidden"> or choose</span><span className="lg:hidden">Choose</span> as many as you like (up to {queue.max} at a time).</span></p>
+        <div className="flex flex-wrap items-center justify-center gap-2 max-lg:w-full max-lg:[&>button]:flex-1">
           <input ref={choose} id={inputId} type="file" accept={accept} multiple className="sr-only" aria-label={`Choose ${label}`} onChange={(e) => { take(e.target.files); e.target.value = ""; }} />
           <Button type="button" size="lg" onClick={() => choose.current?.click()}><FolderUp /> Choose files</Button>
           <input ref={camera} type="file" accept="image/*" capture="environment" className="sr-only" aria-label="Take a photo" onChange={(e) => { take(e.target.files); e.target.value = ""; }} />

@@ -8,5 +8,9 @@ export function CardIcon({ tint, phoneOnly = false, children }: { tint: string; 
 
 /** The end of a folded card's line: "Show" on a computer, a chevron that turns on a phone. For a <summary> in a <details className="group">. */
 export function FoldMark() {
-  return <><span className="ml-auto text-xs font-normal text-muted-foreground group-open:hidden max-lg:hidden">Show</span><ChevronRight className="ml-auto size-4.5 shrink-0 text-muted-foreground/70 transition-transform group-open:rotate-90 motion-reduce:transition-none lg:hidden" aria-hidden /></>;
+  return <><span className="ml-auto text-xs font-normal text-muted-foreground group-open:hidden max-lg:hidden">Show</span><FoldChevron /></>;
+}
+/** Only the phone's chevron, for a line that keeps the browser's own triangle on a computer. */
+export function FoldChevron() {
+  return <ChevronRight className="ml-auto size-4.5 shrink-0 text-muted-foreground/70 transition-transform group-open:rotate-90 motion-reduce:transition-none lg:hidden" aria-hidden />;
 }

@@ -7,7 +7,7 @@ import { NativeSelect } from "@/components/ui/native-select";
 import { BUYING_PAYMENTS } from "@/lib/cars/buying-payment";
 import { setBuyingPaymentAction } from "../actions";
 
-/** Fully paid or Reserved, saved as soon as it is chosen; a failed save puts the old one back. */
+/** Fully paid, Initial payment or Reserved, saved as soon as it is chosen; a failed save puts the old one back. */
 export function BuyingPaymentSelect({ plate, saved }: { plate: string; saved: string }) {
   const [value, setValue] = useState(saved);
   const [busy, start] = useTransition();

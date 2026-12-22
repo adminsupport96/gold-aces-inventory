@@ -1,4 +1,5 @@
 import { describe, expect, it } from "vitest";
+import { BUYING_PAYMENTS } from "../src/lib/cars/buying-payment";
 import { askedOnAddACar, checkNewUnit, yearModel } from "../src/lib/docsbible/add-unit";
 import { ROLES, seesBuyingPrice } from "../src/lib/roles";
 
@@ -90,17 +91,19 @@ describe("Add a car: the seller's contact and email (16 Dec 2026)", () => {
     const none = checkNewUnit(base, "2026-12-17");
     expect(none.ok && none.fields).toMatchObject({ seller_email: null });
   });
-  it("keeps whether the seller is fully paid or the car only reserved, with the prices (22 Dec 2026)", () => {
-    const r = checkNewUnit({ ...base, buying_payment: "reserved" }, "2026-12-22");
-    expect(r.ok && r.prices.buying_payment).toBe("reserved");
-    expect(r.ok && "buying_payment" in r.fields).toBe(false); // never among the details every role gets back
+  it("keeps what the seller was paid (in full, an initial payment, or only reserved), with the prices (22 Dec 2026)", () => {
+    for (const [value] of BUYING_PAYMENTS) {
+      const r = checkNewUnit({ ...base, buying_payment: value }, "2026-12-22");
+      expect(r.ok && r.prices.buying_payment).toBe(value);
+      expect(r.ok && "buying_payment" in r.fields).toBe(false); // never among the details every role gets back
+    }
     expect(checkNewUnit({ ...base, buying_payment: "half" }, "2026-12-22")).toMatchObject({ ok: false, errors: { buying_payment: expect.any(String) } });
   });
   it("the form asks for how the car is held and the owner; the seller's contact and email are on the seller's form (19 Dec 2026)", () => {
     expect(askedOnAddACar("", {})).toEqual({
       bought_as: "Choose how the car is held: Regular, Encumbered, Company, or Company + financed.",
       owner_no: "Choose the owner: first, second, third or later.",
-      buying_payment: "Choose whether the seller is fully paid or the car is only reserved.",
+      buying_payment: "Choose what the seller was paid: Fully paid, Initial payment or Reserved.",
     });
     expect(askedOnAddACar("clean", { owner_no: "1", buying_payment: "reserved" })).toEqual({});
   });

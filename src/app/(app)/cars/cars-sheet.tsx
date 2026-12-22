@@ -48,25 +48,18 @@ const COLS: Col[] = [
 
 // rows of one fixed height, not a <table>: a table rounds its rows to whole pixels (the zoom drifts), and only these can skip the rows out of view (a phone keeps up)
 const LINE = "flex h-[2.3em]", CELL = "h-full shrink-0 truncate border-r border-b px-[0.5em] leading-[2.2em]";
-const Rows = memo(function Rows({ sections, cols, docs, picked, found, onPick, onOpen }: {
-  sections: ReturnType<typeof sheetSections>; cols: Col[]; docs: Docs; picked: string | null; found: Set<string>; onPick: (c: CarRow) => void; onOpen: (c: CarRow) => void;
+const Rows = memo(function Rows({ cars, cols, docs, picked, found, onPick, onOpen }: {
+  cars: CarRow[]; cols: Col[]; docs: Docs; picked: string | null; found: Set<string>; onPick: (c: CarRow) => void; onOpen: (c: CarRow) => void;
 }) {
-  return sections.map((s) => (
-    <div key={s.name} role="rowgroup">
-      <div role="row" className={`${LINE} bg-zinc-800 font-semibold text-white dark:bg-zinc-700`}>
-        <span role="rowheader" className="sticky left-0 px-[0.5em] leading-[2.3em]">{s.name} ({s.cars.length})</span>
+  return cars.map((c) => (
+    <div key={c.plate} role="row" data-plate={c.plate} onClick={() => onPick(c)} className={`${LINE} [content-visibility:auto] ${c.plate === picked ? "bg-yellow-300 dark:bg-yellow-800" : found.has(c.plate) ? "bg-yellow-100 dark:bg-yellow-950" : ROW[c.availability]}`}>
+      <div role="rowheader" style={{ width: `${PLATE_W}em` }} className={`${CELL} sticky left-0 z-10 flex items-center justify-between bg-inherit font-mono font-semibold`}>
+        {c.plateDisplay}
+        <button type="button" aria-label={`Full details of ${c.plateDisplay}`} onClick={(e) => { e.stopPropagation(); onOpen(c); }} className="grid size-[1.9em] shrink-0 place-items-center rounded-full text-primary hover:bg-foreground/10 focus-visible:outline-2">
+          <Info className="size-[1.3em]" aria-hidden />
+        </button>
       </div>
-      {s.cars.map((c) => (
-        <div key={c.plate} role="row" data-plate={c.plate} onClick={() => onPick(c)} className={`${LINE} [content-visibility:auto] ${c.plate === picked ? "bg-yellow-300 dark:bg-yellow-800" : found.has(c.plate) ? "bg-yellow-100 dark:bg-yellow-950" : ROW[c.availability]}`}>
-          <div role="rowheader" style={{ width: `${PLATE_W}em` }} className={`${CELL} sticky left-0 z-10 flex items-center justify-between bg-inherit font-mono font-semibold`}>
-            {c.plateDisplay}
-            <button type="button" aria-label={`Full details of ${c.plateDisplay}`} onClick={(e) => { e.stopPropagation(); onOpen(c); }} className="grid size-[1.9em] shrink-0 place-items-center rounded-full text-primary hover:bg-foreground/10 focus-visible:outline-2">
-              <Info className="size-[1.3em]" aria-hidden />
-            </button>
-          </div>
-          {cols.map((k) => { const v = k.cell(c, docs); return <div key={k.label} role="cell" title={v} style={{ width: `${k.w}em` }} className={`${CELL} ${k.right ? "text-right tabular-nums" : ""} ${k.status ? `font-medium ${STATUS[c.availability]}` : ""}`}>{v}</div>; })}
-        </div>
-      ))}
+      {cols.map((k) => { const v = k.cell(c, docs); return <div key={k.label} role="cell" title={v} style={{ width: `${k.w}em` }} className={`${CELL} ${k.right ? "text-right tabular-nums" : ""} ${k.status ? `font-medium ${STATUS[c.availability]}` : ""}`}>{v}</div>; })}
     </div>
   ));
 });
@@ -78,7 +71,7 @@ const isMouseWheel = (e: WheelEvent) => {
 };
 
 /**
- * Every car on one sheet laid out like PRICELIST, to move around like a picture: drag or one finger moves it, a pinch or the mouse wheel zooms.
+ * The cars laid out like PRICELIST, a tab for each body type, to move around like a picture: drag or one finger moves it, a pinch or the mouse wheel zooms.
  * `found`: the plates the search matches, in the sheet's order; `target` is the one to show now.
  */
 export function CarsSheet({ cars, docs, showTarget, q, onSearch, found, target, onNext, onOpen }: {
@@ -88,6 +81,7 @@ export function CarsSheet({ cars, docs, showTarget, q, onSearch, found, target, 
   const zoom = useRef(1);
   const [shownZoom, setShownZoom] = useState(1);
   const [full, setFull] = useState(false);
+  const [tab, setTab] = useState<{ name: string; target: string | null } | null>(null);
   const [tapped, setTapped] = useState<{ plate: string; target: string | null } | null>(null);
   const drag = useRef<{ x: number; y: number; left: number; top: number; moved: boolean } | null>(null);
   const dragged = useRef(false);
@@ -96,8 +90,10 @@ export function CarsSheet({ cars, docs, showTarget, q, onSearch, found, target, 
   const width = PLATE_W + cols.reduce((n, c) => n + c.w, 0);
   const sections = useMemo(() => sheetSections(cars), [cars]);
   const foundSet = useMemo(() => new Set(found), [found]);
+  // the search opens the tab its car is on; a tab pressed after that stays
+  const open = sections.find((s) => (target && tab?.target !== target ? s.cars.some((c) => c.plate === target) : s.name === tab?.name)) ?? sections[0];
   const picked = tapped && tapped.target === target ? tapped.plate : target; // a new search moves the mark to its car
-  const car = cars.find((c) => c.plate === picked) ?? null;
+  const car = open.cars.find((c) => c.plate === picked) ?? null;
 
   /** Zooms around a point of the screen (the middle when none is given): what is under the fingers or the cursor stays there. */
   const zoomTo = useCallback((next: number, cx?: number, cy?: number) => {
@@ -190,14 +186,25 @@ export function CarsSheet({ cars, docs, showTarget, q, onSearch, found, target, 
           <Button type="button" size="sm" variant="outline" onClick={() => setFull(!full)}>{full ? <><Minimize2 /> Close</> : <><Maximize2 /> Full screen</>}</Button>
         </div>
       </div>
-      <div ref={box} role="region" aria-label="Sheet of every car" tabIndex={0} onPointerDown={down} onPointerMove={move} onPointerUp={up} onPointerCancel={up}
-        className="isolate min-h-0 flex-1 cursor-grab touch-pan-x touch-pan-y scroll-pt-[2.5em] scroll-pl-[10em] overflow-auto overscroll-contain bg-muted select-none active:cursor-grabbing" style={{ fontSize: BASE * shownZoom, lineHeight: 1.3 }}>
+      <div role="group" aria-label="Body type" className="flex shrink-0 gap-1 overflow-x-auto border-b px-2">
+        {sections.map((s) => {
+          const on = s === open, hits = s.cars.filter((c) => foundSet.has(c.plate)).length;
+          return (
+            <button key={s.name} type="button" aria-pressed={on} onClick={() => { setTab({ name: s.name, target }); if (box.current) box.current.scrollTop = 0; }}
+              className={`shrink-0 border-b-2 px-3 py-2.5 text-sm whitespace-nowrap ${on ? "border-primary font-semibold" : "border-transparent text-muted-foreground hover:text-foreground"}`}>
+              {s.name} <span className="font-normal text-muted-foreground tabular-nums">{hits ? `${hits} of ${s.cars.length}` : s.cars.length}</span>
+            </button>
+          );
+        })}
+      </div>
+      <div ref={box} role="region" aria-label={`${open.name} sheet`} tabIndex={0} onPointerDown={down} onPointerMove={move} onPointerUp={up} onPointerCancel={up}
+        className="isolate min-h-0 flex-1 cursor-grab touch-pan-x touch-pan-y scroll-pt-[2.5em] scroll-pl-[10em] overflow-auto overscroll-contain bg-background select-none active:cursor-grabbing" style={{ fontSize: BASE * shownZoom, lineHeight: 1.3 }}>
         <div role="table" aria-label="Cars" style={{ width: `${width}em` }}>
-          <div role="row" className={`${LINE} sticky top-0 z-20 bg-muted font-semibold`}>
-            <div role="columnheader" style={{ width: `${PLATE_W}em` }} className={`${CELL} sticky left-0 z-10 bg-muted`}>Plate</div>
-            {cols.map((c) => <div key={c.label} role="columnheader" style={{ width: `${c.w}em` }} className={`${CELL} ${c.right ? "text-right" : ""}`}>{c.label}</div>)}
+          <div role="row" className={`${LINE} sticky top-0 z-20 bg-background font-medium text-muted-foreground`}>
+            <div role="columnheader" style={{ width: `${PLATE_W}em` }} className={`${CELL} border-b-foreground/40 sticky left-0 z-10 bg-background`}>Plate</div>
+            {cols.map((c) => <div key={c.label} role="columnheader" style={{ width: `${c.w}em` }} className={`${CELL} border-b-foreground/40 ${c.right ? "text-right" : ""}`}>{c.label}</div>)}
           </div>
-          <Rows sections={sections} cols={cols} docs={docs} picked={picked} found={foundSet} onPick={pick} onOpen={onOpen} />
+          <Rows cars={open.cars} cols={cols} docs={docs} picked={picked} found={foundSet} onPick={pick} onOpen={onOpen} />
         </div>
       </div>
       <div className="flex min-h-14 items-center gap-3 border-t p-2 text-sm">

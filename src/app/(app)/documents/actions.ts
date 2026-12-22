@@ -302,12 +302,12 @@ export async function saveSellerAction(plate: string, input: unknown): Promise<D
   }, (message) => ({ ok: false as const, message }));
 }
 
-/** Whether the seller is fully paid or the car only reserved, chosen on the car's page (the roles that see the buying price). The history says it
+/** What the seller was paid (in full, an initial payment, or the car only reserved), chosen on the car's page (the roles that see the buying price). The history says it
  *  changed, not what it says: every role reads the history. */
 export async function setBuyingPaymentAction(plate: string, value: string): Promise<Done> {
   const user = await requireModuleFor("documents", seesBuyingPrice);
   const p = plateSchema.safeParse(plate);
-  if (!p.success || !isBuyingPayment(value)) return { ok: false, message: "Choose Fully paid or Reserved." };
+  if (!p.success || !isBuyingPayment(value)) return { ok: false, message: "Choose Fully paid, Initial payment or Reserved." };
   const key = normalizePlate(p.data);
   return guard<Done>(async () => {
     const admin = createAdminClient();
@@ -471,7 +471,7 @@ const detailsSchema = z.object({
   body_type: z.string().max(60).optional(), trans: z.string().max(10).optional(), fuel: z.string().max(40).optional(), mileage: z.string().max(40).optional(), category: z.string().max(60).optional(),
   reg_owner_name: z.string().max(160).optional(), reg_owner_address: z.string().max(300).optional(), buying_source: z.string().max(40).optional(), spare_key: z.string().max(40).optional(), cs_no: z.string().max(40).optional(),
   mo_file: z.string().max(120).optional(), awarded_to: z.string().max(120).optional(), encumbrance: z.string().max(120).optional(), arrival_date: z.string().max(20).optional(),
-  buying_price: z.string().max(30).optional(), buying_below_price: z.string().max(30).optional(), buying_payment: z.enum(["paid", "reserved"]).optional(),
+  buying_price: z.string().max(30).optional(), buying_below_price: z.string().max(30).optional(), buying_payment: z.enum(["paid", "initial", "reserved"]).optional(),
   seller_contact: z.string().max(60).optional(), seller_email: z.string().max(120).optional(), or_expiry: z.string().max(20).optional(), owner_no: z.string().max(2).optional(),
   seller_id_type: z.string().max(60).optional(), seller_id_no: z.string().max(60).optional(), seller_id_expiry: z.string().max(20).optional(),
   /** how Gold Aces buys it: the car's case (Regular = clean), saved on its folder */

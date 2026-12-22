@@ -11,14 +11,14 @@ export const CONTACT_ERROR = "Type a phone number, like 0917 123 4567.";
 /** An email, loosely: something@something, 120 at most. */
 export const emailOk = (v: string) => v.length <= 120 && /^[^\s@]+@[^\s@]+$/.test(v);
 
-/** What the Add a car form must have besides the details (the DocsBot upload does not ask these): how the car is held, which owner sells it and whether
- *  the seller is fully paid (every role that adds cars sees the buying price: addsCars, seesBuyingPrice).
+/** What the Add a car form must have besides the details (the DocsBot upload does not ask these): how the car is held, which owner sells it and what
+ *  the seller was paid (every role that adds cars sees the buying price: addsCars, seesBuyingPrice).
  *  The seller's contact and email are the seller's to give, on the seller's form (19 Dec 2026): Buying does not know them. */
 export function askedOnAddACar(boughtAs: string | undefined, fields: Pick<UnitDetailsInput, "owner_no" | "buying_payment">): Record<string, string> {
   return {
     ...(boughtAs ? {} : { bought_as: "Choose how the car is held: Regular, Encumbered, Company, or Company + financed." }),
     ...(fields.owner_no?.trim() ? {} : { owner_no: "Choose the owner: first, second, third or later." }),
-    ...(fields.buying_payment ? {} : { buying_payment: "Choose whether the seller is fully paid or the car is only reserved." }),
+    ...(fields.buying_payment ? {} : { buying_payment: "Choose what the seller was paid: Fully paid, Initial payment or Reserved." }),
   };
 }
 
@@ -89,7 +89,7 @@ export function checkNewUnit(input: UnitDetailsInput, today: string, required: r
     if (typed !== null && (pesos[k] === null || pesos[k]! > 99_999_999)) errors[k] = "Type the amount in whole pesos, like 450,000.";
   }
   const payment = text(input.buying_payment);
-  if (payment !== null && !isBuyingPayment(payment)) errors.buying_payment = "Choose Fully paid or Reserved.";
+  if (payment !== null && !isBuyingPayment(payment)) errors.buying_payment = "Choose Fully paid, Initial payment or Reserved.";
   if (Object.keys(errors).length) return { ok: false, errors };
   return {
     ok: true,

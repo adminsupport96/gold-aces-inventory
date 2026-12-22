@@ -7,6 +7,7 @@ import {
   MapPin,
   Rows3,
   Search,
+  Sheet,
   SlidersHorizontal,
   Wrench,
   X,
@@ -28,7 +29,9 @@ import {
   type SortKey,
 } from "@/lib/cars/model";
 import { editsCars, isRole, type Role } from "@/lib/roles";
+import { sheetSections } from "@/lib/cars/sheet-view";
 import { CarRecord, peso } from "./car-record";
+import { CarsSheet } from "./cars-sheet";
 
 const TONE: Record<Availability, Tone> = {
   available: "emerald",
@@ -69,7 +72,7 @@ export function CarsBoard({
 }) {
   const [f, setF] = useState<CarFilter>(EMPTY_FILTER);
   const [sort, setSort] = useState<SortKey>("newest");
-  const [view, setView] = useState<"cards" | "table">("table"); // a list first: price and target at a glance; the cards are one click away
+  const [view, setView] = useState<"sheet" | "cards" | "table">("sheet"); // the sheet first (the owner, 22 Dec 2026); the list and the cards are one click away
   const [more, setMore] = useState(false);
   const [open, setOpen] = useState<CarRow | null>(null);
   const locations = useMemo(
@@ -96,6 +99,20 @@ export function CarsBoard({
     () => sortCars(filterCars(cars, f), sort),
     [cars, f, sort],
   );
+  // on the sheet the search finds a car and moves to it: the other cars stay around it
+  const searching = view === "sheet" && f.q.trim() !== "";
+  const onSheet = useMemo(() => {
+    const around = filterCars(cars, { ...f, q: "" }), has = new Set(around.map((c) => c.plate));
+    return f.q.trim() ? [...around, ...filterCars(cars, f).filter((c) => !has.has(c.plate))] : around; // a sold car shows when it is searched
+  }, [cars, f]);
+  const found = useMemo(() => {
+    if (!f.q.trim()) return [];
+    const hit = new Set(filterCars(cars, f).map((c) => c.plate));
+    return sheetSections(onSheet).flatMap((s) => s.cars).map((c) => c.plate).filter((p) => hit.has(p));
+  }, [cars, f, onSheet]);
+  const [nth, setNth] = useState({ q: "", i: 0 }); // which of the found cars is shown
+  const at = found.length && nth.q === f.q ? nth.i % found.length : 0;
+  const next = () => setNth({ q: f.q, i: at + 1 });
   const brands = useMemo(() => unique(cars, (c) => c.brand), [cars]);
   const bodies = useMemo(
     () => unique(cars, (c) => c.bodyType),
@@ -227,11 +244,12 @@ export function CarsBoard({
               aria-label="Search cars"
               value={f.q}
               onChange={(e) => set({ q: e.target.value })}
+              onKeyDown={(e) => { if (e.key === "Enter" && view === "sheet") next(); }}
               placeholder="Search plate, brand, model, color…"
               className="pl-9"
             />
           </div>
-          <div className="w-48 shrink-0">
+          {view !== "sheet" && <div className="w-48 shrink-0">
             <NativeSelect
               aria-label="Sort"
               className="w-full"
@@ -246,7 +264,7 @@ export function CarsBoard({
               <option value="brand">Brand A to Z</option>
               <option value="days">Days in stock</option>
             </NativeSelect>
-          </div>
+          </div>}
           <label className="flex items-center gap-1.5 text-sm text-muted-foreground">
             Arrived
             <Input
@@ -280,6 +298,16 @@ export function CarsBoard({
             role="group"
             aria-label="View"
           >
+            <Button
+              type="button"
+              size="icon"
+              variant={view === "sheet" ? "secondary" : "ghost"}
+              aria-label="Sheet"
+              aria-pressed={view === "sheet"}
+              onClick={() => setView("sheet")}
+            >
+              <Sheet />
+            </Button>
             <Button
               type="button"
               size="icon"
@@ -448,7 +476,7 @@ export function CarsBoard({
 
         <div className="flex flex-wrap items-center gap-3 text-sm text-muted-foreground">
           <span>
-            Showing <b className="text-foreground">{shown.length}</b>{" "}
+            {searching ? "Found" : "Showing"} <b className="text-foreground">{shown.length}</b>{" "}
             of {cars.length} cars
           </span>
           {active ? (
@@ -477,7 +505,19 @@ export function CarsBoard({
         </div>
       </div>
 
-      {shown.length === 0 ? (
+      {view === "sheet" && onSheet.length > 0 ? (
+        <CarsSheet
+          cars={onSheet}
+          docs={docs}
+          showTarget={showTarget}
+          q={f.q}
+          onSearch={(q) => set({ q })}
+          found={found}
+          target={found[at] ?? null}
+          onNext={next}
+          onOpen={setOpen}
+        />
+      ) : shown.length === 0 ? (
         <p className="rounded-xl p-8 text-center text-sm text-muted-foreground ring-1 ring-foreground/10">
           No car matches these filters.{" "}
           {active ? "Try clearing one." : ""}

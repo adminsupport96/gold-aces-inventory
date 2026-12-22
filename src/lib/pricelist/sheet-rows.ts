@@ -91,8 +91,7 @@ export function newUnitRow(plate: string, f: Record<string, string | number | nu
   ].map(cell);
 }
 
-/** The PRICELIST section of each body type of Add a car (22 Dec 2026). */
-export const PRICELIST_SECTION: Record<string, string> = { SEDAN: "SEDAN/HATCHBACK", HATCHBACK: "SEDAN/HATCHBACK", "PICK-UP": "PICK-UP", SUV: "CROSSOVER & SUV", MPV: "CROSSOVER & SUV", VAN: "VAN" };
+export { PRICELIST_SECTION } from "@/lib/cars/sheet-view";
 const sectionKey = (s: string) => heading(s).toUpperCase().replace(/[^A-Z0-9]/g, "");
 
 /** The car saved by Add a car as a PRICELIST row, A to N: ready (1), YM, MAKE, COLOR, MILEAGE, TRANS, PRICE (blank: New cars to price), CONDUCTION,

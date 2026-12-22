@@ -12,7 +12,7 @@ async function as(browser: Browser, who: keyof typeof credentials): Promise<Page
   await page.waitForURL("**/home");
   return page;
 }
-const count = async (page: Page) => Number((await page.getByText(/^Showing \d+ of \d+ cars/).first().innerText()).match(/Showing (\d+) of (\d+)/)![1]);
+const count = async (page: Page) => Number((await page.getByText(/^(?:Showing|Found) \d+ of \d+ cars/).first().innerText()).match(/(?:Showing|Found) (\d+) of (\d+)/)![1]);
 
 test("every role can open Car Inventory, search and filter it", async ({ browser }) => {
   const sales = await as(browser, "marketing"); // Online Marketing look only: no target price, no bank

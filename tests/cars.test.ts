@@ -1,4 +1,5 @@
 import { describe, expect, it } from "vitest";
+import { sheetSections } from "@/lib/cars/sheet-view";
 import { availabilityOf, EMPTY_FILTER, filterCars, forRole, parseMoney, parseSheetDate, sortCars, spareKeyState, summarize, type CarRow } from "@/lib/cars/model";
 
 // five cars as Car Inventory shows them (once read from MAD's inventory tab; the sheet reader was removed on 7 Dec 2026)
@@ -76,5 +77,13 @@ describe("the car list", () => {
     expect(forRole(c, "admin")).toMatchObject({ target: 250000, encumbrance: "JACCS FINANCE - RELEASED" });
     expect(forRole(c, "sales").target).toBe(250000); // Sales change the price list, so they see all of it
     expect(forRole(c, "marketing").price).toBe(259000); // the quoted price is for everyone
+  });
+});
+
+describe("the Sheet view", () => {
+  it("groups the cars like PRICELIST, newest year first, whatever way the body type is written", () => {
+    const car = (plate: string, bodyType: string, year: string, brand = "TOYOTA") => ({ ...CARS[0], plate, bodyType, year, brand });
+    const got = sheetSections([car("A", "VAN", "2020"), car("B", "HATCHBACK", "2015"), car("C", "Sedan/Hatchback", "2021"), car("D", "", "2020"), car("E", "SUV", "2020"), car("F", "CROSSOVER & SUV", "2020", "HONDA"), car("G", "PICK UP", "2019"), car("H", "MANILA UNIT TO CEBU", "2019")]);
+    expect(got.map((s) => [s.name, s.cars.map((c) => c.plate).join("")])).toEqual([["SEDAN/HATCHBACK", "CB"], ["CROSSOVER & SUV", "FE"], ["PICK-UP", "G"], ["VAN", "A"], ["MANILA UNIT TO CEBU", "H"], ["NO BODY TYPE", "D"]]);
   });
 });

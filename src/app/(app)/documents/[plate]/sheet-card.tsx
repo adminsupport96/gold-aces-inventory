@@ -1,9 +1,11 @@
 import { after } from "next/server";
 import { Sheet } from "lucide-react";
-import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
+import { Pill } from "@/components/shared/status-badge";
+import { CardContent } from "@/components/ui/card";
 import type { Car } from "@/lib/docs/car";
 import { sendWhenReady, sheetState } from "@/lib/pricelist/send";
 import { SheetProblems } from "../sheet-problems";
+import { FoldCard } from "./fold-card";
 
 /** The car and the price list sheet's new units tab: on it (which row), or what it waits for before it goes there by itself. */
 export async function SheetCard({ car }: { car: Car; canAct?: boolean }) {
@@ -11,9 +13,9 @@ export async function SheetCard({ car }: { car: Car; canAct?: boolean }) {
   if (!s) return null;
   // ready but not there (the automatic add failed, say the sheet was busy): it is tried again whenever the page is opened
   if (!("error" in s) && s.row === null && !s.blocker && s.preview) after(() => sendWhenReady(car.folder.plate_no).catch((e) => console.error("new units row:", e instanceof Error ? e.message : e)));
+  const look = !("error" in s) && s.row !== null && s.problems.length + s.differences.length > 0;
   return (
-    <Card id="sheet">
-      <CardHeader><CardTitle className="flex items-center gap-2"><Sheet className="size-5" aria-hidden /> Price list sheet</CardTitle></CardHeader>
+    <FoldCard id="sheet" icon={<Sheet />} tint="max-lg:bg-green-700" title="Price list sheet" open={look} end={<Pill tone={look ? "amber" : "zinc"} className="lg:hidden">{"error" in s ? "Can't read it" : look ? "To fix" : s.row !== null ? `Row ${s.row}` : "Not on it yet"}</Pill>}>
       <CardContent className="space-y-3 text-sm">
         {"error" in s ? <p className="text-muted-foreground">Could not read the sheet ({s.error}). Reload to try again.</p>
           : s.row !== null ? <>
@@ -32,6 +34,6 @@ export async function SheetCard({ car }: { car: Car; canAct?: boolean }) {
               {s.blocker && <p className="rounded-lg bg-amber-50 p-3 text-amber-900 dark:bg-amber-500/10 dark:text-amber-200">{s.blocker}</p>}
             </>}
       </CardContent>
-    </Card>
+    </FoldCard>
   );
 }

@@ -1,5 +1,5 @@
 import { FileText } from "lucide-react";
-import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
+import { CardContent } from "@/components/ui/card";
 import { detectionsOf, type Car } from "@/lib/docs/car";
 import { carRecordOf } from "@/lib/docs/ocr/car-record";
 import { createAdminClient } from "@/lib/supabase/admin";
@@ -12,6 +12,7 @@ import { idLine } from "@/lib/deed/seller-sheet";
 import { buyerByName } from "@/lib/buyers/server";
 import { buyerIdLine } from "@/lib/buyers/model";
 import { DeedForm } from "./deed-form";
+import { FoldCard } from "./fold-card";
 
 const join = (...xs: (string | null | undefined)[]) => xs.map((x) => (x ?? "").trim()).filter(Boolean).join(" ");
 
@@ -39,14 +40,13 @@ export async function DeedCard({ car, sale }: { car: Car; sale: Transfer | null 
   };
   const noSeller = !s?.name;
   return (
-    <Card id="deed">
-      <CardHeader><CardTitle className="flex items-center gap-2"><FileText className="size-5" aria-hidden /> Deed of sale to the buyer</CardTitle></CardHeader>
+    <FoldCard id="deed" icon={<FileText />} tint="max-lg:bg-violet-600" title="Deed of sale to the buyer">
       <CardContent className="space-y-4">
         {!sale && <p className="text-sm text-muted-foreground">No sale recorded yet: type the buyer and the price.</p>}
         <p className="text-sm text-muted-foreground">Filled in for you. Check every blank against the OR/CR and the IDs, then print it on the long bond deed. Nothing here is saved.</p>
         {noSeller && <p className="rounded-lg bg-amber-50 p-3 text-sm text-amber-900 dark:bg-amber-500/10 dark:text-amber-200">No seller yet. Check the CR and fill the Seller card, or type the seller here.</p>}
         <DeedForm plate={car.folder.plate_no} initial={initial} open={["place"]} vendorLegend="Seller (vendor): the registered owner on the CR" />
       </CardContent>
-    </Card>
+    </FoldCard>
   );
 }

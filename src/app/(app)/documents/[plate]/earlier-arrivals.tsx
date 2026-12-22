@@ -1,6 +1,7 @@
 import { ExternalLink, History } from "lucide-react";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { loadEarlierArrivals } from "@/lib/docs/rebuy";
+import { CardIcon } from "./card-icon";
 import { DOC_LABELS, type DocType } from "@/lib/docs/types";
 
 const day = (iso: string | null) => (iso ? new Date(`${iso.slice(0, 10)}T00:00:00Z`).toLocaleDateString("en-PH", { month: "short", day: "numeric", year: "numeric", timeZone: "UTC" }) : null);
@@ -15,7 +16,7 @@ export async function EarlierArrivals({ plate, seesSales }: { plate: string; see
         const files = a.files.filter((f) => seesSales || !f.payment); // the first sale's payment papers: the roles that see sales
         return (
           <Card key={a.id} id={`earlier-${a.id}`}>
-            <CardHeader><CardTitle className="flex items-center gap-2"><History className="size-5" aria-hidden /> Earlier arrival{a.soldOn ? ` · sold ${day(a.soldOn)}` : ""}</CardTitle></CardHeader>
+            <CardHeader><CardTitle className="flex items-center gap-2 max-lg:gap-3"><CardIcon tint="max-lg:bg-stone-600"><History /></CardIcon> Earlier arrival{a.soldOn ? ` · sold ${day(a.soldOn)}` : ""}</CardTitle></CardHeader>
             <CardContent className="space-y-3 text-sm">
               <p className="text-muted-foreground">{a.soldOn || a.buyer ? "From before we sold this car and bought it back. Read only." : "From the last time this car was here. Read only."}</p>
               <dl className="grid gap-x-6 gap-y-2 sm:grid-cols-3">

@@ -17,7 +17,7 @@ const savedAs = (i: QueueItem) => <p className="text-muted-foreground">Saved as:
  * Upload the papers the car came with: drop or choose as many photos as you have (or take them on a phone). They go into this car's Drive folder one
  * after the other. The uploader says what each paper is; the OR and CR are then read and checked.
  */
-export function UploadButton({ plate }: { plate: string }) {
+export function UploadButton({ plate, className }: { plate: string; className?: string }) {
   const router = useRouter();
   const [open, setOpen] = useState(false);
   const queue = useUploadQueue({
@@ -44,7 +44,7 @@ export function UploadButton({ plate }: { plate: string }) {
 
   return (
     <>
-      <Button size="sm" onClick={() => setOpen(true)}><Camera /> Upload documents</Button>
+      <Button size="sm" className={className} onClick={() => setOpen(true)}><Camera /> Upload documents</Button>
       <ResponsiveDialog open={open} onOpenChange={setOpen} size="lg" title="Upload the IN documents" description="The OR, the CR, the seller's ID, the deed of sale, the stencil. One photo per paper.">
         <UploadDropzone queue={queue} label="photos of the papers" inputId="car-upload" lines={savedAs} />
       </ResponsiveDialog>

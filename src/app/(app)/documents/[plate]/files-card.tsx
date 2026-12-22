@@ -3,7 +3,7 @@
 import { TYPE_COLUMN } from "@/lib/docsbible/marks";
 import { useState, useTransition } from "react";
 import { useRouter } from "next/navigation";
-import { Check, ChevronRight, Download, Loader2, Minus, RefreshCw, ScanText, ShieldCheck, X } from "lucide-react";
+import { Check, ChevronRight, Download, FolderCheck, Loader2, Minus, RefreshCw, ScanText, ShieldCheck, X } from "lucide-react";
 import { toast } from "sonner";
 import { Pill } from "@/components/shared/status-badge";
 import { Button } from "@/components/ui/button";
@@ -16,6 +16,7 @@ import { PaperViewer, typeLabel } from "./paper-viewer";
 import { UploadButton } from "./upload-button";
 import { useEditConfirm } from "./edit-confirm";
 import { readNextAction, rescanAction, setCaseAction, setFileTypesAction, updateRegisterAction } from "../actions";
+import { CardIcon } from "./card-icon";
 import type { CarViewData, FileView } from "./types";
 
 
@@ -91,13 +92,13 @@ export function PapersCard({ approved = false, data, rules, readOnly = false, co
   return (
     <Card id="papers">
       <CardHeader>
-        <CardTitle className="flex flex-wrap items-center gap-3">IN documents
+        <CardTitle className="flex flex-wrap items-center gap-3"><CardIcon tint="max-lg:bg-blue-600" phoneOnly><FolderCheck /></CardIcon>IN documents
           <span className="text-sm font-normal text-muted-foreground">{!data.scanned ? "Looking at the folder…" : unchecked ? "Not final until every photo is scanned" : `${inFolder} of ${needed} in the folder`}</span>
           {approved ? <Pill tone="emerald">Approved</Pill> : <Pill tone="zinc">Not approved yet</Pill>}
-          <span className="ml-auto flex flex-wrap gap-2">
+          <span className="ml-auto flex flex-wrap gap-2 max-lg:grid max-lg:w-full max-lg:grid-cols-2 max-lg:*:px-2">
           {data.files.length > 0 && <DownloadAll files={data.files.map((f) => ({ id: f.id }))} />}
           {!readOnly && <>
-            <UploadButton plate={data.plate} />
+            <UploadButton plate={data.plate} className="max-lg:order-first max-lg:col-span-2 max-lg:h-11 max-lg:text-base" />
             <Button size="sm" variant="outline" disabled={busy || !!reading || data.scanning} onClick={() => run(() => rescanAction(data.plate))}><RefreshCw /> Look for new files</Button>
             {data.failed + data.stuck > 0 && <Button size="sm" disabled={busy || !!reading || !rules.scan.allowed} onClick={() => scan(true)}>{reading ? <Loader2 className="animate-spin" /> : <ScanText />}{label}</Button>}
           </>}
@@ -120,7 +121,7 @@ export function PapersCard({ approved = false, data, rules, readOnly = false, co
           </div>
         )}
         <div className={`flex flex-col gap-3 rounded-lg p-3 text-sm sm:flex-row sm:flex-wrap sm:items-center ${chosen ? "bg-muted" : "bg-amber-50 text-amber-950 dark:bg-amber-500/10 dark:text-amber-100"}`}>
-          <label className="flex items-center gap-2 font-medium">Seller type
+          <label className="flex items-center gap-2 font-medium max-lg:whitespace-nowrap max-sm:flex-col max-sm:items-stretch">Seller type
             <NativeSelect aria-label="Seller type" className="w-full sm:w-44" value={chosen ? data.caseType : ""} disabled={busy || readOnly} onChange={(e) => choose(e.target.value)}>
               {!chosen && <option value="" disabled>Choose…</option>}
               {(chosen && !CHOOSABLE_CASES.includes(data.caseType) ? [data.caseType, ...CHOOSABLE_CASES] : CHOOSABLE_CASES).map((c) => <option key={c} value={c}>{CASE_LABELS[c]}</option>)}
@@ -138,11 +139,11 @@ export function PapersCard({ approved = false, data, rules, readOnly = false, co
                 <div key={title} className="space-y-3">
                   <p className="text-xs font-medium tracking-wide text-muted-foreground uppercase">{title}</p>
                   {have.length > 0 && (
-                    <ul className="grid gap-2 sm:grid-cols-2 lg:grid-cols-3" aria-label={`${title}: in the folder`}>{have.map((i) => {
+                    <ul className="grid gap-2 max-lg:gap-0 max-lg:divide-y sm:max-lg:grid-cols-1 sm:grid-cols-2 lg:grid-cols-3" aria-label={`${title}: in the folder`}>{have.map((i) => {
                       const warn = flagCount(i.fileIds), id = i.fileIds[0];
                       return (
                         <li key={i.key}>
-                          <button type="button" onClick={() => setOpen(i.key)} className="flex w-full items-center gap-3 rounded-lg p-2.5 text-left text-sm ring-1 ring-emerald-600/25 hover:bg-muted/50 focus-visible:bg-muted/50 dark:ring-emerald-400/25">
+                          <button type="button" onClick={() => setOpen(i.key)} className="flex w-full items-center gap-3 rounded-lg p-2.5 text-left text-sm ring-1 ring-emerald-600/25 hover:bg-muted/50 focus-visible:bg-muted/50 max-lg:px-0 max-lg:ring-0 dark:ring-emerald-400/25">
                             <span className="grid size-12 shrink-0 place-items-center overflow-hidden rounded border bg-muted">
                               {/* eslint-disable-next-line @next/next/no-img-element */}
                               {id ? <img src={`/api/docs/file/${id}?size=thumb`} alt="" loading="lazy" className="max-h-12 max-w-12 object-contain" style={byId.get(id)?.rotation ? { transform: `rotate(${byId.get(id)!.rotation}deg)` } : undefined} /> : <Check className="size-5 text-emerald-700" aria-hidden />}

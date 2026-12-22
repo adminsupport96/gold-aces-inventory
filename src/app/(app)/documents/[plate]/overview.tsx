@@ -1,6 +1,6 @@
 import { SALE_FIELD_NAME } from "@/lib/sales/sections";
 import Link from "next/link";
-import { CircleAlert, CircleCheck } from "lucide-react";
+import { ArrowLeftRight, Banknote, CarFront, ChevronRight, CircleAlert, CircleCheck, FolderCheck, Handshake, Wrench } from "lucide-react";
 import { Pill, type Tone } from "@/components/shared/status-badge";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import type { CarFacts } from "@/lib/cars/car-file";
@@ -9,21 +9,22 @@ import { PAYMENT_LABEL, type PaymentStatus } from "@/lib/docs/payments";
 import { orLabel } from "@/lib/docsbible/or-expiry";
 import { STAGE_LABEL, type Transfer } from "@/lib/transfers/model";
 import { stepsOf, TRANSFER_STEPS_SHOWN } from "@/lib/transfers/steps";
+import { CardIcon } from "./card-icon";
 import { carHref, type CarTab } from "./tabs";
 import type { CarViewData } from "./types";
 
 const day = (iso: string) => new Date(iso.length === 10 ? `${iso}T00:00:00+08:00` : iso).toLocaleDateString("en-PH", { month: "short", day: "numeric", year: "numeric", timeZone: "Asia/Manila" });
 const STATE_TONE: Record<string, Tone> = { Sold: "teal", Reserved: "purple", Onhand: "emerald", "For repair": "red", "Not for sale": "zinc" };
 
-function Block({ title, plate, tab, link, children }: { title: string; plate: string; tab: CarTab; link?: string; children: React.ReactNode }) {
+function Block({ title, icon, tint, plate, tab, link, children }: { title: string; icon: React.ReactNode; tint: string; plate: string; tab: CarTab; link?: string; children: React.ReactNode }) {
   return (
     <Card size="sm">
-      <CardHeader><CardTitle className="flex items-center justify-between gap-3 text-sm">{title}<Link href={carHref(plate, tab)} className="text-xs font-normal text-muted-foreground underline-offset-2 hover:text-foreground hover:underline">{link ?? "Open"}</Link></CardTitle></CardHeader>
+      <CardHeader><CardTitle className="flex items-center justify-between gap-3 text-sm max-lg:relative max-lg:text-base"><CardIcon tint={tint} phoneOnly>{icon}</CardIcon><span className="flex-1">{title}</span>{/* on a phone the whole line is the link */}<Link href={carHref(plate, tab)} className="flex items-center text-xs font-normal text-muted-foreground underline-offset-2 hover:text-foreground hover:underline max-lg:text-sm max-lg:after:absolute max-lg:after:-inset-2">{link ?? "Open"}<ChevronRight className="size-4 lg:hidden" aria-hidden /></Link></CardTitle></CardHeader>
       <CardContent className="space-y-1.5 text-sm">{children}</CardContent>
     </Card>
   );
 }
-const Line = ({ k, v }: { k: string; v: React.ReactNode }) => <p className="flex gap-2"><span className="w-28 shrink-0 text-muted-foreground">{k}</span><span className="min-w-0 break-words">{v}</span></p>;
+const Line = ({ k, v }: { k: string; v: React.ReactNode }) => <p className="flex gap-2 max-lg:justify-between max-lg:gap-4"><span className="w-28 shrink-0 text-muted-foreground max-lg:w-auto">{k}</span><span className="min-w-0 break-words max-lg:text-right">{v}</span></p>;
 
 /**
  * The first thing on the car's page: where this car stands, in a few lines each, with a way into the tab that has the rest.
@@ -55,8 +56,8 @@ export function Overview({ data, facts, sale, steps, approval, canSale, detailsM
   const s = steps ? stepsOf(steps) : null;
   return (
     <div className="space-y-4">
-      <div className="grid gap-4 md:grid-cols-2">
-        <Block title="Status" plate={data.plate} tab="details" link="Details">
+      <div className="grid gap-4 max-lg:gap-3 md:grid-cols-2">
+        <Block title="Status" icon={<CarFront />} tint="max-lg:bg-amber-700" plate={data.plate} tab="details" link="Details">
           <p className="flex flex-wrap items-center gap-2">{state ? <Pill tone={STATE_TONE[state] ?? "zinc"}>{state}</Pill> : <Pill tone="zinc">No status</Pill>}
             {facts.unit?.inStock && <Pill tone="zinc">On the sale list</Pill>}{data.location === "sold" ? <Pill tone="teal">Folder in Sold units</Pill> : data.match === "linked" ? <Pill tone="grey">Folder in Available units</Pill> : <Pill tone="zinc">No folder yet</Pill>}</p>
           {facts.unit?.stateOn && <Line k={state === "Sold" ? "Sold on" : "Since"} v={`${day(facts.unit.stateOn)}${facts.unit.stateFor ? ` · ${facts.unit.stateFor}` : ""}`} />}
@@ -65,7 +66,7 @@ export function Overview({ data, facts, sale, steps, approval, canSale, detailsM
           {facts.unit?.chassisNo && <Line k="Chassis" v={facts.unit.chassisNo} />}
         </Block>
 
-        <Block title="Documents" plate={data.plate} tab="documents">
+        <Block title="Documents" icon={<FolderCheck />} tint="max-lg:bg-blue-600" plate={data.plate} tab="documents">
           {data.match === "linked" ? <>
             <Line k="Before the sale" v={<>{have} of {before.length} papers in the folder{data.pending ? ` (${data.pending} still to scan)` : ""}</>} />
             {state === "Sold" && soldPapers.length > 0 && <Line k="After the sale" v={`${soldHave} of ${soldPapers.length} papers (the signed AR, the buyer's ID, the deed)`} />}
@@ -74,7 +75,7 @@ export function Overview({ data, facts, sale, steps, approval, canSale, detailsM
         </Block>
 
         {canSale ? (
-          <Block title="Sale" plate={data.plate} tab="sale">
+          <Block title="Sale" icon={<Handshake />} tint="max-lg:bg-green-700" plate={data.plate} tab="sale">
             {sale ? <>
               <Line k={SALE_FIELD_NAME.buyer} v={sale.buyer ?? <span className="text-muted-foreground">not recorded</span>} />
               <Line k={SALE_FIELD_NAME.agreedPrice} v={sale.agreedPrice ? formatPeso(Math.round(sale.agreedPrice * 100)) : <span className="text-muted-foreground">not recorded</span>} />
@@ -84,13 +85,13 @@ export function Overview({ data, facts, sale, steps, approval, canSale, detailsM
             </> : <p className="text-muted-foreground">No sale is recorded for this car.</p>}
           </Block>
         ) : data.deal && (
-          <Block title="Sale" plate={data.plate} tab="documents" link="Sold papers">
+          <Block title="Sale" icon={<Handshake />} tint="max-lg:bg-green-700" plate={data.plate} tab="documents" link="Sold papers">
             <Line k="Buyer" v={data.deal.buyerName} /><Line k="Deal" v={data.dealLinks ? <Link href={`/deals/${data.deal.id}`} className="underline underline-offset-2">{data.deal.dealNo}</Link> : data.deal.dealNo} />
           </Block>
         )}
 
         {canSale && payments && (
-          <Block title="Payments" plate={data.plate} tab="payments" link={sale ? "Papers" : "Add the sale"}>
+          <Block title="Payments" icon={<Banknote />} tint="max-lg:bg-teal-700" plate={data.plate} tab="payments" link={sale ? "Papers" : "Add the sale"}>
             {sale ? <>
               <p className="flex flex-wrap items-center gap-2">{sale.paymentStatus ? <Pill tone={sale.paymentStatus === "unpaid" ? "red" : sale.paymentStatus === "partial" ? "amber" : sale.paymentStatus === "loan_released" ? "teal" : "emerald"}>{PAYMENT_LABEL[sale.paymentStatus as PaymentStatus]}</Pill> : <Pill tone="zinc">Payment status not set</Pill>}</p>
               <Line k="Papers" v={payments.count ? `${payments.count} payment ${payments.count === 1 ? "paper" : "papers"}${payments.total > 0 ? ` · ${formatPeso(Math.round(payments.total * 100))} written on them` : ""}` : <span className="text-muted-foreground">none added yet</span>} />
@@ -99,7 +100,7 @@ export function Overview({ data, facts, sale, steps, approval, canSale, detailsM
         )}
 
         {canSale && TRANSFER_STEPS_SHOWN && (
-          <Block title="Transfer of the originals" plate={data.plate} tab="sale">
+          <Block title="Transfer of the originals" icon={<ArrowLeftRight />} tint="max-lg:bg-violet-600" plate={data.plate} tab="sale">
             {sale && s ? <>
               <p className="flex flex-wrap items-center gap-2"><Pill tone={sale.stage === "delivered" ? "emerald" : sale.stage === "cancelled" ? "red" : "blue"}>{STAGE_LABEL[sale.stage]}</Pill>{s.next && <span className="text-xs text-muted-foreground">next: {s.steps.find((x) => x.key === s.next)?.label.toLowerCase()}</span>}</p>
               <ol className="flex flex-wrap gap-1" aria-label="Steps">{s.steps.map((x) => <li key={x.key} className={`rounded-full px-2 py-0.5 text-[11px] ${x.done ? "bg-emerald-100 text-emerald-900 dark:bg-emerald-500/20 dark:text-emerald-200" : "bg-muted text-muted-foreground"}`}>{x.label}</li>)}</ol>
@@ -109,13 +110,13 @@ export function Overview({ data, facts, sale, steps, approval, canSale, detailsM
           </Block>
         )}
 
-        <Block title="Repairs" plate={data.plate} tab="details" link="Details">
+        <Block title="Repairs" icon={<Wrench />} tint="max-lg:bg-red-600" plate={data.plate} tab="details" link="Details">
           {openRepairs.length ? <ul className="space-y-1">{openRepairs.map((r) => <li key={r.id}>{r.problem ?? "A repair"} <Pill tone="amber">{r.status}</Pill>{r.dueOn && <span className="text-xs text-muted-foreground"> · due {day(r.dueOn)}</span>}</li>)}</ul>
             : <p className="text-muted-foreground">{facts.repairs.length ? `${facts.repairs.length} past repair${facts.repairs.length === 1 ? "" : "s"}, none open.` : "No repairs."}</p>}
         </Block>
 
-        <Card size="sm" className={attention.length ? "ring-amber-300/60" : ""}>
-          <CardHeader><CardTitle className="flex items-center gap-2 text-sm">{attention.length ? <CircleAlert className="size-4 text-amber-600" aria-hidden /> : <CircleCheck className="size-4 text-emerald-600" aria-hidden />}Needs a person</CardTitle></CardHeader>
+        <Card size="sm" className={attention.length ? "ring-amber-300/60 max-lg:order-first" : ""}>
+          <CardHeader><CardTitle className="flex items-center gap-2 text-sm max-lg:text-base">{attention.length ? <CircleAlert className="size-4 text-amber-600" aria-hidden /> : <CircleCheck className="size-4 text-emerald-600" aria-hidden />}Needs a person</CardTitle></CardHeader>
           <CardContent className="text-sm">
             {attention.length ? <ul className="list-disc space-y-1 pl-5">{attention.map((a) => <li key={a}>{a}</li>)}</ul> : <p className="text-muted-foreground">Nothing needs attention on this car.</p>}
           </CardContent>

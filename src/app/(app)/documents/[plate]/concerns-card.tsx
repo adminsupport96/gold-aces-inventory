@@ -1,16 +1,16 @@
 import { MessageSquareWarning } from "lucide-react";
-import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
+import { CardContent } from "@/components/ui/card";
 import { formatManilaDateTime } from "@/lib/dates";
 import { fixesConcerns, openConcerns } from "@/lib/docs/concerns";
 import type { Role } from "@/lib/roles";
 import { FixConcern, RaiseConcernForm } from "./concern-buttons";
+import { FoldCard } from "./fold-card";
 
 /** "Raise a concern" (18 Dec 2026): a detail of this car looks wrong. The Buying team is told on Telegram; open concerns show here until fixed. */
 export async function ConcernsCard({ plate, role }: { plate: string; role: Role }) {
   const open = await openConcerns(plate).catch(() => null);
   return (
-    <Card id="concerns">
-      <CardHeader><CardTitle className="flex items-center gap-2"><MessageSquareWarning className="size-5" aria-hidden /> Concerns{open?.length ? ` (${open.length})` : ""}</CardTitle></CardHeader>
+    <FoldCard id="concerns" icon={<MessageSquareWarning />} tint="max-lg:bg-orange-600" title={`Concerns${open?.length ? ` (${open.length})` : ""}`} open={!!open?.length}>
       <CardContent className="space-y-3 text-sm">
         {open === null && <p className="text-muted-foreground">Concerns can&apos;t be shown just now. Try again later.</p>}
         {open?.map((c) => (
@@ -22,6 +22,6 @@ export async function ConcernsCard({ plate, role }: { plate: string; role: Role 
         ))}
         {open !== null && <RaiseConcernForm plate={plate} />}
       </CardContent>
-    </Card>
+    </FoldCard>
   );
 }

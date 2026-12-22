@@ -1,8 +1,10 @@
 import { Banknote } from "lucide-react";
-import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
-import { isBuyingPayment } from "@/lib/cars/buying-payment";
+import { Pill } from "@/components/shared/status-badge";
+import { CardContent } from "@/components/ui/card";
+import { BUYING_PAYMENTS, isBuyingPayment } from "@/lib/cars/buying-payment";
 import { docsDb } from "@/lib/docsbible/review-server";
 import { BuyingPaymentSelect } from "./buying-payment-select";
+import { FoldCard } from "./fold-card";
 
 const pesos = (v: unknown) => (Number(v) > 0 ? `₱${Number(v).toLocaleString("en-US")}` : "Not recorded");
 
@@ -13,13 +15,12 @@ export async function BoughtPriceCard({ plate }: { plate: string }) {
   const r = data as { buying_price: unknown; buying_below_price: unknown; buying_payment: unknown };
   const status = isBuyingPayment(r.buying_payment) ? r.buying_payment : "";
   return (
-    <Card id="bought-price">
-      <CardHeader><CardTitle className="flex items-center gap-2"><Banknote className="size-5" aria-hidden /> Buying price</CardTitle></CardHeader>
+    <FoldCard id="bought-price" icon={<Banknote />} tint="max-lg:bg-emerald-700" title="Buying price" end={<Pill tone={status === "paid" ? "emerald" : "amber"} className="lg:hidden">{BUYING_PAYMENTS.find(([k]) => k === status)?.[1] ?? "Not answered"}</Pill>}>
       <CardContent className="grid gap-4 text-sm sm:grid-cols-3">
         <div><p className="text-muted-foreground">Buying price</p><p className="font-medium tabular-nums">{pesos(r.buying_price)}</p></div>
         <div><p className="text-muted-foreground">Below price</p><p className="font-medium tabular-nums">{pesos(r.buying_below_price)}</p></div>
         <BuyingPaymentSelect key={status} plate={plate} saved={status} />
       </CardContent>
-    </Card>
+    </FoldCard>
   );
 }

@@ -1,7 +1,7 @@
 "use client";
 
 import { useState } from "react";
-import { Loader2, Save } from "lucide-react";
+import { ClipboardList, Loader2, Save } from "lucide-react";
 import { Pill } from "@/components/shared/status-badge";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent } from "@/components/ui/card";
@@ -10,6 +10,7 @@ import { Label } from "@/components/ui/label";
 import { NativeSelect } from "@/components/ui/native-select";
 import { ownerLabel, type UnitDetails } from "@/lib/docs/details";
 import { saveDetailsAction } from "../actions";
+import { CardIcon, FoldMark } from "./card-icon";
 import { useEditConfirm } from "./edit-confirm";
 import { useStep } from "./use-step";
 
@@ -29,9 +30,9 @@ export function AboutCard({ plate, details, missing, readOnly = false, confirmEd
   return (
     <Card id="about" className="gap-0 py-0">
       <details className="group">
-      <summary className="flex cursor-pointer list-none flex-wrap items-center gap-3 p-4 font-heading text-base font-medium">About the car
+      <summary className="flex cursor-pointer list-none flex-wrap items-center gap-3 p-4 font-heading text-base font-medium max-lg:p-3"><CardIcon tint="max-lg:bg-amber-700" phoneOnly><ClipboardList /></CardIcon>About the car
         {missing.length ? <Pill tone="amber">{missing.length} to fill in</Pill> : <Pill tone="emerald">All filled in</Pill>}
-        <span className="ml-auto text-xs font-normal text-muted-foreground group-open:hidden">Show</span></summary>
+        <FoldMark /></summary>
       <CardContent className="pb-4 space-y-4"><fieldset disabled={readOnly} className="m-0 min-w-0 space-y-4 border-0 p-0">
         <div className="grid gap-4 sm:grid-cols-2">
           {yn("ud-key", "Spare key", d.spareKey, (v) => set({ spareKey: v }))}

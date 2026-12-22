@@ -2,7 +2,7 @@
 
 import { useState, useTransition } from "react";
 import { useRouter } from "next/navigation";
-import { BadgeCheck, Camera, Check, ChevronRight, CircleAlert, FolderInput, Loader2, ScanText, X } from "lucide-react";
+import { BadgeCheck, Camera, Check, ChevronRight, CircleAlert, FolderInput, FolderOutput, Loader2, ScanText, X } from "lucide-react";
 import { toast } from "sonner";
 import { ResponsiveDialog } from "@/components/shared/responsive-dialog";
 import { Pill } from "@/components/shared/status-badge";
@@ -11,6 +11,7 @@ import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import type { Rule } from "@/lib/docs/stage";
 import { paperOfType } from "@/lib/docs/transfer-papers";
 import { approveOutAction, approveTransferAction, scanStageAction, setFileTypesAction, setStageFileTypeAction, withdrawStageAction } from "../actions";
+import { CardIcon } from "./card-icon";
 import { AdminFixButton } from "./admin-fix";
 import { PaperViewer } from "./paper-viewer";
 import type { FileView } from "./types";
@@ -103,15 +104,15 @@ export function StagePanel(p: StagePanelProps) {
   return (
     <Card id={`stage-${p.stage}`}>
       <CardHeader>
-        <CardTitle className="flex flex-wrap items-center gap-3">{p.title}
+        <CardTitle className="flex flex-wrap items-center gap-3"><CardIcon tint="max-lg:bg-teal-700" phoneOnly><FolderOutput /></CardIcon>{p.title}
           <span className="text-sm font-normal text-muted-foreground">{unchecked ? "Not final until every photo is read" : `${have} of ${needed} in`}</span>
           {p.approval ? <Pill tone="emerald">Approved</Pill> : <Pill tone="zinc">Not approved yet</Pill>}
-          <span className="ml-auto flex flex-wrap gap-2">
-            {p.canEdit && !locked && <Button size="sm" onClick={() => setUploadOpen(true)}><Camera /> Upload documents</Button>}
+          <span className="ml-auto flex flex-wrap gap-2 max-lg:grid max-lg:w-full max-lg:grid-cols-2 max-lg:*:px-2">
+            {p.canEdit && !locked && <Button size="sm" className="max-lg:order-first max-lg:col-span-2 max-lg:h-11 max-lg:text-base" onClick={() => setUploadOpen(true)}><Camera /> Upload documents</Button>}
             {p.canEdit && !locked && p.failed + p.stuck > 0 && <Button size="sm" disabled={busy} onClick={scan}>{busy ? <Loader2 className="animate-spin" /> : <ScanText />}{label}</Button>}
           </span>
         </CardTitle>
-        <p className="text-sm text-muted-foreground">{p.intro}</p>
+        <p className="text-sm text-muted-foreground max-lg:hidden">{p.intro}</p>
       </CardHeader>
       <CardContent className="space-y-4 text-sm">
         {p.approval && <p className="font-medium">Approved by {p.approval.byName ?? "someone"} on {stamp(p.approval.at)} (Manila time).</p>}

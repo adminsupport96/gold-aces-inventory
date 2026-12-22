@@ -1,7 +1,7 @@
 import { Suspense } from "react";
 import { notFound } from "next/navigation";
 import Link from "next/link";
-import { ArrowRight } from "lucide-react";
+import { ArrowRight, BadgeCheck, History, Wrench } from "lucide-react";
 import { PageHeader } from "@/components/layout/page-header";
 import { Pill } from "@/components/shared/status-badge";
 import { Button } from "@/components/ui/button";
@@ -33,6 +33,9 @@ import { createAdminClient } from "@/lib/supabase/admin";
 import { loadRegisterRow } from "@/lib/docsbible/grid-server";
 import { registerDiff } from "@/lib/docsbible/sync";
 import { AboutCard } from "./about-card";
+import { CardIcon } from "./card-icon";
+import { FoldCard } from "./fold-card";
+import { CarArt } from "../../cars/car-art";
 import { CarLive } from "./car-live";
 import { CarTop, FolderBox } from "./car-top";
 import { manilaToday } from "@/lib/dates";
@@ -201,30 +204,30 @@ async function Content({ params, searchParams }: { params: PageProps<"/documents
         {reportsSold(user.role) && !transfers && <Suspense fallback={null}><SoldReportCard plate={key} me={{ id: user.id, role: user.role }} /></Suspense>}
       </div>) },
     { key: "documents", label: "IN documents", badge: linked ? `${before.filter((i) => i.present).length}/${before.length}` : null, tone: linked && before.some((i) => !i.present) ? "amber" : "emerald", node: linked ? (
-      <div className="space-y-6">
+      <div className="space-y-6 max-lg:space-y-3">
         <Suspense fallback={null}><ConcernsCard plate={key} role={user.role} /></Suspense>
         <PapersCard approved={inApproved} data={data} rules={stage.rules} readOnly={!canAct} confirmEdits={data.isAdmin && data.location === "sold"} register={register ? { id: register.id, values: register.values } : null} canEditRegister={canAct} differs={register && car.folder.case_source === "manual" ? registerDiff(car, register.values) : null} />
-        <div className="space-y-6">
+        <div className="space-y-6 max-lg:space-y-3">
           <Suspense fallback={null}><SheetCard car={car} canAct={canAct} /></Suspense>
           {canAct && seesBuyingPrice(user.role) && <Suspense fallback={null}><BoughtPriceCard plate={key} /></Suspense>}
           {canAct && <Suspense fallback={null}><SellerCard car={car} readOnly={false} /></Suspense>}
           {canAct && <Suspense fallback={null}><BuyingArCard car={car} /></Suspense>}
           {canAct && seesBuyingPrice(user.role) && <Suspense fallback={null}><AgreementCard car={car} /></Suspense>}
-          <Card id="approval"><CardHeader><CardTitle className="flex flex-wrap items-center gap-3">Approval{inApproved ? <Pill tone="emerald">Approved</Pill> : <Pill tone="zinc">Not approved yet</Pill>}</CardTitle></CardHeader><CardContent className="space-y-3 text-sm"><p className="text-muted-foreground">{inApproved ? (flow.workflow.approvedByName ? `Approved by ${flow.workflow.approvedByName}.` : "Every needed paper is in.") : "Approval is automatic once every needed paper is in."}</p><div className="space-y-1 border-t pt-3"><p className="text-xs font-medium tracking-wide text-muted-foreground uppercase">Activity on this car</p><ActivityList entries={inActivity} /></div></CardContent></Card>
+          <FoldCard id="approval" icon={<BadgeCheck />} tint="max-lg:bg-green-700" phoneIcon title="Approval" end={inApproved ? <Pill tone="emerald" className="lg:ml-1">Approved</Pill> : <Pill tone="zinc" className="lg:ml-1">Not approved yet</Pill>}><CardContent className="space-y-3 text-sm"><p className="text-muted-foreground">{inApproved ? (flow.workflow.approvedByName ? `Approved by ${flow.workflow.approvedByName}.` : "Every needed paper is in.") : "Approval is automatic once every needed paper is in."}</p><div className="space-y-1 border-t pt-3"><p className="text-xs font-medium tracking-wide text-muted-foreground uppercase">Activity on this car</p><ActivityList entries={inActivity} /></div></CardContent></FoldCard>
         </div>
       </div>) : <NoFolder data={data} canAct={canAct} /> },
     ...((transfers || canUpload) && linked ? [{ key: "payments" as CarTab, label: "OUT documents", badge: `${outStageItems.filter((i) => i.present).length}/${outStageItems.filter((i) => !i.optional).length}`, tone: (outToGo ? "amber" : "emerald") as Tone2, node: (
-      <div className="space-y-6">
+      <div className="space-y-6 max-lg:space-y-3">
         {buyerName && transfers && <p className="text-sm text-muted-foreground">Buyer <b className="text-foreground">{buyerName}</b>.</p>}
         {transfers && !sale && <p className="text-sm text-muted-foreground">Not in the passbook yet. The sale shows here once it is.</p>}
         <StagePanel stage="out" title="OUT documents" intro="After the sale, upload the buyer's ID, the signed deed and the physical AR." plate={key} items={outStageItems} loose={outLoose}
           pending={outCheck.pending} failed={outCheck.failed} stuck={outCheck.stuck} scanning={scanningOut} botName="The OUT scanner" approval={approvals.out} rule={stageApprovalRule(outCheck)} canEdit={canUpload} canApprove={approvesOut(user.role)} isAdmin={data.isAdmin}
           canMoveToSold={!soldCar && stage.rules.moveToSold.allowed && approvesOut(user.role)} uploadTitle="Upload the OUT documents" uploadDescription="The buyer's ID, the signed deed and the physical AR. One photo per paper, in any order." uploader={<OutUploader plate={key} />} />
         {movesToSold(user.role) && <SoldCard plate={key} location={data.location} items={soldItems} rule={stage.rules.moveToSold} isAdmin={data.isAdmin} openItems={openItems} />}
-        <Card id="out-activity"><CardHeader><CardTitle>Activity on the OUT documents</CardTitle></CardHeader><CardContent><ActivityList entries={outActivity} /></CardContent></Card>
+        <FoldCard id="out-activity" icon={<History />} tint="max-lg:bg-stone-600" phoneIcon title="Activity on the OUT documents"><CardContent><ActivityList entries={outActivity} /></CardContent></FoldCard>
       </div>) }] : []),
     ...(transfers ? [{ key: "sale" as CarTab, label: "Sale and transfer", badge: TRANSFER_STEPS_SHOWN && sale ? STAGE_LABEL[sale.stage].split(" (")[0].split(",")[0].replace("In process at LTO", "In process") : null, tone: (sale?.flags.length ? "amber" : "zinc") as Tone2, node: (
-      <div className="space-y-6">
+      <div className="space-y-6 max-lg:space-y-3">
         {reportsSold(user.role) && <Suspense fallback={null}><SoldReportCard plate={key} me={{ id: user.id, role: user.role }} /></Suspense>}
         {TRANSFER_STEPS_SHOWN && <HandoffCard isAdmin={data.isAdmin} canEdit={canTransfer} rules={stage.rules} data={handData} />}
         <Suspense fallback={null}><DeedCard car={car} sale={sale} /></Suspense>
@@ -237,19 +240,19 @@ async function Content({ params, searchParams }: { params: PageProps<"/documents
         {TRANSFER_STEPS_SHOWN && <Card id="transfer-activity"><CardHeader><CardTitle>Activity on the transfer</CardTitle></CardHeader><CardContent><ActivityList entries={transferActivity} /></CardContent></Card>}
       </div>) }] : []),
     ...(canUpload && (receipts.length > 0 || data.deal) ? [{ key: "receipts" as CarTab, label: "Receipts", badge: receipts.length ? String(receipts.length) : null, tone: "zinc" as Tone2, node: wanted !== "receipts" ? null /* it asks Drive: built only when opened, as a real link */ : (
-      <div className="space-y-6">
+      <div className="space-y-6 max-lg:space-y-3">
         {receipts.length > 0 ? <ReceiptsCard plate={key} receipts={receipts} /> : <Empty>No receipts for this car yet.</Empty>}
         {data.deal && <Card><CardContent className="pt-4 text-sm">Deal <b>{data.deal.dealNo}</b> · {data.deal.buyerName}.{data.dealLinks && <> <Link href={`/deals/${data.deal.id}`} className="underline underline-offset-2">Open the deal</Link> for the money, the receipts and the payments.</>}</CardContent></Card>}
       </div>) }] : []),
     { key: "details", label: "Details", badge: detailsMissing ? String(detailsMissing) : null, tone: "amber", node: (
-      <div className="space-y-6">
+      <div className="space-y-6 max-lg:space-y-3">
         <AboutCard plate={key} details={flow.details} missing={missingDetails(flow.details)} readOnly={!canAct} confirmEdits={data.isAdmin && data.location === "sold"} />
         <RegisterCard plate={key} row={register} role={user.role} canAct={canAct} confirmEdits={data.isAdmin && data.location === "sold"} />
         <RepairsCard repairs={facts.repairs} />
         {data.isAdmin && <RemoveCarCard plate={key} name={data.name} />}
       </div>) },
   ];
-  return <Shell data={data} who={who} linked={linked} busy={busy} canSync={canAct} next={next} panels={panels} wanted={wanted} />;
+  return <Shell data={data} who={who} linked={linked} busy={busy} canSync={canAct} next={next} panels={panels} wanted={wanted} look={{ color: register?.values.color ?? "", body: register?.values.body_type ?? "" }} />;
 }
 
 type Tone2 = "amber" | "emerald" | "zinc";
@@ -278,11 +281,11 @@ function YourPart({ hint, next, plate }: { hint: string; next: { anchor: string 
 }
 
 /** One page for the car: its name and status, what to do next, and the tabs (all sent with the page and switched in the browser; the address says which is open). */
-function Shell({ data, who, linked, busy, canSync, next, panels, wanted }: { data: CarViewData; who: Who; linked: boolean; busy: boolean; canSync: boolean; next: { anchor: string | null; title: string } | null; panels: Panel[]; wanted: string | string[] | undefined }) {
+function Shell({ data, who, linked, busy, canSync, next, panels, wanted, look }: { look: Look; data: CarViewData; who: Who; linked: boolean; busy: boolean; canSync: boolean; next: { anchor: string | null; title: string } | null; panels: Panel[]; wanted: string | string[] | undefined }) {
   const active = (isTab(wanted) && panels.some((p) => p.key === wanted) ? wanted : "overview") as CarTab;
   return (
     <div className="space-y-4">
-      <PageHeader title={data.name} description={`Plate ${data.plateDisplay}`} actions={next ? <Button nativeButton={false} render={<Link href={hrefOfAnchor(data.plate, next.anchor)} />}><ArrowRight /> Next: {next.title}</Button> : undefined} />
+      <PageHeader title={<CarName data={data} look={look} />} description={`Plate ${data.plateDisplay}`} actions={next ? <Button className="max-lg:h-12 max-lg:w-full max-lg:text-base" nativeButton={false} render={<Link href={hrefOfAnchor(data.plate, next.anchor)} />}><ArrowRight /> Next: {next.title}</Button> : undefined} />
       <CarLive plate={data.plate} linked={linked} scanned={data.scanned} busy={busy} canSync={canSync} />
       <CarTop data={data} readOnly={!who.editsIn} folderBox={false} />
       <CarTabs fallback={active} tabs={panels.map((p) => ({ ...p, hint: p.key === "overview" ? null : tabHint(p.key, who) }))} />
@@ -290,13 +293,25 @@ function Shell({ data, who, linked, busy, canSync, next, panels, wanted }: { dat
   );
 }
 
+type Look = { color: string; body: string };
+/** The car's name; on a phone beside a drawing of the car in its own color, without the plate its folder's name repeats. */
+function CarName({ data, look }: { data: CarViewData; look: Look }) {
+  const [, name, end] = data.name.match(/^(.*\S)(\s*\([^()]*\))$/) ?? [], repeats = !!end && normalizePlate(end.replace(/[()]/g, "")) === data.plate;
+  return (
+    <span className="max-lg:flex max-lg:items-center max-lg:gap-3 max-lg:text-2xl">
+      <span className="grid h-14 w-18 shrink-0 place-items-center rounded-2xl bg-card lg:hidden"><CarArt body={look.body} color={look.color} className="w-14" /></span>
+      <span className="min-w-0">{repeats ? <>{name}<span className="max-lg:hidden">{end}</span></> : data.name}</span>
+    </span>
+  );
+}
+
 function RepairsCard({ repairs }: { repairs: CarFacts["repairs"] }) {
   return (
     <Card id="repairs">
-      <CardHeader><CardTitle>Repairs of this car</CardTitle></CardHeader>
+      <CardHeader><CardTitle className="flex items-center gap-3"><CardIcon tint="max-lg:bg-red-600" phoneOnly><Wrench /></CardIcon>Repairs of this car</CardTitle></CardHeader>
       <CardContent className="text-sm">
         {!repairs.length ? <p className="text-muted-foreground">No repair is recorded for this car.</p> : (
-          <ul className="divide-y rounded-lg ring-1 ring-foreground/10">{repairs.map((r) => <li key={r.id} className="flex flex-wrap items-center gap-2 px-3 py-2.5"><span className="min-w-0 flex-1">{r.problem ?? "A repair"}{r.company ? <span className="text-muted-foreground"> · {r.company}</span> : null}</span>{r.approval !== "approved" && <Pill tone="purple">{r.approval}</Pill>}<Pill tone={r.canDisplay === true ? "emerald" : r.canDisplay === false ? "amber" : "zinc"}>{r.canDisplay === true ? "Can be displayed" : r.canDisplay === false ? "Cannot be displayed" : "Display: Unstated"}</Pill><Pill tone={/IN PROGRESS|FOR REPAIR|OPEN|ONGOING/i.test(r.status ?? "") ? "amber" : "zinc"}>{r.status ?? "No status"}</Pill>{r.dueOn && <span className="text-xs text-muted-foreground">due {r.dueOn}</span>}</li>)}</ul>
+          <ul className="divide-y rounded-lg ring-1 ring-foreground/10">{repairs.map((r) => <li key={r.id} className="flex flex-wrap items-center gap-2 px-3 py-2.5"><span className="min-w-0 flex-1 max-lg:basis-full">{r.problem ?? "A repair"}{r.company ? <span className="text-muted-foreground"> · {r.company}</span> : null}</span>{r.approval !== "approved" && <Pill tone="purple">{r.approval}</Pill>}<Pill tone={r.canDisplay === true ? "emerald" : r.canDisplay === false ? "amber" : "zinc"}>{r.canDisplay === true ? "Can be displayed" : r.canDisplay === false ? "Cannot be displayed" : "Display: Unstated"}</Pill><Pill tone={/IN PROGRESS|FOR REPAIR|OPEN|ONGOING/i.test(r.status ?? "") ? "amber" : "zinc"}>{r.status ?? "No status"}</Pill>{r.dueOn && <span className="text-xs text-muted-foreground">due {r.dueOn}</span>}</li>)}</ul>
         )}
         <p className="mt-3 text-xs text-muted-foreground"><Link href="/repairs" className="underline underline-offset-2">Open Repairs</Link> to see its jobs. Report new repairs to the repairs bot in Telegram.</p>
       </CardContent>
@@ -325,17 +340,17 @@ async function RegisterOnly({ plate, userId, role, modules, canAct, canUpload, w
     { key: "documents", label: "IN documents", node: <NoFolder data={data} canAct={canAct} /> },
     ...(transfers ? [{ key: "payments" as CarTab, label: "OUT documents", tone: "zinc" as Tone2, node: <Empty>No Drive folder yet. Documentation adds it first.</Empty> }] : []),
     ...(transfers ? [{ key: "sale" as CarTab, label: "Sale and transfer", badge: TRANSFER_STEPS_SHOWN && sale ? STAGE_LABEL[sale.stage].split(" (")[0].split(",")[0].replace("In process at LTO", "In process") : null, tone: (sale?.flags.length ? "amber" : "zinc") as Tone2, node: (
-      <div className="space-y-6">
+      <div className="space-y-6 max-lg:space-y-3">
         {reportsSold(role) && <Suspense fallback={null}><SoldReportCard plate={key} me={{ id: userId, role }} /></Suspense>}
         {TRANSFER_STEPS_SHOWN && <HandoffCard isAdmin={isAdmin(role)} canEdit={modules.includes("transfer")} rules={rules} data={handData} />}
       </div>) }] : []),
     { key: "details", label: "Details", node: (
-      <div className="space-y-6">
+      <div className="space-y-6 max-lg:space-y-3">
         <RegisterCard plate={key} row={register} role={role} canAct={canAct} />
         <RepairsCard repairs={facts.repairs} />
         {data.isAdmin && <RemoveCarCard plate={key} name={data.name} />}
       </div>) },
   ];
   void canUpload;
-  return <Shell data={data} who={{ editsIn: canAct, editsOut: canUpload, seesSales: !!transfers, editsTransfer: modules.includes("transfer") }} linked={false} busy={false} canSync={canAct} next={canAct ? { anchor: "folder", title: "Add the car's documents" } : null} panels={panels} wanted={wanted} />;
+  return <Shell data={data} who={{ editsIn: canAct, editsOut: canUpload, seesSales: !!transfers, editsTransfer: modules.includes("transfer") }} linked={false} busy={false} canSync={canAct} next={canAct ? { anchor: "folder", title: "Add the car's documents" } : null} panels={panels} wanted={wanted} look={{ color: register.values.color ?? "", body: register.values.body_type ?? "" }} />;
 }

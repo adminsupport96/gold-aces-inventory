@@ -3,6 +3,7 @@ import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { formatManilaDateTime } from "@/lib/dates";
 import { movesSoldUnits, type Role } from "@/lib/roles";
 import { openReportOf } from "@/lib/sold/to-move-server";
+import { CardIcon } from "./card-icon";
 import { ReportSoldForm, WithdrawSoldReport } from "../../sold/sold-report-buttons";
 
 /** "Sold: request the releasing docs" (19 Dec 2026; "Tell the Sales Manager it's sold" since 17 Dec): one press tells the document officer and the Sales Manager.
@@ -11,7 +12,7 @@ export async function SoldReportCard({ plate, me }: { plate: string; me: { id: s
   const report = await openReportOf(plate).catch(() => null);
   return (
     <Card id="sold-report">
-      <CardHeader><CardTitle className="flex items-center gap-2"><Tags className="size-5" aria-hidden /> Sold: request the releasing docs</CardTitle></CardHeader>
+      <CardHeader><CardTitle className="flex items-center gap-2 max-lg:gap-3"><CardIcon tint="max-lg:bg-green-700"><Tags /></CardIcon> Sold: request the releasing docs</CardTitle></CardHeader>
       <CardContent className="space-y-2 text-sm">
         {report ? (
           <>

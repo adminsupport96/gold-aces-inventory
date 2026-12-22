@@ -6,9 +6,10 @@ import { toast } from "sonner";
 import { ResponsiveDialog } from "@/components/shared/responsive-dialog";
 import { Pill } from "@/components/shared/status-badge";
 import { Button } from "@/components/ui/button";
-import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
+import { CardContent } from "@/components/ui/card";
 import type { Rule } from "@/lib/docs/stage";
 import { moveToSoldAction } from "../actions";
+import { FoldCard } from "./fold-card";
 import { useStep } from "./use-step";
 
 /** When the car is sold: the papers Sales uploads, and the button that moves the folder to Sold once they are all in. */
@@ -22,9 +23,7 @@ export function SoldCard({ plate, location, items, rule, isAdmin, openItems }: {
     toast.error("error" in r ? r.error : "Could not move it."); setOpen(false);
   }
   return (
-    <Card id="sold">
-      <CardHeader><CardTitle className="flex flex-wrap items-center gap-3">Sold papers and the Sold folder
-        {sold ? <Pill tone="teal">In Sold units</Pill> : <Pill tone="zinc">In Available units</Pill>}</CardTitle></CardHeader>
+    <FoldCard id="sold" icon={<FolderInput />} tint="max-lg:bg-teal-700" phoneIcon title="Sold papers and the Sold folder" end={sold ? <Pill tone="teal" className="lg:ml-1">In Sold units</Pill> : <Pill tone="zinc" className="ml-1 max-lg:hidden">In Available units</Pill>}>
       <CardContent className="space-y-3 text-sm">
         <ul className="divide-y rounded-lg ring-1 ring-foreground/10">
           {items.map((i) => (
@@ -52,6 +51,6 @@ export function SoldCard({ plate, location, items, rule, isAdmin, openItems }: {
           </div>
         </ResponsiveDialog>
       </CardContent>
-    </Card>
+    </FoldCard>
   );
 }

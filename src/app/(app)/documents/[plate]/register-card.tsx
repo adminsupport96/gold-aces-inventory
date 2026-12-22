@@ -3,7 +3,7 @@
 import { useEditConfirm } from "./edit-confirm";
 import { useState, useTransition } from "react";
 import { useRouter } from "next/navigation";
-import { Loader2, RefreshCw } from "lucide-react";
+import { BookOpenCheck, Loader2, RefreshCw } from "lucide-react";
 import { toast } from "sonner";
 import { Pill } from "@/components/shared/status-badge";
 import { Button } from "@/components/ui/button";
@@ -16,6 +16,7 @@ import { editsPapers, isAdmin, type Role } from "@/lib/roles";
 import { PAPER_VALUES } from "@/lib/docsbible/normalize";
 import { saveCellAction } from "../../docs-bible/actions";
 import { updateRegisterAction } from "../actions";
+import { CardIcon, FoldMark } from "./card-icon";
 
 const choicesOf = (c: Col): readonly string[] | null => c.kind === "paper" ? PAPER_VALUES : c.kind === "classification" ? GRID_CLASSIFICATIONS : c.kind === "stock_state" ? STOCK_STATE_VALUES : null;
 /** The car's boxes in the order of the shared sections. The paper marks are on the Papers card, so only the other boxes are here. */
@@ -61,10 +62,10 @@ export function RegisterCard({ plate, row, role, canAct, confirmEdits = false }:
   return (
     <Card id="register" className="gap-0 py-0">
       <details className="group">
-      <summary className="flex cursor-pointer list-none flex-wrap items-center gap-3 p-4 font-heading text-base font-medium">Car record: notes and the car&apos;s details
+      <summary className="flex cursor-pointer list-none flex-wrap items-center gap-3 p-4 font-heading text-base font-medium max-lg:flex-nowrap max-lg:p-3"><CardIcon tint="max-lg:bg-blue-600" phoneOnly><BookOpenCheck /></CardIcon><span>Car record<span className="max-lg:hidden">: notes and the car&apos;s details</span></span>
         {row.complete && <Pill tone={row.complete === "COMPLETE" ? "emerald" : "amber"}>{row.complete}</Pill>}
         {busy && <Loader2 className="size-4 animate-spin text-muted-foreground" aria-label="Saving" />}
-        <span className="ml-auto text-xs font-normal text-muted-foreground group-open:hidden">Show</span></summary>
+        <FoldMark /></summary>
       <CardContent className="pb-4 space-y-5">
         <p className="text-sm text-muted-foreground">{isAdmin(role) ? "Change any box." : editsPapers(role) ? "You can change the notes. An Admin changes the car's details." : "Read only."}{(isAdmin(role) || editsPapers(role)) && " Saved at once, and kept in the history."}</p>
         {GROUPS.map((g) => <div key={g.title} className="space-y-3"><p className="text-xs font-medium tracking-wide text-muted-foreground uppercase">{g.title}</p><div className="grid gap-3 sm:grid-cols-2">{g.keys.map((k) => COLUMNS.find((c) => c.key === k)).filter((c): c is Col => !!c).map(field)}</div></div>)}

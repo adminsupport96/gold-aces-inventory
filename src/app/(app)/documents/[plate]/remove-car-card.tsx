@@ -7,6 +7,7 @@ import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent } from "@/components/ui/card";
 import { removeUnitAction } from "../actions";
+import { CardIcon, FoldMark } from "./card-icon";
 
 /** Admin only. A car entered by mistake leaves Gold Aces: its record is archived (kept, with who and when), the Drive folder is never touched. */
 export function RemoveCarCard({ plate, name }: { plate: string; name: string }) {
@@ -23,7 +24,7 @@ export function RemoveCarCard({ plate, name }: { plate: string; name: string }) 
   return (
     <Card id="remove-car" className="gap-0 py-0">
       <details className="group">
-      <summary className="flex cursor-pointer list-none flex-wrap items-center gap-3 p-4 font-heading text-base font-medium">Remove this car (Admin)<span className="ml-auto text-xs font-normal text-muted-foreground group-open:hidden">Show</span></summary>
+      <summary className="flex cursor-pointer list-none flex-wrap items-center gap-3 p-4 font-heading text-base font-medium max-lg:p-3"><CardIcon tint="max-lg:bg-rose-600" phoneOnly><Trash2 /></CardIcon>Remove this car (Admin)<FoldMark /></summary>
       <CardContent className="pb-4 space-y-3 text-sm">
         <p className="text-muted-foreground">For a car added by mistake or twice. It leaves every list, and its photos stay in the Drive trash for 30 days. A car with an AR can&apos;t be removed.</p>
         {sure ? (

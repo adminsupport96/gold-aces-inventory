@@ -143,7 +143,7 @@ export function StagePanel(p: StagePanelProps) {
         open={open !== null && (selectedItem !== null || selectedFiles.length > 0)} onOpenChange={(o) => !o && setOpen(null)}
         title={selectedItem ? selectedItem.label : selectedFiles[0]?.name ?? ""}
         description={selectedItem ? (selectedItem.present ? "The photo of this paper, what was read, and what you can change." : "This paper is not in the list yet.") : "The photo and what was read."}
-        files={selectedFiles} busy={busy || p.scanning} readOnly={readOnly} run={runNow} runNow={runNow} onSetTypes={setTypes} replace={p.stage === "out" ? { plate: p.plate, screen: "out" } : undefined}
+        files={selectedFiles} busy={busy || p.scanning} readOnly={readOnly} run={runNow} runNow={runNow} onSetTypes={setTypes} replace={p.canEdit && p.stage === "out" ? { plate: p.plate, screen: "out" } : undefined}
         intro={selectedItem && !selectedItem.present && !readOnly ? <p className="text-sm text-muted-foreground">Add a photo of it with the box above, or, if it is in the list under another paper, change that photo from <b>Other photos</b>.</p> : undefined}
       />
     </Card>

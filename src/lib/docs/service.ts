@@ -400,14 +400,16 @@ export async function removeFile(fileId: string, actor: string, deps: DocsDeps =
 }
 
 /**
- * A paper's photo replaced by a new one of the same car (21 Dec 2026: a photocopy by the original). The new photo is already filed; the old one
+ * A paper's photo replaced by a new one of the same car (21 Dec 2026: a photocopy by the original; 22 Dec 2026: any
+ * paper, for a clearer photo or a renewed one). It must be the same paper, so nothing leaves the checklist: allowed on approved papers. The new photo is already filed; the old one
  * goes to the Drive trash (30 days, then gone: space is saved) and one history line keeps what it was, who added it and when (versions.ts).
  */
 export async function replaceFile(oldId: string, newId: string, actor: string, deps: DocsDeps = defaultDocsDeps()): Promise<{ plate: string; name: string }> {
   const { data: rows } = await deps.admin.from("folder_files").select("id, plate_no, filename, drive_file_id, stage, copy_chosen, uploaded_by, created_at, doc_types").in("id", [oldId, newId]);
   const old = rows?.find((r) => r.id === oldId), next = rows?.find((r) => r.id === newId);
-  if (!old || !next) throw new Error("File not found.");
+  if (!old || !next || oldId === newId) throw new Error("File not found.");
   if (old.plate_no !== next.plate_no || old.stage !== next.stage) throw new Error("The new photo is not of the same car's papers.");
+  if (!old.doc_types.every((t: string) => next.doc_types.includes(t))) throw new Error("The new photo is not the same paper, so the old one was kept.");
   await deps.bridge.trashFile(old.drive_file_id);
   const { error } = await deps.admin.from("folder_files").delete().eq("id", oldId);
   if (error) throw new Error(`The old photo is in the Drive trash, but could not be taken off the list: ${error.message}`);

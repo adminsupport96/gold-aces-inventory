@@ -190,7 +190,7 @@ export function PapersCard({ approved = false, data, rules, readOnly = false, co
         open={open !== null && (selectedItem !== null || selectedFiles.length > 0)} onOpenChange={(o) => !o && setOpen(null)}
         title={selectedItem ? selectedItem.label : selectedFiles[0]?.name ?? ""}
         description={selectedItem ? (selectedItem.present ? "The photo of this paper, what was read, and what you can change." : "This paper is not in the folder yet.") : "The photo and what was read."}
-        files={selectedFiles} busy={busy || data.scanning} readOnly={readOnly} run={run} runNow={runNow} replace={{ plate: data.plate, screen: "in" }}
+        files={selectedFiles} busy={busy || data.scanning} readOnly={readOnly} run={run} runNow={runNow} replace={readOnly ? undefined : { plate: data.plate, screen: "in" }}
         onSetTypes={(id, types) => run(() => setFileTypesAction(id, types))}
         intro={<>
           {selectedItem && !selectedItem.present && !readOnly && <p className="text-sm text-muted-foreground">Add a photo of it with <b>Upload documents</b> at the top of the Papers card, or, if it is in the folder under another type, change that photo&apos;s type from the list <b>Other photos</b>.</p>}

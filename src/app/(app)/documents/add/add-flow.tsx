@@ -397,11 +397,11 @@ function SellerStep({ plate }: { plate: string }) {
     <Card>
       <CardHeader><CardTitle>3. The seller&apos;s details</CardTitle></CardHeader>
       <CardContent className="space-y-3 text-sm">
-        <p className="text-muted-foreground">At the end of the deal: open the seller&apos;s form and hand this phone or tablet to the seller. It is a plain page with no company or app name, where they check and fill their address, ID, contact and email. Then check what they sent against the papers and save it on the car&apos;s Seller card.</p>
+        <p className="text-muted-foreground">At the end of the deal: open the seller&apos;s form and hand this phone or tablet to the seller. It is a plain page with no company or app name, where they check and fill their address, ID, contact and email. What they send is saved on the car&apos;s Seller card by itself: check it against the papers there and correct it if needed.</p>
         <div className="flex flex-wrap gap-2">
           {link?.url ? <Button nativeButton={false} render={<a href={link.url} target="_blank" rel="noopener noreferrer" />}>Open the seller&apos;s form</Button>
             : <Button disabled>{link ? "Open the seller's form" : <><Loader2 className="animate-spin" /> Getting the form ready</>}</Button>}
-          <Button variant="outline" nativeButton={false} render={<Link href={`/documents/${plate}?tab=documents#seller`} />}>Check and save on the Seller card</Button>
+          <Button variant="outline" nativeButton={false} render={<Link href={`/documents/${plate}?tab=documents#seller`} />}>Open the Seller card</Button>
         </div>
         {link?.why && <p className="text-amber-800 dark:text-amber-200">{link.why}</p>}
       </CardContent>

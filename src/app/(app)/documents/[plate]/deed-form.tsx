@@ -18,8 +18,8 @@ const fitKey: Partial<Record<keyof DeedInput, string>> = { vendor_cei: "ack_cei_
 /** The deed of absolute sale from Gold Aces to the buyer, on the pre-printed long bond form: filled from the sale, checked by a person, printed as a PDF. */
 const NONE: (keyof DeedInput)[] = [];
 
-export function DeedForm({ plate, initial, open = NONE, vendorLegend = "Seller (vendor): Gold Aces", resetLabel = "Start again from the sale" }: {
-  plate: string; initial: DeedInput; /** blanks left empty on purpose (the seller's open deed) */ open?: (keyof DeedInput)[]; vendorLegend?: string; resetLabel?: string;
+export function DeedForm({ plate, initial, open = NONE, vendorLegend = "Seller (vendor): Gold Aces" }: {
+  plate: string; initial: DeedInput; /** blanks left empty on purpose (the place of signing) */ open?: (keyof DeedInput)[]; vendorLegend?: string;
 }) {
   const shown = (k: keyof DeedInput) => !open.includes(k);
   const [d, setD] = useState(initial);
@@ -107,7 +107,7 @@ export function DeedForm({ plate, initial, open = NONE, vendorLegend = "Seller (
             {/* only the details, on top of the pre-printed deed Gold Aces already has (owner, 19 Dec 2026: no full deed on plain paper) */}
             <Button disabled={!ready} onClick={() => download(false)}>Print on long bond</Button>
             <Button variant="outline" disabled={!ready} onClick={() => download(true)}>Download preview</Button>
-            <Button variant="ghost" onClick={() => { setD(initial); setVerified(false); setStatus(null); }}>{resetLabel}</Button>
+            <Button variant="ghost" onClick={() => { setD(initial); setVerified(false); setStatus(null); }}>Start again from the sale</Button>
           </div>
           {status && <p className={status.ok ? "text-muted-foreground" : "text-destructive"} role="status">{status.text}</p>}
         </fieldset>

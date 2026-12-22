@@ -23,7 +23,7 @@ export interface QueueItem {
   problems?: PhotoProblem[]; asIs?: boolean;
   /** the photo made ready to send (an iPhone photo made JPEG, made smaller) */
   prepared?: File;
-  /** what it is was said before it was added (Add a car's OR and CR boxes): sent by itself once the photo check passes */
+  /** what it is was said before it was added (Add a car's OR, CR and seller's ID boxes): sent by itself once the photo check passes */
   auto?: boolean;
 }
 
@@ -91,8 +91,8 @@ export function useUploadQueue({ process, concurrency = 2, onFinished, screen }:
     }
   }, []); // eslint-disable-line react-hooks/exhaustive-deps
 
-  /** `pick`: what the photos are, already known (the OR and CR boxes of Add a car); with `copy` too (original or photocopy) they are sent by
-   *  themselves once the photo check passes, else the uploader still says what is missing. */
+  /** `pick`: what the photos are, already known (the OR, CR and seller's ID boxes of Add a car): they are sent by themselves once the photo
+   *  check passes. An OR or CR also needs `copy` (original or photocopy), else the uploader still says it. */
   const add = useCallback((files: File[], pick?: string, copy?: QueueItem["copy"]) => {
     const have = new Set(queue.current.map((i) => `${i.file.name}|${i.file.size}`));
     const fresh: QueueItem[] = [];
@@ -100,7 +100,7 @@ export function useUploadQueue({ process, concurrency = 2, onFinished, screen }:
       const key = `${file.name}|${file.size}`;
       if (have.has(key)) continue; // the same file twice
       have.add(key);
-      fresh.push({ id: ++counter, file, preview: file.type.startsWith("image/") && !/hei[cf]$/i.test(file.type) ? URL.createObjectURL(file) : null, status: screen ? "checking" : "queued", pick, copy, auto: !!(pick && copy) });
+      fresh.push({ id: ++counter, file, preview: file.type.startsWith("image/") && !/hei[cf]$/i.test(file.type) ? URL.createObjectURL(file) : null, status: screen ? "checking" : "queued", pick, copy, auto: !!pick });
     }
     if (!fresh.length) return;
     queue.current = [...queue.current, ...fresh];

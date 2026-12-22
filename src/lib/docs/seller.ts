@@ -1,4 +1,4 @@
-// The seller on the open deed and on the seller's sheet: the registered owner named on the CR (the owner, 16 Dec 2026), with the ID of that
+// The seller on the deed to the buyer and on the seller's sheet: the registered owner named on the CR (the owner, 16 Dec 2026), with the ID of that
 // owner (a company's representative's), and the contact and email of the person Buying deals with. Pure: the page loads, this decides.
 import { contactOk, CONTACT_ERROR, emailOk } from "@/lib/docsbible/add-unit";
 import type { CaseType, Detection } from "./types";
@@ -28,14 +28,14 @@ export function sellerOf(unit: Record<string, string | null | undefined>, ids: {
   };
 }
 
-/** `saved`: what a person saved (and the CR's checked address): the PDF and the open deed print only this. `start`: what the card shows,
+/** `saved`: what a person saved (and the CR's checked address): the PDF prints only this. `start`: what the card shows,
  *  the ID's reading offered (unsaved) until the owner's ID is saved once; after that only the saved values, so a cleared box stays cleared. */
 export function sellerStart(unit: Record<string, string | null | undefined>, ids: { type: string; detection: Detection }[], caseType: CaseType): { saved: Seller; start: Seller } {
   const saved = sellerOf(unit, [], caseType);
   return { saved, start: saved.idNo ? saved : sellerOf(unit, ids, caseType) };
 }
 
-/** What the Seller card's boxes show: what the seller sent (still to save) over the saved details or the papers' reading. The open deed and
+/** What the Seller card's boxes show: what the seller sent (when it is not saved yet) over the saved details or the papers' reading. The deed and
  *  the warnings use it too, so nothing the seller already gave is asked again (19 Dec 2026). */
 export function withAnswers(start: Seller, answers: Partial<Record<SellerKey, string>> | null): Seller {
   return { ...start, ...Object.fromEntries(SELLER_KEYS.filter((k) => answers?.[k]).map((k) => [k, answers![k]!])) };
@@ -47,16 +47,22 @@ export const WHO = {
   getsPayment: { column: "seller_gets_payment", question: "Are you the one receiving the payment?", label: "Seller receives the payment", no: "The seller says someone else receives the payment." },
 } as const;
 export type WhoKey = keyof typeof WHO;
-export type WhoAnswers = Partial<Record<WhoKey, "yes" | "no">>;
+export type WhoAnswers = Partial<Record<WhoKey, "yes" | "no">> & { /** who receives the payment, in capitals: asked when `needsPayee` */ payee?: string };
+export const PAYEE = { column: "seller_payee_name", question: "Full name of the person receiving the payment", label: "Receives the payment", max: 160 } as const;
+/** The seller is not the owner, or someone else is paid: the form asks for the name of who receives the money. */
+export const needsPayee = (who: WhoAnswers): boolean => WHO_KEYS.some((k) => who[k] === "no");
 export const WHO_KEYS = Object.keys(WHO) as WhoKey[];
 export function cleanWho(raw: unknown): WhoAnswers {
   const r = (raw && typeof raw === "object" ? raw : {}) as Record<string, unknown>;
-  return Object.fromEntries(WHO_KEYS.filter((k) => r[k] === "yes" || r[k] === "no").map((k) => [k, r[k]])) as WhoAnswers;
+  const who = Object.fromEntries(WHO_KEYS.filter((k) => r[k] === "yes" || r[k] === "no").map((k) => [k, r[k]])) as WhoAnswers;
+  const payee = typeof r.payee === "string" ? s(r.payee).replace(/\s+/g, " ").toUpperCase().slice(0, PAYEE.max) : "";
+  return payee && needsPayee(who) ? { ...who, payee } : who;
 }
 
 export function sellerWarnings(seller: Seller, today: string, who: WhoAnswers = {}): string[] {
   return [
     ...WHO_KEYS.filter((k) => who[k] === "no").map((k) => WHO[k].no),
+    ...(!needsPayee(who) ? [] : [who.payee ? `The payment goes to ${who.payee}.` : "No name yet for the person receiving the payment."]),
     ...(seller.idExpiry && seller.idExpiry < today ? [`The owner's ID expired on ${seller.idExpiry}.`] : []),
     ...(seller.contact ? [] : ["No contact number for the seller yet."]),
     ...(seller.email ? [] : ["No email for the seller yet."]),
@@ -93,7 +99,7 @@ export function cleanAbout(raw: unknown): AboutAnswers {
   const d = cleanDetails(raw);
   return Object.fromEntries(ABOUT_KEYS.filter((k) => d[k] !== "").map((k) => [k, d[k]])) as AboutAnswers;
 }
-/** The car's About-the-car answers with the seller's put in (what Buying saves from the Seller card). The seller's note is added to the staff's
+/** The car's About-the-car answers with the seller's put in (saved with the seller's details). The seller's note is added to the staff's
  *  note, never in its place (the staff's note is never shown on the seller's form). */
 export function withAbout(current: UnitDetails, about: AboutAnswers): UnitDetails {
   const note = about.note ? [current.note, `Seller: ${about.note}`].filter(Boolean).join(" | ") : current.note;

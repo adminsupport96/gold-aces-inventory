@@ -6,7 +6,7 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { NativeSelect } from "@/components/ui/native-select";
-import { WHO, WHO_KEYS, type AboutAnswers, type SellerKey, type WhoAnswers } from "@/lib/docs/seller";
+import { needsPayee, PAYEE, WHO, WHO_KEYS, type AboutAnswers, type SellerKey, type WhoAnswers } from "@/lib/docs/seller";
 import { idExpires } from "@/lib/docs/seller-id";
 import { IdTypeField } from "@/app/(app)/documents/add/seller-id";
 import { sendSellerAnswersAction } from "./actions";
@@ -36,7 +36,7 @@ export function SellerAnswersForm({ token, asked, start, about: aboutStart, who:
   const txt = (k: "casaWhen" | "casaWhere" | "boughtFrom" | "note", label: string, max: number, placeholder?: string) => (
     <div className="space-y-1.5"><Label htmlFor={`f-${k}`}>{label}</Label><Input id={`f-${k}`} value={about[k] ?? ""} maxLength={max} placeholder={placeholder} onChange={(e) => set({ [k]: e.target.value })} /></div>
   );
-  const [errors, setErrors] = useState<Partial<Record<SellerKey, string>>>({});
+  const [errors, setErrors] = useState<Partial<Record<SellerKey | "payee", string>>>({});
   const [message, setMessage] = useState("");
   const [sent, setSent] = useState(false);
   const [busy, go] = useTransition();
@@ -47,10 +47,10 @@ export function SellerAnswersForm({ token, asked, start, about: aboutStart, who:
     setErrors(r.errors ?? {}); setMessage(r.message);
   });
   return (
-    <form className="space-y-4" onSubmit={(e) => { e.preventDefault(); send(); }}>
-      <fieldset disabled={busy} className="m-0 space-y-4 border-0 p-0">
+    <form className="space-y-5" onSubmit={(e) => { e.preventDefault(); send(); }}>
+      <fieldset disabled={busy} className="space-y-5">
         {WHO_KEYS.map((k) => (
-          <fieldset key={k} className="m-0 space-y-2 border-0 p-0">
+          <fieldset key={k} className="space-y-2">
             <legend className="text-sm font-medium">{WHO[k].question}</legend>
             <div className="flex gap-3">{(["yes", "no"] as const).map((v) => (
               <label key={v} className="flex flex-1 cursor-pointer items-center gap-2 rounded-lg border px-3 py-2.5 text-sm has-checked:border-primary has-checked:bg-muted">
@@ -59,6 +59,13 @@ export function SellerAnswersForm({ token, asked, start, about: aboutStart, who:
             ))}</div>
           </fieldset>
         ))}
+        {needsPayee(who) && (
+          <div className="space-y-1.5">
+            <Label htmlFor="f-payee">{PAYEE.question}</Label>
+            <Input id="f-payee" value={who.payee ?? ""} maxLength={PAYEE.max} autoComplete="off" autoCapitalize="characters" required onChange={(e) => setWho((w) => ({ ...w, payee: e.target.value }))} aria-invalid={!!errors.payee || undefined} aria-describedby={errors.payee ? "f-payee-err" : undefined} />
+            {errors.payee && <p id="f-payee-err" className="text-xs text-destructive">{errors.payee}</p>}
+          </div>
+        )}
         {asked.map((k) => k === "idType" ? (
           <IdTypeField key={k} idPrefix="f" label={BOX[k][0]} value={d[k] ?? ""} error={errors[k]} onChange={(t) => setD({ ...d, idType: t })} />
         ) : k === "idExpiry" && !idExpires(d.idType || "Others") ? null : (

@@ -36,8 +36,8 @@ export interface Choice { pick?: string; copy?: "original" | "photocopy"; proble
 export const readyToSend = (c: Choice, screen: Screen): boolean =>
   !!c.pick && (!isOrcrPick(screen, c.pick) || !!c.copy) && (!c.problems?.length || !!c.asIs);
 
-/** Sent without waiting for the uploader: what it is (and original or photocopy) was said before the photo was added (Add a car's OR and CR
- *  boxes), and the photo check found nothing. A photo the check warns about still waits for Retake or Upload as it is. */
+/** Sent without waiting for the uploader: what it is (and original or photocopy for an OR or CR) was said before the photo was added (Add a car's OR, CR
+ *  and seller's ID boxes), and the photo check found nothing. A photo the check warns about still waits for Retake or Upload as it is. */
 export const sendsByItself = (c: Choice, screen: Screen): boolean => !!c.auto && !c.problems?.length && readyToSend(c, screen);
 
 /** Kept with a photo uploaded although the check warned, so whoever checks it knows. */

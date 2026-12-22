@@ -66,7 +66,7 @@ const upsertWorkflow = async (admin: Admin, plate: string, patch: Record<string,
 
 const carName = (c: { folder: { folder_name: string | null; plate_display: string } }) => c.folder.folder_name ?? c.folder.plate_display;
 
-export async function saveDetails(plate: string, data: unknown, actor: string, deps: Pick<WorkflowDeps, "admin"> = { admin: createAdminClient() }): Promise<void> {
+export async function saveDetails(plate: string, data: unknown, actor: string | null, deps: Pick<WorkflowDeps, "admin"> = { admin: createAdminClient() }): Promise<void> {
   const key = normalizePlate(plate);
   const clean = cleanDetails(data);
   const db = docsDb();

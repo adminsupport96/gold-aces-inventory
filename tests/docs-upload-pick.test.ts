@@ -1,6 +1,6 @@
 import { describe, expect, it, vi } from "vitest";
 import { createMockDocsBridge } from "@/lib/docs/bridge";
-import { readPending, resetFile, setFileTypes, setTransferTag, uploadPhoto, type DocsDeps } from "@/lib/docs/service";
+import { readPending, replaceFile, resetFile, setFileTypes, setTransferTag, uploadPhoto, type DocsDeps } from "@/lib/docs/service";
 import { fakeDb, fileRow, folderRow } from "./fake-db";
 
 // An upload keeps what the uploader said the paper is. Only the OR and CR wait to be read (by OCR, then a person); nothing calls the AI.
@@ -112,5 +112,29 @@ describe("Original or Photocopy on a paper that is not read (17 Dec 2026)", () =
     const { db, deps } = setup();
     await uploadPhoto({ ...photo, type: "deed_owner_to_dealer", copy: "photocopy" }, deps);
     expect(saved(db)).toMatchObject({ read_status: "done", copy_chosen: "photocopy" });
+  });
+});
+
+describe("a paper's photo replaced at any time (22 Dec 2026)", () => {
+  const two = (newTypes: string[]) => {
+    const { db, deps } = setup([
+      fileRow({ id: "old", doc_types: ["official_receipt"], doc_types_source: "manual", copy_chosen: "original", drive_file_id: "d-old" }),
+      fileRow({ id: "new", doc_types: newTypes, doc_types_source: "manual", copy_chosen: "original", drive_file_id: "d-new" }),
+    ]);
+    const trashFile = vi.fn(async () => undefined);
+    return { db, trashFile, deps: { ...deps, bridge: { ...deps.bridge, trashFile } } as unknown as DocsDeps };
+  };
+  it("puts a renewed OR in place of an original OR, and trashes only the old photo", async () => {
+    const { db, trashFile, deps } = two(["official_receipt"]);
+    await replaceFile("old", "new", "user-1", deps);
+    expect(trashFile.mock.calls).toEqual([["d-old"]]);
+    expect(db.tables.folder_files.map((f) => f.id)).toEqual(["new"]);
+  });
+  it("keeps the old photo when the new one is another paper, or is itself", async () => {
+    const { db, trashFile, deps } = two(["owner_id"]);
+    await expect(replaceFile("old", "new", "user-1", deps)).rejects.toThrow(/not the same paper/);
+    await expect(replaceFile("old", "old", "user-1", deps)).rejects.toThrow();
+    expect(trashFile).not.toHaveBeenCalled();
+    expect(db.tables.folder_files).toHaveLength(2);
   });
 });

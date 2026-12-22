@@ -37,8 +37,7 @@ import { adminFix, afterReading, handoffUnit, returnUnit, saveDetails, setHandof
 import { normalizePlate } from "@/lib/rules/plate";
 import { manilaToday } from "@/lib/dates";
 import { createAdminClient } from "@/lib/supabase/admin";
-import { detectionsOf } from "@/lib/docs/car";
-import { newUnitOnSheet, sendToPriceList, sendWhenReady } from "@/lib/pricelist/send";
+import { newUnitOnSheet, putOnPriceList, sendWhenReady } from "@/lib/pricelist/send";
 import { loadSales } from "@/lib/sold/sheet";
 import { isRepairKey, OTHER_MAX, repairProblems, TYPED_MAX } from "@/lib/repairs/checklist";
 import { reportRepairs } from "@/lib/repairs/server";
@@ -201,15 +200,12 @@ export async function rescanFileAction(fileId: string): Promise<Done> {
   }, (message) => ({ ok: false as const, message }));
 }
 
-/** Remove a photo from the car's folder (Drive trash, restorable for 30 days). Documentation and Admin work in this module; the server asks for the module again. */
-/** A paper's photo replaced by the new one just uploaded (a photocopy by the original): the old goes to the Drive trash, one history line says so. */
+/** A paper's photo replaced by the new one just uploaded (the original, a clearer photo, a renewed paper): the old goes to the Drive trash, one history line says so. */
 export async function replaceFileAction(oldId: string, newId: string): Promise<Done> {
   const user = await requireFileModule(oldId);
   const ids = z.tuple([z.uuid(), z.uuid()]).safeParse([oldId, newId]);
   if (!ids.success) return { ok: false, message: "Bad file." };
-  // a photocopy replaced by the original only completes the papers: allowed on approved papers too, as they approve themselves once every
-  // needed one is in, a photocopy counting (21 Dec 2026). Anything else on approved papers stays an Admin's.
-  { const lock = await approvedLock(oldId, user.role); if (lock && !(await photocopyToOriginal(ids.data[0], ids.data[1]))) return { ok: false, message: lock }; }
+  // the same paper takes its place (replaceFile checks it), so this is allowed on approved papers too: a clearer photo or a renewed OR (22 Dec 2026)
   return guard<Done>(async () => {
     const r = await replaceFile(ids.data[0], ids.data[1], user.id);
     await afterReading(r.plate).catch(() => undefined); // the papers' state as after any upload (approved once every needed paper is in)
@@ -218,13 +214,7 @@ export async function replaceFileAction(oldId: string, newId: string): Promise<D
   }, (message) => ({ ok: false as const, message }));
 }
 
-async function photocopyToOriginal(oldId: string, newId: string): Promise<boolean> {
-  const { data } = await createAdminClient().from("folder_files").select("id, copy_chosen, details").in("id", [oldId, newId]);
-  const old = data?.find((r) => r.id === oldId), next = data?.find((r) => r.id === newId);
-  const oldCopy = old?.copy_chosen ? old.copy_chosen === "photocopy" : (detectionsOf(old?.details ?? null) ?? []).some((d) => d.copy === "photocopy");
-  return !!old && oldCopy && next?.copy_chosen === "original";
-}
-
+/** Remove a photo from the car's folder (Drive trash, restorable for 30 days). Documentation and Admin work in this module; the server asks for the module again. */
 export async function removeFileAction(fileId: string): Promise<Done> {
   const user = await requireFileModule(fileId);
   { const lock = await approvedLock(fileId, user.role); if (lock) return { ok: false, message: lock }; }
@@ -530,7 +520,7 @@ export async function addUnitAction(plate: string, details: unknown, repairs?: u
   // the car goes on the new units tab by itself once its OR and CR are checked (src/lib/pricelist/send.ts, from afterReading)
   const sheetNote = priceListSheetOn() ? "It goes on the price list sheet's new units tab by itself, in light red, once its OR and CR are checked." : undefined;
   // and on PRICELIST at once, in gray, for New cars to price (22 Dec 2026); a failure is said, the car stays saved
-  const listNote = await sendToPriceList(added.plate).catch((e: unknown) => `It could not be put on PRICELIST (${e instanceof Error ? e.message : "unknown"}): add its row there by hand.`);
+  const listNote = await putOnPriceList(added.plate, user.id);
   const r = { ...added, sheetNote: [sheetNote, listNote, caseNote].filter(Boolean).join(" ") || undefined, boughtBackNote };
   revalidatePath("/documents", "layout");
   refreshClientsSheet(); // the car's seller (CR owner, ID) on the Sellers tab

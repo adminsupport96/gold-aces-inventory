@@ -54,6 +54,10 @@ describe("what an uploader can say a paper is", () => {
     expect(sendsByItself({ ...cr, auto: false }, "in")).toBe(false); // a photo added on the car's page always waits for the uploader
     expect(readyToSend({ pick: "CR" }, "transfer")).toBe(false);
   });
+  it("sends the seller's ID by itself: it is never asked original or photocopy (22 Dec 2026)", () => {
+    expect(sendsByItself({ pick: "owner_id", auto: true }, "in")).toBe(true);
+    expect(sendsByItself({ pick: "owner_id", auto: true, problems: ["glare"] }, "in")).toBe(false);
+  });
   it("notes a photo uploaded as it is", () => {
     expect(photoNoteOf({ asIs: true, problems: ["blurry", "glare"] })).toBe("Uploaded as it is: blurry, glare");
     expect(photoNoteOf({ problems: ["blurry"] })).toBeNull();

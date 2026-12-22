@@ -5,7 +5,7 @@ import { formatPlate } from "@/lib/cars/standards";
 import { deedCarLines, type DeedInput } from "@/lib/deed/layout";
 import { detectionsOf, type Car } from "./car";
 import { carRecordOf, carRecords } from "./ocr/car-record";
-import { checkSeller, cleanWho, SELLER_COLUMN, sellerStart, sellerWarnings, withAbout, withAnswers, type AboutAnswers, type Seller, type SellerKey, WHO, WHO_KEYS, type WhoAnswers } from "./seller";
+import { checkSeller, cleanWho, PAYEE, SELLER_COLUMN, sellerStart, sellerWarnings, withAbout, withAnswers, type AboutAnswers, type Seller, type SellerKey, WHO, WHO_KEYS, type WhoAnswers } from "./seller";
 import { DETAIL_COLUMNS, detailsFromRow, type DetailColumns } from "./details-record";
 import type { UnitDetails } from "./details";
 import { docsDb } from "@/lib/docsbible/review-server";
@@ -14,8 +14,8 @@ type Admin = ReturnType<typeof createAdminClient>;
 export type CarLines = Pick<DeedInput, "make_type" | "motor_no" | "serial_no" | "color" | "plate_no">;
 /** What the seller sent: their details, (`about`) what they said about the car, and (`who`) whether they own it and receive the payment. */
 export type Answers = Partial<Record<SellerKey, string>> & { about?: AboutAnswers; who?: WhoAnswers };
-const WHO_COLUMNS = WHO_KEYS.map((k) => WHO[k].column).join(", ");
-/** `answers`: what the seller sent through the seller's link, waiting for Buying to use and save (null when none). */
+const WHO_COLUMNS = [...WHO_KEYS.map((k) => WHO[k].column), PAYEE.column].join(", ");
+/** `answers`: what the seller sent through the seller's link, not on the car record yet (null when none: it is saved as it is sent). */
 export interface SellerView { saved: Seller; start: Seller; warnings: string[]; car: CarLines; hasRecord: boolean; answers: Answers | null; answeredAt: string | null; /** saved, with what the seller sent over it */ who: WhoAnswers }
 
 /** The seller's details for the Seller card: the car record's saved columns, else the checked CR's and the owner's ID's readings. */
@@ -26,7 +26,7 @@ export async function loadSeller(car: Car, admin: Admin = createAdminClient()): 
   const [{ data }, { data: sent }, { data: whoRow }] = record ? await Promise.all([
     carRecords(admin).select(Object.values(SELLER_COLUMN).join(", ")).eq("id", record.id).maybeSingle(),
     carRecords(admin).select("seller_answers, seller_answered_at").eq("id", record.id).maybeSingle(),
-    carRecords(admin).select(WHO_COLUMNS).eq("id", record.id).maybeSingle(), // on their own too: migration 20261222000100
+    carRecords(admin).select(WHO_COLUMNS).eq("id", record.id).maybeSingle(), // on their own too: migrations 20261222000100 and 200
   ]) : [{ data: null }, { data: null }, { data: null }];
   const extra = (sent ?? {}) as Record<string, unknown>;
   const unit = { ...(record?.values ?? {}), ...((data as Record<string, string | null> | null) ?? {}) };
@@ -34,7 +34,7 @@ export async function loadSeller(car: Car, admin: Admin = createAdminClient()): 
   const ids = car.files.flatMap((f) => f.doc_types.filter((t) => t === "owner_id" || t === "representative_id")
     .flatMap((type) => (detectionsOf(f.details) ?? []).filter((d) => d.type === "government_id").slice(0, 1).map((detection) => ({ type, detection }))));
   const row = (whoRow ?? {}) as unknown as Record<string, unknown>;
-  const who = { ...cleanWho(Object.fromEntries(WHO_KEYS.map((k) => [k, row[WHO[k].column]]))), ...cleanWho(answers?.who) };
+  const who = cleanWho({ ...Object.fromEntries(WHO_KEYS.map((k) => [k, row[WHO[k].column]])), payee: row[PAYEE.column], ...cleanWho(answers?.who) });
   const { saved, start } = sellerStart(unit, ids, car.caseType);
   return { saved, start, warnings: sellerWarnings(withAnswers(start, answers), manilaToday(), who), car: deedCarLines(unit, formatPlate(plate)), hasRecord: !!record, answers, answeredAt: answers ? (extra.seller_answered_at as string | null) ?? null : null, who };
 }
@@ -45,34 +45,38 @@ export async function loadAbout(plate: string): Promise<UnitDetails> {
   return detailsFromRow(data as DetailColumns | null);
 }
 
-/** A person saves the seller's details on the car record (never the name: it comes from the checked CR). */
-export async function saveSeller(plate: string, input: Partial<Record<SellerKey, string>>, actor: string, admin: Admin = createAdminClient()): Promise<{ ok: true } | { ok: false; message: string; errors?: Partial<Record<SellerKey, string>> }> {
-  const checked = checkSeller(input);
-  if (!checked.ok) return { ok: false, message: "Some boxes need a look.", errors: checked.errors };
+/** The seller's details kept on the car record (never the name: it comes from the checked CR). Saved by themselves (22 Dec 2026): what the seller
+ *  sent as soon as it is sent (`actor` null), and each box a person changes. Only the boxes given, over what the seller sent and still waits. */
+export async function saveSeller(plate: string, input: Partial<Record<SellerKey, string>>, actor: string | null, admin: Admin = createAdminClient()): Promise<{ ok: true } | { ok: false; message: string; errors?: Partial<Record<SellerKey, string>> }> {
   const record = await carRecordOf(admin, plate);
   if (!record) return { ok: false, message: "This car is not in Car Inventory yet." };
-  const patch = Object.fromEntries((Object.keys(SELLER_COLUMN) as SellerKey[]).map((k) => [SELLER_COLUMN[k], checked.value[k]]));
-  // what the seller said about the car goes into About the car with this save (Buying saw it in the "seller sent" box)
   const { data: waiting } = await carRecords(admin).select("seller_answers").eq("id", record.id).maybeSingle();
-  const { about, who: rawWho } = (waiting as { seller_answers?: Answers | null } | null)?.seller_answers ?? {};
-  // who is selling, first: when it cannot be kept (migration 20261222000100 not applied) nothing is saved, so the answers still wait
+  const { about, who: rawWho, ...sent } = (waiting as { seller_answers?: Answers | null } | null)?.seller_answers ?? {};
+  const given = { ...sent, ...input };
+  const checked = checkSeller(given);
+  if (!checked.ok) return { ok: false, message: "Some boxes need a look.", errors: checked.errors };
+  const patch = Object.fromEntries((Object.keys(SELLER_COLUMN) as SellerKey[]).filter((k) => given[k] !== undefined).map((k) => [SELLER_COLUMN[k], checked.value[k]]));
+  const by = { updated_by: actor, last_change_source: actor ? "app" : "seller link" };
+  // who is selling, first: when it cannot be kept (migration 20261222000100 or 200 not applied) nothing is saved, so the answers still wait
   const who = cleanWho(rawWho);
   if (Object.keys(who).length) {
-    const { error } = await carRecords(admin).update({ ...Object.fromEntries(WHO_KEYS.filter((k) => who[k]).map((k) => [WHO[k].column, who[k]])), updated_by: actor, last_change_source: "app" }).eq("id", record.id);
+    const { error } = await carRecords(admin).update({ ...Object.fromEntries(WHO_KEYS.filter((k) => who[k]).map((k) => [WHO[k].column, who[k]])), [PAYEE.column]: who.payee ?? null, ...by }).eq("id", record.id);
     if (error) return { ok: false, message: `Could not save who is selling: ${error.message}` };
   }
-  if (about && Object.keys(about).length) {
+  if (about && Object.keys(about).length) { // what the seller said about the car goes into About the car
     const { saveDetails } = await import("./workflow");
     await saveDetails(plate, withAbout(await loadAbout(plate), about), actor);
   }
-  const { error } = await carRecords(admin).update({ ...patch, updated_by: actor, last_change_source: "app" }).eq("id", record.id);
-  if (error) return { ok: false, message: `Could not save: ${error.message}` };
-  // saving is Buying's answer to what the seller sent: it no longer waits (on its own, so a database without migration 20261218000100 still saves)
-  await carRecords(admin).update({ seller_answers: null, seller_answered_at: null, updated_by: actor, last_change_source: "app" }).eq("id", record.id).not("seller_answers", "is", null);
+  if (Object.keys(patch).length) {
+    const { error } = await carRecords(admin).update({ ...patch, ...by }).eq("id", record.id);
+    if (error) return { ok: false, message: `Could not save: ${error.message}` };
+  }
+  // what the seller sent no longer waits (on its own, so a database without migration 20261218000100 still saves)
+  if (waiting && (waiting as { seller_answers?: unknown }).seller_answers) await carRecords(admin).update({ seller_answers: null, seller_answered_at: null, ...by }).eq("id", record.id);
   return { ok: true };
 }
 
-/** What the seller sent through the seller's link: kept apart from the saved details (only these two columns), no person's name on it. */
+/** What the seller sent through the seller's link: kept apart first, so nothing is lost when saving it on the car record fails (saveSeller). */
 export async function saveSellerAnswers(plate: string, answers: Answers, admin: Admin = createAdminClient()): Promise<boolean> {
   const record = await carRecordOf(admin, plate);
   if (!record) return false;

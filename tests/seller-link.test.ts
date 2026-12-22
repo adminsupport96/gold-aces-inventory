@@ -1,6 +1,8 @@
 import { describe, expect, it, vi } from "vitest";
 import { checkAnswers, SELLER_KEYS, sellerWarnings, withAnswers } from "@/lib/docs/seller";
 import { plateOfSellerToken, sellerLinkFor, sellerSecret, sellerToken, SELLER_LINK_DAYS } from "@/lib/docs/seller-link";
+import { saveSeller, saveSellerAnswers } from "@/lib/docs/seller-server";
+import { fakeDb } from "./fake-db";
 import { signFileToken } from "@/lib/docs/signed-url";
 
 describe("the seller's link (18 Dec 2026)", () => {
@@ -65,7 +67,15 @@ describe("who is selling (22 Dec 2026)", () => {
     expect(cleanWho(null)).toEqual({});
     const seller = { name: "A", address: "", idType: "", idNo: "", idExpiry: "", contact: "09170000000", email: "a@b.com" };
     expect(sellerWarnings(seller, "2026-12-22", { isOwner: "yes", getsPayment: "yes" })).toEqual([]);
-    expect(sellerWarnings(seller, "2026-12-22", { isOwner: "no", getsPayment: "no" })).toEqual(["The seller says they are not the owner of the car.", "The seller says someone else receives the payment."]);
+    expect(sellerWarnings(seller, "2026-12-22", { isOwner: "no", getsPayment: "no" })).toEqual(["The seller says they are not the owner of the car.", "The seller says someone else receives the payment.", "No name yet for the person receiving the payment."]);
+  });
+  it("asks who receives the money when the seller is not the owner or is not the one paid, and drops the name otherwise", async () => {
+    const { cleanWho, needsPayee } = await import("@/lib/docs/seller");
+    expect([{}, { isOwner: "yes", getsPayment: "yes" }, { isOwner: "no", getsPayment: "yes" }, { isOwner: "yes", getsPayment: "no" }].map((w) => needsPayee(w as never))).toEqual([false, false, true, true]);
+    expect(cleanWho({ isOwner: "no", payee: "  juan  dela cruz " })).toEqual({ isOwner: "no", payee: "JUAN DELA CRUZ" });
+    expect(cleanWho({ isOwner: "yes", getsPayment: "yes", payee: "JUAN" })).toEqual({ isOwner: "yes", getsPayment: "yes" });
+    const seller = { name: "A", address: "", idType: "", idNo: "", idExpiry: "", contact: "09170000000", email: "a@b.com" };
+    expect(sellerWarnings(seller, "2026-12-22", { isOwner: "no", payee: "JUAN" })).toEqual(["The seller says they are not the owner of the car.", "The payment goes to JUAN."]);
   });
 });
 
@@ -93,5 +103,28 @@ describe("what the seller sent counts before it is saved (19 Dec 2026)", () => {
     expect(shown).toMatchObject({ name: "GERRYLITO BASA MARTINEZ", address: "OLD", idType: "NATIONAL ID", contact: "09670938974", email: "a@b.com" });
     expect(sellerWarnings(shown, "2026-12-19")).toEqual([]);
     expect(sellerWarnings(withAnswers(start, null), "2026-12-19")).toEqual(["No contact number for the seller yet.", "No email for the seller yet."]);
+  });
+});
+
+describe("the seller's details save by themselves (22 Dec 2026)", () => {
+  const car = () => fakeDb({ docs_units: [{ id: "u1", plate_no: "ZZT4821", archived_at: null, seller_email: "old@b.com", seller_id_no: "KEEP-1", seller_answers: null }] });
+  it("puts what the seller sent on the car record at once, and nothing waits any more", async () => {
+    const db = car();
+    await saveSellerAnswers("ZZT4821", { contact: "0917 123 4567", email: "new@b.com", who: { isOwner: "no", getsPayment: "yes", payee: "JUAN CRUZ" } }, db.admin);
+    expect(await saveSeller("ZZT4821", {}, null, db.admin)).toEqual({ ok: true });
+    expect(db.tables.docs_units[0]).toMatchObject({ seller_contact: "0917 123 4567", seller_email: "new@b.com", seller_id_no: "KEEP-1", seller_is_owner: "no", seller_payee_name: "JUAN CRUZ", seller_answers: null });
+  });
+  it("saves only the box a person changed, and keeps it over what the seller sent", async () => {
+    const db = car();
+    await saveSellerAnswers("ZZT4821", { email: "seller@b.com", contact: "0917 123 4567" }, db.admin);
+    await saveSeller("ZZT4821", { email: "Fixed@b.com" }, "user-1", db.admin);
+    expect(db.tables.docs_units[0]).toMatchObject({ seller_email: "fixed@b.com", seller_contact: "0917 123 4567", seller_id_no: "KEEP-1" });
+    await saveSeller("ZZT4821", { email: "" }, "user-1", db.admin);
+    expect(db.tables.docs_units[0]).toMatchObject({ seller_email: null, seller_contact: "0917 123 4567" });
+  });
+  it("saves nothing when a box is wrong", async () => {
+    const db = car();
+    expect((await saveSeller("ZZT4821", { email: "not an email" }, "user-1", db.admin)).ok).toBe(false);
+    expect(db.tables.docs_units[0].seller_email).toBe("old@b.com");
   });
 });

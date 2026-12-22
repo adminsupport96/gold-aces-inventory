@@ -12,7 +12,7 @@ import { NativeSelect } from "@/components/ui/native-select";
 import { CHOOSABLE, DOC_LABELS, type Detection, type DocType } from "@/lib/docs/types";
 import { applyPaperValueAction, editReadingAction, removeFileAction, replaceFileAction, rescanFileAction, reviewFlagAction } from "../actions";
 import { IMAGE_ACCEPT, prepareImage } from "../upload-photos";
-import { isPick } from "@/lib/docs/picks";
+import { asksCopy, isPick } from "@/lib/docs/picks";
 import { OrcrCheck } from "./orcr-check";
 import type { FileView } from "./types";
 
@@ -46,7 +46,7 @@ const TYPE_GROUPS: [string, DocType[]][] = [
  */
 export function PaperViewer({ open, onOpenChange, title, description, files, intro, busy, readOnly, onSetTypes, run, runNow, replace }: {
   open: boolean; onOpenChange: (open: boolean) => void; title: string; description: string; files: FileView[]; intro?: React.ReactNode;
-  /** the IN and OUT papers' viewers: a photocopy can be replaced by the original, uploaded on that screen */ replace?: Replacing;
+  /** the IN and OUT papers' viewers: a paper's photo can be replaced, also when approved; none for who cannot upload there */ replace?: Replacing;
   busy: boolean; readOnly: boolean; onSetTypes: (fileId: string, types: string[] | null) => void; run: Run; runNow: Run;
 }) {
   const [activeId, setActiveId] = useState<string | null>(null);
@@ -190,13 +190,13 @@ function FileControls({ f, replace, busy, readOnly, onSetTypes, run, runNow }: {
 
       {f.versions.length > 0 && <Versions versions={f.versions} />}
 
-      {!readOnly && (
+      {(!readOnly || replace) && (
         <section aria-label="Actions">
           <H>Actions</H>
           <div className="space-y-2">
-            {replace && f.copy === "photocopy" && <ReplaceWithOriginal f={f} replace={replace} busy={busy} runNow={runNow} />}
-            {isOrcr(f) && f.readStatus !== "pending" && f.readStatus !== "reading" && <Button variant="outline" className="w-full justify-start" disabled={busy} onClick={() => run(() => rescanFileAction(f.id))}>Read this photo again</Button>}
-            {confirmRemove
+            {replace && <ReplacePhoto f={f} replace={replace} busy={busy} runNow={runNow} />}
+            {!readOnly && isOrcr(f) && f.readStatus !== "pending" && f.readStatus !== "reading" && <Button variant="outline" className="w-full justify-start" disabled={busy} onClick={() => run(() => rescanFileAction(f.id))}>Read this photo again</Button>}
+            {readOnly ? null : confirmRemove
               ? <div className="space-y-2 rounded-lg bg-red-50 p-3 text-sm text-red-900 dark:bg-red-500/10 dark:text-red-200">
                 <p>Take this photo out of the car&apos;s folder? It goes to the Drive trash for 30 days.</p>
                 <div className="flex gap-2"><Button size="sm" variant="destructive" disabled={busy} onClick={() => { setConfirmRemove(false); runNow(() => removeFileAction(f.id)); }}>Yes, remove it</Button><Button size="sm" variant="ghost" onClick={() => setConfirmRemove(false)}>Keep it</Button></div></div>
@@ -303,34 +303,40 @@ function Versions({ versions }: { versions: FileView["versions"] }) {
   );
 }
 
-/** A photocopy replaced by the original (21 Dec 2026): the original is uploaded as the same paper, then the photocopy goes to the Drive trash.
- *  Uploaded first, so a failure never loses the paper: at worst both photos are in. */
+/** A paper's photo replaced at any time (22 Dec 2026): by the original, a clearer photo, or the renewed paper. The new one is uploaded as the same
+ *  paper, then the old one goes to the Drive trash. Uploaded first, so a failure never loses the paper: at worst both photos are in. */
 export type Replacing = { plate: string; screen: "in" | "out" };
 const UPLOAD_ROUTE = { in: "/api/docs/add", out: "/api/docs/upload" } as const;
 
-function ReplaceWithOriginal({ f, replace: { plate, screen }, busy, runNow }: { f: FileView; replace: Replacing; busy: boolean; runNow: Run }) {
+function ReplacePhoto({ f, replace: { plate, screen }, busy, runNow }: { f: FileView; replace: Replacing; busy: boolean; runNow: Run }) {
   const input = useRef<HTMLInputElement>(null);
+  const [copy, setCopy] = useState<"original" | "photocopy" | null>(null); // what the pressed button says the new photo is
   const [sending, setSending] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const type = f.types.find((t) => isPick(screen, t));
   if (!type) return null;
-  async function send(original: File) {
+  if (f.types.length > 1) return <p className="text-xs text-muted-foreground">This photo shows {f.types.map(typeLabel).join(" and ")}. To replace it, upload a new photo of each one, then remove this photo.</p>;
+  async function send(photo: File) {
     setSending(true); setError(null);
     try {
       const body = new FormData();
-      const file = await prepareImage(original);
-      body.append("plate", plate); body.append("file", file, file.name); body.append("type", type!); body.append("copy", "original"); body.append("label", "original");
+      const file = await prepareImage(photo);
+      body.append("plate", plate); body.append("file", file, file.name); body.append("type", type!); body.append("label", "new");
+      if (copy) body.append("copy", copy);
       const res = await fetch(UPLOAD_ROUTE[screen], { method: "POST", body });
       const data = await res.json().catch(() => ({}));
       if (!res.ok || !data.result?.fileId) { setError(data.error ?? "The photo could not be uploaded. Try again."); return; }
       runNow(() => replaceFileAction(f.id, data.result.fileId));
     } catch { setError("The photo could not be uploaded. Try again."); } finally { setSending(false); }
   }
+  const button = (as: "original" | "photocopy" | null, label: string) => (
+    <Button variant="outline" className="w-full justify-start" disabled={busy || sending} onClick={() => { setCopy(as); input.current?.click(); }}>{sending ? <Loader2 className="animate-spin" aria-hidden /> : <Replace aria-hidden />} {label}</Button>
+  );
   return (
     <div className="space-y-1.5">
-      <input ref={input} type="file" accept={IMAGE_ACCEPT} className="sr-only" aria-label="Choose or take a photo of the original" onChange={(e) => { const file = e.target.files?.[0]; e.target.value = ""; if (file) void send(file); }} />
-      <Button variant="outline" className="w-full justify-start" disabled={busy || sending} onClick={() => input.current?.click()}>{sending ? <Loader2 className="animate-spin" aria-hidden /> : <Replace aria-hidden />} Replace with the original</Button>
-      <p className="text-xs text-muted-foreground">Take or choose a photo of the original. It takes this photocopy&apos;s place; the photocopy goes to the Drive trash for 30 days, and the change is kept in the paper&apos;s versions.</p>
+      <input ref={input} type="file" accept={IMAGE_ACCEPT} className="sr-only" aria-label="Choose or take the new photo" onChange={(e) => { const file = e.target.files?.[0]; e.target.value = ""; if (file) void send(file); }} />
+      {asksCopy(screen, type) ? <>{button("original", "Replace with a photo of the original")}{button("photocopy", "Replace with a photo of a photocopy")}</> : button(null, "Replace with a new photo")}
+      <p className="text-xs text-muted-foreground">For a clearer photo or a renewed paper. The new photo takes this one&apos;s place; the old one goes to the Drive trash for 30 days, and the change is kept in the paper&apos;s versions.</p>
       {error && <p className="text-xs text-destructive" role="alert">{error}</p>}
     </div>
   );

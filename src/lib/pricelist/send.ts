@@ -5,6 +5,7 @@ import { keptArrivals } from "@/lib/docs/rebuy";
 import { loadCar } from "@/lib/docs/service";
 import { hasWarning } from "@/lib/docs/stage";
 import { docsDb } from "@/lib/docsbible/review-server";
+import { createAdminClient } from "@/lib/supabase/admin";
 import { normalizePlate } from "@/lib/rules/plate";
 import { appendNewUnit, insertPriceListRow, newUnitsTab, priceListSheetOn, readNewUnits, readOlderPlates, readPriceListValues } from "./sheet";
 import { loadSales } from "@/lib/sold/sheet";
@@ -60,6 +61,16 @@ export async function sendToPriceList(plate: string): Promise<string | null> {
   return w ? `It is on PRICELIST, row ${w.row} (${section}), in gray until its papers are VALIDATED.` : "It is already on PRICELIST.";
 }
 
+/** `sendToPriceList`, its failure said and kept in the car's history (the green line after Save is seen once; 22 Dec 2026). */
+export async function putOnPriceList(plate: string, actor: string | null): Promise<string | null> {
+  try { return await sendToPriceList(plate); } catch (e) {
+    const reason = e instanceof Error ? e.message : "unknown";
+    console.error("PRICELIST:", reason);
+    await Promise.resolve(createAdminClient().from("audit_logs").insert({ actor_id: actor, action: "docs.pricelist_failed", entity: "unit_folder", entity_id: null, after: { plate: normalizePlate(plate), reason } })).catch(() => undefined);
+    return `It could not be put on PRICELIST (${reason}): it is tried again once its OR and CR are checked.`;
+  }
+}
+
 const sending = new Set<string>();
 /** Adds the car's row to the new units tab when it is ready (OR and CR checked) and not already there; null when there is nothing to do. */
 export async function sendWhenReady(plate: string): Promise<string | null> {
@@ -72,6 +83,7 @@ export async function sendWhenReady(plate: string): Promise<string | null> {
     const s = car ? await sheetState(car) : null;
     if (!s || s.row !== null || s.blocker || !s.preview) return null;
     const w = await appendNewUnit(s.preview);
+    await putOnPriceList(key, null); // every new unit is on PRICELIST too: one Add a car could not put there, or that came another way; never twice
     return `Added to ${w.tab}, row ${w.row}${w.colored ? " in light red" : " (its row could not be coloured red: colour it by hand)"}.`;
   } finally { sending.delete(key); }
 }

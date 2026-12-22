@@ -39,7 +39,7 @@ export async function addUnit(plateTyped: string, details: UnitDetailsInput, act
   const checked = checkNewUnit(details, manilaToday(), required);
   if (!checked.ok) return { ok: false, message: "Some details are missing or wrong.", errors: checked.errors };
   const status = await unitStatus(key);
-  if (status.exists && !secondArrival) return { ok: false, message: `${key} is already in Gold Aces (${status.name}).`, exists: { id: status.id, name: status.name } };
+  if (status.exists && !secondArrival) return { ok: false, message: `${key} is already in the app (${status.name}).`, exists: { id: status.id, name: status.name } };
   // only the prices someone typed: a car without them saves even before migration 99 adds the columns
   const typedPrices = Object.fromEntries(Object.entries(checked.prices).filter(([, v]) => v !== null));
   const row = { plate_no: key, plate_display: formatPlate(plateTyped), ...checked.fields, ...typedPrices, arrival_raw: checked.fields.arrival_date, source: "app", last_change_source: "add", created_by: actor, updated_by: actor };

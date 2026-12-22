@@ -59,7 +59,7 @@ async function Content() {
         <Section title={`Where they came from, ${today.slice(0, 4)}`} hint="This year's cars by buying source.">
           {d.sources.length === 0 ? <Empty>No car arrived this year yet.</Empty> : <Grid head={["Source", "Cars"]} right={[1]} rows={d.sources.map((s) => [s.source, String(s.cars)])} />}
         </Section>
-        <Section title="Stock by body type" hint="The cars Gold Aces has now, by state.">
+        <Section title="Stock by body type" hint="The cars in stock now, by state.">
           {d.bodies.length === 0 ? <Empty>No car in stock.</Empty> : (
             <Grid head={["Body type", ...states.map(stateName), "Total"]} right={[...states.map((_, i) => i + 1), states.length + 1]}
               rows={d.bodies.map((b) => [b.body, ...states.map((s) => String(b.byState[s] ?? 0)), String(b.total)])} />

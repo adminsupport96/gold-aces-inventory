@@ -20,7 +20,7 @@ export async function removeUnit(plate: string, actor: string): Promise<RemoveUn
   const { data: units, error } = await db.from("docs_units").select("id").eq("plate_no", key).is("archived_at", null);
   if (error) return { ok: false, message: `Could not read the car: ${error.message}` };
   const { data: folder } = await db.from("unit_folders").select("plate_no, folder_id").eq("plate_no", key).maybeSingle();
-  if (!units?.length && !folder) return { ok: false, message: "This car is not in Gold Aces." };
+  if (!units?.length && !folder) return { ok: false, message: "This car is not in the app." };
   if (units?.length) {
     const r = await db.from("docs_units").update({ archived_at: new Date().toISOString(), archived_by: actor, in_stock: false, updated_by: actor, last_change_source: "removed" }).in("id", units.map((u) => u.id));
     if (r.error) return { ok: false, message: `Could not remove the car: ${r.error.message}` };
@@ -38,5 +38,5 @@ export async function removeUnit(plate: string, actor: string): Promise<RemoveUn
   }
   await db.from("unit_workflow").delete().eq("plate_no", key);
   await db.from("audit_logs").insert({ actor_id: actor, action: "unit.remove", entity: "docs_unit", entity_id: null, after: { plate: key, units: units?.length ?? 0, hadFolder: !!folder, folderTrashed: driveNote.includes("moved to the Drive trash") } });
-  return { ok: true, message: `${key} was removed from Gold Aces.${driveNote}`, folderLeft: !!folder?.folder_id && !driveNote.includes("moved to the Drive trash") };
+  return { ok: true, message: `${key} was removed from the app.${driveNote}`, folderLeft: !!folder?.folder_id && !driveNote.includes("moved to the Drive trash") };
 }

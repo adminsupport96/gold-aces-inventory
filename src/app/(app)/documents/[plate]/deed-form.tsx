@@ -18,7 +18,7 @@ const fitKey: Partial<Record<keyof DeedInput, string>> = { vendor_cei: "ack_cei_
 /** The deed of absolute sale from Gold Aces to the buyer, on the pre-printed long bond form: filled from the sale, checked by a person, printed as a PDF. */
 const NONE: (keyof DeedInput)[] = [];
 
-export function DeedForm({ plate, initial, open = NONE, vendorLegend = "Seller (vendor): Gold Aces" }: {
+export function DeedForm({ plate, initial, open = NONE, vendorLegend = "Seller (vendor)" }: {
   plate: string; initial: DeedInput; /** blanks left empty on purpose (the place of signing) */ open?: (keyof DeedInput)[]; vendorLegend?: string;
 }) {
   const shown = (k: keyof DeedInput) => !open.includes(k);

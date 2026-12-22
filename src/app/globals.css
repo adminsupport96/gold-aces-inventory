@@ -168,3 +168,6 @@
   0% { transform: translateX(-100%); }
   100% { transform: translateX(300%); }
 }
+
+/* Hide brand (hide-brand.tsx): the logo keeps its room, so nothing moves */
+html[data-hide-brand] .brand { visibility: hidden; }

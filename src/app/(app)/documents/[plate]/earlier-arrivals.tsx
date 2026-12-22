@@ -17,7 +17,7 @@ export async function EarlierArrivals({ plate, seesSales }: { plate: string; see
           <Card key={a.id} id={`earlier-${a.id}`}>
             <CardHeader><CardTitle className="flex items-center gap-2"><History className="size-5" aria-hidden /> Earlier arrival{a.soldOn ? ` · sold ${day(a.soldOn)}` : ""}</CardTitle></CardHeader>
             <CardContent className="space-y-3 text-sm">
-              <p className="text-muted-foreground">{a.soldOn || a.buyer ? "From before Gold Aces sold this car and bought it back. Read only." : "From the last time this car was here. Read only."}</p>
+              <p className="text-muted-foreground">{a.soldOn || a.buyer ? "From before we sold this car and bought it back. Read only." : "From the last time this car was here. Read only."}</p>
               <dl className="grid gap-x-6 gap-y-2 sm:grid-cols-3">
                 {seesSales && <div><dt className="text-xs text-muted-foreground">Sold to</dt><dd>{a.buyer || "—"}</dd></div>}
                 <div><dt className="text-xs text-muted-foreground">Papers approved</dt><dd>{day(a.approvedAt) ?? "—"}</dd></div>

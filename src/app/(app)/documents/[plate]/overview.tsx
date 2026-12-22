@@ -104,7 +104,7 @@ export function Overview({ data, facts, sale, steps, approval, canSale, detailsM
               <p className="flex flex-wrap items-center gap-2"><Pill tone={sale.stage === "delivered" ? "emerald" : sale.stage === "cancelled" ? "red" : "blue"}>{STAGE_LABEL[sale.stage]}</Pill>{s.next && <span className="text-xs text-muted-foreground">next: {s.steps.find((x) => x.key === s.next)?.label.toLowerCase()}</span>}</p>
               <ol className="flex flex-wrap gap-1" aria-label="Steps">{s.steps.map((x) => <li key={x.key} className={`rounded-full px-2 py-0.5 text-[11px] ${x.done ? "bg-emerald-100 text-emerald-900 dark:bg-emerald-500/20 dark:text-emerald-200" : "bg-muted text-muted-foreground"}`}>{x.label}</li>)}</ol>
               {buyerPapers && <Line k="Buyer's papers" v={<span className={buyerPapers.have === buyerPapers.total ? "text-emerald-800 dark:text-emerald-300" : undefined}>{buyerPapers.have} of {buyerPapers.total} copied{buyerPapers.missing.length > 0 && buyerPapers.have > 0 ? `, missing ${buyerPapers.missing.join(", ")}` : ""}</span>} />}
-              {sale.originalsAt && <Line k="Originals" v={sale.originalsAt} />}{sale.liaison && <Line k="Liaison" v={sale.liaison} />}
+              {sale.originalsAt && <Line k="Originals" v={sale.originalsAt.replace("at Gold Aces", "at the office")} />}{sale.liaison && <Line k="Liaison" v={sale.liaison} />}
             </> : <p className="text-muted-foreground">Nothing to transfer yet.</p>}
           </Block>
         )}

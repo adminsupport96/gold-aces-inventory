@@ -359,17 +359,17 @@ function AddOneCar({ suggestions, initialPlate = "", fromSheet = null, buyingPri
                 )}
                 {known && unit?.exists ? (
                   <div className="space-y-2 text-sm">
-                    <p className="flex items-center gap-2 rounded-lg bg-emerald-50 p-3 text-emerald-900 dark:bg-emerald-500/10 dark:text-emerald-200"><Check className="size-4" aria-hidden /> This car is already in Gold Aces: {unit.name}{unit.arrival ? `, arrived ${unit.arrival.slice(0, 10)}` : ""}.</p>
+                    <p className="flex items-center gap-2 rounded-lg bg-emerald-50 p-3 text-emerald-900 dark:bg-emerald-500/10 dark:text-emerald-200"><Check className="size-4" aria-hidden /> This car is already in the app: {unit.name}{unit.arrival ? `, arrived ${unit.arrival.slice(0, 10)}` : ""}.</p>
                     <p className="text-muted-foreground">It is not sold, so it is not added again. Press Next to add its documents.</p>
                     <p className="text-muted-foreground">Did it leave and come back without a sale? <Button type="button" variant="outline" size="sm" onClick={() => setAgain(true)}>Bring it in again</Button></p>
                   </div>
                 ) : (
                   <>
-                    {!unit?.exists && unit?.soldEarlier && <p className="flex gap-2 rounded-lg bg-amber-50 p-3 text-sm text-amber-950 dark:bg-amber-500/10 dark:text-amber-100" role="status"><CircleAlert className="mt-0.5 size-4 shrink-0" aria-hidden /><span>Gold Aces sold this car before ({[unit.soldEarlier.month, unit.soldEarlier.buyer && `to ${unit.soldEarlier.buyer}`].filter(Boolean).join(", ")}). Bought back (cash or trade-in)? Save it as a new arrival.</span></p>}
+                    {!unit?.exists && unit?.soldEarlier && <p className="flex gap-2 rounded-lg bg-amber-50 p-3 text-sm text-amber-950 dark:bg-amber-500/10 dark:text-amber-100" role="status"><CircleAlert className="mt-0.5 size-4 shrink-0" aria-hidden /><span>We sold this car before ({[unit.soldEarlier.month, unit.soldEarlier.buyer && `to ${unit.soldEarlier.buyer}`].filter(Boolean).join(", ")}). Bought back (cash or trade-in)? Save it as a new arrival.</span></p>}
                     {sheetNotice}
-                    {again && unit?.exists && <p className="flex gap-2 rounded-lg bg-amber-50 p-3 text-sm text-amber-950 dark:bg-amber-500/10 dark:text-amber-100" role="status"><CircleAlert className="mt-0.5 size-4 shrink-0" aria-hidden /><span>This car is already in Gold Aces: {unit.name}{unit.arrival ? `, arrived ${unit.arrival.slice(0, 10)}` : ""}. Saving adds it again as a new arrival. Only do this if it really left and came back; otherwise it is counted twice. <button type="button" className="underline underline-offset-2" onClick={() => setAgain(false)}>Cancel</button></span></p>}
-                    {boughtBack && unit?.exists && <p className="flex gap-2 rounded-lg bg-blue-50 p-3 text-sm text-blue-950 dark:bg-blue-500/10 dark:text-blue-100"><CircleAlert className="mt-0.5 size-4 shrink-0" aria-hidden /><span>Gold Aces sold this car{boughtBack.on ? ` (${boughtBack.on})` : ""}{boughtBack.buyer ? ` to ${boughtBack.buyer}` : ""}: {unit.name}. Saving adds it as bought back. Its first papers and sale stay on the car&apos;s page.</span></p>}
-                    <p className="text-sm text-muted-foreground">{boughtBack || again ? "Type the details as the car is now." : unit ? "This plate is not in Gold Aces yet." : "Type the plate, then the car's details."} Only the boxes marked * are needed. The rest can wait.</p>
+                    {again && unit?.exists && <p className="flex gap-2 rounded-lg bg-amber-50 p-3 text-sm text-amber-950 dark:bg-amber-500/10 dark:text-amber-100" role="status"><CircleAlert className="mt-0.5 size-4 shrink-0" aria-hidden /><span>This car is already in the app: {unit.name}{unit.arrival ? `, arrived ${unit.arrival.slice(0, 10)}` : ""}. Saving adds it again as a new arrival. Only do this if it really left and came back; otherwise it is counted twice. <button type="button" className="underline underline-offset-2" onClick={() => setAgain(false)}>Cancel</button></span></p>}
+                    {boughtBack && unit?.exists && <p className="flex gap-2 rounded-lg bg-blue-50 p-3 text-sm text-blue-950 dark:bg-blue-500/10 dark:text-blue-100"><CircleAlert className="mt-0.5 size-4 shrink-0" aria-hidden /><span>We sold this car{boughtBack.on ? ` (${boughtBack.on})` : ""}{boughtBack.buyer ? ` to ${boughtBack.buyer}` : ""}: {unit.name}. Saving adds it as bought back. Its first papers and sale stay on the car&apos;s page.</span></p>}
+                    <p className="text-sm text-muted-foreground">{boughtBack || again ? "Type the details as the car is now." : unit ? "This plate is not in the app yet." : "Type the plate, then the car's details."} Only the boxes marked * are needed. The rest can wait.</p>
                     <div className="space-y-3 rounded-lg border border-dashed p-3 text-sm">
                       <p className="font-medium">CR and OR</p>
                       <p className="text-xs text-muted-foreground">Add the CR and OR photos. They fill in the next steps.</p>
@@ -444,7 +444,7 @@ function AddOneCar({ suggestions, initialPlate = "", fromSheet = null, buyingPri
                 {buyingPrices && (
                   <fieldset className="rounded-lg border p-3 text-sm">
                     <legend className="px-1 font-medium">Buying price</legend>
-                    <p className="mb-3 text-xs text-muted-foreground">What Gold Aces paid, not the selling price. Only Buying and the Admins see this.</p>
+                    <p className="mb-3 text-xs text-muted-foreground">What we paid, not the selling price. Only Buying and the Admins see this.</p>
                     <div className="grid gap-4 sm:grid-cols-2">{field("buying_price")}{field("buying_below_price")}
                       <div className="space-y-1.5">
                         <Label htmlFor="u-buying_payment">Payment to the seller *</Label>
@@ -488,7 +488,7 @@ function AddOneCar({ suggestions, initialPlate = "", fromSheet = null, buyingPri
       {at === FINISH_STEP && (
         <>
           {saved && (
-            <p className="flex items-center gap-2 rounded-lg bg-emerald-50 p-3 text-sm text-emerald-900 dark:bg-emerald-500/10 dark:text-emerald-200"><Check className="size-4" aria-hidden /> {details.year_model.slice(-2)} {details.make} {details.model_variant} ({saved}) is in Gold Aces.{waiting === 0 && queue.items.length === 0 ? " Add its documents below." : ""}{repairNote ? ` ${repairNote}` : ""}{sheetNote ? ` ${sheetNote}` : ""}{boughtBackNote ? ` ${boughtBackNote}` : ""}</p>
+            <p className="flex items-center gap-2 rounded-lg bg-emerald-50 p-3 text-sm text-emerald-900 dark:bg-emerald-500/10 dark:text-emerald-200"><Check className="size-4" aria-hidden /> {details.year_model.slice(-2)} {details.make} {details.model_variant} ({saved}) is in the app.{waiting === 0 && queue.items.length === 0 ? " Add its documents below." : ""}{repairNote ? ` ${repairNote}` : ""}{sheetNote ? ` ${sheetNote}` : ""}{boughtBackNote ? ` ${boughtBackNote}` : ""}</p>
           )}
           {saved && waiting > 0 && !ready && <p className="flex gap-2 rounded-lg bg-amber-50 p-3 text-sm text-amber-900 dark:bg-amber-500/10 dark:text-amber-200"><CircleAlert className="mt-0.5 size-4 shrink-0" aria-hidden /> {waiting} {waiting === 1 ? "photo is" : "photos are"} waiting to upload. <button type="button" className="underline underline-offset-2" onClick={() => void check(saved)}>Check again</button></p>}
           {preview && (preview.state === "invalid" || preview.state === "several") && <p className="flex gap-2 rounded-lg bg-amber-50 p-3 text-sm text-amber-900 dark:bg-amber-500/10 dark:text-amber-200"><CircleAlert className="mt-0.5 size-4 shrink-0" aria-hidden />{preview.message}</p>}

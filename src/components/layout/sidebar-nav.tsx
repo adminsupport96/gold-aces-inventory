@@ -5,6 +5,7 @@ import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { LogOut, Send } from "lucide-react";
 import { Brand } from "@/components/layout/brand";
+import { HideBrandButton } from "@/components/layout/hide-brand";
 import { InstallButton } from "@/components/pwa/install-button";
 import { ChangePasswordButton } from "@/components/layout/change-password-button";
 import { ThemeToggle } from "@/components/theme/theme-toggle";
@@ -79,6 +80,7 @@ function View({ role, modules, name, badges = {}, pathname }: Props & { pathname
       </nav>
 
       <div className="shrink-0 space-y-3 border-t p-4">
+        <HideBrandButton className="w-full" />
         <InstallButton className="w-full" />
         <div className="flex items-center justify-between gap-2">
           <div className="min-w-0">

@@ -62,7 +62,7 @@ export async function dropKept(id: string): Promise<void> {
 export async function keepCameBack(plate: string, actor: string): Promise<void> {
   const key = normalizePlate(plate), db = docsDb();
   const { data: unit } = await db.from("docs_units_current").select("id").eq("plate_no", key).maybeSingle();
-  if (!unit) throw new Error(`${key} is not in Gold Aces.`);
+  if (!unit) throw new Error(`${key} is not in the app.`);
   const [folderR, filesR, flowR, apprR, keptR] = await Promise.all([
     db.from("unit_folders").select("*").eq("plate_no", key).maybeSingle(),
     db.from("folder_files").select("*").eq("plate_no", key),
@@ -90,7 +90,7 @@ const fail = (what: string, e: { message: string } | null) => { if (e) throw new
 export async function keepEarlierArrival(plate: string, actor: string, deps: DocsDeps = defaultDocsDeps()): Promise<{ folderName: string | null }> {
   const key = normalizePlate(plate), db = docsDb();
   const { data: unit } = await db.from("docs_units_current").select("id").eq("plate_no", key).maybeSingle();
-  if (!unit) throw new Error(`${key} is not in Gold Aces.`);
+  if (!unit) throw new Error(`${key} is not in the app.`);
   const [folderR, filesR, flowR, apprR, salesR, keptR] = await Promise.all([
     db.from("unit_folders").select("*").eq("plate_no", key).maybeSingle(),
     db.from("folder_files").select("*").eq("plate_no", key),

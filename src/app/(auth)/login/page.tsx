@@ -61,9 +61,9 @@ export default function LoginPage() {
         <div className="relative">
           {/* the panel is the page's "primary", the other way round from the page: the bright logo on a light page's dark panel, and back */}
           {/* eslint-disable-next-line @next/next/no-img-element */}
-          <img src="/brand/gold-aces-logo-light.png" alt="Gold Aces" className="h-20 w-auto dark:hidden" />
+          <img src="/brand/gold-aces-logo-light.png" alt="Gold Aces" className="brand h-20 w-auto dark:hidden" />
           {/* eslint-disable-next-line @next/next/no-img-element */}
-          <img src="/brand/gold-aces-logo-dark.png" alt="" aria-hidden className="hidden h-20 w-auto dark:block" />
+          <img src="/brand/gold-aces-logo-dark.png" alt="" aria-hidden className="brand hidden h-20 w-auto dark:block" />
         </div>
 
         <div className="relative max-w-md space-y-8">

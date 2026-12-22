@@ -27,7 +27,7 @@ export interface HandoffData {
 
 /**
  * The transfer of the originals after the sale, in four steps on the car's sale record: With the liaison (the papers are handed to the receiver),
- * Back at Gold Aces (the new CR is here), Released (given to the buyer or the financing company), Delivered (they confirmed). Available only after the folder is in Sold.
+ * Back at the office (the new CR is here), Released (given to the buyer or the financing company), Delivered (they confirmed). Available only after the folder is in Sold.
  */
 export function HandoffCard({ data, rules, isAdmin = false, canEdit = true }: { data: HandoffData; rules: Pick<Rules, "handoff" | "markReturned">; isAdmin?: boolean; canEdit?: boolean }) {
   const soldCar = data.soldCar ?? data.location === "sold";
@@ -40,7 +40,7 @@ export function HandoffCard({ data, rules, isAdmin = false, canEdit = true }: { 
   const { steps, next } = stepsOf({ handedOffAt: data.at, backAt: data.returnedAt, releasedOn: data.releasedOn, deliveredOn: data.deliveredOn, stage: data.stage });
   const out = !!data.at && !data.returnedAt;
   const title = next === null ? <Pill tone="emerald">Delivered{data.deliveredOn ? ` ${day(data.deliveredOn)}` : ""}</Pill> : next === "back" ? <Pill tone="amber">With {data.recipient} for {daysSince(data.at!)} days</Pill>
-    : next === "released" ? <Pill tone="blue">Back at Gold Aces{data.returnedAt ? ` ${day(data.returnedAt)}` : ""}</Pill> : next === "delivered" ? <Pill tone="purple">Released{data.releasedOn ? ` ${day(data.releasedOn)}` : ""}</Pill> : <Pill tone="zinc">Not handed off</Pill>;
+    : next === "released" ? <Pill tone="blue">Back at the office{data.returnedAt ? ` ${day(data.returnedAt)}` : ""}</Pill> : next === "delivered" ? <Pill tone="purple">Released{data.releasedOn ? ` ${day(data.releasedOn)}` : ""}</Pill> : <Pill tone="zinc">Not handed off</Pill>;
   return (
     <Card id="handoff">
       <CardHeader><CardTitle className="flex flex-wrap items-center gap-3">Handoff to {data.recipient} {title}</CardTitle></CardHeader>
@@ -77,14 +77,14 @@ export function HandoffCard({ data, rules, isAdmin = false, canEdit = true }: { 
             {canEdit && next === "back" && (
               <>
                 <p>Handed off on {day(data.at!)}{data.note ? `: ${data.note}` : ""}. Telegram reminds you every 3 days until they are back.</p>
-                <Button disabled={busy || !rules.markReturned.allowed} onClick={() => start(async () => done(await returnUnitAction(data.plate)))}>{busy ? <Loader2 className="animate-spin" /> : <PackageCheck />} Papers are back at Gold Aces</Button>
+                <Button disabled={busy || !rules.markReturned.allowed} onClick={() => start(async () => done(await returnUnitAction(data.plate)))}>{busy ? <Loader2 className="animate-spin" /> : <PackageCheck />} Papers are back at the office</Button>
               </>
             )}
 
             {canEdit && next === "released" && (
               <>
                 {data.transferApproved && <p className="rounded-lg bg-emerald-50 p-3 font-medium text-emerald-900 dark:bg-emerald-500/10 dark:text-emerald-200">The papers are checked and approved. Ready to release to the buyer.</p>}
-                <p>The originals are back at Gold Aces{data.returnedAt ? "" : " (the date was not recorded)"}. When you release them, say who got them and when.</p>
+                <p>The originals are back at the office{data.returnedAt ? "" : " (the date was not recorded)"}. When you release them, say who got them and when.</p>
                 <div className="grid gap-3 sm:grid-cols-2">
                   <div className="space-y-1.5"><Label htmlFor="rel-to">Given to</Label><Input id="rel-to" value={to} maxLength={70} placeholder="The buyer, GDFI, SAFC…" onChange={(e) => setTo(e.target.value)} /></div>
                   <div className="space-y-1.5"><Label htmlFor="rel-on">Date</Label><Input id="rel-on" type="date" value={when} onChange={(e) => setWhen(e.target.value)} /></div>
@@ -121,7 +121,7 @@ export function HandoffCard({ data, rules, isAdmin = false, canEdit = true }: { 
             )}
             <div className="flex flex-wrap gap-2">
               <AdminFixButton plate={data.plate} fix={{ kind: "handoff-edit", note, checked }} label="Save the ticks and note" title="Change the handoff?" warning="This replaces the ticks and the note of this handoff." confirmLabel="Yes, save the changes" />
-              {(data.returnedAt || data.releasedOn || data.deliveredOn) && <AdminFixButton plate={data.plate} fix={{ kind: "step-back" }} label="Go back one step" title="Go back one step?" warning="Takes back the last step only (Delivered, then Released, then Back at Gold Aces)." confirmLabel="Yes, go back one step" />}
+              {(data.returnedAt || data.releasedOn || data.deliveredOn) && <AdminFixButton plate={data.plate} fix={{ kind: "step-back" }} label="Go back one step" title="Go back one step?" warning="Takes back the last step only (Delivered, then Released, then Back at the office)." confirmLabel="Yes, go back one step" />}
               {data.returnedAt && <AdminFixButton plate={data.plate} fix={{ kind: "handoff-reopen" }} label="The papers are not back after all" title="Mark the papers as not back?" warning="Opens the handoff again, clears the steps after it, and restarts the Telegram reminders." confirmLabel="Yes, reopen it" />}
               <AdminFixButton plate={data.plate} fix={{ kind: "handoff-undo" }} label="Undo the handoff" title="Undo the handoff?" warning="Goes back to Not handed off: no reminders, and the later steps are cleared. The history stays." confirmLabel="Yes, undo it" />
             </div>

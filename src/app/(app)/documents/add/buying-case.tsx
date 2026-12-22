@@ -21,7 +21,7 @@ export function BuyingCase({ value, errors, onChange }: { value: BuyingAnswers; 
   const err = (k: string) => errors[k] && <p className="text-xs text-destructive">{errors[k]}</p>;
   return (
     <fieldset className="space-y-4 rounded-lg border p-3 text-sm">
-      <legend className="px-1 font-medium">How Gold Aces buys it *</legend>
+      <legend className="px-1 font-medium">How we buy it *</legend>
       <div className="space-y-2" role="radiogroup" aria-label="How the car is held">
         <p className="text-xs text-muted-foreground">How is the car held?</p>
         <div className="grid gap-2 sm:grid-cols-2">

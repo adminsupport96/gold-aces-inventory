@@ -33,8 +33,8 @@ export function RegisterCard({ plate, row, role, canAct, confirmEdits = false }:
   const { confirm, dialog } = useEditConfirm(confirmEdits);
   if (!row) return (
     <Card id="register"><CardHeader><CardTitle>Car record</CardTitle></CardHeader>
-      <CardContent className="space-y-3 text-sm"><p className="text-muted-foreground">Not in Gold Aces yet. It is added once its documents are approved{canAct ? ", or press the button once the case is chosen" : ""}.</p>
-        {canAct && <Button variant="outline" disabled={busy} onClick={() => start(async () => { const r = await updateRegisterAction(plate); if (r.ok) toast.success(r.message); else toast.error(r.message); router.refresh(); })}>{busy ? <Loader2 className="animate-spin" /> : <RefreshCw />} Add it to Gold Aces</Button>}</CardContent></Card>
+      <CardContent className="space-y-3 text-sm"><p className="text-muted-foreground">Not in the app yet. It is added once its documents are approved{canAct ? ", or press the button once the case is chosen" : ""}.</p>
+        {canAct && <Button variant="outline" disabled={busy} onClick={() => start(async () => { const r = await updateRegisterAction(plate); if (r.ok) toast.success(r.message); else toast.error(r.message); router.refresh(); })}>{busy ? <Loader2 className="animate-spin" /> : <RefreshCw />} Add it to the app</Button>}</CardContent></Card>
   );
   const save = (col: Col, value: string) => {
     const before = values[col.key] ?? null;

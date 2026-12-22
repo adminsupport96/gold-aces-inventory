@@ -730,7 +730,7 @@ export async function approveTransferAction(plate: string, confirmIncomplete: bo
     }
     const r = await approveStage(p.data, "transfer", { id: user.id, name: user.fullName ?? "Someone" });
     if (!r.ok) return { ok: false as const, message: r.error };
-    // the papers are back and checked: the transfer moves to "Back at Gold Aces" by itself (and "Handed off" first, when it was never recorded: Documentation may be setting an older car in place)
+    // the papers are back and checked: the transfer moves to "Back at the office" by itself (and "Handed off" first, when it was never recorded: Documentation may be setting an older car in place)
     const before = await handoffOf(p.data).catch(() => null);
     if (before && !before.handedOffAt) await handoffUnit(p.data, "Recorded when the papers back from the transfer were approved.", user.id, true).catch(() => undefined);
     await returnUnit(p.data, user.id).catch(() => undefined);

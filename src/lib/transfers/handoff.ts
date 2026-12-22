@@ -86,7 +86,7 @@ export async function sendOut(plate: string, note: string, checked: string[], ac
 /** The originals are back at Gold Aces with the new CR. */
 export async function markBack(plate: string, actor: string): Promise<void> {
   const r = await rowAt(plate, "back");
-  await save(r.id, { back_at: new Date().toISOString(), back_by: actor, stage: "transferred", originals_at: "on hand at Gold Aces" }, actor);
+  await save(r.id, { back_at: new Date().toISOString(), back_by: actor, stage: "transferred", originals_at: "on hand at the office" }, actor);
 }
 /** Given to the buyer or to the financing company. */
 export async function release(plate: string, to: string, on: string, actor: string): Promise<void> {

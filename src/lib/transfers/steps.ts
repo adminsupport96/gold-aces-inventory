@@ -1,13 +1,13 @@
 // The steps of a transfer, from the dates kept on its record (migration 48). Pure, so the rules are tested; the saving is in handoff.ts.
-//   With the liaison  ->  Back at Gold Aces  ->  Released  ->  Delivered
-// "With the liaison" is the old documents handoff and "Back at Gold Aces" its old "Mark as done".
+//   With the liaison  ->  Back at the office  ->  Released  ->  Delivered
+// "With the liaison" is the old documents handoff and "Back at the office" its old "Mark as done".
 
 /** The transfer steps (liaison, back, released, delivered) are hidden for now (the owner, 19 Dec 2026): the LTO transfer is out of the app's scope.
  *  Sales asks for the releasing docs instead (Releasing docs). Turn on to show them again; nothing was deleted. */
 export const TRANSFER_STEPS_SHOWN = false;
 
 export type StepKey = "out" | "back" | "released" | "delivered";
-export const STEP_LABEL: Record<StepKey, string> = { out: "With the liaison", back: "Back at Gold Aces", released: "Released", delivered: "Delivered" };
+export const STEP_LABEL: Record<StepKey, string> = { out: "With the liaison", back: "Back at the office", released: "Released", delivered: "Delivered" };
 export const STEP_ORDER: StepKey[] = ["out", "back", "released", "delivered"];
 
 export interface StepDates { handedOffAt: string | null; backAt: string | null; releasedOn: string | null; deliveredOn: string | null }

@@ -28,7 +28,7 @@ export function RemoveCarCard({ plate, name }: { plate: string; name: string }) 
         <p className="text-muted-foreground">For a car added by mistake or twice. It leaves every list, and its photos stay in the Drive trash for 30 days. A car with an AR can&apos;t be removed.</p>
         {sure ? (
           <div className="space-y-2 rounded-lg bg-red-50 p-3 text-red-900 dark:bg-red-500/10 dark:text-red-200">
-            <p className="font-medium">Remove {name} ({plate}) from Gold Aces? Its folder and photos go to the Drive trash.</p>
+            <p className="font-medium">Remove {name} ({plate}) from the app? Its folder and photos go to the Drive trash.</p>
             <div className="flex flex-wrap gap-2">
               <Button variant="destructive" disabled={busy} onClick={remove}>{busy ? "Removing…" : "Yes, remove this car"}</Button>
               <Button variant="ghost" disabled={busy} onClick={() => setSure(false)}>Keep it</Button>

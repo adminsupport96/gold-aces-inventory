@@ -44,7 +44,7 @@ export async function sheetState(car: Car): Promise<SheetState | null> {
   const old = !blocker && !kept.has(key) && car.files.some((f) => kindOfFile(f) && f.read_by === "person" && new Date(f.checked_at ?? 0).getTime() < Date.parse(AUTO_SHEET_FROM))
     ? "Its OR and CR were checked before the app added cars to the sheet by itself (18 Dec 2026): add its row by hand if it belongs there."
     : !blocker && !kept.has(key) && (await readOlderPlates()).has(key) ? "It is on an older NEW UNITS tab." : null;
-  return { tab: await newUnitsTab(), row: null, blocker: blocker ?? old ?? (preview ? null : "This car has no record in Gold Aces yet."), preview };
+  return { tab: await newUnitsTab(), row: null, blocker: blocker ?? old ?? (preview ? null : "This car has no record in the app yet."), preview };
 }
 
 /** Add a car's new car onto PRICELIST (22 Dec 2026), in its body type's section by year model, gray until its papers are VALIDATED: the note

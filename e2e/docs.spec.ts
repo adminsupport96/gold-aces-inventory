@@ -271,8 +271,8 @@ test("an AR finds its car folder; Documentation checks the papers, Sales adds th
   await list.goto("/documents/handoff");
   await expect(list.getByRole("link", { name: /ZZT.?7001/ }).first()).toBeVisible({ timeout: 20_000 });
   await list.close();
-  await docs.getByRole("button", { name: "Papers are back at Gold Aces" }).click();
-  await expect(docs.getByText("The originals are back at Gold Aces.")).toBeVisible({ timeout: 20_000 });
+  await docs.getByRole("button", { name: "Papers are back at the office" }).click();
+  await expect(docs.getByText("The originals are back at the office.")).toBeVisible({ timeout: 20_000 });
   expect((await rec())[0]).toMatchObject({ stage: "transferred", originals_at: "on hand at MAD" });
   await docs.getByLabel("Given to").fill("GDFI");
   await docs.getByRole("button", { name: "Released", exact: true }).click();
@@ -303,7 +303,7 @@ test("Add a car: the CR photo fills the empty boxes, saves nothing yet, and wait
   const docs = await as(browser, "buying");
   await docs.goto("/documents/add");
   await docs.getByLabel("Plate number").fill("ZZT 7011");
-  await expect(docs.getByText("This plate is not in Gold Aces yet")).toBeVisible();
+  await expect(docs.getByText("This plate is not in the app yet")).toBeVisible();
   await expect(async () => { await docs.locator("#paper-cr").setInputFiles({ name: "blurry.jpg", mimeType: "image/jpeg", buffer: JPEG }); await expect(docs.getByText(/too blurry/)).toBeVisible({ timeout: 4000 }); }).toPass({ timeout: 30_000 });
   await docs.locator("#paper-cr").setInputFiles({ name: "lto.jpg", mimeType: "image/jpeg", buffer: JPEG });
   await expect(docs.getByText(/Filled from the photo/)).toBeVisible({ timeout: 30_000 });
@@ -336,7 +336,7 @@ test("Buying adds photos by typing only the plate: the folder is made, the photo
   // one photo through the screen
   await docs.getByLabel("Plate number").fill("ZZT 7010");
   // the car is added to the Docs Bible first: the details are needed, and the photos wait for them
-  await expect(docs.getByText("This plate is not in Gold Aces yet")).toBeVisible();
+  await expect(docs.getByText("This plate is not in the app yet")).toBeVisible();
   await expect(async () => { await docs.getByRole("button", { name: /^Next/ }).click(); await expect(docs.getByText("Type the brand.")).toBeVisible({ timeout: 3000 }); }).toPass({ timeout: 30_000 }); // step 1 to Car, then Car stops at its missing boxes
   await docs.getByLabel("Brand *").fill("toyota"); await docs.getByLabel("Make *").fill("vios 1.3 e");
   await docs.getByLabel("Model (year) *").fill("2019"); await docs.getByLabel("Color *").fill("white");
@@ -347,7 +347,7 @@ test("Buying adds photos by typing only the plate: the folder is made, the photo
   await expect(docs.getByText("OR for transfer (2nd owner)")).toBeVisible();
   await expect(async () => { await docs.locator("#staged-photos").setInputFiles({ name: "y.jpg", mimeType: "image/jpeg", buffer: JPEG }); await expect(docs.getByText("1 photo chosen")).toBeVisible({ timeout: 3000 }); }).toPass({ timeout: 30_000 }); // chosen in the form: it goes to Drive right after the car is saved
   await docs.getByRole("button", { name: "Save the car and upload 1 document" }).click();
-  await expect(docs.getByText(/is in Gold Aces/)).toBeVisible();
+  await expect(docs.getByText(/is in the app/)).toBeVisible();
   await expect(docs.getByText(/The team has been told/)).toBeVisible({ timeout: 30_000 });
   const row = await adminClient().from("docs_units_current" as never).select("make, year_model, color, source, stock_state" as never).eq("plate_no", "ZZT7010").single() as unknown as { data: Record<string, string> };
   expect(row.data).toMatchObject({ make: "TOYOTA", year_model: "19", color: "WHITE", source: "app", stock_state: "Onhand" });

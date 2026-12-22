@@ -184,7 +184,7 @@ export function buildHandoffReminder(rows: HandoffRow[], today: string, to: stri
   const days = (iso: string) => Math.max(0, Math.round((Date.parse(`${today}T00:00:00Z`) - Date.parse(`${iso.slice(0, 10)}T00:00:00Z`)) / 86_400_000));
   // each car with its link, straight to its handoff steps
   const lines = rows.slice(0, 40).map((r) => `• ${r.name} · handed off ${formatDate(r.since.slice(0, 10))} (${days(r.since)} days)\n  ${appUrl(`/documents/${r.plate}?tab=sale#handoff`)}`);
-  return [`📋 Documents still with ${to}`, "Not yet returned. Open the car and press “Papers are back at Gold Aces” once they are.", lines.join("\n"), rows.length > 40 ? `…and ${rows.length - 40} more.` : ""].filter(Boolean).join("\n\n");
+  return [`📋 Documents still with ${to}`, "Not yet returned. Open the car and press “Papers are back at the office” once they are.", lines.join("\n"), rows.length > 40 ? `…and ${rows.length - 40} more.` : ""].filter(Boolean).join("\n\n");
 }
 
 /** Run once a day: one message listing every handed-off car whose last reminder (or handoff) was 3 or more days ago. */

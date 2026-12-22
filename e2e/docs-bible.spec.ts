@@ -89,7 +89,7 @@ test("Add a car: a plate that is already in the Docs Bible and was never sold is
   const docs = await as(browser, "buying");
   await docs.goto("/documents/add");
   await docs.getByLabel("Plate number").fill("ZZT 9001");
-  await expect(docs.getByText(/This car is already in Gold Aces/)).toBeVisible();
+  await expect(docs.getByText(/This car is already in the app/)).toBeVisible();
   await expect(docs.getByText(/It is not sold, so it is not added again/)).toBeVisible();
   await expect(docs.getByRole("button", { name: "Save the car" })).toHaveCount(0);
   await expect(docs.getByRole("button", { name: /arrived again/ })).toHaveCount(0); // a car that was sold is bought back by itself (tests/bought-back.test.ts)

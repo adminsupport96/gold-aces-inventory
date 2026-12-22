@@ -125,7 +125,7 @@ export function PapersCard({ approved = false, data, rules, readOnly = false, co
               {!chosen && <option value="" disabled>Choose…</option>}
               {(chosen && !CHOOSABLE_CASES.includes(data.caseType) ? [data.caseType, ...CHOOSABLE_CASES] : CHOOSABLE_CASES).map((c) => <option key={c} value={c}>{CASE_LABELS[c]}</option>)}
             </NativeSelect></label>
-          <p className="min-w-0 text-xs sm:flex-1">{data.scanned && data.pending === 0 ? <>Gold Aces suggests <b>{CASE_LABELS[data.suggestedCase]}</b>: {data.caseReason}</> : "Gold Aces suggests one once the papers are in."}{!chosen && " It decides which papers the car needs."}</p>
+          <p className="min-w-0 text-xs sm:flex-1">{data.scanned && data.pending === 0 ? <>Suggested: <b>{CASE_LABELS[data.suggestedCase]}</b>: {data.caseReason}</> : "One is suggested once the papers are in."}{!chosen && " It decides which papers the car needs."}</p>
           {!readOnly && data.scanned && data.pending === 0 && (!chosen || data.caseType !== data.suggestedCase) && <Button size="sm" variant="outline" disabled={busy} onClick={() => choose(data.suggestedCase)}>Use {CASE_LABELS[data.suggestedCase]}</Button>}
         </div>
         {data.files.length === 0 && data.items.length === 0 ? <p className="text-sm text-muted-foreground">{data.scanned ? <>No photos in this folder yet. Use <b>Add documents</b>.</> : "Looking at the folder…"}</p> : (
@@ -198,7 +198,7 @@ export function PapersCard({ approved = false, data, rules, readOnly = false, co
             <div className="space-y-2 rounded-lg bg-muted p-3 text-sm">
               <p className="font-medium">Car documents says</p>
               {canEditRegister
-                ? <NativeSelect aria-label={`Car record: ${selectedItem?.label}`} value={regValue ?? ""} disabled={busy} onChange={(e) => run(async () => { const r = await saveCellAction(register.id, col, e.target.value, regValue); return { ok: r.ok, message: r.ok ? "Saved in Gold Aces." : r.message ?? "Could not save." }; })}><option value="">(empty)</option>{REG_CHOICES.map((c) => <option key={c} value={c}>{c}</option>)}</NativeSelect>
+                ? <NativeSelect aria-label={`Car record: ${selectedItem?.label}`} value={regValue ?? ""} disabled={busy} onChange={(e) => run(async () => { const r = await saveCellAction(register.id, col, e.target.value, regValue); return { ok: r.ok, message: r.ok ? "Saved." : r.message ?? "Could not save." }; })}><option value="">(empty)</option>{REG_CHOICES.map((c) => <option key={c} value={c}>{c}</option>)}</NativeSelect>
                 : <span className={`rounded px-1.5 py-0.5 text-xs font-medium ${regValue ? REG_CHIP[regValue] : ""}`}>{regValue ?? "(empty)"}</span>}
               {canEditRegister && <p className="text-xs text-muted-foreground">Not coming or not needed? Choose To follow or N/A.</p>}
             </div>

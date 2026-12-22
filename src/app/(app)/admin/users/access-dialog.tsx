@@ -8,6 +8,7 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { NativeSelect } from "@/components/ui/native-select";
+import { SWITCHED_OFF } from "@/lib/features";
 import { ADMIN_FLOOR, effectiveModules, NAV_ITEMS as ALL_ITEMS, ROLE_LABELS, roleModules, SENSITIVE, type ModuleId, type Role } from "@/lib/navigation";
 import { setModuleAccess } from "./actions";
 
@@ -51,7 +52,7 @@ export function AccessDialog({ userId, name, role, grants, denies, locked }: { u
         {!confirming ? (
           <div className="space-y-3">
             <ul className="divide-y rounded-lg border">
-              {NAV_ITEMS.map((i) => {
+              {NAV_ITEMS.filter((i) => !SWITCHED_OFF.includes(i.id)).map((i) => {
                 const inRole = base.includes(i.id);
                 const floor = role === "super_admin" && ADMIN_FLOOR.includes(i.id);
                 const has = final.includes(i.id);

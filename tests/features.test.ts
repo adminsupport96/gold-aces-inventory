@@ -10,8 +10,8 @@ describe("the on/off switches", () => {
     expect(featureOn("VOICE_RECEIPT", { VOICE_RECEIPT: " On " })).toBe(true);
     expect(featureOn("REPAIRS", { REPAIRS: "on" })).toBe(true);
   });
-  it("hide the Repairs module while it is off", () => {
-    expect(switchedOffModules({})).toEqual(["repairs"]);
-    expect(switchedOffModules({ REPAIRS: "on" })).toEqual([]);
+  it("hide the Repairs module while it is off; Home and the Dashboard are off for everyone (22 Dec 2026)", () => {
+    expect(switchedOffModules({})).toEqual(["home", "dash_buy", "repairs"]);
+    expect(switchedOffModules({ REPAIRS: "on" })).toEqual(["home", "dash_buy"]);
   });
 });

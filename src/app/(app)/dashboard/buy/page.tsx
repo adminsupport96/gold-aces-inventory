@@ -1,6 +1,8 @@
 import { Suspense } from "react";
+import { redirect } from "next/navigation";
 import { PageSkeleton } from "@/components/shared/page-skeleton";
 import { requireModule } from "@/lib/auth";
+import { SWITCHED_OFF } from "@/lib/features";
 import { formatDate, manilaToday } from "@/lib/dates";
 import { getSettings } from "@/lib/data";
 import { goalFor } from "@/lib/deal/settings";
@@ -22,6 +24,7 @@ export default function BuyDashboardPage() {
 }
 
 async function Content() {
+  if (SWITCHED_OFF.includes("dash_buy")) redirect("/"); // an old bookmark
   const user = await requireModule("dash_buy");
   const buying = seesBuyingPrice(user.role); // what Gold Aces paid: Super Admin, Admin and Buying only
   const [settings, cars] = await Promise.all([getSettings(), loadStockCars(buying)]);

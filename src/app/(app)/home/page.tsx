@@ -1,8 +1,10 @@
 import { Suspense } from "react";
 import Link from "next/link";
+import { redirect } from "next/navigation";
 import { PageHeader } from "@/components/layout/page-header";
 import { PageSkeleton } from "@/components/shared/page-skeleton";
 import { requireModule } from "@/lib/auth";
+import { SWITCHED_OFF } from "@/lib/features";
 import { loadAttention, type Tile } from "@/lib/home/attention";
 import { sortWork } from "@/lib/home/work";
 import { loadMyWork } from "@/lib/home/work-server";
@@ -22,6 +24,7 @@ const TONE: Record<Tile["tone"], string> = {
 };
 
 async function Content() {
+  if (SWITCHED_OFF.includes("home")) redirect("/"); // an old bookmark
   const user = await requireModule("home");
   const now = new Date();
   const [work, tiles] = await Promise.all([loadMyWork(user.id, now).catch(() => []), loadAttention(user.role, user.modules, now).catch(() => [])]);

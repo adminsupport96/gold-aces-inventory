@@ -10,6 +10,7 @@ import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { DEFAULT_SETTINGS, type AppSettings } from "@/lib/deal/settings";
+import { SWITCHED_OFF } from "@/lib/features";
 import { cn } from "@/lib/utils";
 import { saveSettings } from "./actions";
 
@@ -169,7 +170,7 @@ export function SettingsEditor({ initial, canDelete = false, today }: { initial:
                 <Switch checked={cfg.sections.lieu} onChange={(v) => set("sections", { ...cfg.sections, lieu: v })} label="In lieu of documents" />
                 <Switch checked={cfg.sections.remarks} onChange={(v) => set("sections", { ...cfg.sections, remarks: v })} label="Remarks" />
               </CardContent></Card>
-            <Card><CardHeader><CardTitle>Dashboard targets</CardTitle><p className="text-sm text-muted-foreground">The number after the slash on the Dashboard, like 14/60</p></CardHeader>
+            {!SWITCHED_OFF.includes("dash_buy") && <Card><CardHeader><CardTitle>Dashboard targets</CardTitle><p className="text-sm text-muted-foreground">The number after the slash on the Dashboard, like 14/60</p></CardHeader>
               <CardContent className="space-y-5">
                 <div className="grid gap-4 sm:grid-cols-3">
                   {([["buyGoal", "Units to buy each month", "units"]] as const).map(([k, label, unit]) => (
@@ -200,7 +201,7 @@ export function SettingsEditor({ initial, canDelete = false, today }: { initial:
                   </form>
                   <p className="text-xs text-muted-foreground">A new month starts at the usual targets. Leave a box empty to use the usual one.</p>
                 </div>
-              </CardContent></Card>
+              </CardContent></Card>}
             <Card><CardHeader><CardTitle>Financing rules</CardTitle><p className="text-sm text-muted-foreground">For the default fee and the warnings. Staff can type another percent.</p></CardHeader>
               <CardContent className="grid gap-4 sm:grid-cols-2">
                 {([["feeStd", "Standard processing fee", "% of the loan"], ["minDownPct", "Lowest usual down payment", "% of the price"]] as const).map(([k, label, unit]) => (

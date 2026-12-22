@@ -14,7 +14,7 @@ async function login(page: Page) {
   await page.getByLabel("Username").fill(credentials.docs.email);
   await page.getByLabel("Password").fill(credentials.docs.password);
   await page.getByRole("button", { name: "Log in" }).click();
-  await page.waitForURL("**/home");
+  await page.waitForURL("**/cars");
 }
 
 test("a CR is said to be a CR at upload and counts as checked by its uploader", async ({ page }) => {

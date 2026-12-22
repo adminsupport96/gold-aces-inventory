@@ -7,7 +7,7 @@ const SIZES = [{ name: "phone", width: 375, height: 812 }, { name: "tablet", wid
 const PAGES: [keyof typeof credentials, string, number][] = [
   ["admin", "/deals", 800], ["admin", "/new", 800], ["admin", "/reminders", 800], ["admin", "/telegram", 800], ["sales", "/telegram", 800], ["admin", "/activity", 800],
   ["admin", "/settings", 800], ["admin", "/admin/users", 800], ["admin", "/admin/sync", 800], ["admin", "/documents", 800], ["sales", "/documents", 800],
-  ["admin", "/dashboard/buy", 5000], ["admin", "/dashboard/sell", 5000],
+  ["admin", "/cars", 5000],
 ];
 
 async function login(page: Page, who: keyof typeof credentials) {
@@ -15,7 +15,7 @@ async function login(page: Page, who: keyof typeof credentials) {
   await page.getByLabel("Username").fill(credentials[who].email);
   await page.getByLabel("Password").fill(credentials[who].password);
   await page.getByRole("button", { name: "Log in" }).click();
-  await page.waitForURL("**/home");
+  await page.waitForURL("**/cars");
 }
 
 test("no page scrolls sideways at any size", async ({ browser }) => {

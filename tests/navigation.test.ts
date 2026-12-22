@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { ALL_MODULE_IDS, NAV_ITEMS, effectiveModules, addCarButton, isActivePath, navFor, navGroups, roleModules, tabBarItems } from "@/lib/navigation";
-import { editsCars, editsOut, editsPapers, editsTransfer, isAdmin, isSuper, roleFromDb, ROLES, seesSales } from "@/lib/roles";
+import { switchedOffModules } from "@/lib/features";
+import { editsCars, editsOut, editsPapers, editsTransfer, isAdmin, isSuper, roleFromDb, ROLES, seesSales, type Role } from "@/lib/roles";
 import { tabHint } from "@/app/(app)/documents/[plate]/tabs";
 
 describe("navigation", () => {
@@ -36,10 +37,10 @@ describe("navigation", () => {
   });
 
   it("groups the sidebar into Overview, Receipts, Cars and Administration (everyone has Receipts since 17 Dec 2026)", () => {
-    expect(navGroups("super_admin").map((g) => [g.label, g.items.length])).toEqual([["Overview", 3], ["Receipts", 4], ["Cars", 7], ["Administration", 3]]);
-    expect(navGroups("admin").map((g) => g.label)).toEqual(["Overview", "Receipts", "Cars"]);
-    expect(navGroups("sales").map((g) => g.label)).toEqual(["Overview", "Receipts", "Cars"]); // Home is first for everyone
-    expect(navGroups("marketing").map((g) => g.label)).toEqual(["Overview", "Cars", "Receipts"]); // Cars first for the roles that rarely make receipts
+    expect(navGroups("super_admin").map((g) => [g.label, g.items.length])).toEqual([["Overview", 2], ["Cars", 7], ["Receipts", 4], ["Administration", 4]]);
+    expect(navGroups("admin").map((g) => g.label)).toEqual(["Overview", "Cars", "Receipts", "Administration"]); // the activity log
+    expect(navGroups("sales").map((g) => g.label)).toEqual(["Overview", "Cars", "Receipts"]);
+    expect(navGroups("marketing").map((g) => g.label)).toEqual(["Overview", "Cars", "Receipts"]); // Cars first for every role (22 Dec 2026)
     expect(navGroups("buying").map((g) => g.label)).toEqual(["Overview", "Cars", "Receipts"]);
     expect(navGroups("documentation").map((g) => g.label)).toEqual(["Overview", "Cars", "Receipts"]);
   });
@@ -50,10 +51,17 @@ describe("navigation", () => {
     // Buying: the cars first; Add a car is the floating button, not a tab
     expect(tabBarItems("buying").tabs.map((i) => i.label)).toEqual(["Home", "Car Inventory", "Car documents", "Repairs"]);
     expect(tabBarItems("buying").more.map((i) => i.label)).toEqual(["New receipt", "Transactions", "Buyers & Sellers"]);
-    expect(tabBarItems("sales").tabs.map((i) => i.label)).toEqual(["Home", "New receipt", "Transactions", "Car Inventory"]); // the rest is in More
+    expect(tabBarItems("sales").tabs.map((i) => i.label)).toEqual(["Home", "Car Inventory", "Car documents", "Repairs"]); // the rest is in More
     const admin = tabBarItems("super_admin");
-    expect(admin.tabs.map((i) => i.label)).toEqual(["Home", "Dashboard", "Activity log", "New receipt"]);
-    expect(admin.more.map((i) => i.label)).toEqual(["Transactions", "Buyers & Sellers", "Reminders", "Car Inventory", "New cars to price", "Car documents", "Repairs", "Sold units", "Releasing docs", "Settings", "Users", "Sync jobs"]);
+    expect(admin.tabs.map((i) => i.label)).toEqual(["Home", "Dashboard", "Car Inventory", "New cars to price"]);
+    expect(admin.more.map((i) => i.label)).toEqual(["Car documents", "Repairs", "Sold units", "Releasing docs", "New receipt", "Transactions", "Buyers & Sellers", "Reminders", "Activity log", "Settings", "Users", "Sync jobs"]);
+  });
+
+  it("with Home and the Dashboard off, every role starts on Car Inventory, and on the next page when that is hidden (22 Dec 2026)", () => {
+    const off = switchedOffModules({}), start = (r: Role, denies: string[] = []) => navGroups(r, effectiveModules(r, ["dash_buy"], denies).filter((m) => !off.includes(m)))[0].items[0].href;
+    for (const r of ROLES) expect(start(r)).toBe("/cars");
+    expect(start("sales", ["cars"])).toBe("/documents");
+    for (const r of ROLES) expect(navFor(r, roleModules(r).filter((m) => !off.includes(m))).map((i) => i.href)).not.toEqual(expect.arrayContaining(["/home"]));
   });
 
   it("the floating Add a car button: for whoever may add a car, not on the Add a car page itself", () => {

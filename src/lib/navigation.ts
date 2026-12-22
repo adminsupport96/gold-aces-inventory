@@ -20,7 +20,7 @@ import {
   type LucideIcon,
 } from "lucide-react";
 
-import { addsCars, carsFirst, type Role } from "@/lib/roles";
+import { addsCars, type Role } from "@/lib/roles";
 export { ROLE_LABELS, type Role } from "@/lib/roles";
 
 export type ModuleId = "home" | "dashboard" | "dash_buy" | "cars" | "register" | "new" | "deals" | "reminders" | "documents" | "repairs" | "upload" | "activity" | "settings" | "users" | "sync" | "add" | "pricing" | "transfer" | "soldinfo" | "releasing" | "buyers";
@@ -56,7 +56,7 @@ export const NAV_ITEMS: NavItem[] = [
   { id: "dashboard", href: "/dashboard", label: "Dashboard", icon: LayoutDashboard, group: "Overview", roles: [], anyOf: ["dash_buy"] }, // opens on its Buy tab
   // the Dashboard's tab, given or hidden on the Users page (Sell and Payments read Google Sheets and were removed, 7 Dec 2026)
   { id: "dash_buy", href: "/dashboard/buy", label: "Dashboard: Buy", icon: LayoutDashboard, group: "Overview", roles: SUPER, menu: false },
-  { id: "activity", href: "/activity", label: "Activity log", icon: History, group: "Overview", roles: ADMINS },
+  { id: "activity", href: "/activity", label: "Activity log", icon: History, group: "Administration", roles: ADMINS },
   { id: "new", href: "/new", label: "New receipt", icon: Receipt, group: "Receipts", roles: ALL }, // every role makes the AR (17 Dec 2026)
   { id: "deals", href: "/deals", label: "Transactions", icon: Car, group: "Receipts", roles: ALL },
   // 19 Dec 2026: registered buyers, contact details and promotions consent; Sales only search them from New receipt
@@ -112,10 +112,10 @@ export function effectiveModules(role: Role, grants: readonly string[] = [], den
 export const navFor = (role: Role, modules: readonly ModuleId[] = roleModules(role)): NavItem[] =>
   NAV_ITEMS.filter((item) => item.menu !== false && (!item.onlyFor || item.onlyFor(role)) && (item.anyOf ? item.anyOf.some((m) => modules.includes(m)) : modules.includes(item.via ?? item.id)));
 
-/** The nav groups for the sidebar, in order, each with its items. */
+/** The nav groups for the sidebar, in order, each with its items: the cars before the receipts for every role (22 Dec 2026). */
 export function navGroups(role: Role, modules?: readonly ModuleId[]): { label: NavItem["group"]; items: NavItem[] }[] {
   const items = navFor(role, modules);
-  return (carsFirst(role) ? (["Overview", "Cars", "Receipts", "Administration"] as const) : (["Overview", "Receipts", "Cars", "Administration"] as const))
+  return (["Overview", "Cars", "Receipts", "Administration"] as const)
     .map((label) => ({ label, items: items.filter((i) => i.group === label) }))
     .filter((group) => group.items.length > 0);
 }

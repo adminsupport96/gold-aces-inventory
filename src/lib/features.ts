@@ -9,5 +9,8 @@ type Env = Record<string, string | undefined>;
 
 export const featureOn = (name: Feature, env: Env = process.env): boolean => (env[name] ?? "").trim().toLowerCase() === "on";
 
+/** Home and the Dashboard (22 Dec 2026): the app opens on Car Inventory. Kept, not deleted: take one out of this list to bring it back. */
+export const SWITCHED_OFF: ModuleId[] = ["home", "dash_buy"];
+
 /** Modules nobody has while their switch is off, whatever their role or the Admin gave them. */
-export const switchedOffModules = (env: Env = process.env): ModuleId[] => (featureOn("REPAIRS", env) ? [] : ["repairs"]);
+export const switchedOffModules = (env: Env = process.env): ModuleId[] => [...SWITCHED_OFF, ...(featureOn("REPAIRS", env) ? [] : ["repairs" as const])];

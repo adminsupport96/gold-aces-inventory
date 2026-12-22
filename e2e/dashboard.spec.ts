@@ -9,11 +9,11 @@ async function as(browser: Browser, who: keyof typeof credentials) {
   await page.getByLabel("Username").fill(credentials[who].email);
   await page.getByLabel("Password").fill(credentials[who].password);
   await page.getByRole("button", { name: "Log in" }).click();
-  await page.waitForURL("**/home");
+  await page.waitForURL("**/cars");
   return page;
 }
 
-test("the Super Admin sees the Buy, Sell and Payments dashboards; Admins, Sales and Documentation do not unless it is given", async ({ browser }) => {
+test.skip("(the Dashboard is switched off, 22 Dec 2026: src/lib/features.ts) the Super Admin sees the Buy, Sell and Payments dashboards; Admins, Sales and Documentation do not unless it is given", async ({ browser }) => {
   const approver = await as(browser, "admin"); // the Super Admin (the Dashboard is given to other people on the Users page)
   await approver.getByRole("link", { name: "Dashboard" }).click();
   await expect(approver.getByRole("heading", { name: "Dashboard" })).toBeVisible();

@@ -9,7 +9,7 @@ async function as(browser: Browser, who: keyof typeof credentials): Promise<Page
   await page.getByLabel("Username").fill(credentials[who].email);
   await page.getByLabel("Password").fill(credentials[who].password);
   await page.getByRole("button", { name: "Log in" }).click();
-  await page.waitForURL("**/home");
+  await page.waitForURL("**/cars");
   return page;
 }
 const count = async (page: Page) => Number((await page.getByText(/^(?:Showing|Found) \d+ of \d+ cars/).first().innerText()).match(/(?:Showing|Found) (\d+) of (\d+)/)![1]);

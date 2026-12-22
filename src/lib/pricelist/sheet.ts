@@ -189,17 +189,18 @@ export async function insertPriceListRow(row: string[], section: string): Promis
   const sheetId = await sheetIdOf(tab);
   if (sheetId === undefined) throw new Error(`The ${tab} tab was not found.`);
   const span = { sheetId, startRowIndex: at - 1, endRowIndex: at };
+  const line = { sheetId, dimension: "ROWS", startIndex: at - 1, endIndex: at }; // Google names a whole row this way, not startRowIndex: it refused every insert (22 Dec 2026)
   // the new row takes the look of the car above it (never of the heading: then of the car below)
   const carAbove = normalizePlate(values[at - 2]?.[8] || values[at - 2]?.[7] || "").length >= 4;
   await call(":batchUpdate", { method: "POST", body: JSON.stringify({ requests: [
-    { insertDimension: { range: { ...span, dimension: "ROWS" }, inheritFromBefore: carAbove } },
+    { insertDimension: { range: line, inheritFromBefore: carAbove } },
     { repeatCell: { range: { ...span, startColumnIndex: 0, endColumnIndex: NEW_UNIT_COLUMNS }, cell: { userEnteredFormat: { backgroundColor: NOT_VALIDATED_GRAY } }, fields: "userEnteredFormat.backgroundColor" } },
   ] }) });
   readPriceListValues.clear();
   try {
     await call(`/values/${cells(tab, `A${at}:N${at}`)}?valueInputOption=USER_ENTERED`, { method: "PUT", body: JSON.stringify({ values: [row] }) });
   } catch (e) {
-    await call(":batchUpdate", { method: "POST", body: JSON.stringify({ requests: [{ deleteDimension: { range: { ...span, dimension: "ROWS" } } }] }) }).catch(() => undefined);
+    await call(":batchUpdate", { method: "POST", body: JSON.stringify({ requests: [{ deleteDimension: { range: line } }] }) }).catch(() => undefined);
     throw e;
   }
   return { row: at };

@@ -152,7 +152,7 @@ describe("POST /api/bot/docs/add", () => {
     const res = await post({ ...NEW, classification: "Repo (bank)", case_type: "repo_bank" }, [jpeg(), png()], h.deps);
     expect(res.status).toBe(200);
     expect(res.json).toEqual({
-      ok: true, plate: "NKF4771", created: true, unit_url: "https://mad.dryveph.io/documents/NKF4771",
+      ok: true, plate: "NKF4771", created: true, unit_url: "https://gold-aces-inventory-zl3e.vercel.app/documents/NKF4771",
       folder_url: "https://drive.example/folder",
       files: [
         { name: "20261130120000_doc1.jpg", drive_file_id: "drv-doc1" },

@@ -9,7 +9,7 @@ import { tellGroup } from "./group";
 import { sendAfter } from "./quiet";
 import { allLinks, noteLinkError, notifyDb } from "./store";
 
-export const appUrl = (path = ""): string => `${(process.env.APP_URL || process.env.APP_BASE_URL || "https://mad.dryveph.io").replace(/\/$/, "")}${path}`;
+export const appUrl = (path = ""): string => `${(process.env.APP_URL || process.env.APP_BASE_URL || "https://gold-aces-inventory-zl3e.vercel.app").replace(/\/$/, "")}${path}`;
 
 export interface NotifyInput {
   category: string;
@@ -53,9 +53,12 @@ async function recipients(category: string, roles: readonly Role[], only?: reado
 
 async function deliver(row: { id: string; user_id: string; body: string; attempts: number }, chatId: number): Promise<boolean> {
   const db = notifyDb();
+  // take the message first, so two servers at the same moment never send it twice; not sent (or the server stopped): due again in 10 minutes
+  const { data: mine } = await db.from("notify_outbox").update({ attempts: row.attempts + 1, send_after: new Date(Date.now() + 10 * 60_000).toISOString() }).eq("id", row.id).is("sent_at", null).eq("attempts", row.attempts).select("id");
+  if (!mine?.length) return false;
   try {
     await sendTo(chatId, row.body);
-    await db.from("notify_outbox").update({ sent_at: new Date().toISOString(), attempts: row.attempts + 1, error: null }).eq("id", row.id);
+    await db.from("notify_outbox").update({ sent_at: new Date().toISOString(), error: null }).eq("id", row.id);
     return true;
   } catch (e) {
     const message = e instanceof Error ? e.message : "unknown";

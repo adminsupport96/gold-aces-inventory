@@ -1,5 +1,7 @@
 import { createHash } from "node:crypto";
+import { after } from "next/server";
 import { docsDb } from "@/lib/docsbible/review-server";
+import { runScheduledFromPage } from "@/lib/notify/schedule";
 import { createClient } from "@/lib/supabase/server";
 
 /**
@@ -11,6 +13,7 @@ export async function GET() {
   const { data: claims } = await supabase.auth.getClaims();
   if (!claims?.claims?.sub) return Response.json({ error: "Not logged in" }, { status: 401 });
 
+  after(() => runScheduledFromPage()); // the Telegram messages that are due
   const head = { count: "exact" as const, head: true };
   // the sales and their payments are read by the server only (their count and latest change, sent back as a hash); the payments are no longer written, so their count is enough
   const db = docsDb();

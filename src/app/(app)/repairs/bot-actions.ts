@@ -2,11 +2,12 @@
 
 import { revalidatePath } from "next/cache";
 import { requireSuper } from "@/lib/auth";
+import { appUrl } from "@/lib/notify";
 import { deleteRepairsWebhook, repairsToken, repairsWebhookInfo, setRepairsCommands, setRepairsWebhook } from "@/lib/repairs/bot/telegram";
 import { tr } from "@/lib/repairs/bot/texts";
 
 export type BotResult = { ok: true; message: string } | { ok: false; error: string };
-const ADDRESS = () => `${(process.env.APP_BASE_URL || "https://mad.dryveph.io").replace(/\/$/, "")}/api/repairs/telegram`;
+const ADDRESS = () => appUrl("/api/repairs/telegram");
 
 /** The switch: Telegram now sends the repairs group's messages to the app. "Turn off" undoes this. */
 export async function switchBotAction(confirm: string): Promise<BotResult> {

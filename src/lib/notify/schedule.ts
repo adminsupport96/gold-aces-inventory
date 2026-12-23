@@ -4,11 +4,11 @@ import { formatDate, manilaToday } from "@/lib/dates";
 import { allReminders } from "@/lib/data";
 import { pesos } from "@/lib/deals";
 import { loadCar } from "@/lib/docs/service";
-import { listSavedCopies } from "@/lib/docsbible/export-server";
+import { listSavedCopies, saveDailyCopyOnce } from "@/lib/docsbible/export-server";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { announceToday, orLabel, orStatus } from "@/lib/docsbible/or-expiry";
 import { daysBetween } from "@/lib/dates";
-import { digestText, weeklyText, type DigestItem } from "./digests";
+import { digestText, threeDays, weeklyText, type DigestItem } from "./digests";
 import { appUrl, flushOutbox, notify } from "./index";
 import { notifyDb } from "./store";
 import { isQuiet } from "./quiet";
@@ -18,7 +18,7 @@ import { allRows } from "@/lib/supabase/select-all";
 const manila = (now: Date) => new Date(now.getTime() + 8 * 3_600_000);
 
 /**
- * Everything that is scheduled, run every 5 minutes by the sync job. Each message carries a "once per day" key, so running it often
+ * Everything that is scheduled, run by the sync job (vercel.json: every 15 minutes, 7:00 to 21:59) and by the open pages (runScheduledFromPage). Each message carries a "once per day" key, so running it often
  * is harmless: a morning message goes out at the first run after its hour, and never twice.
  */
 export async function runScheduled(now = new Date()): Promise<Record<string, unknown>> {
@@ -27,10 +27,12 @@ export async function runScheduled(now = new Date()): Promise<Record<string, unk
   const part = async (name: string, run: () => Promise<unknown>) => { try { out[name] = await run(); } catch (e) { out[name] = "failed"; console.error(`[notify] ${name} failed: ${e instanceof Error ? e.message : "unknown"}`); } };
 
   await part("outbox", () => flushOutbox(now));
+  await part("dailyCopy", () => saveDailyCopyOnce()); // before the alert below: on a day nobody opens the app, no page saved it
   await part("alerts", () => problemAlerts(now, today, hour));
   if (featureOn("REPAIRS")) await part("repairApprovals", async () => (await import("@/lib/repairs/approval-chain")).escalateRepairApprovals(now)); // Repairs is switched off unless REPAIRS=on
   if (featureOn("REPAIRS")) await part("repairsBot", async () => (await import("@/lib/repairs/bot/tick")).repairsBotTick(now));
   if (isQuiet(now)) return out; // the morning messages wait for 7:00; they go at their own hour
+  await part("forRepair", async () => (await import("./car-digests")).newForRepair(today));
 
   if (hour >= 8) {
     await part("money", () => moneyDigests(today));
@@ -41,9 +43,19 @@ export async function runScheduled(now = new Date()): Promise<Record<string, unk
   if (hour >= 9) {
     await part("review", () => reviewDigest(today));
     await part("orRenewal", () => orDigest(today));
+    await part("docsLacking", async () => (await import("./car-digests")).lackingDocs(today));
     await part("pricelistWaiting", async () => (await import("@/lib/pricelist/handover")).pricelistWaiting(today));
   }
   return out;
+}
+
+let nextRun = 0;
+/** The same, asked by the open pages (the pulse routes): at most every 5 minutes per server, so a message does not wait for the next scheduled run.
+ *  Never on a laptop or by the browser tests: they use the live database. */
+export async function runScheduledFromPage(now = Date.now()): Promise<void> {
+  if (process.env.NODE_ENV !== "production" || process.env.E2E_SERVER === "1" || now < nextRun) return;
+  nextRun = now + 5 * 60_000;
+  await runScheduled(new Date(now));
 }
 
 /** Sales: their own deals that are due, late, waiting for a lender or near a collateral date (what the Reminders page shows them). */
@@ -86,11 +98,10 @@ async function soldPapersMissing(now: Date, today: string) {
       if (missing.length) byOwner.set(d.created_by, [...(byOwner.get(d.created_by) ?? []), { title: `${d.buyer_name} · ${u.make_type || u.plate || key}`, detail: `Still needed: ${missing.join(", ")}.` }]);
     }
   }
-  const bucket = Math.floor(Date.parse(`${today}T00:00:00Z`) / (3 * 86_400_000));
   let sent = 0;
   for (const [userId, items] of byOwner) {
     const text = digestText("📄 Sold papers still missing", today, items, appUrl("/documents"));
-    if (text) sent += (await notify({ category: "sold_papers_missing", userIds: [userId], dedupe: `soldmissing:${bucket}`, text })).sent;
+    if (text) sent += (await notify({ category: "sold_papers_missing", userIds: [userId], dedupe: `soldmissing:${threeDays(today)}`, text })).sent;
   }
   return { owners: byOwner.size, sent };
 }

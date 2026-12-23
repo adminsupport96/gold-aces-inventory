@@ -30,6 +30,8 @@ export interface CarRow {
   caseLabel: string;
   status: Car["status"];
   missing: number;
+  /** the names of the papers Buying still has to collect */
+  lacking: string[];
   files: number;
   deal: DealBrief | null;
   /** how the sale is paid, as someone set it on the sale record (null: no sale, or not said) */
@@ -62,7 +64,7 @@ export async function listCarRows(): Promise<CarRow[]> {
     const car = buildCar(folder, byPlate.get(folder.plate_no) ?? [], { buyerName: deal?.buyerName ?? sale?.buyer ?? null, hasReceipt: deal?.hasReceipt ?? false, linked: !!sale }, null, ownerNoOf.get(folder.plate_no) ?? null);
     return {
       plate: folder.plate_no, plateDisplay: folder.plate_display, name: folder.folder_name ?? folder.plate_display, location: folder.location as CarRow["location"],
-      match: folder.match_status as CarRow["match"], caseLabel: CASE_LABELS[car.caseType], status: car.status, missing: car.checklist.missing.length, files: car.files.length,
+      match: folder.match_status as CarRow["match"], caseLabel: CASE_LABELS[car.caseType], status: car.status, missing: car.checklist.missing.length, lacking: car.checklist.missing.filter((i) => i.stage === "available").map((i) => i.label), files: car.files.length,
       deal, payment: saleBy.get(folder.plate_no)?.payment_status ?? null, buyer: deal?.buyerName ?? sale?.buyer ?? null, scannedAt: folder.scanned_at, searchText: `${folder.plate_display} ${folder.folder_name ?? ""} ${deal?.buyerName ?? sale?.buyer ?? ""} ${deal?.dealNo ?? ""}`.toLowerCase(),
     };
   });

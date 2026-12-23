@@ -5,6 +5,7 @@ import { saveDailyCopyOnce } from "@/lib/docsbible/export-server";
 import { carDataVersion } from "@/lib/cars/read";
 import { clientsSheetCatchUp } from "@/lib/clients/sheet";
 import { sheetModified } from "@/lib/google/sheets";
+import { runScheduledFromPage } from "@/lib/notify/schedule";
 import { createClient } from "@/lib/supabase/server";
 
 /**
@@ -20,6 +21,7 @@ export async function GET() {
   after(mirrorIfSheetChanged); // the sheet was edited: bring the app's copies of its details in line (the next ask then sees the change)
   after(() => clientsSheetCatchUp(cars)); // the Buyers and Sellers tabs of the clients sheet
   after(saveDailyCopyOnce); // the cars' daily backup (Car documents → Saved copies), once a day
+  after(() => runScheduledFromPage()); // the Telegram messages that are due
   const v = createHash("sha1").update([cars, ...sheets].join("|")).digest("hex").slice(0, 16);
   return Response.json({ v }, { headers: { "Cache-Control": "no-store" } });
 }

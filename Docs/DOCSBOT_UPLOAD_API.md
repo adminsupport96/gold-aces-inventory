@@ -241,7 +241,7 @@ Success, **200**:
 }
 ```
 
-`unit_url` uses `APP_URL`, else `APP_BASE_URL`, else `https://mad.dryveph.io`, then `/documents/{PLATE}` with the normalized plate (no spaces). `created` is false when the plate was already in MAD. `scan_job_id` is null when no job was started (reader is not the grokbot, the grokbot is not configured, a scan is already running, or nothing was left pending). `name` is the Drive filename, not the bot's original filename. `details_saved` is the About the car fields this request wrote, in form order, or `[]` when none were sent.
+`unit_url` uses `APP_URL`, else `APP_BASE_URL`, else `https://gold-aces-inventory-zl3e.vercel.app`, then `/documents/{PLATE}` with the normalized plate (no spaces). `created` is false when the plate was already in MAD. `scan_job_id` is null when no job was started (reader is not the grokbot, the grokbot is not configured, a scan is already running, or nothing was left pending). `name` is the Drive filename, not the bot's original filename. `details_saved` is the About the car fields this request wrote, in form order, or `[]` when none were sent.
 
 ## About the car
 

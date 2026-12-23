@@ -4,6 +4,9 @@ import { formatDate } from "@/lib/dates";
 
 const MAX_LINES = 25; // keeps a message far under Telegram's 4096 characters
 
+/** The number of the 3-day stretch a day is in: the same key for 3 days, so a message with it goes out once in them. */
+export const threeDays = (today: string): number => Math.floor(Date.parse(`${today}T00:00:00Z`) / (3 * 86_400_000));
+
 export interface DigestItem { title: string; detail: string }
 
 export function digestText(heading: string, today: string, items: readonly DigestItem[], link: string): string | null {

@@ -7,7 +7,7 @@ import { runScheduled } from "@/lib/notify/schedule";
 import { processDueJobs } from "@/lib/sync/process";
 import { writeClientsSheet } from "@/lib/clients/sheet";
 
-// Called by the scheduler every 5 minutes with CRON_SECRET.
+// Called by the scheduler with CRON_SECRET (vercel.json: every 15 minutes from 7:00 to 21:59 Manila).
 export async function POST(request: Request) {
   if (!hasCronSecret(request)) return Response.json({ error: "Unauthorized" }, { status: 401 });
 

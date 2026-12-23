@@ -29,3 +29,13 @@ Done on 17 Dec 2026: photocopy papers (original to follow), IN documents open to
    - At the end the PRICELIST tab is view only and the app keeps it updated.
    - Move on only when the manager says the app is as quick as the sheet. The manager tries it on the test copy first.
    - Still to ask: what the manager does most often in PRICELIST, and on a computer or a phone?
+
+5. Telegram notifications: what I still have to do (23 Dec 2026). The app's part is done.
+   - Vercel > the project > Settings > Environment Variables:
+     - CRON_SECRET must be there (any long random text, 16 characters or more). Without it, messages only go out while someone has the app open.
+     - APP_URL and APP_BASE_URL: if one has mad.dryveph.io, change it to https://gold-aces-inventory-zl3e.vercel.app
+     - After any change there: redeploy, or it does not count.
+   - Vercel > Observability > Schedules: "sync-run" should be on the list and its runs should succeed.
+   - Each person connects once: open @gold_aces_grok_bot in Telegram, press Start, then in the app open My Telegram, type the Telegram ID (@userinfobot tells it), press Send me a code, type the code. I can see who is connected at the bottom of My Telegram.
+   - Start with the Buying team: they get "Cars lacking documents" every 3 days at 9:00 AM.
+   - Test mode (PRICELIST_TEST_MODE) is still on: no message for a new unit, or for a car marked for repair on the sheet, until it is off. Do number 3 first.

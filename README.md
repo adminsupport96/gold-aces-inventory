@@ -100,7 +100,7 @@ Caddyfile (backed up first, checked before it is applied, undone automatically i
    After switching to OCR.space, stop the old container once: `docker compose stop ocr && docker compose rm -f ocr` (in `/opt/mad-receipts`).
 7. **Undo everything:** `bash deploy/rollback.sh <the Caddyfile backup path printed by the installer>`.
 
-Background jobs run from `/etc/cron.d/mad-receipts` (sync every 5 minutes, reminder daily 8:00 AM Manila).
+On Vercel, `vercel.json` runs `/api/sync/run` every 15 minutes, 7:00 to 21:59 Manila (set `CRON_SECRET` in the project's settings). On a VPS, background jobs run from `/etc/cron.d/mad-receipts` (sync every 5 minutes, reminder daily 8:00 AM Manila).
 Logs: `docker logs -f mad-receipts`. Status: `docker ps`.
 
 ### Automatic deploys (GitHub Actions)

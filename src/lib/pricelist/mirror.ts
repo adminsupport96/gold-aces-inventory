@@ -6,15 +6,17 @@ import { sheetModified } from "@/lib/google/sheets";
 import { loadSales } from "@/lib/sold/sheet";
 import { earlierRound, latestArrivals, soldSince } from "@/lib/sold/to-move";
 import { allRows } from "@/lib/supabase/select-all";
-import { priceListSheetOn, priceListTestMode, readNewUnitTabs, readOlderPlates } from "./sheet";
-import { mirrorPatch, PAPER_NAMED, planSheetCars, sheetUnits, SHEET_OWNED, type AppCar, type SheetUnit } from "./sheet-rows";
+import { normalizePlate } from "@/lib/rules/plate";
+import { priceListSheetOn, priceListTestMode, readNewUnits, readNewUnitTabs, readOlderPlates, readPriceListValues } from "./sheet";
+import { mirrorPatch, PAPER_NAMED, planSheetCars, priceListDetails, sheetUnits, SHEET_OWNED, type AppCar, type SheetUnit } from "./sheet-rows";
 
 // The sheet is the list of cars (16 Dec 2026). The new units tabs ("2026 NEW UNITS", "2027 NEW UNITS"...) say which cars Gold Aces has; the app
 // keeps a car record for each one not SOLD on the sold units sheet, for what the sheet does not hold (the papers, the case, the seller, the sale).
 // - A car on a tab and not in the app is made, from its row (no Drive folder: that is made with the first photo). Its history starts "(created)", source "sheet".
 // - The stock facts (SHEET_OWNED) follow the sheet; the papers' wording (PAPER_NAMED: make, color, year, registered owner) is only filled while
 //   blank, a difference is a warning on the car's page.
-// - A car the app made, with nothing on it yet, leaves again when its row goes (a fixed typo) or it is SOLD. Any other car is never removed by itself.
+// - A car the app made, with nothing on it yet, leaves again when its rows go (also from PRICELIST) or it is SOLD. Any other car is never removed by itself.
+// - A car an Admin cleared, or that is only on PRICELIST, is made again from its row when it is opened (carFromSheet).
 // Nothing is written to any sheet here.
 
 type Row = Record<string, unknown>;
@@ -24,13 +26,13 @@ const page = (q: PromiseLike<unknown>) => q as PromiseLike<{ data: Row[] | null;
 /** Everything the app needs to follow the sheet, read once: the sheet's cars, their SOLD state, the app's cars and what is on them. Read only. */
 export async function readSheetPicture() {
   const db = docsDb();
-  const [tabs, sales, kept, current, made, removed, older] = await Promise.all([
+  const [tabs, sales, kept, current, made, priceList, older] = await Promise.all([
     readNewUnitTabs(),
     loadSales(),
     keptArrivals(),
     allRows<Row>((from, to) => page(db.from("docs_units_current").select(COLS).order("id").range(from, to))),
     allRows<Row>((from, to) => page(db.from("docs_unit_history").select("unit_id").eq("field", "(created)").eq("source", "sheet").order("unit_id").range(from, to))),
-    allRows<Row>((from, to) => page(db.from("docs_units").select("plate_no").not("archived_at", "is", null).eq("last_change_source", "removed").order("plate_no").range(from, to))),
+    readPriceListValues(),
     readOlderPlates(),
   ]);
   if (current.error) throw new Error(`The car records could not be read: ${current.error.message}`);
@@ -54,8 +56,40 @@ export async function readSheetPicture() {
   const sold = soldSince(sales, arrived);
   const soldPlates = new Set([...sold].filter(([, s]) => s === "SOLD").map(([p]) => p));
   const app: AppCar[] = rows.map((r) => ({ id: String(r.id), plate: String(r.plate_no), sold: r.stock_state === "Sold" || soldPlates.has(String(r.plate_no)), madeBySheet: madeIds.has(String(r.id)), hasWork: work.has(String(r.plate_no)) }));
-  const plan = planSheetCars(units, soldPlates, app, new Set((removed.data ?? []).map((r) => String(r.plate_no))), older);
+  const plan = planSheetCars(units, soldPlates, app, new Set(priceList.map((r) => normalizePlate(r[8] || r[7] || "")).filter(Boolean)), older);
   return { tabs, units, sold, sales, kept, rows, plan };
+}
+
+/** One car record from what its row on the sheet says, last on the sale list. */
+async function makeCar(plate: string, details: Record<string, string>) {
+  const db = docsDb();
+  const { data: last } = await db.from("docs_units").select("stock_order").order("stock_order", { ascending: false }).limit(1);
+  return db.from("docs_units").insert({
+    plate_no: plate, plate_display: formatPlate(plate), ...mirrorPatch({}, details), arrival_raw: details.arrival_date || null,
+    source: "app", last_change_source: "sheet", created_by: null, updated_by: null, stock_state: "Onhand", in_stock: true, stock_order: Number(last?.[0]?.stock_order ?? 0) + 1,
+  });
+}
+
+/** What the sheet says of one car: its latest NEW UNITS row and its PRICELIST row, the one that arrived later first. Null: on neither (or no sheet). Read only. */
+export async function sheetDetails(plate: string): Promise<Record<string, string> | null> {
+  if (!priceListSheetOn()) return null;
+  const key = normalizePlate(plate);
+  const [units, priceList] = await Promise.all([readNewUnits(), readPriceListValues()]);
+  const unit = units.filter((u) => u.plate === key).at(-1)?.details, listed = priceListDetails(priceList, key);
+  if (!unit || !listed) return unit ?? listed;
+  return (listed.arrival_date ?? "") > (unit.arrival_date ?? "") ? { ...unit, ...listed } : { ...listed, ...unit };
+}
+
+/** A car on the sheet with no record in the app (an Admin cleared it, or it was never added) gets one from its row. False: it is not on the sheet. */
+export async function carFromSheet(plate: string): Promise<boolean> {
+  const key = normalizePlate(plate), details = await sheetDetails(key);
+  if (!details) return false;
+  const { data: there, error: unread } = await docsDb().from("docs_units_current").select("id").eq("plate_no", key).maybeSingle();
+  if (unread) throw new Error(`The car could not be read: ${unread.message}`);
+  if (there) return true;
+  const { error } = await makeCar(key, details);
+  if (error && error.code !== "23505") throw new Error(`The car could not be made from the sheet: ${error.message}`); // 23505: someone opened it at the same moment
+  return true;
 }
 
 /** Makes, updates and removes the car records so the app follows the sheet. */
@@ -80,18 +114,9 @@ export async function mirrorFromSheet(): Promise<{ created: string[]; changed: s
     if (error) console.error(`sheet mirror: ${row.plate_no}: ${error.message}`); else out.changed.push(String(row.plate_no));
   }
 
-  if (plan.create.length) {
-    const { data: last } = await db.from("docs_units").select("stock_order").order("stock_order", { ascending: false }).limit(1);
-    let order = Number(last?.[0]?.stock_order ?? 0);
-    for (const u of plan.create) {
-      const fields = mirrorPatch({}, u.details);
-      const plateText = formatPlate(u.plate);
-      const { error } = await db.from("docs_units").insert({
-        plate_no: u.plate, plate_display: plateText, ...fields, arrival_raw: u.details.arrival_date || null,
-        source: "app", last_change_source: "sheet", created_by: null, updated_by: null, stock_state: "Onhand", in_stock: true, stock_order: ++order,
-      });
-      if (error) console.error(`sheet mirror: could not make ${u.plate}: ${error.message}`); else out.created.push(u.plate);
-    }
+  for (const u of plan.create) {
+    const { error } = await makeCar(u.plate, u.details);
+    if (error) console.error(`sheet mirror: could not make ${u.plate}: ${error.message}`); else out.created.push(u.plate);
   }
 
   for (const car of plan.remove) {

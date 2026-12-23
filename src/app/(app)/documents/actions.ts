@@ -37,6 +37,7 @@ import { adminFix, afterReading, handoffUnit, returnUnit, saveDetails, setHandof
 import { normalizePlate } from "@/lib/rules/plate";
 import { manilaToday } from "@/lib/dates";
 import { createAdminClient } from "@/lib/supabase/admin";
+import { carFromSheet } from "@/lib/pricelist/mirror";
 import { newUnitOnSheet, putOnPriceList, sendWhenReady } from "@/lib/pricelist/send";
 import { loadSales } from "@/lib/sold/sheet";
 import { isRepairKey, OTHER_MAX, repairProblems, TYPED_MAX } from "@/lib/repairs/checklist";
@@ -619,17 +620,25 @@ export async function updateRegisterAction(plate: string): Promise<Done> {
   }, (message) => ({ ok: false as const, message }));
 }
 
-/** Admin only: take a car out of Gold Aces (entered by mistake). Archived, not destroyed; refused while the car has an AR. */
-export async function removeUnitAction(plate: string): Promise<Done> {
+/** Admin only: clear a car's data and documents. A car on the sheet stays, with only what its row says (`stays`); any other leaves the app. Refused for a sold car or one with an AR. */
+export async function removeUnitAction(plate: string): Promise<Done & { stays?: boolean; folderLeft?: boolean }> {
   const user = await requireAdmin();
   const p = plateSchema.safeParse(plate);
   if (!p.success) return { ok: false, message: "Bad plate." };
   const r = await guard(() => removeUnit(p.data, user.id), (message) => ({ ok: false as const, message }));
   if (!r.ok) return r;
   revalidatePath("/documents", "layout"); revalidatePath("/cars");
-  if ("folderLeft" in r && r.folderLeft) return { ok: true, message: r.message }; // the person must hear that the Drive folder is still there
+  if (r.stays || r.folderLeft) return r; // the car's page stays open, or the person must hear that the Drive folder is still there
   // straight to Car documents in the same answer (19 Dec 2026): the removed car's page is not drawn again first, then the list twice
   redirect("/documents");
+}
+
+/** A car on the sheet with no record in the app gets one from its row, so its page opens. Everyone who opens cars. */
+export async function openFromSheetAction(plate: string): Promise<Done> {
+  await requireModule("register");
+  const p = plateSchema.safeParse(plate);
+  if (!p.success) return { ok: false, message: "Bad plate." };
+  return guard<Done>(async () => (await carFromSheet(p.data)) ? { ok: true, message: "" } : { ok: false, message: "It is not on the sheet." }, (message) => ({ ok: false, message }));
 }
 
 const fixSchema = z.discriminatedUnion("kind", [

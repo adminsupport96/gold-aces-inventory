@@ -213,11 +213,11 @@ describe("the app follows the NEW UNITS tabs by itself", () => {
     const gone = [...car("GAI2078")]; gone[12] = "UNIT NOT BOUGHT-NA INPUT";
     expect(sheetUnits([...head, gone, car("ABC1234")]).map((u) => u.plate)).toEqual(["ABC1234"]);
   });
-  it("makes the cars on a tab that are not in the app and not SOLD, and not one a person removed", async () => {
+  it("makes the cars on a tab that are not in the app and not SOLD, one an Admin cleared too", async () => {
     const { planSheetCars } = await import("@/lib/pricelist/sheet-rows");
     const units = sheetUnits([...head, car("AAA1111"), car("BBB2222"), car("CCC3333"), car("DDD4444")], "2026 NEW UNITS");
-    const p = planSheetCars(units, new Set(["BBB2222"]), [app("CCC3333")], new Set(["DDD4444"]));
-    expect(p.create.map((u) => u.plate)).toEqual(["AAA1111"]);
+    const p = planSheetCars(units, new Set(["BBB2222"]), [app("CCC3333")], new Set());
+    expect(p.create.map((u) => u.plate)).toEqual(["AAA1111", "DDD4444"]);
     expect(p.create[0]).toMatchObject({ tab: "2026 NEW UNITS", row: 3 });
     expect(p.remove).toEqual([]);
   });
@@ -229,6 +229,18 @@ describe("the app follows the NEW UNITS tabs by itself", () => {
     ], new Set());
     expect(p.remove.map((a) => a.plate)).toEqual(["TYPO111", "SOLD111"]);
     expect(p.orphans.map((a) => a.plate)).toEqual(["PAPR111", "HAND111"]); // still in stock, on no tab: for a person
+  });
+  it("keeps a car it made that is only on PRICELIST, until that row goes too or it is SOLD", async () => {
+    const { planSheetCars } = await import("@/lib/pricelist/sheet-rows");
+    const made = [app("LIST111", { madeBySheet: true }), app("LIST222", { madeBySheet: true })];
+    expect(planSheetCars([], new Set(["LIST222"]), made, new Set(["LIST111", "LIST222"])).remove.map((a) => a.plate)).toEqual(["LIST222"]);
+    expect(planSheetCars([], new Set(), made, new Set()).remove).toHaveLength(2);
+  });
+  it("reads a car's details from its PRICELIST row", async () => {
+    const { priceListDetails } = await import("@/lib/pricelist/sheet-rows");
+    const row = ["1", "19", "TOYOTA VIOS 1.3 E", "Red", "62TKM", "AT", "490", "", "ABC 1234", "", "", "2ND/CEBU", "12/4/2026", "RESERVED - X 12/5"];
+    expect(priceListDetails([["", "YM", "MAKE"], row], "abc-1234")).toEqual({ arrival_date: "2026-12-04", year_model: "19", make: "TOYOTA", model_variant: "VIOS 1.3 E", color: "RED", mileage: "62000", trans: "AT", owner_no: "2", mo_file: "CEBU" });
+    expect(priceListDetails([["", "YM", "MAKE"], row], "XYZ9999")).toBeNull();
   });
   it("a car on an older NEW UNITS tab (2025) is on a tab: not listed as on no tab, never removed, and not made from there", async () => {
     const { planSheetCars } = await import("@/lib/pricelist/sheet-rows");

@@ -9,33 +9,33 @@ import { Card, CardContent } from "@/components/ui/card";
 import { removeUnitAction } from "../actions";
 import { CardIcon, FoldMark } from "./card-icon";
 
-/** Admin only. A car entered by mistake leaves Gold Aces: its record is archived (kept, with who and when), the Drive folder is never touched. */
+/** Admin only. Clears what the app saved on the car and its papers. A car on the sheet stays, with only what its row says; any other leaves the app. */
 export function RemoveCarCard({ plate, name }: { plate: string; name: string }) {
   const router = useRouter();
   const [sure, setSure] = useState(false);
   const [busy, setBusy] = useState(false);
   async function remove() {
     setBusy(true);
-    const r = await removeUnitAction(plate); // on success the server opens Car documents itself: only a refusal, or a folder left in Drive, comes back
-    setBusy(false);
-    if (r && !r.ok) { toast.error(r.message); setSure(false); }
-    else if (r?.ok) { toast.warning(r.message, { duration: 15_000 }); router.push("/documents"); }
+    const r = await removeUnitAction(plate); // a car that left the app: the server opens Documents itself, unless its Drive folder is still there
+    setBusy(false); setSure(false);
+    if (r && !r.ok) toast.error(r.message);
+    else if (r?.ok) { (r.folderLeft ? toast.warning : toast.success)(r.message, { duration: 15_000 }); if (r.stays) router.refresh(); else router.push("/documents"); }
   }
   return (
     <Card id="remove-car" className="gap-0 py-0">
       <details className="group">
-      <summary className="flex cursor-pointer list-none flex-wrap items-center gap-3 px-4 py-3 font-heading text-base font-medium transition-colors hover:bg-muted max-lg:p-3"><CardIcon tint="bg-rose-600"><Trash2 /></CardIcon>Remove this car (Admin)<FoldMark /></summary>
+      <summary className="flex cursor-pointer list-none flex-wrap items-center gap-3 px-4 py-3 font-heading text-base font-medium transition-colors hover:bg-muted max-lg:p-3"><CardIcon tint="bg-rose-600"><Trash2 /></CardIcon>Clear this car&apos;s data (Admin)<FoldMark /></summary>
       <CardContent className="pb-4 space-y-3 text-sm">
-        <p className="text-muted-foreground">For a car added by mistake or twice. It leaves every list, and its photos stay in the Drive trash for 30 days. A car with an AR can&apos;t be removed.</p>
+        <p className="text-muted-foreground">Deletes what is saved here. A car still on the sheet stays; to remove it fully, delete its rows there too. Sold cars and cars with an AR can&apos;t be cleared.</p>
         {sure ? (
           <div className="space-y-2 rounded-lg bg-red-50 p-3 text-red-900 dark:bg-red-500/10 dark:text-red-200">
-            <p className="font-medium">Remove {name} ({plate}) from the app? Its folder and photos go to the Drive trash.</p>
+            <p className="font-medium">Clear {name} ({plate})? Its details, seller and documents go. Its Drive folder stays in the trash for 30 days.</p>
             <div className="flex flex-wrap gap-2">
-              <Button variant="destructive" disabled={busy} onClick={remove}>{busy ? "Removing…" : "Yes, remove this car"}</Button>
+              <Button variant="destructive" disabled={busy} onClick={remove}>{busy ? "Clearing…" : "Yes, clear it"}</Button>
               <Button variant="ghost" disabled={busy} onClick={() => setSure(false)}>Keep it</Button>
             </div>
           </div>
-        ) : <Button variant="outline" onClick={() => setSure(true)}><Trash2 /> Remove this car</Button>}
+        ) : <Button variant="outline" onClick={() => setSure(true)}><Trash2 /> Clear this car&apos;s data</Button>}
       </CardContent>
       </details>
     </Card>

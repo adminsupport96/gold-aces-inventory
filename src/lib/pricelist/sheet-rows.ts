@@ -178,6 +178,14 @@ export function sheetUnits(values: string[][], tab = ""): SheetUnit[] {
   return out;
 }
 
+/** A car's PRICELIST row (its last one) as the same details, read by the new units tab's own rules; null when it is not on PRICELIST. */
+export function priceListDetails(values: string[][], plate: string): Record<string, string> | null {
+  const key = normalizePlate(plate), r = values.slice(1).filter((x) => normalizePlate(x[8] || x[7]) === key).at(-1);
+  if (!r) return null;
+  const km = checkMileage(r[4]);
+  return sheetUnits([[r[12], "", r[1], r[2], r[3], (km.ok && km.value) || "", r[5], r[7], key, "", r[11]]])[0]?.details ?? {};
+}
+
 /** The new units tab's headings A to N, to show the row before it is sent. */
 export const NEW_UNIT_HEADINGS = ["Date Arrived", "Units", "YM", "MAKE", "COLOR", "ODO", "TRANS", "CONDUCTION", "PLATE #", "FUEL", "ORIGIN", "OWNER", "REMARKS", "w/ spare key"];
 
@@ -309,18 +317,18 @@ export const MAX_NEW_CARS = 30;
 export interface AppCar { id: string; plate: string; sold: boolean; madeBySheet: boolean; hasWork: boolean }
 /**
  * What the app does to follow the new units tabs. The sheet is the list of cars: a car on a tab, not SOLD on the sold units sheet and not in the
- * app is made (`create`). A car the app made itself, with nothing on it yet (no photo, folder, sale or AR), leaves again when its plate is no
- * longer on a tab or it is SOLD (`remove`: a fixed typo, a deleted row). A car still in stock that is on no tab is never removed by itself:
- * it is listed (`orphans`) for a person. A plate a person removed is not made again (`removedByPerson`).
+ * app is made (`create`), also one an Admin cleared (23 Dec 2026: only its rows' leaving the sheet takes a car out of the app). A car the app made
+ * itself, with nothing on it yet (no photo, folder, sale or AR), leaves again when its plate is on no tab and not on PRICELIST (`listed`), or it is
+ * SOLD (`remove`: a fixed typo, a deleted row). A car still in stock that is on no tab is never removed by itself: it is listed (`orphans`) for a person.
  */
-export function planSheetCars(units: SheetUnit[], sold: Set<string>, app: AppCar[], removedByPerson: Set<string>, older: Set<string> = new Set()): { create: SheetUnit[]; remove: AppCar[]; orphans: AppCar[]; blocked: number } {
+export function planSheetCars(units: SheetUnit[], sold: Set<string>, app: AppCar[], listed: Set<string>, older: Set<string> = new Set()): { create: SheetUnit[]; remove: AppCar[]; orphans: AppCar[]; blocked: number } {
   const onSheet = new Map<string, SheetUnit>();
   for (const u of units) onSheet.set(u.plate, u); // the newest tab and the last row win
   const inApp = new Set(app.map((a) => a.plate));
-  const create = [...onSheet.values()].filter((u) => !inApp.has(u.plate) && !sold.has(u.plate) && !removedByPerson.has(u.plate));
+  const create = [...onSheet.values()].filter((u) => !inApp.has(u.plate) && !sold.has(u.plate));
   // `older`: the plates on the tabs before 2026 (2025 NEW UNITS): on a tab too, but no car is made from there
   const onATab = (plate: string) => onSheet.has(plate) || older.has(plate);
-  const remove = app.filter((a) => a.madeBySheet && !a.hasWork && (!onATab(a.plate) || sold.has(a.plate)));
+  const remove = app.filter((a) => a.madeBySheet && !a.hasWork && ((!onATab(a.plate) && !listed.has(a.plate)) || sold.has(a.plate)));
   const orphans = app.filter((a) => !a.sold && !onATab(a.plate) && !remove.includes(a));
   return create.length > MAX_NEW_CARS ? { create: [], remove, orphans, blocked: create.length } : { create, remove, orphans, blocked: 0 };
 }

@@ -1,10 +1,10 @@
 import { Suspense } from "react";
-import { notFound } from "next/navigation";
 import Link from "next/link";
-import { ArrowRight, BadgeCheck, History, Wrench } from "lucide-react";
+import { ArrowRight, BadgeCheck, History, SearchX, Wrench } from "lucide-react";
 import { PageHeader } from "@/components/layout/page-header";
 import { Pill } from "@/components/shared/status-badge";
 import { Button } from "@/components/ui/button";
+import { EmptyState } from "@/components/shared/empty-state";
 import { PageSkeleton } from "@/components/shared/page-skeleton";
 import { requireModule } from "@/lib/auth";
 import { archiveTotal, type ArchiveFile } from "@/lib/docs/payments";
@@ -32,9 +32,11 @@ import { workForPlate } from "@/lib/grokbot/store";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { loadRegisterRow } from "@/lib/docsbible/grid-server";
 import { registerDiff } from "@/lib/docsbible/sync";
+import { sheetDetails } from "@/lib/pricelist/mirror";
 import { AboutCard } from "./about-card";
 import { CardIcon } from "./card-icon";
 import { FoldCard, FOLDS } from "./fold-card";
+import { FromSheet } from "./from-sheet";
 import { CarArt, CarOutline, paintOf } from "../../cars/car-art";
 import { StatusDot } from "../../cars/car-record";
 import { availabilityOfState } from "@/lib/cars/from-db";
@@ -335,7 +337,11 @@ function RepairsCard({ repairs }: { repairs: CarFacts["repairs"] }) {
 async function RegisterOnly({ plate, userId, role, modules, canAct, canUpload, wanted }: { plate: string; userId: string; role: Role; modules: string[]; canAct: boolean; canUpload: boolean; wanted: string | string[] | undefined }) {
   const key = normalizePlate(plate);
   const register = await loadRegisterRow(key).catch(() => null);
-  if (!register) notFound();
+  if (!register) {
+    // no record: an Admin cleared it, or it is only on the sheet. It is made from its row; on neither, there is no such car (23 Dec 2026: this was a plain 404)
+    const onSheet = await sheetDetails(key).catch(() => null);
+    return <div className="space-y-4"><PageHeader title={key} />{onSheet ? <FromSheet plate={key} /> : <EmptyState icon={SearchX} title="This car is not in the app" description="It is not on PRICELIST or NEW UNITS either." action={<Button variant="outline" nativeButton={false} render={<Link href="/cars" />}>Car Inventory</Button>} />}</div>;
+  }
   const [facts, transfers, hand, settings] = await Promise.all([loadCarFacts(key).catch(() => ({ unit: null, repairs: [] } as CarFacts)), seesSales(role) ? loadTransfers(key) : Promise.resolve(null), handoffOf(key).catch(() => null), getSettings()]);
   const recipient = settings.print.transmittalReceiver || "the receiver";
   const data: CarViewData = {

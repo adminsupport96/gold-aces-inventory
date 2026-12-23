@@ -382,15 +382,15 @@ test("Buying adds photos by typing only the plate: the folder is made, the photo
   await dialog.getByRole("button", { name: "Yes, remove it" }).click();
   await expect(async () => expect((await adminClient().from("folder_files").select("id").eq("plate_no", "ZZT7010")).data?.length ?? 0).toBe(before - 1)).toPass({ timeout: 30_000 });
 
-  // only an Admin can remove the car itself; Documentation does not see the button
+  // only an Admin can clear the car itself (no sheet here, so it leaves the app); Documentation does not see the button
   await docs.goto("/documents/ZZT7010?tab=details");
   await expect(docs.getByText("Repairs of this car")).toBeVisible();
-  await expect(docs.getByRole("button", { name: "Remove this car" })).toHaveCount(0);
+  await expect(docs.getByRole("button", { name: "Clear this car's data" })).toHaveCount(0);
   const admin = await as(browser, "admin");
   await admin.goto("/documents/ZZT7010?tab=details");
-  await admin.getByText("Remove this car (Admin)").click();
-  await admin.getByRole("button", { name: "Remove this car" }).click();
-  await admin.getByRole("button", { name: "Yes, remove this car" }).click();
+  await admin.getByText("Clear this car's data (Admin)").click();
+  await admin.getByRole("button", { name: "Clear this car's data" }).click();
+  await admin.getByRole("button", { name: "Yes, clear it" }).click();
   await admin.waitForURL("**/documents");
   const gone = await adminClient().from("docs_units_current" as never).select("id" as never).eq("plate_no", "ZZT7010") as unknown as { data: unknown[] };
   expect(gone.data).toHaveLength(0);

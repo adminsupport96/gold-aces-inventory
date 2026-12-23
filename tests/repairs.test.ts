@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { appendNote, cleanItem, cleanStatus, isOpen, isOverdue, remarksAfterRepairs, repairRemark, stageOf, stateAfterRepairs } from "@/lib/repairs/model";
+import { appendNote, cleanItem, cleanStatus, isOpen, isOverdue, stageOf, stateAfterRepairs, withForRepair } from "@/lib/repairs/model";
 
 describe("repairs", () => {
   it("is open while in an open status, never when it was rejected", () => {
@@ -19,18 +19,12 @@ describe("repairs", () => {
     expect(cleanStatus("done")).toBe("DONE");
     expect(cleanStatus("maybe tomorrow")).toBeNull();
   });
-  it("writes the open repairs into PRICELIST's REMARKS and takes only its own words out again", () => {
-    const door = "FOR REPAIR - LEFT FRONT DOOR REPAINT";
-    expect(repairRemark(["Left Front Door Repaint", "Aircon"])).toBe(`${door}, AIRCON`);
-    expect(remarksAfterRepairs("", [], ["Left front door repaint"])).toBe(door);
-    expect(remarksAfterRepairs(door, ["Left front door repaint"], ["Left front door repaint", "Aircon"])).toBe(`${door}, AIRCON`);
-    expect(remarksAfterRepairs(`${door} | BIG DROP`, ["Left front door repaint"], [])).toBe("BIG DROP");
-    expect(remarksAfterRepairs("RESERVED - DAVID 11/2 | BIG DROP", [], ["Left front door repaint"])).toBe(`RESERVED - DAVID 11/2 | ${door} | BIG DROP`);
-    // a person's own words are never changed
-    expect(remarksAfterRepairs("FOR REPAIR - 48V BATTERY", [], ["Aircon"])).toBe("FOR REPAIR - 48V BATTERY");
-    expect(remarksAfterRepairs("FOR REPAIR - 48V BATTERY", ["Aircon"], [])).toBe("FOR REPAIR - 48V BATTERY");
-    // the same report sent again (the first write failed) still marks the row
-    expect(remarksAfterRepairs("", ["Aircon"], ["Aircon"])).toBe("FOR REPAIR - AIRCON");
+  it("writes only FOR REPAIR in REMARKS, once, and leaves what a person typed", () => {
+    expect(withForRepair("")).toBe("FOR REPAIR");
+    expect(withForRepair("BIG DROP")).toBe("FOR REPAIR | BIG DROP");
+    expect(withForRepair("RESERVED - DAVID 11/2 | BIG DROP")).toBe("RESERVED - DAVID 11/2 | FOR REPAIR | BIG DROP");
+    expect(withForRepair("FOR REPAIR - 48V BATTERY")).toBe("FOR REPAIR - 48V BATTERY");
+    expect(withForRepair("POSTED FOR REPAIR 10/24")).toBe("POSTED FOR REPAIR 10/24");
   });
   it("needs a problem and trims the rest", () => {
     expect(cleanItem({ problem: "  " })).toBeNull();

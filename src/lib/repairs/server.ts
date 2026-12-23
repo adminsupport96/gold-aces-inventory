@@ -3,7 +3,7 @@ import { manilaToday } from "@/lib/dates";
 import { docsDb } from "@/lib/docsbible/review-server";
 import { priceListSheetOn, writeRemarks } from "@/lib/pricelist/sheet";
 import { normalizePlate } from "@/lib/rules/plate";
-import { appendNote, cleanItem, cleanStatus, displayText, dueDate, isOpen, remarksAfterRepairs, stateAfterRepairs, type Approval, type ItemInput, type Repair } from "./model";
+import { appendNote, cleanItem, cleanStatus, displayText, dueDate, isOpen, stateAfterRepairs, type Approval, type ItemInput, type Repair, withForRepair } from "./model";
 import { allRows } from "@/lib/supabase/select-all";
 
 const COLS = "id, key, unit_id, plate_no, ym, brand, vehicle, problem, happened_on, happened_raw, solution, supplier, company, est_timeline, due_on, status, approval, approved_by, approved_at, reject_reason, reported_by, created_at, can_display";
@@ -41,19 +41,19 @@ async function syncCarRepairState(plate: string, open: number): Promise<void> {
   if (next) await docsDb().from("docs_units").update({ stock_state: next, last_change_source: "repairs" }).eq("id", car.id);
 }
 
-/** The open repairs that take the car off display, the oldest first: "cannot be displayed" and Unstated (one it can be shown with leaves it for sale). */
-export async function offDisplayRepairs(plate: string): Promise<string[]> {
-  const { data, error } = await docsDb().from("car_repairs").select("problem, status, can_display").eq("plate_no", plate).eq("approval", "approved").order("created_at").order("id").limit(500);
+/** How many open repairs take the car off display: "cannot be displayed" and Unstated (one it can be shown with leaves it for sale). */
+export async function offDisplayRepairs(plate: string): Promise<number> {
+  const { data, error } = await docsDb().from("car_repairs").select("status, can_display").eq("plate_no", plate).eq("approval", "approved").limit(500);
   if (error) throw new Error(`The car's repairs could not be read: ${error.message}`);
-  return (data ?? []).filter((r) => r.can_display !== true && isOpen({ status: r.status as string | null, approval: "approved" })).map((r) => (r.problem as string | null) ?? "A REPAIR");
+  return (data ?? []).filter((r) => r.can_display !== true && isOpen({ status: r.status as string | null, approval: "approved" })).length;
 }
 
-/** A car's open repairs changed: its status in the app and its PRICELIST REMARKS follow. What to tell the person when the sheet could not be written. */
-async function repairsChanged(plate: string, before: string[]): Promise<string | undefined> {
+/** A car's open repairs changed: its status in the app follows, and its first one writes FOR REPAIR in PRICELIST's REMARKS. What to tell the person when the sheet could not be written. */
+async function repairsChanged(plate: string, before: number): Promise<string | undefined> {
   const now = await offDisplayRepairs(plate);
-  await syncCarRepairState(plate, now.length);
-  if (!priceListSheetOn()) return undefined;
-  try { await writeRemarks(plate, (cell) => remarksAfterRepairs(cell, before, now)); } catch (e) {
+  await syncCarRepairState(plate, now);
+  if (before || !now || !priceListSheetOn()) return undefined;
+  try { await writeRemarks(plate, withForRepair); } catch (e) {
     const why = e instanceof Error ? e.message : "unknown";
     console.error("repair remark:", why);
     return `PRICELIST's REMARKS was not changed (${why}).`;
@@ -108,7 +108,7 @@ export async function updateRepair(id: string, u: RepairUpdate, by: Actor): Prom
   if (u.company !== undefined) patch.company = u.company.trim().slice(0, 100) || null;
   if (u.note?.trim()) patch.solution = appendNote(job.solution as string | null, u.note, manilaToday());
   if (!Object.keys(patch).length) return { ok: false, error: "Nothing to change." };
-  const moves = !!patch.status || "can_display" in patch, before = moves ? await offDisplayRepairs(job.plate_no as string) : [];
+  const moves = !!patch.status || "can_display" in patch, before = moves ? await offDisplayRepairs(job.plate_no as string) : 0;
   const { error } = await db.from("car_repairs").update(patch).eq("id", id);
   if (error) return { ok: false, error: `Could not save: ${error.message}` };
   if (patch.status) await event(id, "status", String(patch.status), by);

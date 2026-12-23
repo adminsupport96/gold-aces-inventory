@@ -4,7 +4,6 @@ import { kindOfFile } from "@/lib/docs/ocr/fields";
 import { keptArrivals } from "@/lib/docs/rebuy";
 import { loadCar } from "@/lib/docs/service";
 import { docsDb } from "@/lib/docsbible/review-server";
-import { repairRemark } from "@/lib/repairs/model";
 import { offDisplayRepairs } from "@/lib/repairs/server";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { normalizePlate } from "@/lib/rules/plate";
@@ -58,7 +57,7 @@ export async function sendToPriceList(plate: string): Promise<string | null> {
   const section = PRICELIST_SECTION[String(f.body_type ?? "").toUpperCase()];
   if (!section) return "It is not on PRICELIST yet: it has no body type. Add its row there by hand.";
   const row = priceListRow(key, f);
-  row[13] = repairRemark(await offDisplayRepairs(key).catch(() => [])); // REMARKS: a car put here late may have open repairs already; unread, the car still gets its row
+  if (await offDisplayRepairs(key).catch(() => 0)) row[13] = "FOR REPAIR"; // REMARKS: a car put here late may have open repairs already; unread, the car still gets its row
   const w = await insertPriceListRow(row, section);
   return w ? `It is on PRICELIST, row ${w.row} (${section}), in gray until its papers are VALIDATED.` : "It is already on PRICELIST.";
 }

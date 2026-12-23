@@ -69,17 +69,12 @@ export function stateAfterRepairs(current: string | null, openCount: number): st
   return null;
 }
 
-/** The repairs as the team types them in PRICELIST's REMARKS: "FOR REPAIR - LEFT FRONT DOOR REPAINT, AIRCON"; empty with none. */
-export const repairRemark = (problems: readonly string[]): string => (problems.length ? `FOR REPAIR - ${problems.map(norm).join(", ")}`.replace(/\s*\|\s*/g, " / ").slice(0, 250).trim() : "");
-
-/** The REMARKS cell after a car's open repairs went from `before` to `after`: only the app's own FOR REPAIR part changes, a person's words stay
- *  (their own FOR REPAIR note too). A status (RESERVED, SOLD) keeps its place in front. */
-export function remarksAfterRepairs(now: string, before: readonly string[], after: readonly string[]): string {
-  const parts = now.split("|").map((x) => x.trim()).filter(Boolean), was = repairRemark(before), to = repairRemark(after);
-  const at = was ? parts.findIndex((x) => norm(x) === was) : -1;
-  if (at >= 0) parts.splice(at, 1, ...(to ? [to] : []));
-  else if (to && !parts.some((x) => /^FOR REPAIR\b/i.test(x))) parts.splice(/^(RESERVED|SOLD)\b/i.test(parts[0] ?? "") ? 1 : 0, 0, to);
-  else return now;
+/** The REMARKS cell of a car that needs repairs: only FOR REPAIR, in front of any note but after a status (RESERVED, SOLD). The Marketing Manager
+ *  changes it from there (23 Dec 2026), so a cell that already says FOR REPAIR stays as it is, and the app never takes it out. */
+export function withForRepair(now: string): string {
+  if (/\bFOR REPAIR\b/i.test(now)) return now;
+  const parts = now.split("|").map((x) => x.trim()).filter(Boolean);
+  parts.splice(/^(RESERVED|SOLD)\b/i.test(parts[0] ?? "") ? 1 : 0, 0, "FOR REPAIR");
   return parts.join(" | ");
 }
 

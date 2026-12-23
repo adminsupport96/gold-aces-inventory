@@ -1,7 +1,7 @@
 import { describe, expect, it, vi } from "vitest";
 
 // Every new unit goes on PRICELIST too, tried again with its NEW UNITS row; a failure is kept in the car's history (22 Dec 2026).
-const h = vi.hoisted(() => ({ insert: vi.fn(), repairs: vi.fn(async (): Promise<string[]> => []), append: vi.fn(async () => ({ tab: "2026 NEW UNITS", row: 9, colored: true })), audit: vi.fn(async () => ({ error: null })) }));
+const h = vi.hoisted(() => ({ insert: vi.fn(), repairs: vi.fn(async () => 0), append: vi.fn(async () => ({ tab: "2026 NEW UNITS", row: 9, colored: true })), audit: vi.fn(async () => ({ error: null })) }));
 vi.mock("@/lib/pricelist/sheet", () => ({ priceListSheetOn: () => true, insertPriceListRow: h.insert, appendNewUnit: h.append, newUnitsTab: async () => "2026 NEW UNITS", readNewUnits: async () => [], readOlderPlates: async () => new Set(), readPriceListValues: async () => [] }));
 vi.mock("@/lib/pricelist/mirror", () => ({ readSheetPicture: vi.fn() }));
 vi.mock("@/lib/repairs/server", () => ({ offDisplayRepairs: h.repairs }));
@@ -18,10 +18,10 @@ describe("a new unit on PRICELIST", () => {
     expect(await sendWhenReady("GNV8342")).toMatch(/Added to 2026 NEW UNITS, row 9/);
     expect(h.insert).toHaveBeenCalledWith(expect.arrayContaining(["GNV8342"]), "CROSSOVER & SUV");
   });
-  it("carries the car's open repairs in REMARKS, and still gets its row when they cannot be read", async () => {
-    h.repairs.mockResolvedValueOnce(["Left Front Door Repaint"]);
+  it("says FOR REPAIR in REMARKS when the car has open repairs, and still gets its row when they cannot be read", async () => {
+    h.repairs.mockResolvedValueOnce(1);
     await putOnPriceList("GNV8342", null);
-    expect(h.insert.mock.calls.at(-1)![0][13]).toBe("FOR REPAIR - LEFT FRONT DOOR REPAINT");
+    expect(h.insert.mock.calls.at(-1)![0][13]).toBe("FOR REPAIR");
     h.repairs.mockRejectedValueOnce(new Error("down"));
     await putOnPriceList("GNV8342", null);
     expect(h.insert.mock.calls.at(-1)![0][13]).toBe("");

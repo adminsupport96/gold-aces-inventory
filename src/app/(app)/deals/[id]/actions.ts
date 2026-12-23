@@ -2,14 +2,16 @@
 
 import { revalidatePath } from "next/cache";
 import { after } from "next/server";
-import { requireAdmin, requireModule, requireSuper } from "@/lib/auth";
+import { requireAdmin, requireModule, requireModuleFor, requireSuper } from "@/lib/auth";
+import { cancelsDeals } from "@/lib/roles";
 import { totals } from "@/lib/deal/math";
 import type { SupabaseClient } from "@supabase/supabase-js";
 import type { Json } from "@/lib/supabase/database.types";
 import { friendlyError } from "@/lib/deal/errors";
+import { isForeignLabel } from "@/lib/deal/payments";
 import { toCentavos, fromCentavos } from "@/lib/rules/money";
 import { createAdminClient } from "@/lib/supabase/admin";
-import { loanReleased, transactionDeleted, voidedOrCancelled } from "@/lib/notify/events";
+import { backOnSale, loanReleased, transactionDeleted, voidedOrCancelled } from "@/lib/notify/events";
 import { deleteTransaction } from "@/lib/deal/delete-server";
 import { cancelSaleRecords } from "@/lib/sales/ensure";
 import { processDueJobs } from "@/lib/sync/process";
@@ -34,16 +36,18 @@ export async function voidReceipt(receiptId: string, reason: string): Promise<Ad
 }
 
 export async function cancelDeal(dealId: string, reason: string, refundText: string): Promise<AdminResult> {
-  const user = await requireAdmin();
-  await requireModule("deals");
+  const user = await requireModuleFor("deals", cancelsDeals);
   if (!uuid(dealId)) return { ok: false, error: "That deal was not found." };
   const refund = refundText.trim() ? toCentavos(refundText) : 0;
   if (refund === null) return { ok: false, error: "The refund is not a valid amount." };
-  const { error } = await createAdminClient().rpc("cancel_deal", { p_actor: user.id, p_deal_id: dealId, p_reason: reason, p_refund: Number(fromCentavos(refund)) });
+  const { data, error } = await createAdminClient().rpc("cancel_deal", { p_actor: user.id, p_deal_id: dealId, p_reason: reason, p_refund: Number(fromCentavos(refund)) });
   if (error) return { ok: false, error: friendlyError(error.message) };
   syncSoon();
   after(() => cancelSaleRecords(dealId).catch((e) => console.error(`[sales] cancel failed: ${e instanceof Error ? e.message : "unknown"}`)));
   after(() => voidedOrCancelled("cancel", user.id, { dealId, reason }));
+  const out = data as { plates?: string[]; docs_given?: string[] } | null;
+  after(() => backOnSale(user.id, { dealId, plates: out?.plates ?? [], docsGiven: out?.docs_given ?? [], reason: `The sale was cancelled: ${reason}` }));
+  revalidatePath("/", "layout"); // the car can be sold again on every screen
   return { ok: true };
 }
 
@@ -226,7 +230,8 @@ export async function editReceipt(receiptId: string, v: Record<string, string>):
   if (!no) return { ok: false, error: "The receipt number is required." };
   if (!isDay(date)) return { ok: false, error: "The receipt date is not a valid date." };
   const { data: pays } = await db.from("receipt_payments").select("id, amount, label, position").eq("receipt_id", receiptId).order("position");
-  const amounts = (pays ?? []).map((p) => ({ id: p.id, was: Number(p.amount), now: toCentavos(v[`p_${p.id}`] ?? "") }));
+  const amounts = (pays ?? []).map((p) => ({ id: p.id, was: Number(p.amount), now: toCentavos(v[`p_${p.id}`] ?? ""), foreign: isForeignLabel(p.label) }));
+  if (amounts.some((a) => a.foreign && a.now !== Math.round(a.was * 100))) return { ok: false, error: "A foreign payment cannot be changed here. Void this receipt and make a new one." };
   if (amounts.some((a) => a.now === null || a.now < 0)) return { ok: false, error: "A payment is not a valid amount." };
   const total = amounts.reduce((n, a) => n + (a.now as number) / 100, 0);
   if (!total && !Number(rc.payout)) return { ok: false, error: "A receipt needs a payment." };

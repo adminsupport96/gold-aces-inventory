@@ -1,6 +1,7 @@
 import { formatPeso, toCentavos } from "@/lib/rules/money";
 import type { AppSettings } from "./settings";
 import { mathInputFromForm, totals, type Totals } from "./math";
+import { rateLooksWrong } from "./payments";
 import type { FormState } from "./types";
 
 export type Step = 1 | 2 | 3 | 4;
@@ -19,7 +20,7 @@ const peso = (v: string) => toCentavos(v) ?? 0;
 export const unitFieldId = (i: number, key: string) => `unit-${i}-${key}`;
 
 /** What stops a receipt from being sent for approval. The server runs the same check. */
-export function missingFields(s: FormState, t: Totals, settings: AppSettings, opts: { continuing: boolean; duplicateDeal?: string; /** an Admin starting a deal must say who sold the car */ needsSoldBy?: boolean }): Missing[] {
+export function missingFields(s: FormState, t: Totals, settings: AppSettings, opts: { continuing: boolean; duplicateDeal?: string; /** an Admin starting a deal must say who sold the car */ needsSoldBy?: boolean; /** a change unit AR: what was paid is carried over, so nothing has to be paid today */ changing?: boolean }): Missing[] {
   const m: Missing[] = [];
   const add = (step: Step, label: string, target: string) => m.push({ step, label, target });
   const req = settings.required;
@@ -55,10 +56,11 @@ export function missingFields(s: FormState, t: Totals, settings: AppSettings, op
     // the documents stand in for part of what the buyer owes, so they cannot be worth more than that
     if (peso(s.lieuAmount) && t.lieu > Math.max(t.due, 0)) add(3, `In-lieu amount (more than the buyer owes: ${formatPeso(Math.max(t.due, 0))})`, "lieuAmount");
   }
-  if (!t.today && t.due > 0) add(4, "Amount paid today", "cash");
+  if (!t.today && t.due > 0 && !opts.changing) add(4, "Amount paid today", "cash");
   const dueText = s.dueMode === "date" ? s.dueDate : s.dueText.trim();
   if (t.balance > 0 && !dueText) add(4, "When the balance will be given", s.dueMode === "date" ? "dueDate" : "dueText");
   s.methods.forEach((x, i) => {
+    if (x.currency && (x.foreign?.trim() || x.rate?.trim()) && !peso(x.amount)) add(4, x.foreign?.trim() ? `Exchange rate of the ${x.currency}` : `Amount in ${x.currency}`, x.foreign?.trim() ? `method-${i}-rate` : `method-${i}-amount`);
     if (x.type === "wallet" && peso(x.amount) && !x.name.trim()) add(4, "Name of a payment method", `method-${i}-name`);
     if (proofsOn && peso(x.amount) && x.proofs.length === 0) add(4, `Proof for ${x.type === "check" ? "the check" : x.name || "the payment"}`, `method-${i}-proof`);
   });
@@ -83,6 +85,7 @@ export function warningsFor(s: FormState, t: Totals, settings: AppSettings): War
   if (t.due < 0 && t.balance < 0) add(4, `We still owe the buyer ${formatPeso(-t.balance)}. Record the payout once it is paid.`);
   if (s.methods.some((x) => x.type === "check" && peso(x.amount) && !x.checkNo.trim())) add(4, "A check has no check number.");
   if (s.methods.some((x) => !peso(x.amount) && x.type === "wallet" && (x.name.trim() || x.ref.trim()))) add(4, "A payment row has no amount.");
+  for (const x of s.methods) if (rateLooksWrong(x)) add(4, `Check the ${x.currency} rate: ₱${x.rate} for 1 ${x.currency} looks wrong.`);
   if (s.dueMode === "date" && s.dueDate && s.date && t.balance > 0 && s.dueDate < s.date) add(4, "The balance date is before the receipt date.");
   if (s.kind === "full" && t.balance > 0) add(4, `Marked full payment, but ${formatPeso(t.balance)} is still left.`);
   if (s.kind !== "full" && t.price && t.due > 0 && t.balance === 0) add(4, `The buyer's part is fully paid. ${s.sale === "financing" ? `Full payment is right here: the loan is between the buyer and ${s.institution || "the lender"}.` : "Should this be full payment?"}`);

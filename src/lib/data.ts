@@ -9,6 +9,7 @@ import { nextReceiptNo } from "@/lib/deal/receipt-no";
 import type { FormState, LoanStatus, SaleType } from "@/lib/deal/types";
 import { createClient } from "@/lib/supabase/server";
 import { createAdminClient } from "@/lib/supabase/admin";
+import type { SupabaseClient } from "@supabase/supabase-js";
 import type { Json, Tables } from "@/lib/supabase/database.types";
 import { allRows } from "@/lib/supabase/select-all";
 
@@ -113,6 +114,18 @@ export async function getDeal(id: string): Promise<DealView | null> {
   const supabase = await createClient();
   const { data } = await supabase.from("deal_summaries").select("*").eq("id", id).maybeSingle();
   return data ? toDealView(data) : null;
+}
+
+/** The deal this one was changed from, and the one it was changed to (Change unit). Null before migration 20261223000100 is applied. */
+export async function changesOfDeal(id: string): Promise<{ from: { id: string; dealNo: string } | null; to: { id: string; dealNo: string } | null }> {
+  const db = createAdminClient() as unknown as SupabaseClient; // changed_from is newer than the generated types
+  const brief = (d: { id: string; deal_no: string } | null | undefined) => (d ? { id: d.id, dealNo: d.deal_no } : null);
+  const [{ data: me }, { data: next }] = await Promise.all([
+    db.from("deals").select("changed_from").eq("id", id).maybeSingle(),
+    db.from("deals").select("id, deal_no").eq("changed_from", id).order("created_at", { ascending: false }).limit(1),
+  ]);
+  const { data: from } = me?.changed_from ? await db.from("deals").select("id, deal_no").eq("id", me.changed_from).maybeSingle() : { data: null };
+  return { from: brief(from as { id: string; deal_no: string } | null), to: brief(next?.[0] as { id: string; deal_no: string } | undefined) };
 }
 
 export interface PaymentView {

@@ -134,7 +134,7 @@ export function applyVoice(form: FormState, fin: FinUi, v: VoiceExtraction, o: {
   const methods: MethodRow[] = f.methods.map((m) => ({ ...m }));
   for (const w of v.wallets) {
     const name = w.name ? o.settings.wallets.find((x) => key(x) === key(w.name!)) ?? w.name : null;
-    const existing = methods.find((m) => m.type === "wallet" && name && key(m.name) === key(name));
+    const existing = methods.find((m) => m.type === "wallet" && !m.currency && name && key(m.name) === key(name));
     if (existing) {
       existing.amount = money(existing.amount, w.amount, `${name}: amount`) ?? existing.amount;
       existing.ref = text(existing.ref, w.ref, `${name}: reference`) ?? existing.ref;

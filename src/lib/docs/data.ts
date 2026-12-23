@@ -13,7 +13,8 @@ export interface DealBrief { id: string; dealNo: string; buyerName: string; hasR
 
 type DealRow = { id: string; deal_no: string; buyer_name: string; approved_count: number | null; pending_count: number | null; sale_type: string; status: string };
 const DEAL_COLS = "id, deal_no, buyer_name, approved_count, pending_count, sale_type, status";
-const dealMap = (data: DealRow[] | null) => new Map((data ?? []).map((d) => [d.id, { id: d.id, dealNo: d.deal_no, buyerName: d.buyer_name, hasReceipt: (d.approved_count ?? 0) + (d.pending_count ?? 0) > 0, saleType: d.sale_type, status: d.status } as DealBrief]));
+// a cancelled deal (or one changed to another car) is not the car's deal any more: its page shows no buyer
+const dealMap = (data: DealRow[] | null) => new Map((data ?? []).filter((d) => d.status !== "cancelled").map((d) => [d.id, { id: d.id, dealNo: d.deal_no, buyerName: d.buyer_name, hasReceipt: (d.approved_count ?? 0) + (d.pending_count ?? 0) > 0, saleType: d.sale_type, status: d.status } as DealBrief]));
 
 async function dealsById(ids: string[]): Promise<Map<string, DealBrief>> {
   if (!ids.length) return new Map();

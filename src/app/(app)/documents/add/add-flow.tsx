@@ -1,5 +1,6 @@
 "use client";
 
+import { typedNumber } from "@/lib/rules/commas";
 import { useEffect, useRef, useState } from "react";
 import Link from "next/link";
 import { Banknote, Camera, CircleAlert, ClipboardList, Files, FileSignature, FolderOpen, ChevronLeft, ChevronRight, Gauge, ImageUp, Loader2, CarFront, Check, RectangleEllipsis, ScanLine, UserRound } from "lucide-react";
@@ -284,14 +285,6 @@ function AddOneCar({ suggestions, initialPlate = "", fromSheet = null, buyingPri
   const PLAIN: Record<string, string> = { reg_owner_name: "Registered owner (on the CR)", arrival_date: "Date it arrived", cs_no: "CS no", awarded_to: "Awarded to", encumbrance: "Encumbrance (bank)", category: "Category", buying_price: "Buying price", buying_below_price: "Below price" };
   const LISTS: Record<string, { id: string; items: string[] }> = { make: { id: "dl-make", items: suggestions.makes }, model_variant: { id: "dl-model", items: suggestions.models }, color: { id: "dl-color", items: suggestions.colors } };
   const MONEY = new Set<string>(["buying_price", "buying_below_price"]);
-  // a price shows with commas as it is typed (12,500,000); the cursor stays after the same digit (19 Dec 2026)
-  const setMoney = (k: keyof UnitDetailsInput, el: HTMLInputElement) => {
-    const digitsLeft = el.value.slice(0, el.selectionStart ?? el.value.length).replace(/\D/g, "").length;
-    const digits = el.value.replace(/\D/g, "").replace(/^0+(?=\d)/, "").slice(0, 12);
-    const shown = digits ? Number(digits).toLocaleString("en-US") : "";
-    set(k, shown);
-    requestAnimationFrame(() => { let i = 0; for (let n = 0; i < shown.length && n < digitsLeft; i++) if (/\d/.test(shown[i])) n++; el.setSelectionRange(i, i); });
-  };
   const field = (k: keyof UnitDetailsInput) => {
     const std = FIELD_BY_KEY.get(k as FieldKey);
     const required = REQUIRED_DETAILS.some((r) => r.key === k);
@@ -306,7 +299,7 @@ function AddOneCar({ suggestions, initialPlate = "", fromSheet = null, buyingPri
         {std?.options ? (
           <NativeSelect id={`u-${k}`} value={value} onChange={(e) => set(k, e.target.value)}><option value="">Choose…</option>{std.options.map((o) => <option key={o} value={o}>{k === "spare_key" ? std.show(o) : o}</option>)}</NativeSelect>
         ) : (
-          <Input id={`u-${k}`} value={value} list={list && list.items.length ? list.id : undefined} placeholder={std ? `e.g. ${std.hint}` : k === "arrival_date" ? "today if empty" : MONEY.has(k) ? "e.g. 450,000" : undefined} autoComplete="off" inputMode={k === "year_model" || k === "mileage" || MONEY.has(k) ? "numeric" : undefined} onChange={(e) => (MONEY.has(k) ? setMoney(k, e.target) : set(k, e.target.value))} aria-invalid={!!error} />
+          <Input id={`u-${k}`} value={value} list={list && list.items.length ? list.id : undefined} placeholder={std ? `e.g. ${std.hint}` : k === "arrival_date" ? "today if empty" : MONEY.has(k) ? "e.g. 450,000" : undefined} autoComplete="off" inputMode={k === "year_model" || k === "mileage" || MONEY.has(k) ? "numeric" : undefined} onChange={(e) => set(k, MONEY.has(k) ? typedNumber(e.target, { decimals: 0 }) : k === "mileage" ? typedNumber(e.target, { decimals: 0, words: true }) : e.target.value)} aria-invalid={!!error} />
         )}
         {list && list.items.length > 0 && <datalist id={list.id}>{list.items.map((o) => <option key={o} value={o} />)}</datalist>}
         {error ? <p className="text-xs text-destructive">{error}</p> : saveAs ? <p className="text-xs text-muted-foreground">Will be saved as <b className="text-foreground">{std?.show(saveAs)}</b></p> : null}

@@ -1,5 +1,6 @@
 "use client";
 
+import { typedNumber } from "@/lib/rules/commas";
 import { useMemo, useState } from "react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -40,7 +41,7 @@ export function BuyingArForm({ plate, initial, receivers }: { plate: string; ini
   const box = (k: keyof ArInput, hint?: string, extra?: { mono?: boolean; type?: string; placeholder?: string }) => (
     <div className="space-y-1">
       <Label htmlFor={`ar-${k}`}>{LABELS[k]}{hint && <span className="font-normal text-muted-foreground"> · {hint}</span>}</Label>
-      <Input id={`ar-${k}`} type={extra?.type} value={d[k]} placeholder={extra?.placeholder} onChange={(e) => set(k, e.target.value)} className={extra?.mono ? "font-mono" : undefined} />
+      <Input id={`ar-${k}`} type={extra?.type} value={d[k]} placeholder={extra?.placeholder} onChange={(e) => set(k, k === "amount" || k === "total" ? typedNumber(e.target, { words: true }) : e.target.value)} className={extra?.mono ? "font-mono" : undefined} />
     </div>
   );
   const words = amountLine(d.amount, d.method);

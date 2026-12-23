@@ -1,9 +1,10 @@
 import "server-only";
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { formatPlate } from "@/lib/cars/standards";
-import { formatManilaDateTime } from "@/lib/dates";
+import { formatManilaDateTime, manilaToday } from "@/lib/dates";
 import { appUrl, notify } from "@/lib/notify";
 import { priceListSheetOn, readPriceListValues } from "@/lib/pricelist/sheet";
+import { sheetStatusMap } from "@/lib/pricelist/sheet-rows";
 import { movesSoldUnits, type Role } from "@/lib/roles";
 import { normalizePlate } from "@/lib/rules/plate";
 import { createAdminClient } from "@/lib/supabase/admin";
@@ -63,6 +64,7 @@ export async function loadSoldToMove(): Promise<SoldToMoveRow[]> {
   const listed = new Set(priceList.map((r) => normalizePlate(r[8] || r[7] || "")).filter(Boolean));
   const byPlate = new Map((units.data ?? []).map((u) => [normalizePlate(u.plate_no), u]));
   const appSold = new Set([...byPlate].filter(([, u]) => u.stock_state === "Sold").map(([p]) => p));
+  for (const [plate, s] of sheetStatusMap(priceList, new Map(), manilaToday())) if (s.state === "Sold") appSold.add(plate); // its PRICELIST row says SOLD (a paid AR writes it)
   const arrived = new Map([...byPlate].filter(([, u]) => u.arrival_date).map(([p, u]) => [p, String(u.arrival_date)]));
   const sold = soldSince(soldRows, arrived);
   return soldToMove(reports, listed, sold, appSold, arrived).map((r) => ({ ...r, car: carText(byPlate.get(r.plate)), body: bodyOf(byPlate.get(r.plate)) }));

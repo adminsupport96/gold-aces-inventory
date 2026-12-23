@@ -1,5 +1,6 @@
 "use client";
 
+import { typedNumber } from "@/lib/rules/commas";
 import { useState, useTransition } from "react";
 import { useRouter } from "next/navigation";
 import { Loader2 } from "lucide-react";
@@ -21,8 +22,6 @@ const STATES: { key: State; label: string; hint: string }[] = [
   { key: "Shipped to Cebu", label: "Shipped to Cebu", hint: "On its way or in Cebu" },
 ];
 const asText = (n: number | null | undefined) => (n === null || n === undefined ? "" : n.toLocaleString("en-PH"));
-/** Prices show with commas as they are typed: 458000 becomes 458,000. */
-const fmt = (v: string) => { const d = v.replace(/\D/g, ""); return d === "" ? "" : Number(d).toLocaleString("en-PH"); };
 const toNum = (v: string): number | null => { const t = v.replace(/[₱,\s]/g, ""); return /^\d+$/.test(t) ? Number(t) : null; };
 
 /** The one place Admin and Approver change a car of the price list. Plain words, one screen; the price history and who changed it are kept. */
@@ -46,7 +45,7 @@ export function EditStock({ car, locations, onClose }: { car: CarRow; locations:
   });
   const takeOff = () => start(async () => { const r = await takeOffStockAction(car.plate); if (r.ok) { toast.success(r.message); router.refresh(); onClose(); } else toast.error(r.error); });
   const money = (k: "listPrice" | "reprice" | "targetPrice" | "retarget", label: string, hint?: string) => (
-    <div className="space-y-1"><Label htmlFor={`e-${k}`}>{label}</Label><Input id={`e-${k}`} inputMode="numeric" value={f[k]} onChange={(e) => set(k, fmt(e.target.value))} placeholder="₱ 458,000" aria-invalid={bad.includes(k)} />{hint && <p className="text-xs text-muted-foreground">{hint}</p>}</div>
+    <div className="space-y-1"><Label htmlFor={`e-${k}`}>{label}</Label><Input id={`e-${k}`} inputMode="numeric" value={f[k]} onChange={(e) => set(k, typedNumber(e.target, { decimals: 0 }))} placeholder="₱ 458,000" aria-invalid={bad.includes(k)} />{hint && <p className="text-xs text-muted-foreground">{hint}</p>}</div>
   );
 
   return (
@@ -64,7 +63,7 @@ export function EditStock({ car, locations, onClose }: { car: CarRow; locations:
           <div className="space-y-1"><Label htmlFor="e-person">For whom? (the salesperson, e.g. DAVID)</Label><Input id="e-person" value={f.person} onChange={(e) => set("person", e.target.value.toUpperCase())} aria-invalid={needsPerson} /></div>
         )}
         {(state === "Reserved" || state === "Sold" || f.agreedPrice.trim() !== "") && (
-          <div className="space-y-1"><Label htmlFor="e-agreed">Agreed price</Label><Input id="e-agreed" value={f.agreedPrice} maxLength={60} onChange={(e) => set("agreedPrice", e.target.value)} placeholder="₱ 471,000" /><p className="text-xs text-muted-foreground">The price agreed with the buyer: an amount or a few words.</p></div>
+          <div className="space-y-1"><Label htmlFor="e-agreed">Agreed price</Label><Input id="e-agreed" value={f.agreedPrice} maxLength={60} onChange={(e) => set("agreedPrice", typedNumber(e.target, { words: true }))} placeholder="₱ 471,000" /><p className="text-xs text-muted-foreground">The price agreed with the buyer: an amount or a few words.</p></div>
         )}
         <div className="space-y-1"><Label htmlFor="e-note">Note (optional)</Label><Input id="e-note" value={f.note} onChange={(e) => set("note", e.target.value)} placeholder="e.g. 48V battery arrived, installation in progress" /></div>
       </fieldset>

@@ -72,7 +72,6 @@ export function prettyMoney(text: string): string {
   const c = toCentavos(text);
   return c ? (c / 100).toLocaleString("en-US", { maximumFractionDigits: 2 }) : text;
 }
-export const cleanMoney = (text: string) => text.replace(/[^\d.,]/g, "");
 export function prettyPhone(text: string): string {
   const d = text.replace(/\D/g, "");
   return d.length === 11 ? `${d.slice(0, 4)} ${d.slice(4, 7)} ${d.slice(7)}` : text;
@@ -80,6 +79,7 @@ export function prettyPhone(text: string): string {
 export const brandOf = (brands: Record<string, unknown>, makeType: string) => Object.keys(brands).find((b) => makeType.toLowerCase().includes(b.toLowerCase()));
 
 import { buildLedger, buildSources, mathInputFromForm, totals, type Ledger, type LedgerInfo } from "@/lib/deal/math";
+import { methodDetail, methodLabel } from "@/lib/deal/payments";
 import { formatDate } from "@/lib/dates";
 
 /** What the working-out needs besides the numbers: names, payment rows and proof counts. */
@@ -88,8 +88,7 @@ export function ledgerInfoFromForm(s: FormState): LedgerInfo {
   if (peso(s.cash)) payRows.push({ label: "Cash", detail: "", amount: peso(s.cash), proofs: s.cashProofs.length });
   for (const m of s.methods) {
     if (!peso(m.amount)) continue;
-    if (m.type === "check") payRows.push({ label: "Check", detail: [m.checkNo && `No. ${m.checkNo}`, m.bank, m.branch && `Br. ${m.branch}`].filter(Boolean).join(" · "), amount: peso(m.amount), proofs: m.proofs.length });
-    else payRows.push({ label: m.name || "Other", detail: m.ref, amount: peso(m.amount), proofs: m.proofs.length });
+    payRows.push({ label: methodLabel(m), detail: methodDetail(m), amount: peso(m.amount), proofs: m.proofs.length });
   }
   return {
     units: s.units.length, institution: s.institution,

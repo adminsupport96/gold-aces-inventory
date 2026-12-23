@@ -10,7 +10,7 @@ import { formatPeso } from "@/lib/rules/money";
 import { param } from "@/lib/search";
 import { cn } from "@/lib/utils";
 
-const TYPES: [string, string][] = [["", "Everything"], ["receipt.submit", "Receipts filled in"], ["receipt.approve", "Approved"], ["receipt.reject", "Rejected"], ["receipt.void", "Voided"], ["deal.cancel", "Cancelled deals and refunds"], ["deal.loan", "Loan released"], ["settings", "Settings"], ["user", "People"]];
+const TYPES: [string, string][] = [["", "Everything"], ["receipt.submit", "Receipts filled in"], ["receipt.approve", "Approved"], ["receipt.reject", "Rejected"], ["receipt.void", "Voided"], ["deal.cancel", "Cancelled deals and refunds"], ["deal.change_unit", "Changed units"], ["deal.loan", "Loan released"], ["settings", "Settings"], ["user", "People"]];
 
 export default function ActivityPage({ searchParams }: PageProps<"/activity">) {
   return (
@@ -33,6 +33,7 @@ function describe(e: ActivityEntry): string {
     case "deal.delete": return `Deleted deal ${a.deal_no} (${a.buyer}) with ${Array.isArray(a.receipts) ? a.receipts.length : 0} receipt(s).`;
     case "receipt.void": return `Voided receipt ${r.receipt_no} (${peso(r.amount)}): ${a.reason}`;
     case "deal.cancel": return `Cancelled deal ${a.deal_no}. Refunded ${peso(a.refund)}. ${a.reason}`;
+    case "deal.change_unit": return `Changed the unit of deal ${a.deal_no} to ${a.to}: now deal ${a.new_deal_no}, ${peso(a.carried)} carried over.`;
     case "deal.loan": return a.status === "released" ? `Marked the ${a.institution} loan of deal ${a.deal_no} as released.` : `Marked the ${a.institution} loan of deal ${a.deal_no} as waiting again.`;
     case "settings.update": return "Changed the settings.";
     case "user.create": return `Created the account of ${obj(e.after).full_name}.`;

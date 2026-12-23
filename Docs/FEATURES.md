@@ -13,20 +13,21 @@ The details of every feature, moved out of the README so the README stays short.
 - [Transmittal receipt (handing papers over with a car)](#transmittal-receipt-handing-papers-over-with-a-car)
 - [Choosing a car](#choosing-a-car)
 - [The printed receipt](#the-printed-receipt)
+- [Split and foreign payments](#split-and-foreign-payments)
+- [Cancel, change unit and back on sale](#cancel-change-unit-and-back-on-sale)
 - [Conflicts with Car Inventory (checked before every write)](#conflicts-with-car-inventory-checked-before-every-write)
 - [Staying up to date, and the receipt form's feedback](#staying-up-to-date-and-the-receipt-forms-feedback)
 - [Delete data (testing and clean starts)](#delete-data-testing-and-clean-starts)
 
 ## Inventory
 
-A car's status lives in the database (`docs_units.stock_state`, shown in Car Inventory). A saved receipt sets it, in the words staff
-already used in the old inventory sheet's REMARKS cell (no Google Sheet is read or written since 7 Dec 2026):
+**With the price list sheet connected, the sheet decides each car's status (23 Dec 2026):** the app shows what PRICELIST and the sold units sheet say and keeps none of its own (`src/lib/pricelist/status.ts`, `src/lib/inventory/sheet.ts`). A saved receipt writes the car's REMARKS cell on PRICELIST, in the team's words. Without the sheet the status lives in the database (`docs_units.stock_state`):
 
 | When | Status |
 |---|---|
 | Deal open (earnest / partial) | `RESERVED - DAVID 11/2 10%` |
 | Fully paid | `SOLD - DAVID 11/2 100%` |
-| Deal cancelled | status removed, other notes stay |
+| Deal cancelled | with the sheet: nothing is written, a manager frees the car by hand; without it: status removed, other notes stay |
 
 `DAVID` is the staff member who opened the deal (their **Full name** in the app, in capitals), `11/2` is the
 date of the latest receipt (Manila time) and the percentage is the share of the agreed price paid so far.
@@ -350,6 +351,18 @@ documents, other payment methods, earlier payments, several units, remarks and n
 - **It never fails to fit:** a half page that has a lot on it shrinks its writing to fit (with a note on the Print page when it has to go small).
 - **Print layout editor** (Settings → Print and company, Admin): business name, the lines under it, the title, the logo (resized to a small picture when added), the remarks, the note at the bottom, the two signature labels,
   the color of the receipt number, and what Print starts with (paper, copies). A live preview shows the real paper with a sample receipt.
+
+## Split and foreign payments
+
+One receipt takes any mix of payments (23 Dec 2026, `src/lib/deal/payments.ts`): cash, check, **Card** (bank, approval number, photo of the slip), **Foreign cash**, the e-wallets, bank transfer and others. Foreign cash, a bank transfer and any named method can be in another currency: tap **₱ PHP**, pick it, type the amount and the rate (pesos for one). The app works out the pesos, to the nearest whole peso, and the server works them out again on saving. The price, the balance and any payout stay in pesos. The AR, the deal page and the Drive copy say the currency and rate ("USD 5,000 at 58.00"). A rate far from the usual warns and never stops the save. A saved foreign payment's amount cannot be edited: void the receipt and make a new one. The agreed price is also shown in words as it is typed.
+
+## Cancel, change unit and back on sale
+
+All on the deal's page (23 Dec 2026, migration `20261223000100_change_unit.sql`):
+
+- **Cancel this deal:** the Sales team and the Admins (`cancelsDeals`), with a reason. The receipts stay on record, the car's open request for releasing docs is closed, and both managers get a Telegram message to put the car back on sale (and to get the releasing docs back if they were given).
+- **Change unit:** the Marketing Manager, the Sales Manager and the Admins (`changesUnits`). It opens Sell a car with the buyer and what they already paid filled in (`/new?change=<deal>`). Saving makes a new deal and a new AR marked **CHANGE UNIT REQUEST**, and closes the old deal, in one step (`change_unit`); the two deals link to each other (`deals.changed_from`). No payment is needed that day. Refused: the same car, a car in another open deal, a released loan, and a new car that costs less than what was already paid.
+- **Back on sale:** no button. A manager puts the car back on PRICELIST (or clears its REMARKS) by hand, and the app shows it as available by itself. The app never writes the sold units sheet.
 
 ## Conflicts with Car Inventory (checked before every write)
 

@@ -726,6 +726,7 @@ export type Database = {
       submit_receipt: { Args: { p_actor: string; p_payload: Json; p_require_proofs?: boolean }; Returns: Json }
       review_receipt: { Args: { p_actor: string; p_receipt_id: string; p_approve: boolean; p_reason?: string }; Returns: Json }
       void_receipt: { Args: { p_actor: string; p_receipt_id: string; p_reason: string }; Returns: Json }
+      change_unit: { Args: { p_actor: string; p_payload: Json; p_require_proofs?: boolean }; Returns: Json }
       cancel_deal: { Args: { p_actor: string; p_deal_id: string; p_reason: string; p_refund?: number }; Returns: Json }
       set_loan_status: { Args: { p_actor: string; p_deal_id: string; p_status: string; p_on?: string }; Returns: Json }
       update_settings: { Args: { p_actor: string; p_config: Json }; Returns: undefined }

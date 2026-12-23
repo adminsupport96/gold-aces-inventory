@@ -2,6 +2,7 @@ import "server-only";
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { allRows } from "@/lib/supabase/select-all";
+import { sheetStatuses } from "@/lib/pricelist/status";
 
 export interface RegisterCar { plate: string; year: string; makeType: string; color: string; status: "Available" | "Reserved" | "Sold" }
 
@@ -11,8 +12,9 @@ export interface RegisterCar { plate: string; year: string; makeType: string; co
  */
 export async function registerCarsOffTheList(onList: ReadonlySet<string>): Promise<RegisterCar[]> {
   const db = createAdminClient() as unknown as SupabaseClient;
+  const sheet = await sheetStatuses().catch(() => null); // the sheets' status when they name the car, else the app's own
   const { data } = await allRows<Record<string, unknown>>((from, to) => db.from("docs_units_current").select("plate_no, year_model, make, model_variant, color, stock_state").order("id").range(from, to));
-  return (data ?? []).filter((u) => !onList.has(String(u.plate_no))).map((u) => ({
+  return (data ?? []).filter((u) => !onList.has(String(u.plate_no))).map((u) => ({ ...u, stock_state: sheet?.get(String(u.plate_no))?.state ?? u.stock_state })).map((u: Record<string, unknown>) => ({
     plate: String(u.plate_no), year: String(u.year_model ?? ""), makeType: [u.make, u.model_variant].filter(Boolean).join(" "), color: String(u.color ?? ""),
     status: u.stock_state === "Sold" ? "Sold" : u.stock_state === "Reserved" ? "Reserved" : "Available",
   }));

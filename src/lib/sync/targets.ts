@@ -111,6 +111,7 @@ export const syncTargets: Record<SyncTarget, (ctx: SyncContext, deps: SyncDeps) 
     if (deps.salePayment) await deps.salePayment(ctx).catch(() => undefined); // every event (a receipt, a void, a cancel, the loan released) keeps the sale's payment status true
     // The deal's current status, so a late or repeated job still writes the right word.
     const status = unitStatusFor(dealStatusOf(ctx.deal, ctx.today));
+    if (status === "Available" && deps.inventory.clearsByHand) return; // the managers put a cancelled car back on PRICELIST themselves
     const ref = { receiptNo: ctx.lastReceiptNo, people: [{ name: ctx.salesperson, percent: null }], date: sheetDate(ctx.lastReceiptAt) };
     for (const u of ctx.units) {
       // Staff change Car Inventory too: look at what it says now before writing, and stop if it disagrees with this deal.

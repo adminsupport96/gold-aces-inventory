@@ -5,6 +5,9 @@ import { manilaToday } from "@/lib/dates";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { appUrl, nameOf, tell } from "./index";
 import { moneyMessageTo } from "./salesperson";
+import { formatPlate } from "@/lib/cars/standards";
+import { isFree } from "@/lib/pricelist/sheet-rows";
+import { sheetStatuses } from "@/lib/pricelist/status";
 
 // The messages that go out the moment something happens. Each one only reads what it needs and never throws.
 
@@ -71,6 +74,19 @@ export async function voidedOrCancelled(kind: "void" | "cancel", actorId: string
     }
     await tell({ category: "void_cancel", except: actorId, text: `${kind === "void" ? "🗑️ Receipt voided" : "🚫 Deal cancelled"} by ${who}\n${line}\nReason: ${what.reason || "none given"}` });
   } catch (e) { console.warn(`[notify] void/cancel: ${e instanceof Error ? e.message : "unknown"}`); }
+}
+
+/** A sale was cancelled or changed to another car: the two managers are told which cars to put back on PRICELIST. Not a car the sheet already shows for sale. */
+export async function backOnSale(actorId: string, what: { dealId: string; plates: string[]; docsGiven: string[]; reason: string }): Promise<void> {
+  try {
+    const sheet = await sheetStatuses();
+    const waiting = what.plates.filter((p) => !isFree(sheet?.get(p)));
+    if (!sheet || !waiting.length) return; // no sheet: the app itself put the car back on sale
+    const [who, deal] = await Promise.all([nameOf(actorId), dealLine(what.dealId)]);
+    const cars = waiting.map((p) => [formatPlate(p), sheet.get(p)?.makeType].filter(Boolean).join(" ")).join(", ");
+    const given = what.docsGiven.filter((p) => waiting.includes(p)).map(formatPlate).join(", ");
+    await tell({ category: "back_on_sale", dedupe: `back-on-sale:${what.dealId}`, text: `🔁 Back on sale: ${cars}\n${deal ? `${deal.dealNo} · ${deal.buyer}\n` : ""}${what.reason}\nBy ${who}.\nPut it back on PRICELIST without RESERVED or SOLD, and update the sold units sheet.${given ? `\nThe releasing docs of ${given} were already given out: get them back.` : ""}\n${appUrl(`/deals/${what.dealId}`)}` });
+  } catch (e) { console.warn(`[notify] back on sale: ${e instanceof Error ? e.message : "unknown"}`); }
 }
 
 export const userChanged = (actorId: string, text: string) => nameOf(actorId).then((who) => tell({ category: "user_change", except: actorId, text: `👤 ${text}\nBy ${who}.` }));

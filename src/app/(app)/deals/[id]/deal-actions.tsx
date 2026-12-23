@@ -9,7 +9,7 @@ import { cancelDeal, setLoanStatus, voidReceipt } from "./actions";
 
 type Dialog = null | { kind: "cancel" } | { kind: "void"; receiptId: string; receiptNo: string; amount: string } | { kind: "loan" };
 
-/** Admin-only buttons on a deal: release the loan, void a receipt, cancel the deal. */
+/** The buttons on a deal: release the loan and void a receipt (Admins), cancel the deal (Sales and the Admins). */
 export function DealAdminActions({
   dealId, today, loanStatus, institution, loanAmount, canCancel, mode, receiptId, receiptNo, amountText, carFreed,
 }: {
@@ -47,8 +47,8 @@ export function DealAdminActions({
       {canCancel && (
         <>
           <Button variant="outline" className="text-destructive" onClick={() => setDialog({ kind: "cancel" })}>Cancel this deal</Button>
-          <AskDialog open={dialog?.kind === "cancel"} onOpenChange={(o) => !o && setDialog(null)} title="Cancel this deal?" description="The car becomes Available again. Payments are not refunded unless you enter a refund."
-            fields={[{ id: "reason", label: "Reason", type: "textarea", required: true }, { id: "refund", label: "Amount refunded to the buyer", type: "money", value: "0" }]} confirm="Cancel the deal" danger
+          <AskDialog open={dialog?.kind === "cancel"} onOpenChange={(o) => !o && setDialog(null)} title="Cancel this deal?" description="Its receipts stay on record. Both managers are told to put the car back on sale."
+            fields={[{ id: "reason", label: "Reason", type: "textarea", required: true }, { id: "refund", label: "Refunded to the buyer (0 if the payment is kept)", type: "money", value: "0" }]} confirm="Cancel the deal" danger
             onConfirm={async (v) => { const r = await cancelDeal(dealId, v.reason, v.refund); if (r.ok) done(); else return r.error; }} />
         </>
       )}

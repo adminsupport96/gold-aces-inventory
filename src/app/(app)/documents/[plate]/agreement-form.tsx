@@ -1,5 +1,6 @@
 "use client";
 
+import { typedNumber } from "@/lib/rules/commas";
 import { useMemo, useState } from "react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -45,7 +46,7 @@ export function AgreementForm({ plate, initial, receivers }: { plate: string; in
   const box = (k: TextKey, hint?: string, type?: string) => (
     <div className="space-y-1">
       <Label htmlFor={`ag-${k}`}>{LABELS[k]}{hint && <span className="font-normal text-muted-foreground"> · {hint}</span>}</Label>
-      <Input id={`ag-${k}`} type={type} value={d[k]} aria-invalid={L.tooLong.includes(k) || undefined} onChange={(e) => set(k, e.target.value)} />
+      <Input id={`ag-${k}`} type={type} value={d[k]} aria-invalid={L.tooLong.includes(k) || undefined} onChange={(e) => set(k, k === "reservation" || k === "price" || k === "balance" ? typedNumber(e.target, { words: true }) : e.target.value)} />
       {L.tooLong.includes(k) && <p className="text-xs text-destructive">Too long for its blank: shorten it.</p>}
     </div>
   );

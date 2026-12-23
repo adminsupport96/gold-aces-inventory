@@ -11,11 +11,13 @@ import { Label } from "@/components/ui/label";
 import { NativeSelect } from "@/components/ui/native-select";
 import { words } from "@/lib/deal/math";
 import type { Ledger, Totals } from "@/lib/deal/math";
+import { CARD, CURRENCIES, FOREIGN_CASH, withPesos } from "@/lib/deal/payments";
 import type { AppSettings } from "@/lib/deal/settings";
 import { unitFieldId, type Missing, type Warning } from "@/lib/deal/validate";
 import { KIND_LABELS, type FormState, type MethodRow, type PaymentKind, type UnitInput } from "@/lib/deal/types";
 import { formatDate } from "@/lib/dates";
 import { formatPeso, toCentavos } from "@/lib/rules/money";
+import { typedNumber } from "@/lib/rules/commas";
 import { cn } from "@/lib/utils";
 import { paintOf } from "../cars/car-art";
 import { CardIcon } from "../documents/[plate]/card-icon";
@@ -24,13 +26,13 @@ import { showMobile } from "@/lib/buyers/model";
 import { brandOf, emptyMethod, emptyUnit, prettyPhone, switchDpMode, switchFeeMode, type DpMode, type FeeMode, type FinUi } from "./form-state";
 import { Chip, PickCards, Seg, Switch } from "./form-parts";
 import { InventoryPicker, type InvUnit } from "./inventory-picker";
-import { MoneyInput } from "./money-input";
+import { MoneyInput, MoneyRate } from "./money-input";
 import { ProofBox } from "./proof-box";
 
 export interface Ctx {
   s: FormState; t: Totals; ledger: Ledger; sources: { rows: { label: string; note: string; amount: number }[]; total: number; proves: boolean };
   set: (p: Partial<FormState>) => void; fin: FinUi; setFin: (f: FinUi) => void; settings: AppSettings; userId: string; inventory: InvUnit[];
-  missing: Missing[]; warnings: Warning[]; linked: boolean; go: (target: string, step: number) => void; dpResolved: { dpC: number };
+  missing: Missing[]; warnings: Warning[]; linked: boolean; /** a change unit AR: the buyer and what was paid come from the old deal */ changing: boolean; go: (target: string, step: number) => void; dpResolved: { dpC: number };
   /** earnest money: no earlier payments, shown as 0 until the user unlocks it */
   /** the steps whose missing fields are shown in colour: only after the person has been past them */
   revealed: ReadonlySet<number>;
@@ -60,19 +62,20 @@ const Title = ({ icon, tint, title, desc, children }: { icon: React.ReactNode; t
 // ======================= 1. Buyer =======================
 export function StepBuyer({ ctx }: { ctx: Ctx }) {
   const { s, set } = ctx;
+  const fixed = ctx.linked || ctx.changing; // the buyer is the deal's
   const digits = s.contact.replace(/\D/g, "");
   return (
     <Card><Title icon={<ShieldCheck />} tint="bg-indigo-600" title="Who is paying" desc="The buyer and how to reach them" />
       <CardContent className="grid gap-4 sm:grid-cols-6">
         <div className="sm:col-span-2"><FormField id="receiptNo" label="Receipt No." hint="Given by the app when you save."><Input id="receiptNo" className="font-mono" value={s.receiptNo} readOnly aria-readonly /></FormField></div>
         <div className="sm:col-span-2"><FormField id="date" label="Date"><Input id="date" type="date" value={s.date} onChange={(e) => set({ date: e.target.value })} /></FormField></div>
-        {!ctx.linked && <div className="sm:col-span-6"><BuyerPicker missing={bad(ctx, "receivedFrom")} chosen={s.receivedFrom.trim() && s.contact.trim() ? { name: s.receivedFrom, contact: s.contact, address: s.address } : null}
+        {!fixed && <div className="sm:col-span-6"><BuyerPicker missing={bad(ctx, "receivedFrom")} chosen={s.receivedFrom.trim() && s.contact.trim() ? { name: s.receivedFrom, contact: s.contact, address: s.address } : null}
           onPick={(b) => set({ receivedFrom: b.fullName, contact: showMobile(b.mobile), address: b.address })} onClear={() => set({ receivedFrom: "", contact: "", address: "" })} /></div>}
-        {ctx.linked && <div className="sm:col-span-4"><FormField id="receivedFrom" label="Received from"><Input id="receivedFrom" value={s.receivedFrom} disabled /></FormField></div>}
-        {ctx.linked && <div className="sm:col-span-2"><FormField id="contact" label="Contact no." hint={!digits ? "11 digits, starting with 09" : digits.length !== 11 ? `${digits.length} of 11 digits` : !digits.startsWith("09") ? "Mobile numbers start with 09" : "11 digits ✓"}><Input id="contact" className="font-mono" inputMode="tel" value={s.contact} aria-invalid={bad(ctx, "contact")} onChange={(e) => set({ contact: e.target.value.replace(/[^\d\s]/g, "") })} onBlur={(e) => set({ contact: prettyPhone(e.target.value) })} placeholder="0917 123 4567" /></FormField></div>}
-        {ctx.picksSeller && !ctx.linked && <div className="sm:col-span-3"><FormField id="soldBy" label="Who sold it" hint="Who sold it: the car shows as Reserved or Sold by this person." error={bad(ctx, "soldBy") ? "Required" : undefined}>
+        {fixed && <div className="sm:col-span-4"><FormField id="receivedFrom" label="Received from"><Input id="receivedFrom" value={s.receivedFrom} disabled /></FormField></div>}
+        {fixed && <div className="sm:col-span-2"><FormField id="contact" label="Contact no." hint={!digits ? "11 digits, starting with 09" : digits.length !== 11 ? `${digits.length} of 11 digits` : !digits.startsWith("09") ? "Mobile numbers start with 09" : "11 digits ✓"}><Input id="contact" className="font-mono" inputMode="tel" value={s.contact} aria-invalid={bad(ctx, "contact")} onChange={(e) => set({ contact: e.target.value.replace(/[^\d\s]/g, "") })} onBlur={(e) => set({ contact: prettyPhone(e.target.value) })} placeholder="0917 123 4567" /></FormField></div>}
+        {ctx.picksSeller && !fixed && <div className="sm:col-span-3"><FormField id="soldBy" label="Who sold it" hint="Who sold it: the car shows as Reserved or Sold by this person." error={bad(ctx, "soldBy") ? "Required" : undefined}>
           <NativeSelect id="soldBy" value={s.soldBy} onChange={(e) => set({ soldBy: e.target.value })}><option value="">Choose…</option>{ctx.salespeople.map((p) => <option key={p}>{p}</option>)}</NativeSelect></FormField></div>}
-        {ctx.linked && <div className="sm:col-span-6"><FormField id="address" label="Postal address" error={bad(ctx, "address") ? "Required" : undefined}><Input id="address" value={s.address} onChange={(e) => set({ address: e.target.value })} placeholder="Street, barangay, city" /></FormField></div>}
+        {fixed && <div className="sm:col-span-6"><FormField id="address" label="Postal address" error={bad(ctx, "address") ? "Required" : undefined}><Input id="address" value={s.address} onChange={(e) => set({ address: e.target.value })} placeholder="Street, barangay, city" /></FormField></div>}
       </CardContent></Card>
   );
 }
@@ -168,7 +171,8 @@ export function StepDeal({ ctx }: { ctx: Ctx }) {
   return (
     <>
       <Card><Title icon={<Banknote />} tint="bg-green-700" title="Agreed price" desc={`The full price of the unit${s.units.length > 1 ? ` (all ${s.units.length} units)` : ""}`} />
-        <CardContent><div className="max-w-xs"><FormField id="price" label="Agreed price" hint="Everything below is taken off this price." error={bad(ctx, "price") ? "Required" : undefined}><MoneyInput id="price" value={s.price} onChange={(v) => set({ price: v })} disabled={ctx.linked} /></FormField></div></CardContent></Card>
+        <CardContent><div className="max-w-xs"><FormField id="price" label="Agreed price" hint="Everything below is taken off this price." error={bad(ctx, "price") ? "Required" : undefined}><MoneyInput id="price" value={s.price} onChange={(v) => set({ price: v })} disabled={ctx.linked} /></FormField></div>
+          <div className="mt-4 space-y-1"><Label>Agreed price, in words <span className="font-normal text-muted-foreground">automatic</span></Label><p aria-live="polite" className="rounded-lg bg-muted px-3 py-2 font-medium">{words(t.price) || "Fill in the price above"}</p></div></CardContent></Card>
 
       <Card><Title icon={<Landmark />} tint="bg-sky-700" title="How the unit is paid" desc="Cash or financing" />
         <CardContent className="space-y-5">
@@ -223,7 +227,7 @@ export function StepDeal({ ctx }: { ctx: Ctx }) {
                 <div className="sm:col-span-2"><FormField id="tiYear" label="Year model"><Input id="tiYear" inputMode="numeric" maxLength={4} value={s.ti.year} onChange={(e) => set({ ti: { ...s.ti, year: e.target.value.replace(/\D/g, "") } })} placeholder="2016" /></FormField></div>
                 <div className="sm:col-span-4"><FormField id="tiUnit" label="Unit" error={bad(ctx, "tiUnit") ? "Required" : undefined}><Input id="tiUnit" value={s.ti.unit} onChange={(e) => set({ ti: { ...s.ti, unit: e.target.value } })} placeholder="Make and model of the traded car" /></FormField></div>
                 <div className="sm:col-span-2"><FormField id="tiPlate" label="Plate number"><Input id="tiPlate" className="font-mono uppercase" value={s.ti.plate} onChange={(e) => set({ ti: { ...s.ti, plate: e.target.value.toUpperCase() } })} placeholder="ABC1234" /></FormField></div>
-                <div className="sm:col-span-2"><FormField id="tiMileage" label="Mileage"><div className="flex"><Input id="tiMileage" inputMode="numeric" className="rounded-r-none text-right font-mono" value={s.ti.mileage} onChange={(e) => set({ ti: { ...s.ti, mileage: e.target.value.replace(/[^\d,]/g, "") } })} /><span className="grid place-items-center rounded-r-lg border border-l-0 bg-muted px-2.5 text-sm text-muted-foreground">km</span></div></FormField></div>
+                <div className="sm:col-span-2"><FormField id="tiMileage" label="Mileage"><div className="flex"><Input id="tiMileage" inputMode="numeric" className="rounded-r-none text-right font-mono" value={s.ti.mileage} onChange={(e) => set({ ti: { ...s.ti, mileage: typedNumber(e.target, { decimals: 0 }) } })} /><span className="grid place-items-center rounded-r-lg border border-l-0 bg-muted px-2.5 text-sm text-muted-foreground">km</span></div></FormField></div>
                 <div className="sm:col-span-2"><FormField id="tiValue" label="Trade-in value" error={bad(ctx, "tiValue") ? "Required" : undefined}><MoneyInput id="tiValue" value={s.ti.value} onChange={(v) => set({ ti: { ...s.ti, value: v } })} /></FormField></div>
                 <div className="flex items-center justify-between gap-4 rounded-lg p-3 ring-1 ring-foreground/10 sm:col-span-6">
                   <div><p className="font-medium">{t.tv ? (t.due < 0 ? "We pay the buyer" : "Buyer adds cash") : "Additional amount"}</p><p className="text-xs text-muted-foreground">{t.tv ? `${t.dpSet ? "Down payment" : "Agreed price"} ${formatPeso(t.share)} − trade-in ${formatPeso(t.tv)} = ${formatPeso(t.due)}` : "Worked out for you from the price and the trade-in value"}</p></div>
@@ -256,7 +260,7 @@ export function StepDeal({ ctx }: { ctx: Ctx }) {
 export function StepPayment({ ctx }: { ctx: Ctx }) {
   const { s, t, set, settings, userId } = ctx;
   const proofs = settings.required.proofs && !s.skipProofs;
-  const setMethod = (i: number, p: Partial<MethodRow>) => set({ methods: s.methods.map((m, j) => (j === i ? { ...m, ...p } : m)) });
+  const setMethod = (i: number, p: Partial<MethodRow>) => set({ methods: s.methods.map((m, j) => (j === i ? withPesos({ ...m, ...p }) : m)) });
   const [bankOther, setBankOther] = useState<Record<number, boolean>>({});
   const b = ctx.ledger.balance;
   return (
@@ -275,35 +279,47 @@ export function StepPayment({ ctx }: { ctx: Ctx }) {
             {ctx.cashAuto && <p className="flex flex-wrap items-center gap-2 text-sm text-muted-foreground sm:pl-[7.75rem]">Full payment: cash is exactly what is left to pay.<Button type="button" variant="outline" size="sm" onClick={ctx.unlockCash}><Pencil className="size-3.5" /> Edit</Button></p>}
             <div className="sm:pl-[7.75rem]"><ProofBox id="cash-proof" userId={userId} files={s.cashProofs} onChange={(f) => set({ cashProofs: f })} label="Attach photo of the cash" hint="Required when cash is entered" need={proofs && !!t.today && !!s.cash && s.cashProofs.length === 0 || bad(ctx, "cash-proof")} /></div>
             {s.methods.map((m, i) => (
-              <div key={i} className="space-y-2 border-t pt-3">
+              <div key={i} className="relative space-y-2 border-t pt-3">
                 <div className="grid gap-2 sm:grid-cols-[7rem_1fr_1fr_auto] sm:items-center">
-                  {m.type === "check" ? <span className="flex items-center gap-2 font-medium">Check</span> : <Input id={`method-${i}-name`} aria-label="Method name" value={m.name} onChange={(e) => setMethod(i, { name: e.target.value })} placeholder="Name of the method" />}
-                  <MoneyInput aria-label={`${m.name || m.type} amount`} value={m.amount} onChange={(v) => setMethod(i, { amount: v })} />
-                  <Input aria-label={m.type === "check" ? "Check number" : "Reference number"} className="font-mono" value={m.type === "check" ? m.checkNo : m.ref} onChange={(e) => setMethod(i, m.type === "check" ? { checkNo: e.target.value } : { ref: e.target.value })} placeholder={m.type === "check" ? "Check no." : "Reference no."} />
-                  <Button type="button" variant="ghost" size="icon" aria-label="Remove this payment" onClick={() => set({ methods: s.methods.filter((_, j) => j !== i) })}><Trash2 /></Button>
+                  {m.type === "check" || m.name === CARD || m.name === FOREIGN_CASH ? <span className="font-medium max-sm:flex max-sm:h-10 max-sm:items-center">{m.type === "check" ? "Check" : m.name}</span> : <Input id={`method-${i}-name`} aria-label="Method name" className="max-sm:w-[calc(100%-3rem)]" value={m.name} onChange={(e) => setMethod(i, { name: e.target.value })} placeholder="Name of the method" />}
+                  <MoneyInput id={`method-${i}-amount`} aria-label={`${m.name || m.type} amount`} value={m.currency ? m.foreign ?? "" : m.amount} onChange={(v) => setMethod(i, m.currency ? { foreign: v } : { amount: v })} invalid={bad(ctx, `method-${i}-amount`)}
+                    prefix={m.type === "check" || m.name === CARD ? "₱" : (
+                      <select aria-label={`${m.name || m.type} currency`} className="cursor-pointer border-0! bg-transparent! outline-none focus-visible:underline" value={m.currency ?? ""}
+                        onChange={(e) => { const typed = m.currency ? m.foreign ?? "" : m.amount; setMethod(i, e.target.value ? { currency: e.target.value, foreign: typed, rate: "" } : { currency: "", foreign: "", rate: "", amount: typed }); }}>
+                        {m.name !== FOREIGN_CASH && <option value="">₱ PHP</option>}{CURRENCIES.map(([c]) => <option key={c} value={c}>{c}</option>)}
+                      </select>)} />
+                  <Input aria-label={m.type === "check" ? "Check number" : "Reference number"} className="font-mono" value={m.type === "check" ? m.checkNo : m.ref} onChange={(e) => setMethod(i, m.type === "check" ? { checkNo: e.target.value } : { ref: e.target.value })} placeholder={m.type === "check" ? "Check no." : m.name === CARD ? "Approval no." : m.name === FOREIGN_CASH ? "Note (optional)" : "Reference no."} />
+                  <Button type="button" variant="ghost" size="icon" className="max-sm:absolute max-sm:top-3 max-sm:right-0" aria-label="Remove this payment" onClick={() => set({ methods: s.methods.filter((_, j) => j !== i) })}><Trash2 /></Button>
                 </div>
-                {m.type === "check" && (
+                {m.currency && (
+                  <div className="grid gap-2 sm:grid-cols-[7rem_1fr_1fr_auto] sm:items-center"><Label htmlFor={`method-${i}-rate`} className="font-normal text-muted-foreground">Rate for 1 {m.currency}</Label>
+                    <MoneyRate id={`method-${i}-rate`} value={m.rate ?? ""} onChange={(rate) => setMethod(i, { rate })} invalid={bad(ctx, `method-${i}-rate`)} />
+                    <p aria-live="polite" className="text-base font-semibold tabular-nums">{m.amount ? `= ${formatPeso(toCentavos(m.amount) ?? 0)}` : <span className="text-sm font-normal text-muted-foreground">Type the amount and the rate</span>}</p></div>
+                )}
+                {(m.type === "check" || m.name === CARD) && (
                   <div className="grid gap-2 sm:grid-cols-[7rem_1fr_1fr_auto]"><span />
                     <div><NativeSelect aria-label="Bank" value={bankOther[i] || (m.bank && !settings.banks.includes(m.bank)) ? "__other" : m.bank} onChange={(e) => { if (e.target.value === "__other") { setBankOther({ ...bankOther, [i]: true }); setMethod(i, { bank: "" }); } else { setBankOther({ ...bankOther, [i]: false }); setMethod(i, { bank: e.target.value }); } }}><option value="">Bank…</option>{settings.banks.map((x) => <option key={x}>{x}</option>)}<option value="__other">Other…</option></NativeSelect>
                       {(bankOther[i] || (m.bank && !settings.banks.includes(m.bank))) && <Input className="mt-2" aria-label="Bank name" value={m.bank} onChange={(e) => setMethod(i, { bank: e.target.value })} placeholder="Type the bank" />}</div>
-                    <Input aria-label="Branch" value={m.branch} onChange={(e) => setMethod(i, { branch: e.target.value })} placeholder="Branch (Br.)" /></div>
+                    {m.type === "check" && <Input aria-label="Branch" value={m.branch} onChange={(e) => setMethod(i, { branch: e.target.value })} placeholder="Branch (Br.)" />}</div>
                 )}
-                <div className="sm:pl-[7.75rem]"><ProofBox id={`method-${i}-proof`} userId={userId} files={m.proofs} onChange={(f) => setMethod(i, { proofs: f })} label={m.type === "check" ? "Attach photo of the check" : "Attach screenshot or receipt"} hint={m.type === "check" ? "Front of the check" : "Bank receipt or e-wallet screenshot"} need={proofs && !!m.amount.trim() && m.proofs.length === 0 || bad(ctx, `method-${i}-proof`)} /></div>
+                <div className="sm:pl-[7.75rem]"><ProofBox id={`method-${i}-proof`} userId={userId} files={m.proofs} onChange={(f) => setMethod(i, { proofs: f })} label={m.type === "check" ? "Attach photo of the check" : m.name === CARD ? "Attach photo of the card slip" : m.name === FOREIGN_CASH ? "Attach photo of the cash" : "Attach screenshot or receipt"} hint={m.type === "check" ? "Front of the check" : m.name === CARD ? "Shows the amount" : m.name === FOREIGN_CASH ? "Show all the bills" : "Bank receipt or e-wallet screenshot"} need={proofs && !!m.amount.trim() && m.proofs.length === 0 || bad(ctx, `method-${i}-proof`)} /></div>
               </div>
             ))}
           </div>
           <div className="flex flex-wrap items-center gap-1.5 border-t pt-4"><span className="mr-1 text-sm text-muted-foreground">Also paid by:</span>
             <Chip dashed onClick={() => set({ methods: [...s.methods, emptyMethod("check")] })}><Plus className="size-3.5" />Check</Chip>
-            {settings.wallets.map((w) => <Chip key={w} dashed onClick={() => set({ methods: [...s.methods, emptyMethod("wallet", w)] })}><Plus className="size-3.5" />{w}</Chip>)}
+            <Chip dashed onClick={() => set({ methods: [...s.methods, emptyMethod("wallet", CARD)] })}><Plus className="size-3.5" />{CARD}</Chip>
+            <Chip dashed onClick={() => set({ methods: [...s.methods, { ...emptyMethod("wallet", FOREIGN_CASH), currency: "USD", foreign: "", rate: "" }] })}><Plus className="size-3.5" />{FOREIGN_CASH}</Chip>
+            {settings.wallets.filter((w) => w !== CARD && w !== FOREIGN_CASH).map((w) => <Chip key={w} dashed onClick={() => set({ methods: [...s.methods, emptyMethod("wallet", w)] })}><Plus className="size-3.5" />{w}</Chip>)}
             <Chip dashed onClick={() => set({ methods: [...s.methods, emptyMethod("wallet")] })}><Pencil className="size-3.5" />Other, type your own</Chip></div>
-          <p className="text-xs text-muted-foreground">Tap a method to add a row. Use the bin to remove one. Names can be edited.</p>
+          <p className="text-xs text-muted-foreground">Tap a method to add a row. For foreign money, tap ₱ PHP and pick the currency.</p>
           <div className="flex items-center justify-between border-t-2 border-foreground pt-3 text-base font-semibold"><span>Paid today</span><span className="tabular-nums">{formatPeso(t.today)}</span></div>
           <div className="space-y-1"><Label>The sum of pesos <span className="font-normal text-muted-foreground">written out automatically</span></Label><p className="rounded-lg bg-muted px-3 py-2 font-medium">{words(t.today) || "Fill in an amount above"}</p></div>
         </CardContent></Card>
 
       <Card><Title icon={<Banknote />} tint="bg-amber-700" title="Balance" desc="What is left after everything received" />
         <CardContent className="space-y-5">
-          <div className="max-w-xs"><FormField id="earlier" label="Earlier payments" hint={ctx.linked ? "Every receipt already on this deal, counted for you." : ctx.earlierLocked ? "This is the first payment, so nothing was paid before. Press Edit if something was." : "Received before today, for example on a paper receipt."}><div className="flex gap-2"><MoneyInput id="earlier" value={s.earlier} onChange={(v) => set({ earlier: v })} disabled={ctx.linked || ctx.earlierLocked} />{ctx.earlierLocked && <Button type="button" variant="outline" onClick={ctx.unlockEarlier}><Pencil className="size-4" /> Edit</Button>}</div></FormField></div>
+          <div className="max-w-xs"><FormField id="earlier" label="Earlier payments" hint={ctx.linked ? "Every receipt already on this deal, counted for you." : ctx.changing ? "Paid on the first car, moved to this one." : ctx.earlierLocked ? "This is the first payment, so nothing was paid before. Press Edit if something was." : "Received before today, for example on a paper receipt."}><div className="flex gap-2"><MoneyInput id="earlier" value={s.earlier} onChange={(v) => set({ earlier: v })} disabled={ctx.linked || ctx.changing || ctx.earlierLocked} />{ctx.earlierLocked && <Button type="button" variant="outline" onClick={ctx.unlockEarlier}><Pencil className="size-4" /> Edit</Button>}</div></FormField></div>
           {t.due < 0 && (
             <div className="space-y-3 rounded-lg bg-amber-50 p-4 text-amber-950 dark:bg-amber-500/10 dark:text-amber-100">
               <p className="font-medium">The buyer&apos;s car is worth more than their share</p>

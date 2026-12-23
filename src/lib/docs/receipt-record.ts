@@ -1,6 +1,7 @@
 import { buildLedger, totalsFromForm } from "@/lib/deal/math";
 import type { AppSettings } from "@/lib/deal/settings";
 import { KIND_LABELS, type FormState } from "@/lib/deal/types";
+import { methodDetail, methodLabel } from "@/lib/deal/payments";
 import { formatDate } from "@/lib/dates";
 import { formatPeso, toCentavos } from "@/lib/rules/money";
 import { words } from "@/lib/deal/math";
@@ -28,7 +29,7 @@ export function receiptRecordHtml(s: FormState, company: AppSettings["company"],
   const t = totalsFromForm(s);
   const payRows = [
     ...(peso(s.cash) ? [{ label: "Cash", detail: "", amount: peso(s.cash), proofs: s.cashProofs.length }] : []),
-    ...s.methods.filter((m) => peso(m.amount)).map((m) => ({ label: m.type === "check" ? "Check" : m.name || "Other", detail: m.type === "check" ? [m.checkNo && `No. ${m.checkNo}`, m.bank, m.branch && `Br. ${m.branch}`].filter(Boolean).join(" · ") : m.ref, amount: peso(m.amount), proofs: m.proofs.length })),
+    ...s.methods.filter((m) => peso(m.amount)).map((m) => ({ label: methodLabel(m), detail: methodDetail(m), amount: peso(m.amount), proofs: m.proofs.length })),
   ];
   const ledger = buildLedger(t, { units: s.units.length, institution: s.institution, tradeInText: [[s.ti.year, s.ti.unit].filter(Boolean).join(" "), s.ti.plate].filter(Boolean).join(" · "), payRows, payoutProofs: s.payoutProofs.length, lieuUntilText: s.lieuUntil ? formatDate(s.lieuUntil) : "" });
   const kv = (k: string, v: string) => `<tr><th>${esc(k)}</th><td>${esc(v)}</td></tr>`;
@@ -39,6 +40,7 @@ table{width:100%;border-collapse:collapse}th{text-align:left;font-weight:500;col
 .unsigned{border:2px solid #b45309;background:#fffbeb;color:#92400e;padding:8px 12px;border-radius:6px;margin:0 0 14px;font-weight:600}.row{display:flex;justify-content:space-between;border-top:1px solid #ddd;padding:6px 0}.total{font-weight:700;border-top:2px solid #111}small{color:#666;display:block}</style></head><body>
 <p class="unsigned">${esc(banner)}</p>
 <h1>${esc(company.name)}</h1><p>${esc(company.tagline)} · No. <b>${esc(s.receiptNo)}</b> · ${esc(s.date ? formatDate(s.date) : "")} · ${esc(KIND_LABELS[s.kind])}</p>
+${s.changeFrom ? `<p><b>CHANGE UNIT REQUEST</b> from ${esc(s.changeFrom)}</p>` : ""}
 <h2>Received from</h2><table>${kv("Buyer", s.receivedFrom)}${kv("Contact", s.contact)}${kv("Address", s.address)}${kv("Amount received", `${formatPeso(t.today)} (${words(t.today)})`)}</table>
 <h2>Vehicle${s.units.length > 1 ? "s" : ""}</h2>${s.units.map((u, i) => `<table>${s.units.length > 1 ? kv("Unit", `${i + 1} of ${s.units.length}`) : ""}${kv("Make / type", u.makeType)}${kv("Plate", u.plate)}${kv("Color", u.color)}</table>`).join("<br>")}
 <h2>The money</h2>${ledger.rows.map((r) => `<div class="row${r.kind === "total" ? " total" : ""}"><span>${esc(r.label)}${r.detail ? `<small>${esc(r.detail)}</small>` : ""}</span><span class="r">${r.kind === "less" ? "− " : ""}${esc(formatPeso(r.amount))}</span></div>`).join("")}

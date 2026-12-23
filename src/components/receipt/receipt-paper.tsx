@@ -5,6 +5,7 @@ import { halfOf, PAPERS, type PaperKey } from "@/lib/paper";
 import { balanceInfo, totalsFromForm, words } from "@/lib/deal/math";
 import { DEFAULT_SETTINGS, type AppSettings } from "@/lib/deal/settings";
 import { KIND_LABELS, type FormState, type PaymentKind } from "@/lib/deal/types";
+import { FOREIGN_CASH, methodDetail, methodLabel } from "@/lib/deal/payments";
 import { formatDate } from "@/lib/dates";
 import { formatPeso, toCentavos } from "@/lib/rules/money";
 
@@ -31,9 +32,7 @@ function payRows(s: FormState) {
   const rows: { label: string; detail: string; amount: number }[] = [];
   if (peso(s.cash)) rows.push({ label: "Cash", detail: "", amount: peso(s.cash) });
   for (const m of s.methods) {
-    if (!peso(m.amount)) continue;
-    if (m.type === "check") rows.push({ label: "Check", detail: [m.checkNo && `No. ${m.checkNo}`, m.bank, m.branch && `Br. ${m.branch}`].filter(Boolean).join(" · "), amount: peso(m.amount) });
-    else rows.push({ label: m.name || "Other", detail: m.ref, amount: peso(m.amount) });
+    if (peso(m.amount)) rows.push({ label: methodLabel(m), detail: methodDetail(m), amount: peso(m.amount) });
   }
   return rows;
 }
@@ -68,10 +67,10 @@ export function ReceiptPaper({ state: s, company: co, print: pr = DEFAULT_SETTIN
 
   const kinds = (Object.keys(KIND_LABELS) as PaymentKind[]);
   const methods = rows.filter((r) => r.label !== "Cash");
-  const cash = peso(s.cash) > 0;
+  const cash = peso(s.cash) > 0 || methods.some((r) => r.label === FOREIGN_CASH);
   const check = methods.find((r) => r.label === "Check");
   const checkMethod = s.methods.find((m) => m.type === "check" && peso(m.amount) > 0);
-  const others = methods.filter((r) => r.label !== "Check");
+  const others = methods.filter((r) => r !== check); // the first check has its own line
   // Everything that applies to this transaction beyond the booklet's own lines, as labelled cells (nothing is left out)
   const money = (c: number) => formatPeso(c);
   const details: [string, string][] = ([
@@ -105,6 +104,7 @@ export function ReceiptPaper({ state: s, company: co, print: pr = DEFAULT_SETTIN
           <div className="aname"><h1>{co.name}</h1>{lines(co.address).map((l, i) => <p key={i}>{l}</p>)}</div>
         </header>
         <div className="atitle"><h2>{co.tagline}</h2><div className="ano"><span>No.</span><b>{s.receiptNo || "____"}</b></div></div>
+        {s.changeFrom && <p className="achange"><b>CHANGE UNIT REQUEST</b> from {s.changeFrom}</p>}
         <div className="adate">Date: <span className="ul">{v(date)}</span></div>
         <div className="arow"><label>Received from</label><span className="ul grow">{v(s.receivedFrom)}</span></div>
         <div className="arow"><label>Postal Address</label><span className="ul grow">{v(s.address)}</span></div>
@@ -112,7 +112,7 @@ export function ReceiptPaper({ state: s, company: co, print: pr = DEFAULT_SETTIN
         <div className="arow"><label>The sum of PESOS:</label><span className="ul grow">{t.today ? words(t.today) : NB}</span></div>
         <div className="arow wrapRow">
           <span>(₱ <span className="ul mono amt">{t.today ? formatPeso(t.today).replace("₱", "") : NB}</span>) as (</span>
-          {kinds.map((k, i) => <Fragment key={k}>{i > 0 && <span> / </span>}<span className={s.kind === k ? "pick" : undefined}>{KIND_LABELS[k].toLowerCase()}</span></Fragment>)}
+          {kinds.map((k, i) => <Fragment key={k}>{i > 0 && <span> / </span>}<span className={s.kind === k && !(s.changeFrom && !t.today) ? "pick" : undefined}>{KIND_LABELS[k].toLowerCase()}</span></Fragment>)}
           <span>) for the purchase of <b>{n === 1 ? "one(1)" : `${n}`}</b> unit vehicle{n === 1 ? "" : "s"} described as follows:</span>
         </div>
         <div className="acols">
@@ -134,11 +134,11 @@ export function ReceiptPaper({ state: s, company: co, print: pr = DEFAULT_SETTIN
             <div className="arow"><label>Less Payment</label><span className="ul grow mono">{t.paid ? formatPeso(t.paid) : NB}</span></div>
             <div className="arow"><label>{bi.label === "Balance" || bi.label.startsWith("Balance") ? "Balance" : bi.label}</label><span className="ul grow mono"><b>{t.price ? formatPeso(bi.amount) : NB}</b></span></div>
             <div className="apay">
-              <span className="bx2"><i>{cash ? "✕" : ""}</i> Cash</span>
+              <span className="bx2"><i>{cash ? "✕" : ""}</i> Cash{rows.length > 1 && peso(s.cash) > 0 && <b className="mono"> {formatPeso(peso(s.cash))}</b>}</span>
               <span className="bx2"><i>{check ? "✕" : ""}</i> Check</span><span className="ul grow mono small">{checkMethod ? [checkMethod.checkNo && `No. ${checkMethod.checkNo}`, formatPeso(peso(checkMethod.amount))].filter(Boolean).join(" · ") : NB}</span>
             </div>
             <div className="arow"><label>Bank / Br.</label><span className="ul grow">{checkMethod ? [checkMethod.bank, checkMethod.branch && `Br. ${checkMethod.branch}`].filter(Boolean).join(" / ") || NB : NB}</span></div>
-            {others.length > 0 && <div className="aother">{others.map((r, i) => <span key={i}><i>✕</i> {r.label}{r.detail && ` ${r.detail}`} {formatPeso(r.amount)}</span>)}</div>}
+            {others.length > 0 && <div className="aother">{others.map((r, i) => <span key={i}><i>✕</i> {r.label}{r.detail && ` ${r.detail}`}: <b className="mono">{formatPeso(r.amount)}</b></span>)}</div>}
           </div>
         </div>
         <div className="arow wrapRow bal">

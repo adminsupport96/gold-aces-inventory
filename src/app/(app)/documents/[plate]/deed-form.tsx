@@ -1,5 +1,6 @@
 "use client";
 
+import { typedNumber } from "@/lib/rules/commas";
 import { useEffect, useMemo, useState } from "react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -82,7 +83,7 @@ export function DeedForm({ plate, initial, open = NONE, vendorLegend = "Seller (
     return (
       <div className="space-y-1">
         <Label htmlFor={`deed-${k}`}>{DEED_LABELS[k]}{hint && <span className="font-normal text-muted-foreground"> · {hint}</span>}</Label>
-        <Input id={`deed-${k}`} value={d[k]} onChange={(e) => set(k, e.target.value)} aria-invalid={n.bad || undefined} className={mono ? "font-mono" : undefined} />
+        <Input id={`deed-${k}`} value={d[k]} onChange={(e) => set(k, k === "price" ? typedNumber(e.target, { words: true }) : e.target.value)} aria-invalid={n.bad || undefined} className={mono ? "font-mono" : undefined} />
         {n.text && <p className={`text-xs ${n.bad ? "text-destructive" : "text-muted-foreground"}`}>{n.text}</p>}
       </div>
     );

@@ -1,6 +1,7 @@
 import "server-only";
 import { docsDb } from "@/lib/docsbible/review-server";
 import { normalizePlate } from "@/lib/rules/plate";
+import { sheetStatuses } from "@/lib/pricelist/status";
 
 // What the car's page shows about the car itself, beyond its documents: its status and the jobs of the repairs list.
 
@@ -12,12 +13,13 @@ export interface CarFacts {
 export async function loadCarFacts(plate: string): Promise<CarFacts> {
   const key = normalizePlate(plate);
   const db = docsDb();
-  const [{ data: u }, { data: r }] = await Promise.all([
+  const [{ data: u }, { data: r }, sheet] = await Promise.all([
     db.from("docs_units_current").select("stock_state, state_for, state_on, location, in_stock, chassis_no, engine_no, reg_owner_name, mo_file, papers_with").eq("plate_no", key).maybeSingle(),
     db.from("car_repairs").select("id, problem, status, approval, due_on, company, can_display").eq("plate_no", key).order("created_at", { ascending: false }).limit(20),
+    sheetStatuses().then((m) => m?.get(key) ?? null, () => null), // the sheets decide the status; the app's own only when they do not name the car, or cannot be read
   ]);
   return {
-    unit: u ? { stockState: (u.stock_state as string | null) ?? null, stateFor: (u.state_for as string | null) ?? null, stateOn: (u.state_on as string | null) ?? null, location: (u.location as string | null) ?? null, inStock: !!u.in_stock,
+    unit: u ? { stockState: sheet?.state ?? (u.stock_state as string | null) ?? null, stateFor: sheet ? sheet.who : (u.state_for as string | null) ?? null, stateOn: sheet ? sheet.on : (u.state_on as string | null) ?? null, location: (u.location as string | null) ?? null, inStock: !!u.in_stock,
       chassisNo: (u.chassis_no as string | null) ?? null, engineNo: (u.engine_no as string | null) ?? null, owner: (u.reg_owner_name as string | null) ?? null, office: (u.mo_file as string | null) ?? null, papersWith: (u.papers_with as string | null) ?? null } : null,
     repairs: (r ?? []).map((x) => ({ id: x.id as string, problem: (x.problem as string | null) ?? null, status: (x.status as string | null) ?? null, approval: (x.approval as string) ?? "approved", dueOn: (x.due_on as string | null) ?? null, company: (x.company as string | null) ?? null, canDisplay: x.can_display === true ? true : x.can_display === false ? false : null })),
   };

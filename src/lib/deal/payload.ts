@@ -1,4 +1,5 @@
 import { fromCentavos, toCentavos } from "@/lib/rules/money";
+import { foreignText, methodLabel } from "./payments";
 import type { FormState, ProofFile } from "./types";
 
 const money = (text: string) => {
@@ -19,7 +20,7 @@ export function buildSubmitPayload(s: FormState, dealId: string | null) {
   const payments = [
     ...(money(s.cash) ? [{ method: "cash", label: "Cash", amount: money(s.cash), attachments: proofs(s.cashProofs) }] : []),
     ...s.methods.filter((m) => money(m.amount)).map((m) => ({
-      method: m.type, label: m.type === "check" ? "Check" : m.name, amount: money(m.amount), reference: m.ref, check_no: m.checkNo, bank: m.bank, branch: m.branch, attachments: proofs(m.proofs),
+      method: m.type, label: methodLabel(m) + (foreignText(m) && ` (${foreignText(m)})`), amount: money(m.amount), reference: m.ref, check_no: m.checkNo, bank: m.bank, branch: m.branch, attachments: proofs(m.proofs),
     })),
   ];
   const { cashProofs: _c, payoutProofs: _p, methods: _m, cash: _cash, payout: _pay, earlier: _e, skipProofs: _s, ...terms } = snap;

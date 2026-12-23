@@ -30,6 +30,8 @@ export interface StatusRef {
 }
 
 export interface InventoryAdapter {
+  /** a cancelled car is put back on sale by a person, on the sheet: the app never clears its status */
+  clearsByHand?: boolean;
   getUnit(plate: string): Promise<InventoryUnit | null>;
   /** Every unit in the inventory, for the make / type picker. */
   listUnits(): Promise<InventoryUnit[]>;

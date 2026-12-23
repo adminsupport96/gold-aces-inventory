@@ -35,6 +35,10 @@ export interface MethodRow {
   bank: string;
   branch: string;
   proofs: ProofFile[];
+  /** paid in foreign money: its code (USD), how much of it, and the pesos for one. `amount` is then worked out (payments.ts). Blank: pesos. */
+  currency?: string;
+  foreign?: string;
+  rate?: string;
 }
 
 export interface TradeInInput {
@@ -89,6 +93,8 @@ export interface FormState {
   /** an Admin saves without the proof photos (for example when ARs of the past are entered) */
   skipProofs: boolean;
   notes: NoteRow[];
+  /** a change unit AR: the car(s) the buyer had before ("2023 TOYOTA VIOS (ABC1234)"). Set by the server, never by the form. */
+  changeFrom?: string;
 }
 
 /** Whole centavos, all of it: what the money rules work on. */

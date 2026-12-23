@@ -1,5 +1,6 @@
 "use client";
 
+import { typedNumber } from "@/lib/rules/commas";
 import { useCallback, useMemo, useState } from "react";
 import {
   LayoutGrid,
@@ -412,9 +413,9 @@ export function CarsBoard({
                   <Input
                     inputMode="numeric"
                     placeholder="0"
-                    value={f.priceMin ?? ""}
+                    value={f.priceMin?.toLocaleString("en-US") ?? ""}
                     onChange={(e) =>
-                      set({ priceMin: num(e.target.value) })
+                      set({ priceMin: num(typedNumber(e.target, { decimals: 0 }).replace(/,/g, "")) })
                     }
                   />
                 </label>
@@ -423,9 +424,9 @@ export function CarsBoard({
                   <Input
                     inputMode="numeric"
                     placeholder="any"
-                    value={f.priceMax ?? ""}
+                    value={f.priceMax?.toLocaleString("en-US") ?? ""}
                     onChange={(e) =>
-                      set({ priceMax: num(e.target.value) })
+                      set({ priceMax: num(typedNumber(e.target, { decimals: 0 }).replace(/,/g, "")) })
                     }
                   />
                 </label>

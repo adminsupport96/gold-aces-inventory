@@ -3,7 +3,7 @@
 import { useEffect, useMemo, useRef, useState, useTransition } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { ChevronLeft, ChevronRight, Loader2, Receipt as ReceiptIcon, Send } from "lucide-react";
+import { ArrowLeftRight, ChevronLeft, ChevronRight, Loader2, Receipt as ReceiptIcon, Send } from "lucide-react";
 import { toast } from "sonner";
 import { ReceiptPaper } from "@/components/receipt/receipt-paper";
 import { PaperZoom } from "@/components/receipt/paper-zoom";
@@ -27,27 +27,36 @@ import type { VoiceProposal } from "@/lib/voice/schema";
 export interface LiveDeal { id: string; dealNo: string; buyerName: string; plateNos: string[]; receiptCount: number; committed: number; balance: number }
 export interface ContinueDeal { id: string; dealNo: string; buyerName: string; committed: number; receiptCount: number; terms: Partial<FormState> }
 
+/** Change unit: the deal whose car the buyer gives up, and what they paid on it (centavos). */
+export interface ChangeDeal { id: string; dealNo: string; buyerName: string; contact: string; address: string; paid: number; from: string; terms: Partial<FormState> }
+
 const STEPS = ["Buyer", "Vehicle", "Deal", "Payment", "Finish"];
 const norm = (p: string) => p.replace(/[^A-Za-z0-9]/g, "").toUpperCase();
 
-function initial(settings: AppSettings, today: string, cont: ContinueDeal | null, receiptNo: string, car?: InvUnit): { form: FormState; fin: FinUi } {
+function initial(settings: AppSettings, today: string, cont: ContinueDeal | null, receiptNo: string, car?: InvUnit, change?: ChangeDeal | null): { form: FormState; fin: FinUi } {
   const base = { ...emptyForm(settings, today), receiptNo };
+  if (change) {
+    // the same buyer, terms and payments; the car, its price and the due date are new
+    const t = change.terms;
+    return { form: { ...base, ...t, receiptNo, date: today, kind: "partial", receivedFrom: change.buyerName, contact: change.contact, address: change.address, units: (t.units?.length ?? 0) > 1 ? t.units! : base.units, price: "", dp: "", fee: "",
+      earlier: prettyMoney(String(change.paid / 100)), cash: "", cashProofs: [], methods: [], payout: "", payoutProofs: [], dueDate: "", dueText: "", hasRem: false, remarks: "", skipProofs: false, ti: { ...base.ti, ...t.ti }, notes: t.notes?.length ? t.notes : base.notes, changeFrom: change.from }, fin: emptyFin() };
+  }
   if (!cont) return { form: car ? { ...base, units: [{ makeType: car.makeType ?? "", plate: car.plate, color: car.color ?? "" }] } : base, fin: emptyFin() };
   const t = cont.terms;
   const form: FormState = {
-    ...base, ...t, receiptNo, date: today, kind: "partial", earlier: prettyMoney(String(cont.committed / 100)), cash: "", cashProofs: [], methods: [], payout: "", payoutProofs: [],
+    ...base, ...t, changeFrom: undefined, receiptNo, date: today, kind: "partial", earlier: prettyMoney(String(cont.committed / 100)), cash: "", cashProofs: [], methods: [], payout: "", payoutProofs: [],
     units: t.units?.length ? t.units : base.units, ti: { ...base.ti, ...t.ti }, notes: t.notes?.length ? t.notes : base.notes,
   };
   return { form, fin: { ...emptyFin(), dpIn: prettyMoney(form.dp), feeMode: "amount", feeIn: prettyMoney(form.fee), feeTouched: true } };
 }
 
-export function ReceiptForm({ receiptNo, userId, today, settings, inventory, liveDeals, continueDeal, firstCar, isAdmin, picksSeller, salespeople, voice = false }: { /** the number the app will give this receipt (shown; the server gives the real one on saving) */ receiptNo: string; /** the fill-it-by-voice panel (off unless VOICE_RECEIPT=on) */ voice?: boolean; isAdmin: boolean; /** not in Sales: chooses who sold the car */ picksSeller: boolean; salespeople: string[]; userId: string; today: string; settings: AppSettings; inventory: InvUnit[]; liveDeals: LiveDeal[]; continueDeal: ContinueDeal | null; /** the car the sale starts with */ firstCar?: InvUnit }) {
+export function ReceiptForm({ receiptNo, userId, today, settings, inventory, liveDeals, continueDeal, changeDeal = null, firstCar, isAdmin, picksSeller, salespeople, voice = false }: { /** the number the app will give this receipt (shown; the server gives the real one on saving) */ receiptNo: string; /** the fill-it-by-voice panel (off unless VOICE_RECEIPT=on) */ voice?: boolean; isAdmin: boolean; /** not in Sales: chooses who sold the car */ picksSeller: boolean; salespeople: string[]; userId: string; today: string; settings: AppSettings; inventory: InvUnit[]; liveDeals: LiveDeal[]; continueDeal: ContinueDeal | null; changeDeal?: ChangeDeal | null; /** the car the sale starts with */ firstCar?: InvUnit }) {
   const router = useRouter();
-  const init = useMemo(() => initial(settings, today, continueDeal, receiptNo, firstCar), [settings, today, continueDeal, receiptNo, firstCar]);
+  const init = useMemo(() => initial(settings, today, continueDeal, receiptNo, firstCar, changeDeal), [settings, today, continueDeal, receiptNo, firstCar, changeDeal]);
   const [form, setForm] = useState(init.form);
   const [fin, setFin] = useState(init.fin);
-  const [step, setStep] = useState(continueDeal ? 4 : 1);
-  const [visited, setVisited] = useState<Set<number>>(new Set(continueDeal ? [1, 2, 3, 4] : [1]));
+  const [step, setStep] = useState(continueDeal ? 4 : changeDeal ? 2 : 1);
+  const [visited, setVisited] = useState<Set<number>>(new Set(continueDeal ? [1, 2, 3, 4] : changeDeal ? [1, 2] : [1]));
   const [confirmed, setConfirmed] = useState(false);
   // Missing fields show in colour only for steps the person has been past (or on the last step): nothing is red the moment the form opens.
   const [passed, setPassed] = useState<Set<number>>(new Set());
@@ -57,7 +66,7 @@ export function ReceiptForm({ receiptNo, userId, today, settings, inventory, liv
   // Earnest money has no earlier payments and a full payment is exactly what is left: both are filled in for the user, and can be unlocked.
   const [earlierUnlocked, setEarlierUnlocked] = useState(false);
   const [cashUnlocked, setCashUnlocked] = useState(false);
-  const earlierLocked = !linked && form.kind === "earnest" && !earlierUnlocked;
+  const earlierLocked = !linked && !changeDeal && form.kind === "earnest" && !earlierUnlocked;
   const cashAuto = form.kind === "full" && !cashUnlocked;
 
   const resolved = resolveFinance(form.price, fin);
@@ -67,8 +76,8 @@ export function ReceiptForm({ receiptNo, userId, today, settings, inventory, liv
   const leftText = leftC > 0 ? (leftC / 100).toLocaleString("en-US", { maximumFractionDigits: 2 }) : "";
   const s: FormState = useMemo(() => (cashAuto ? { ...base, cash: leftText } : base), [base, cashAuto, leftText]);
   const { t, ledger, sources } = useMemo(() => workOut(s), [s]);
-  const dup = !linked ? liveDeals.find((d) => s.units.some((u) => norm(u.plate) && d.plateNos.includes(norm(u.plate)))) : undefined;
-  const missing = useMemo(() => missingFields(s, t, settings, { continuing: !!linked, duplicateDeal: dup?.dealNo, needsSoldBy: picksSeller && !linked }), [s, t, settings, linked, dup, picksSeller]);
+  const dup = !linked ? liveDeals.find((d) => d.id !== changeDeal?.id && s.units.some((u) => norm(u.plate) && d.plateNos.includes(norm(u.plate)))) : undefined;
+  const missing = useMemo(() => missingFields(s, t, settings, { continuing: !!linked, duplicateDeal: dup?.dealNo, needsSoldBy: picksSeller && !linked && !changeDeal, changing: !!changeDeal }), [s, t, settings, linked, dup, picksSeller, changeDeal]);
   const warnings = useMemo(() => warningsFor(s, t, settings), [s, t, settings]);
 
   const set = (p: Partial<FormState>) => {
@@ -81,7 +90,7 @@ export function ReceiptForm({ receiptNo, userId, today, settings, inventory, liv
     setTimeout(() => { const el = document.getElementById(target); if (el) { el.scrollIntoView({ block: "center" }); el.focus({ preventScroll: true }); } }, 80);
   }
   const revealed: ReadonlySet<number> = step === 5 ? new Set([1, 2, 3, 4, 5]) : passed;
-  const ctx: Ctx = { s, t, ledger, sources, set, fin, setFin: (f) => { setFin(f); setConfirmed(false); }, settings, userId, inventory, missing, warnings, linked: !!linked, go, dpResolved: { dpC: resolved.dpC }, revealed, isAdmin, picksSeller, salespeople,
+  const ctx: Ctx = { s, t, ledger, sources, set, fin, setFin: (f) => { setFin(f); setConfirmed(false); }, settings, userId, inventory, missing, warnings, linked: !!linked, changing: !!changeDeal, go, dpResolved: { dpC: resolved.dpC }, revealed, isAdmin, picksSeller, salespeople,
     earlierLocked, unlockEarlier: () => setEarlierUnlocked(true), cashAuto, unlockCash: () => { setForm((f) => ({ ...f, cash: leftText })); setCashUnlocked(true); setConfirmed(false); } };
 
   // What the voice reader heard goes into the form; what staff already typed stays (unless they ask otherwise).
@@ -93,7 +102,7 @@ export function ReceiptForm({ receiptNo, userId, today, settings, inventory, liv
 
   function send() {
     start(async () => {
-      const r = await submitReceipt(s, linked);
+      const r = await submitReceipt(s, linked, changeDeal?.id ?? null);
       if (r.ok) { setResult(r); router.refresh(); }
       else toast.error(r.missing?.length ? `${r.error} ${r.missing.slice(0, 3).join(", ")}` : r.error);
     });
@@ -136,6 +145,12 @@ export function ReceiptForm({ receiptNo, userId, today, settings, inventory, liv
 
       <div className="grid gap-6 xl:grid-cols-[minmax(0,1fr)_26rem] xl:items-start">
         <div className="min-w-0 space-y-5">
+          {changeDeal && (
+            <div className="flex items-center gap-3 rounded-xl bg-amber-50 p-3.5 text-sm text-amber-950 dark:bg-amber-500/10 dark:text-amber-100">
+              <ArrowLeftRight className="size-5 shrink-0" aria-hidden />
+              <span><b>Change unit</b> · {changeDeal.buyerName}, from {changeDeal.from}. {formatPeso(changeDeal.paid)} already paid moves to the new car.</span>
+            </div>
+          )}
           {(linked || dup) && (
             <div id="deal-banner" tabIndex={-1} className="flex flex-wrap items-center gap-3 rounded-xl bg-blue-50 p-3.5 text-sm text-blue-950 dark:bg-blue-500/10 dark:text-blue-100">
               <ReceiptIcon className="size-5 shrink-0" aria-hidden />

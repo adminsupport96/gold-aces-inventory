@@ -158,11 +158,13 @@ export async function writeFirstPrice(plate: string, price: number, target: numb
   return { row, target: data.length > 1 };
 }
 
-/** Writes the car's status as typed ("RESERVED - MAFI 12/19") into its PRICELIST row's REMARKS cell (N), the way the team types it in the sheet (19 Dec 2026). */
-export async function writeRemarks(plate: string, text: string): Promise<{ row: number }> {
+/** Writes the car's status ("RESERVED - MAFI 12/19") into its PRICELIST row's REMARKS cell (N), the way the team types it in the sheet (19 Dec 2026):
+ *  as typed in the app, or worked out from what the cell says now (an AR was saved, 23 Dec 2026). */
+export async function writeRemarks(plate: string, to: string | ((now: string) => string)): Promise<{ row: number }> {
   if (!priceListSheetOn()) throw new Error("The price list sheet is not set up");
   const tab = priceTab(), key = normalizePlate(plate);
-  const row = remarksRow(await readPriceListNow(), plate);
+  const values = await readPriceListNow(), row = remarksRow(values, plate);
+  const text = typeof to === "string" ? to : to(String(values[row - 1][13] ?? "").trim());
   const plateAt = async () => { const r = ((await call(`/values/${cells(tab, `H${row}:I${row}`)}?valueRenderOption=FORMATTED_VALUE`)).values ?? [[]])[0] ?? []; return normalizePlate(r[1] || r[0] || ""); };
   if ((await plateAt()) !== key) throw new Error(`Row ${row} of ${tab} changed while it was being saved: nothing was written. Try again.`);
   await call("/values:batchUpdate", { method: "POST", body: JSON.stringify({ valueInputOption: "RAW", data: [{ range: `'${tab.replace(/'/g, "''")}'!N${row}`, values: [[text]] }] }) });

@@ -40,3 +40,13 @@ describe("sold units to move (17 Dec 2026)", () => {
     expect(categoriesForRole("sales").map((c) => c.id)).not.toContain("sold_reported");
   });
 });
+
+describe("cancel, change unit and back on sale (23 Dec 2026)", () => {
+  it("the Sales team and the Admins cancel; only the two managers and the Admins change the unit", () => {
+    expect(R.ROLES.filter(R.cancelsDeals).sort()).toEqual(["admin", "sales", "sales_manager", "super_admin"]);
+    expect(R.ROLES.filter(R.changesUnits).sort()).toEqual(["admin", "marketing_manager", "sales_manager", "super_admin"]);
+  });
+  it("only the two managers are told to put the car back on PRICELIST", () => {
+    expect(R.ROLES.filter((r) => categoriesForRole(r).some((c) => c.id === "back_on_sale")).sort()).toEqual(["marketing_manager", "sales_manager"]);
+  });
+});

@@ -15,6 +15,7 @@
 .paper.ack .aname h1 { margin: 0; font-size: 2.35em; line-height: 1.05; letter-spacing: .01em; text-transform: uppercase; font-weight: 700; }
 .paper.ack .aname p { margin: 0; font-size: .86em; line-height: 1.25; }
 .paper.ack .atitle { display: flex; align-items: baseline; justify-content: space-between; gap: 4mm; margin-top: 2.2mm; }
+.paper.ack .achange { margin: 1.4mm 0; padding: 1mm 2mm; border: 1.5px solid #000; }
 .paper.ack .atitle h2 { margin: 0; font-size: 1.45em; letter-spacing: .02em; text-transform: uppercase; font-weight: 700; }
 .paper.ack .ano { display: flex; align-items: baseline; gap: 2mm; }
 .paper.ack .ano span { font-size: 1.2em; }

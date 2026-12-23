@@ -2,6 +2,7 @@ import { carRowOf } from "@/lib/cars/from-db";
 import { FIELD_NAME } from "@/lib/cars/sections";
 import { parseMoney, type CarRow } from "@/lib/cars/model";
 import { checkMileage } from "@/lib/cars/standards";
+import { stateFromStockNote, type StockState } from "@/lib/cars/state";
 import { parseStatus } from "@/lib/inventory/remarks";
 import { normalizePlate } from "@/lib/rules/plate";
 
@@ -54,6 +55,25 @@ export function sheetCars(values: string[][], today: string, own: CarRow[]): Car
   }
   const listed = new Set(cars.map((c) => c.plate));
   return [...cars, ...own.filter((c) => c.availability === "sold" && !listed.has(c.plate))];
+}
+
+/** What the sheets say of one car now: its PRICELIST row (REMARKS and A), or that it is on the sold units sheet instead. */
+export interface SheetStatus { /** it has a PRICELIST row */ listed: boolean; /** REMARKS as typed */ remarks: string; state: StockState; who: string | null; on: string | null; makeType: string; year: string; color: string }
+export const isFree = (s: SheetStatus | undefined): boolean => !!s?.listed && s.state !== "Reserved" && s.state !== "Sold";
+
+/** The sheets decide a car's status (23 Dec 2026), so a car put back on PRICELIST is for sale again with nothing pressed in the app.
+ *  `sold`: the sold units sheet's status by plate, cancelled rows left out (soldSince). A plate on neither is not in the map. */
+export function sheetStatusMap(values: string[][], sold: Map<string, string>, today: string): Map<string, SheetStatus> {
+  const out = new Map<string, SheetStatus>();
+  for (const [plate, status] of sold) if (status === "SOLD" || status === "RESERVATION") out.set(plate, { listed: false, remarks: "", state: status === "SOLD" ? "Sold" : "Reserved", who: null, on: null, makeType: "", year: "", color: "" });
+  for (const r of values.slice(1)) {
+    const plate = normalizePlate(r[8] || r[7]);
+    if (plate.length < 4) continue;
+    const s = stateFromStockNote(t(r[13]), t(r[0]) === "0" ? "FOR REPAIR" : null, today), was = out.get(plate);
+    if (was?.listed && !isFree(was)) continue; // on PRICELIST twice: the row that says reserved or sold counts
+    out.set(plate, { listed: true, remarks: t(r[13]), state: s.state ?? "Onhand", who: s.who, on: s.on, makeType: t(r[2]).toUpperCase(), year: t(r[1]), color: t(r[3]) });
+  }
+  return out;
 }
 
 /** 12/4/2026 (month first, as the sheet shows it) → 2026-12-04. Null when it is not a clear date ("10/04/20206"). */

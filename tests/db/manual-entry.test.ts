@@ -226,9 +226,8 @@ describe("admin controls", () => {
     const p = payload(sales);
     const r = await submit(sales, p);
     await submit(sales, { receipt_no: `R-${++n}`, deal_id: r.deal_id, kind: "partial", payments: [cash(sales, "10000")] });
-    await fails(db.query("select public.cancel_deal($1, $2, 'He changed his mind', 0)", [sales, r.deal_id]), "not_admin");
-    await fails(db.query("select public.cancel_deal($1, $2, 'He changed his mind', 999999)", [admin, r.deal_id]), "refund_invalid");
-    await db.query("select public.cancel_deal($1, $2, 'He changed his mind', 5000)", [admin, r.deal_id]);
+    await fails(db.query("select public.cancel_deal($1, $2, 'He changed his mind', 999999)", [sales, r.deal_id]), "refund_invalid");
+    await db.query("select public.cancel_deal($1, $2, 'He changed his mind', 5000)", [sales, r.deal_id]);
     await expect(submit(sales, payload(sales, { units: p.units }))).resolves.toBeTruthy(); // the plate is free again
     await fails(submit(sales, { receipt_no: `R-${++n}`, deal_id: r.deal_id, kind: "partial", payments: [cash(sales, "1000")] }), "deal_cancelled");
   });

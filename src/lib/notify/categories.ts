@@ -33,6 +33,7 @@ export const NOTIFY_CATEGORIES: readonly NotifyCategory[] = [
   { id: "pricelist_waiting", label: "New units not on PRICELIST yet", detail: "Unsold units of the NEW UNITS tab that are still not on PRICELIST.", when: "every morning at 9:00, when there are some", roles: ["marketing_manager"] },
   { id: "release_requested", label: "A salesperson needs a sold car's releasing docs", detail: "Give the originals to the salesperson, then mark it on Releasing docs.", when: "right away", roles: ["documentation"] },
   { id: "sold_reported", label: "Someone says a car is sold", detail: "Take it off PRICELIST and put it on the sold units sheet.", when: "right away", roles: ["sales_manager"] },
+  { id: "back_on_sale", label: "A car goes back on sale", detail: "A sale was cancelled or changed to another unit. Put the car back on PRICELIST.", when: "right away", roles: ["sales_manager", "marketing_manager"] },
   // Admins
   { id: "system_alert", label: "Something is broken", detail: "The scanner is stuck, an upload or a sync job failed, or the daily backup is missing.", when: "right away, at most once an hour per problem", roles: ["super_admin"], urgent: true, group: true },
   { id: "void_cancel", label: "A receipt was voided, a deal cancelled or deleted", detail: "And who did it.", when: "right away", roles: ["super_admin", "admin"] },

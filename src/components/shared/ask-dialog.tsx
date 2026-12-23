@@ -1,5 +1,6 @@
 "use client";
 
+import { commas, typedNumber } from "@/lib/rules/commas";
 import { useState } from "react";
 import { ResponsiveDialog } from "@/components/shared/responsive-dialog";
 import { Button } from "@/components/ui/button";
@@ -57,7 +58,7 @@ export function AskDialog({
                 className="min-h-20 w-full rounded-lg border border-input bg-transparent px-2.5 py-2 text-base outline-none focus-visible:border-ring focus-visible:ring-3 focus-visible:ring-ring/50 md:text-sm" />
             ) : f.type === "money" ? (
               <div className="flex"><span className="grid place-items-center rounded-l-lg border border-r-0 bg-muted px-2.5 text-sm text-muted-foreground">₱</span>
-                <Input id={`ask-${f.id}`} inputMode="decimal" value={get(f)} onChange={(e) => setValues({ ...values, [f.id]: e.target.value.replace(/[^\d.,]/g, "") })} className="rounded-l-none text-right" /></div>
+                <Input id={`ask-${f.id}`} inputMode="decimal" value={commas(get(f))} onChange={(e) => { const v = typedNumber(e.target); setValues({ ...values, [f.id]: v }); }} className="rounded-l-none text-right" /></div>
             ) : (
               <Input id={`ask-${f.id}`} type={f.type === "date" ? "date" : "text"} value={get(f)} placeholder={f.placeholder} onChange={(e) => setValues({ ...values, [f.id]: e.target.value })} />
             )}
@@ -65,7 +66,7 @@ export function AskDialog({
         ))}
         {error && <p role="alert" className="rounded-lg border border-destructive/30 bg-destructive/10 p-3 text-sm text-destructive">{error}</p>}
         <div className="flex justify-end gap-2 pt-1">
-          <Button variant="outline" onClick={() => onOpenChange(false)} disabled={pending}>Cancel</Button>
+          <Button variant="outline" onClick={() => onOpenChange(false)} disabled={pending}>{confirm.startsWith("Cancel") ? "Keep it" : "Cancel"}</Button>
           <Button onClick={submit} disabled={pending} className={cn(danger && "bg-destructive text-white hover:bg-destructive/90")}>{pending ? "Working…" : confirm}</Button>
         </div>
       </div>

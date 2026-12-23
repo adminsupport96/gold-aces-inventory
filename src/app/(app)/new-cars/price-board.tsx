@@ -1,5 +1,6 @@
 "use client";
 
+import { typedNumber } from "@/lib/rules/commas";
 import { useState, useTransition } from "react";
 import { useRouter } from "next/navigation";
 import { Loader2, Tag } from "lucide-react";
@@ -16,8 +17,6 @@ import type { DocsTone } from "@/lib/docs/summary";
 import { CardIcon } from "../documents/[plate]/card-icon";
 import { setFirstPriceAction } from "./actions";
 
-/** Prices show with commas as they are typed: 458000 becomes 458,000. */
-const fmt = (v: string) => { const d = v.replace(/\D/g, ""); return d === "" ? "" : Number(d).toLocaleString("en-PH"); };
 const toNum = (v: string): number | null => { const t = v.replace(/[₱,\s]/g, ""); return /^\d+$/.test(t) && Number(t) > 0 ? Number(t) : null; };
 
 type Papers = Record<string, { label: string; tone: DocsTone }>;
@@ -49,8 +48,8 @@ function Row({ car, papers, body }: { car: AwaitingCar; papers?: Papers[string];
         <CarName body={body} name={name} plate={car.plateDisplay} href={`/documents/${car.plate}`} />
         <p className="mt-1.5 flex flex-wrap items-center gap-x-2 gap-y-1 text-xs text-muted-foreground sm:pl-14">{[car.color, car.mileage, car.arrived && `Arrived ${formatDate(car.arrived)}`].filter(Boolean).join(" · ")}{papers && <Pill tone={papers.tone}>{papers.label}</Pill>}</p>
       </div>
-      <div className="space-y-1 sm:w-40"><Label htmlFor={`p-${car.plate}`}>Price</Label><Input id={`p-${car.plate}`} inputMode="numeric" value={price} onChange={(e) => setPrice(fmt(e.target.value))} placeholder="₱ 458,000" /></div>
-      <div className="space-y-1 sm:w-40"><Label htmlFor={`t-${car.plate}`}>Target (optional)</Label><Input id={`t-${car.plate}`} inputMode="numeric" value={target} onChange={(e) => setTarget(fmt(e.target.value))} placeholder="₱ 450,000" aria-invalid={tooHigh} /></div>
+      <div className="space-y-1 sm:w-40"><Label htmlFor={`p-${car.plate}`}>Price</Label><Input id={`p-${car.plate}`} inputMode="numeric" value={price} onChange={(e) => setPrice(typedNumber(e.target, { decimals: 0 }))} placeholder="₱ 458,000" /></div>
+      <div className="space-y-1 sm:w-40"><Label htmlFor={`t-${car.plate}`}>Target (optional)</Label><Input id={`t-${car.plate}`} inputMode="numeric" value={target} onChange={(e) => setTarget(typedNumber(e.target, { decimals: 0 }))} placeholder="₱ 450,000" aria-invalid={tooHigh} /></div>
       <Button onClick={save} disabled={!ready || pending}>{pending && <Loader2 className="animate-spin" />} Set price</Button>
     </div>
   );

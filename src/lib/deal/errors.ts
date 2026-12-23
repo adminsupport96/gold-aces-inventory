@@ -2,6 +2,10 @@
 const MESSAGES: Record<string, string> = {
   not_signed_in: "Please sign in again.",
   not_admin: "Only the Admin can do that.",
+  not_allowed: "Your role cannot do that.",
+  same_unit: "Choose a different car.",
+  loan_already_released: "The lender already paid the loan, so the unit cannot be changed here.",
+  change_after_payout: "We already paid the buyer on this deal, so the unit cannot be changed here.",
   not_approver: "Only the Approver can do that.",
   own_receipt: "You filled this receipt in, so someone else must approve it.",
   receipt_no_required: "Enter the receipt number.",

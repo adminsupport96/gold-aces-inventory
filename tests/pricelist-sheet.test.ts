@@ -229,6 +229,14 @@ describe("the app follows the NEW UNITS tabs by itself", () => {
     expect(p.remove.map((a) => a.plate)).toEqual(["TYPO111", "SOLD111"]);
     expect(p.orphans.map((a) => a.plate)).toEqual(["PAPR111", "HAND111"]); // still in stock, on no tab: for a person
   });
+  it("a car that arrived from 17 Dec 2026 on is made and kept even when it is already SOLD, so its papers can be added", async () => {
+    const { planSheetCars } = await import("@/lib/pricelist/sheet-rows");
+    const on = (plate: string, date: string) => { const r = [...car(plate)]; r[0] = date; return r; };
+    const units = sheetUnits([...head, on("OLD1111", "12/16/2026"), on("NEW1111", "12/17/2026"), on("OLD2222", "12/16/2026"), on("NEW2222", "12/22/2026")], "2026 NEW UNITS");
+    const p = planSheetCars(units, new Set(["OLD1111", "NEW1111", "OLD2222", "NEW2222", "GONE111"]), [app("OLD2222", { madeBySheet: true }), app("NEW2222", { madeBySheet: true }), app("GONE111", { madeBySheet: true })], new Set());
+    expect(p.create.map((u) => u.plate)).toEqual(["NEW1111"]);
+    expect(p.remove.map((a) => a.plate)).toEqual(["OLD2222", "GONE111"]);
+  });
   it("keeps a car it made that is only on PRICELIST, until that row goes too or it is SOLD", async () => {
     const { planSheetCars } = await import("@/lib/pricelist/sheet-rows");
     const made = [app("LIST111", { madeBySheet: true }), app("LIST222", { madeBySheet: true })];

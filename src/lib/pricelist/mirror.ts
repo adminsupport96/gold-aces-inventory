@@ -11,11 +11,11 @@ import { priceListSheetOn, priceListTestMode, readNewUnits, readNewUnitTabs, rea
 import { mirrorPatch, PAPER_NAMED, planSheetCars, priceListDetails, sheetUnits, SHEET_OWNED, type AppCar, type SheetUnit } from "./sheet-rows";
 
 // The sheet is the list of cars (16 Dec 2026). The new units tabs ("2026 NEW UNITS", "2027 NEW UNITS"...) say which cars Gold Aces has; the app
-// keeps a car record for each one not SOLD on the sold units sheet, for what the sheet does not hold (the papers, the case, the seller, the sale).
+// keeps a car record for each one not SOLD on the sold units sheet (from 17 Dec 2026 on, SOLD or not: its papers), for what the sheet does not hold (the papers, the case, the seller, the sale).
 // - A car on a tab and not in the app is made, from its row (no Drive folder: that is made with the first photo). Its history starts "(created)", source "sheet".
 // - The stock facts (SHEET_OWNED) follow the sheet; the papers' wording (PAPER_NAMED: make, color, year, registered owner) is only filled while
 //   blank, a difference is a warning on the car's page.
-// - A car the app made, with nothing on it yet, leaves again when its rows go (also from PRICELIST) or it is SOLD. Any other car is never removed by itself.
+// - A car the app made, with nothing on it yet, leaves again when its rows go (also from PRICELIST) or it is SOLD and arrived before 17 Dec 2026. Any other car is never removed by itself.
 // - A car an Admin cleared, or that is only on PRICELIST, is made again from its row when it is opened (carFromSheet).
 // Nothing is written to any sheet here.
 

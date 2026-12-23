@@ -36,7 +36,7 @@ export async function SheetOnlyCars({ canAct }: { canAct: boolean }) {
     )}
     {got.units.length > 0 && <FoldCard id="sheet-only" icon={<Sheet />} tint="bg-emerald-600" title={`On ${tabs}, not in the app yet`} end={<span className="text-sm text-muted-foreground">{got.units.length}</span>}>
         <div className="space-y-3 px-4 text-sm">
-          <p className="text-muted-foreground">{got.blocked ? "Held back: too many at once (see above)." : "The app adds these by itself within a minute."} Sold cars are left out.</p>
+          <p className="text-muted-foreground">{got.blocked ? "Held back: too many at once (see above)." : "The app adds these by itself within a minute."}</p>
           <ul className="divide-y rounded-lg ring-1 ring-foreground/10">
             {got.units.map((u) => (
               <li key={`${u.tab}-${u.plate}-${u.row}`} className="flex flex-wrap items-center gap-x-4 gap-y-1 p-3">

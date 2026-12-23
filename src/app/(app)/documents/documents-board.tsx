@@ -1,9 +1,9 @@
 "use client";
 
-import { useMemo, useState, useTransition } from "react";
+import { useMemo, useRef, useState, useTransition } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { FolderSync, Loader2, Rows3, Search, SlidersHorizontal, Table2, TriangleAlert, X } from "lucide-react";
+import { ChevronLeft, ChevronRight, FolderSync, Loader2, Rows3, Search, SlidersHorizontal, Table2, TriangleAlert, X } from "lucide-react";
 import { toast } from "sonner";
 import { EmptyState } from "@/components/shared/empty-state";
 import { Pill } from "@/components/shared/status-badge";
@@ -14,6 +14,7 @@ import type { GridRow, Role } from "@/lib/docsbible/grid";
 import { orLabel } from "@/lib/docsbible/or-expiry";
 import { PAYMENT_LABEL, PAYMENT_STATUSES, type PaymentStatus } from "@/lib/docs/payments";
 import { seesSales } from "@/lib/roles";
+import { PAGE_SIZE, pageRange } from "@/lib/search";
 import { CHIPS, filterUnified, FOLDER_FILTERS, inYear, STAGES, yearsOf, type ChipKey, type FolderFilter, type UnifiedRow } from "@/lib/docsbible/unified";
 import { cn } from "@/lib/utils";
 import { CarOutline } from "../cars/car-art";
@@ -43,6 +44,12 @@ export function DocumentsBoard({ rows, role, canAct, openDecisions }: { rows: Un
   const count = (k: ChipKey) => filterUnified(rows, k, "", false, folder, orDue).length;
   const inFolder = (k: FolderFilter) => filterUnified(rows, "all", "", false, k).length;
   const shown = useMemo(() => filterUnified(rows, chip, q, attention, folder, orDue).filter((r) => (pay === "all" || r.payment === pay) && inYear(r, year)), [rows, chip, q, attention, folder, orDue, pay, year]);
+  // the page belongs to its filters: any other search or filter starts at page 1 again
+  const filters = [chip, q, attention, folder, orDue, pay, year].join("|"), pages = Math.max(1, Math.ceil(shown.length / PAGE_SIZE));
+  const [at, setAt] = useState({ filters, page: 1 });
+  const page = at.filters === filters ? Math.min(at.page, pages) : 1, [first, last] = pageRange(page);
+  const listTop = useRef<HTMLUListElement>(null);
+  const go = (to: number) => { setAt({ filters, page: to }); listTop.current?.scrollIntoView({ block: "start" }); };
   const [filtersOpen, setFiltersOpen] = useState(false);
   const active = [
     ...(year !== "all" ? [{ label: year === "none" ? "No arrival date" : `Arrived in ${year}`, clear: () => setYear("all") }] : []),
@@ -118,8 +125,9 @@ export function DocumentsBoard({ rows, role, canAct, openDecisions }: { rows: Un
           {shown.length === 0 ? (
             <EmptyState icon={FolderSync} title="Nothing here" description="Try another stage or another search." />
           ) : (
-            <ul className="divide-y rounded-xl ring-1 ring-foreground/10">
-              {shown.map((r) => (
+            <>
+            <ul ref={listTop} className="scroll-mt-20 divide-y rounded-xl ring-1 ring-foreground/10">
+              {shown.slice(first, last + 1).map((r) => (
                 <li key={r.plate}>
                   <Link href={`/documents/${r.plate}`} className="grid grid-cols-[1fr_auto] items-center gap-x-4 gap-y-1 px-4 py-3 hover:bg-muted/50 sm:grid-cols-[7rem_minmax(0,1fr)_9rem_11rem_5rem] lg:grid-cols-[2.75rem_6rem_minmax(0,1fr)_9rem_6.5rem] xl:grid-cols-[2.75rem_6rem_minmax(0,1fr)_7rem_9rem_6.5rem]">
                     <CarOutline body={r.body} className="w-11 max-lg:hidden" />
@@ -132,6 +140,14 @@ export function DocumentsBoard({ rows, role, canAct, openDecisions }: { rows: Un
                 </li>
               ))}
             </ul>
+            {pages > 1 && (
+              <nav aria-label="Pages" className="flex items-center justify-between gap-3 text-sm">
+                <Button type="button" variant="outline" disabled={page === 1} onClick={() => go(page - 1)}><ChevronLeft /> Previous</Button>
+                <span className="text-muted-foreground tabular-nums" aria-live="polite">{first + 1} to {Math.min(last + 1, shown.length)} of {shown.length}</span>
+                <Button type="button" variant="outline" disabled={page === pages} onClick={() => go(page + 1)}>Next <ChevronRight /></Button>
+              </nav>
+            )}
+            </>
           )}
         </>
       )}

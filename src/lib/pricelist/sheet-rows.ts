@@ -337,18 +337,19 @@ export const MAX_NEW_CARS = 30;
 export interface AppCar { id: string; plate: string; sold: boolean; madeBySheet: boolean; hasWork: boolean }
 /**
  * What the app does to follow the new units tabs. The sheet is the list of cars: a car on a tab, not SOLD on the sold units sheet and not in the
- * app is made (`create`), also one an Admin cleared (23 Dec 2026: only its rows' leaving the sheet takes a car out of the app). A car the app made
+ * app is made (`create`), a SOLD one too when it arrived from DOCS_CHECK_FROM on (23 Dec 2026: sold within a day, its papers still have to be added), also one an Admin cleared (23 Dec 2026: only its rows' leaving the sheet takes a car out of the app). A car the app made
  * itself, with nothing on it yet (no photo, folder, sale or AR), leaves again when its plate is on no tab and not on PRICELIST (`listed`), or it is
- * SOLD (`remove`: a fixed typo, a deleted row). A car still in stock that is on no tab is never removed by itself: it is listed (`orphans`) for a person.
+ * SOLD and arrived before DOCS_CHECK_FROM (`remove`: a fixed typo, a deleted row). A car still in stock that is on no tab is never removed by itself: it is listed (`orphans`) for a person.
  */
 export function planSheetCars(units: SheetUnit[], sold: Set<string>, app: AppCar[], listed: Set<string>, older: Set<string> = new Set()): { create: SheetUnit[]; remove: AppCar[]; orphans: AppCar[]; blocked: number } {
   const onSheet = new Map<string, SheetUnit>();
   for (const u of units) onSheet.set(u.plate, u); // the newest tab and the last row win
   const inApp = new Set(app.map((a) => a.plate));
-  const create = [...onSheet.values()].filter((u) => !inApp.has(u.plate) && !sold.has(u.plate));
+  const soldAndOld = (plate: string) => sold.has(plate) && (onSheet.get(plate)?.arrived ?? "") < DOCS_CHECK_FROM;
+  const create = [...onSheet.values()].filter((u) => !inApp.has(u.plate) && !soldAndOld(u.plate));
   // `older`: the plates on the tabs before 2026 (2025 NEW UNITS): on a tab too, but no car is made from there
   const onATab = (plate: string) => onSheet.has(plate) || older.has(plate);
-  const remove = app.filter((a) => a.madeBySheet && !a.hasWork && ((!onATab(a.plate) && !listed.has(a.plate)) || sold.has(a.plate)));
+  const remove = app.filter((a) => a.madeBySheet && !a.hasWork && ((!onATab(a.plate) && !listed.has(a.plate)) || soldAndOld(a.plate)));
   const orphans = app.filter((a) => !a.sold && !onATab(a.plate) && !remove.includes(a));
   return create.length > MAX_NEW_CARS ? { create: [], remove, orphans, blocked: create.length } : { create, remove, orphans, blocked: 0 };
 }

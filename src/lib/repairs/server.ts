@@ -1,7 +1,7 @@
 import "server-only";
 import { manilaToday } from "@/lib/dates";
 import { docsDb } from "@/lib/docsbible/review-server";
-import { priceListSheetOn, writeRemarks } from "@/lib/pricelist/sheet";
+import { priceListSheetOn, readPriceListValues, writeRemarks } from "@/lib/pricelist/sheet";
 import { normalizePlate } from "@/lib/rules/plate";
 import { appendNote, cleanItem, cleanStatus, displayText, dueDate, isOpen, stateAfterRepairs, type Approval, type ItemInput, type Repair, withForRepair } from "./model";
 import { allRows } from "@/lib/supabase/select-all";
@@ -117,4 +117,30 @@ export async function updateRepair(id: string, u: RepairUpdate, by: Actor): Prom
   if (patch.supplier !== undefined || patch.company !== undefined) await event(id, "edited", [u.supplier && `supplier ${u.supplier}`, u.company && `company ${u.company}`].filter(Boolean).join(", "), by);
   if ("can_display" in patch) await event(id, "display", displayText(u.canDisplay).toLowerCase(), by);
   return { ok: true, note: moves ? await repairsChanged(job.plate_no as string, before) : undefined };
+}
+
+export type RepairedResult = "repaired" | "failed" | "not_listed" | "not_for_repair" | "not_found";
+
+/** "/repaired ABC1234" from the Telegram group (23 Dec 2026): the car is checked first, then every open repair of it is done. `message` is the answer to
+ *  post as it is. A record that cannot be read is an error, never "does not exist". */
+export async function repairedCar(plateText: string, by: Actor): Promise<{ result: RepairedResult; plate: string; message: string }> {
+  const plate = normalizePlate(plateText), db = docsDb();
+  const say = (result: RepairedResult, message: string) => ({ result, plate, message });
+  const jobs = await db.from("car_repairs").select("id, ym, vehicle, problem, status").eq("plate_no", plate).eq("approval", "approved").order("created_at").order("id").limit(500);
+  if (jobs.error) throw new Error(`The repairs could not be read: ${jobs.error.message}`);
+  const open = (jobs.data ?? []).filter((r) => isOpen({ status: r.status as string | null, approval: "approved" }));
+  if (!open.length) {
+    const car = await db.from("docs_units").select("stock_state").eq("plate_no", plate).is("archived_at", null).order("arrival_date", { ascending: false, nullsFirst: false }).limit(1);
+    if (car.error) throw new Error(`The cars could not be read: ${car.error.message}`);
+    if (car.data?.[0]?.stock_state === "For repair") return say("not_listed", `⚠️ ${plate} is For repair, but no repair is listed in the app. Change its status on PRICELIST.`);
+    const known = !!car.data?.length || (priceListSheetOn() && (await readPriceListValues()).some((r) => normalizePlate(r[8] || r[7]) === plate)); // some PRICELIST cars are not in the app
+    return known ? say("not_for_repair", `ℹ️ ${plate} is not for repair.`) : say("not_found", `❌ ${plate} does not exist. Check the plate number.`);
+  }
+  const done: string[] = [], failed: string[] = [];
+  for (const j of open) { // one at a time: the car's own status follows the last one
+    const r = await updateRepair(j.id as string, { status: "DONE" }, by);
+    if (r.ok) done.push(`• ${j.problem}`); else failed.push(`❌ Not saved: ${j.problem} (${r.error})`);
+  }
+  const car = [plate, open[0].ym, open[0].vehicle].filter(Boolean).join(" ");
+  return say(failed.length ? "failed" : "repaired", [failed.length ? "⚠️ NOT ALL REPAIRS WERE SAVED" : "✅ REPAIRED", car, ...done, ...failed, `Marked done by ${by.name}`].join("\n"));
 }

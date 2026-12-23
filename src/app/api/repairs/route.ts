@@ -2,7 +2,7 @@ import { timingSafeEqual } from "node:crypto";
 import { featureOn } from "@/lib/features";
 import { z } from "zod";
 import { isOpen } from "@/lib/repairs/model";
-import { loadRepairs, reportRepairs, updateRepair } from "@/lib/repairs/server";
+import { loadRepairs, repairedCar, reportRepairs, updateRepair } from "@/lib/repairs/server";
 import { normalizePlate } from "@/lib/rules/plate";
 import { docsDb } from "@/lib/docsbible/review-server";
 
@@ -21,6 +21,7 @@ const who = z.object({ by: z.string().min(1).max(80), tg: z.number().int().optio
 const item = z.object({ problem: z.string().max(300), reportedOn: z.string().max(10).optional(), solution: z.string().max(300).optional(), supplier: z.string().max(100).optional(), company: z.string().max(100).optional(), estTimeline: z.string().max(40).optional(), status: z.string().max(20).optional() });
 const body = z.discriminatedUnion("action", [
   who.extend({ action: z.literal("report"), reportId: z.string().max(60).optional(), plate: z.string().max(20), vehicle: z.string().max(80).optional(), ym: z.string().max(4).optional(), items: z.array(item).min(1).max(10) }),
+  who.extend({ action: z.literal("repaired"), plate: z.string().max(20).refine((x) => normalizePlate(x).length >= 4) }),
   who.extend({ action: z.literal("update"), key: z.string().max(100), status: z.string().max(20).optional(), estTimeline: z.string().max(40).optional(), supplier: z.string().max(100).optional(), company: z.string().max(100).optional(), note: z.string().max(200).optional() }),
 ]);
 
@@ -41,6 +42,9 @@ export async function POST(request: Request) {
   if (d.action === "report") {
     const r = await reportRepairs({ plate: d.plate, vehicle: d.vehicle, ym: d.ym, items: d.items, reportId: d.reportId, reportedBy: d.by, reportedTg: d.tg ?? null, source: "bot" }, by);
     return Response.json(r, { status: r.ok ? 200 : 422 });
+  }
+  if (d.action === "repaired") {
+    try { return Response.json({ ok: true, ...(await repairedCar(d.plate, by)) }); } catch (e) { return Response.json({ ok: false, error: e instanceof Error ? e.message : "unknown" }, { status: 422 }); }
   }
   const db = docsDb();
   const { data: job } = await db.from("car_repairs").select("id").eq("key", d.key).maybeSingle();

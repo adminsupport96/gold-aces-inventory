@@ -6,7 +6,8 @@ import { listSellers, type SellerRow } from "@/lib/docs/sellers";
 
 // The clients sheet (CLIENTS_SHEET_ID, 21 Dec 2026): its Buyers and Sellers tabs show what the app's database holds. The database is the
 // truth: each write puts every buyer and every seller on their tab, so a cell typed on the sheet is replaced the next time.
-// Written after a buyer is registered or a seller's details are saved, and by the 5-minute sync run (writeClientsSheet).
+// Written after a buyer is registered or a seller's details are saved, when any car data changed (clientsSheetCatchUp, asked by the open pages: an
+// OR/CR check fills the CR owner and address, a car is cleared), and by the 5-minute sync run where there is one (Vercel has none).
 
 const id = () => process.env.CLIENTS_SHEET_ID?.trim() || "";
 export const clientsSheetOn = () => Boolean(id());
@@ -41,19 +42,33 @@ async function writeTab(name: string, values: string[][]): Promise<void> {
 }
 
 let running: Promise<{ buyers: number; sellers: number } | null> | null = null;
-/** Puts every buyer and seller on the clients sheet; null when it is not set up. One write at a time: a second call joins the running one. */
-export function writeClientsSheet(): Promise<{ buyers: number; sellers: number } | null> {
+let written = "";
+/** Puts every buyer and seller on the clients sheet; null when it is not set up. One write at a time: a second call joins the running one.
+ *  `onlyNew`: nothing is written when this server already wrote the same rows. */
+export function writeClientsSheet(onlyNew = false): Promise<{ buyers: number; sellers: number } | null> {
   if (!clientsSheetOn()) return Promise.resolve(null);
   running ??= (async () => {
     const [buyers, sellers] = await Promise.all([listBuyers(), listSellers()]);
-    await writeTab("Buyers", buyerRows(buyers));
-    await writeTab("Sellers", sellerRows(sellers));
+    const tabs = [buyerRows(buyers), sellerRows(sellers)], now = JSON.stringify(tabs);
+    if (!onlyNew || now !== written) {
+      await writeTab("Buyers", tabs[0]);
+      await writeTab("Sellers", tabs[1]);
+      written = now;
+    }
     return { buyers: buyers.length, sellers: sellers.length };
   })().finally(() => { running = null; });
   return running;
 }
 
-/** After the answer is sent: the clients sheet follows a change (a failure is logged; the 5-minute run writes it again). */
+let caughtUp: string | null = null;
+/** The clients sheet follows any change of the car data (`version`: carDataVersion). A new server writes it once. A failure is tried again at the next ask. */
+export async function clientsSheetCatchUp(version: string | null): Promise<void> {
+  if (!clientsSheetOn() || !version || version === caughtUp) return;
+  caughtUp = version;
+  await writeClientsSheet(true).catch((e) => { caughtUp = null; console.error(`[clients sheet] ${e instanceof Error ? e.message : "unknown"}`); });
+}
+
+/** After the answer is sent: the clients sheet follows a change (a failure is logged; the next change writes it again). */
 export function refreshClientsSheet(): void {
   if (clientsSheetOn()) after(() => writeClientsSheet().then(() => undefined, (e) => console.error(`[clients sheet] ${e instanceof Error ? e.message : "unknown"}`)));
 }

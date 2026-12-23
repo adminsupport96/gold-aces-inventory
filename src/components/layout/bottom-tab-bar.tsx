@@ -4,11 +4,12 @@ import { Suspense, useState } from "react";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { useTheme } from "next-themes";
-import { ChevronRight, Ellipsis, EyeOff, KeyRound, LogOut, Moon, Send, type LucideIcon } from "lucide-react";
+import { ChevronRight, Download, Ellipsis, EyeOff, KeyRound, LogOut, Moon, Send, type LucideIcon } from "lucide-react";
 import { TINT } from "@/components/layout/nav-tint";
 import { ChangePasswordButton } from "@/components/layout/change-password-button";
 import { useHideBrand } from "@/components/layout/hide-brand";
-import { InstallButton } from "@/components/pwa/install-button";
+import { useInstall } from "@/components/pwa/install-button";
+import { installSteps } from "@/lib/install";
 import { ResponsiveDialog } from "@/components/shared/responsive-dialog";
 import { logout } from "@/lib/auth-actions";
 import { isActivePath, ROLE_LABELS, tabBarItems, type ModuleId, type Role } from "@/lib/navigation";
@@ -66,6 +67,19 @@ function Group({ title, children }: { title: string; children: React.ReactNode }
 }
 const item = "group/row";
 
+/** Install app: the phone's own question where it has one (Chrome on Android), else the steps. Gone once installed. */
+function InstallRow() {
+  const { installed, install } = useInstall();
+  const [steps, setSteps] = useState<string[] | null>(null);
+  if (installed) return null;
+  return (
+    <li className={item}>
+      <button type="button" className={row} aria-expanded={!!steps} onClick={install ?? (() => setSteps(steps ? null : installSteps(navigator.userAgent, navigator.maxTouchPoints)))}><Row icon={Download} tint="bg-emerald-600" label="Install app" end={<Chevron />} /></button>
+      {steps && <ol className="list-decimal space-y-1 pr-4 pb-3 pl-18 text-sm">{steps.map((s) => <li key={s}>{s}</li>)}</ol>}
+    </li>
+  );
+}
+
 function View({ role, modules, name, badges = {}, pathname }: Props & { pathname: string | null }) {
   const [moreOpen, setMoreOpen] = useState(false);
   const { resolvedTheme, setTheme } = useTheme();
@@ -117,13 +131,13 @@ function View({ role, modules, name, badges = {}, pathname }: Props & { pathname
             </Group>
           ))}
           <Group title="My app">
+            <InstallRow />
             <li className={item}><SwitchRow icon={EyeOff} tint="bg-purple-600" label="Hide brand" on={brandHidden} onToggle={toggleBrand} /></li>
             <li className={item}><SwitchRow icon={Moon} tint="bg-indigo-600" label="Dark mode" on={resolvedTheme === "dark"} onToggle={() => setTheme(resolvedTheme === "dark" ? "light" : "dark")} /></li>
             <li className={item}><Link href="/telegram" onClick={close} className={row}><Row icon={Send} tint="bg-sky-600" label="My Telegram" end={<Chevron />} /></Link></li>
             <li className={item}><ChangePasswordButton trigger={(open) => <button type="button" onClick={open} className={row}><Row icon={KeyRound} tint="bg-zinc-500" label="Change my password" end={<Chevron />} /></button>} /></li>
             <li className={item}><form action={logout}><button type="submit" className={row}><Row icon={LogOut} tint="bg-rose-600" label="Log out" /></button></form></li>
           </Group>
-          <InstallButton className="w-full" />
         </div>
       </ResponsiveDialog>
     </>

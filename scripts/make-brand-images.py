@@ -24,7 +24,7 @@ def save(img, path, size=None):
 save(tile(LOGO, 512, 0.86), "public/icons/icon-512.png")
 save(tile(LOGO, 192, 0.88), "public/icons/icon-192.png")
 save(tile(LOGO, 512, 0.62), "public/icons/maskable-512.png")
-save(tile(LOGO, 180, 0.88), "src/app/apple-icon.png")
+save(tile(LOGO, 180, 0.88), "public/icons/apple-icon.png")
 # browser tab: only the car, so it can be seen at 16 px
 save(tile(CAR, 256, 0.9), "src/app/icon.png")
 # inside the app: the logo on a transparent background in two colourings, so it shows on a white page and on a dark one.

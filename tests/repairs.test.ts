@@ -1,12 +1,12 @@
 import { describe, expect, it } from "vitest";
-import { appendNote, cleanItem, cleanStatus, isOpen, isOverdue, stageOf, stateAfterRepairs } from "@/lib/repairs/model";
+import { appendNote, cleanItem, cleanStatus, isOpen, isOverdue, remarksAfterRepairs, repairRemark, stageOf, stateAfterRepairs } from "@/lib/repairs/model";
 
 describe("repairs", () => {
-  it("is open only when approved and in an open status", () => {
+  it("is open while in an open status, never when it was rejected", () => {
     expect(isOpen({ status: "In progress", approval: "approved" })).toBe(true);
-    expect(isOpen({ status: "IN PROGRESS", approval: "pending" })).toBe(false);
+    expect(isOpen({ status: "IN PROGRESS", approval: "rejected" })).toBe(false);
     expect(isOpen({ status: "DONE", approval: "approved" })).toBe(false);
-    expect(stageOf({ status: "PENDING APPROVAL", approval: "pending" })).toBe("pending");
+    expect(stageOf({ status: "IN PROGRESS", approval: "approved" })).toBe("open");
     expect(stageOf({ status: "REJECTED", approval: "rejected" })).toBe("rejected");
     expect(stageOf({ status: "SOLD", approval: "approved" })).toBe("closed");
   });
@@ -18,6 +18,19 @@ describe("repairs", () => {
   it("refuses a status it does not know", () => {
     expect(cleanStatus("done")).toBe("DONE");
     expect(cleanStatus("maybe tomorrow")).toBeNull();
+  });
+  it("writes the open repairs into PRICELIST's REMARKS and takes only its own words out again", () => {
+    const door = "FOR REPAIR - LEFT FRONT DOOR REPAINT";
+    expect(repairRemark(["Left Front Door Repaint", "Aircon"])).toBe(`${door}, AIRCON`);
+    expect(remarksAfterRepairs("", [], ["Left front door repaint"])).toBe(door);
+    expect(remarksAfterRepairs(door, ["Left front door repaint"], ["Left front door repaint", "Aircon"])).toBe(`${door}, AIRCON`);
+    expect(remarksAfterRepairs(`${door} | BIG DROP`, ["Left front door repaint"], [])).toBe("BIG DROP");
+    expect(remarksAfterRepairs("RESERVED - DAVID 11/2 | BIG DROP", [], ["Left front door repaint"])).toBe(`RESERVED - DAVID 11/2 | ${door} | BIG DROP`);
+    // a person's own words are never changed
+    expect(remarksAfterRepairs("FOR REPAIR - 48V BATTERY", [], ["Aircon"])).toBe("FOR REPAIR - 48V BATTERY");
+    expect(remarksAfterRepairs("FOR REPAIR - 48V BATTERY", ["Aircon"], [])).toBe("FOR REPAIR - 48V BATTERY");
+    // the same report sent again (the first write failed) still marks the row
+    expect(remarksAfterRepairs("", ["Aircon"], ["Aircon"])).toBe("FOR REPAIR - AIRCON");
   });
   it("needs a problem and trims the rest", () => {
     expect(cleanItem({ problem: "  " })).toBeNull();

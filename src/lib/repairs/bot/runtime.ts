@@ -3,7 +3,7 @@ import { randomBytes } from "node:crypto";
 import { manilaToday } from "@/lib/dates";
 import { docsDb } from "@/lib/docsbible/review-server";
 import { isOpen, isOverdue } from "@/lib/repairs/model";
-import { decideRepairs, loadRepairs, reportRepairs, updateRepair } from "@/lib/repairs/server";
+import { loadRepairs, reportRepairs, updateRepair } from "@/lib/repairs/server";
 import { createFlow } from "./flow";
 import { readWithModel } from "./llm";
 import type { Ports } from "./ports";
@@ -36,7 +36,6 @@ export function realPorts(): Ports {
   return {
     tg: telegram, store: dbStore(), groupChatId: repairsGroupId(), defaultLang: isLang(envLang) ? envLang : "en",
     today: () => manilaToday(),
-    nowText: () => new Date().toLocaleString("en-PH", { timeZone: "Asia/Manila", month: "short", day: "numeric", hour: "numeric", minute: "2-digit" }),
     newId: () => randomBytes(4).toString("hex"),
     caps: { jobs: Number(process.env.REPAIRS_DAILY_JOB_CAP) || 400, voice: Number(process.env.REPAIRS_DAILY_VOICE_CAP) || 200 },
     read: readWithModel,
@@ -50,7 +49,7 @@ export function realPorts(): Ports {
     async saveReport(d) {
       if (!d.data) return { ok: false, error: "The report is empty." };
       const r = await reportRepairs({
-        plate: d.data.plate, vehicle: d.data.vehicle, ym: d.data.year_model, reportId: `R${d.id}-${d.round}`, reportedBy: d.ownerName, reportedTg: d.ownerId, source: "bot", draftId: d.id,
+        plate: d.data.plate, vehicle: d.data.vehicle, ym: d.data.year_model, reportId: `R${d.id}`, reportedBy: d.ownerName, reportedTg: d.ownerId, source: "bot", draftId: d.id,
         canDisplay: d.data.display === "yes" ? true : d.data.display === "no" ? false : null,
         items: d.data.items.map((it) => ({ problem: it.problem, reportedOn: it.reported_on, solution: it.solution, supplier: it.supplier, company: it.company, estTimeline: it.est_timeline })),
       }, { name: d.ownerName });
@@ -69,31 +68,7 @@ export function realPorts(): Ports {
       return failed;
     },
     async markDone(jobId, by) { return updateRepair(jobId, { status: "DONE" }, by); },
-    async decide(d, approve, by, reason) {
-      const { data: jobs } = await docsDb().from("car_repairs").select("id").eq("report_id", `R${d.id}-${d.round}`);
-      const ids = (jobs ?? []).map((j) => j.id as string);
-      if (!ids.length) return { ok: false, error: "The report's jobs were not found." };
-      const r = await decideRepairs(ids, approve, reason, { name: by.name });
-      return r.ok ? { ok: true } : r;
-    },
   };
 }
 
 export const realFlow = () => createFlow(realPorts());
-
-/** The Approver decided on the Repairs page: the report's card in Telegram follows (and the group is told). Never throws: the decision is already saved. */
-export async function announceWebDecision(ids: string[], approve: boolean, reason: string, byName: string): Promise<void> {
-  try {
-    if (!process.env.REPAIRS_TELEGRAM_BOT_TOKEN) return;
-    const { data } = await docsDb().from("car_repairs").select("draft_id").in("id", ids).not("draft_id", "is", null);
-    const draftIds = [...new Set((data ?? []).map((r) => r.draft_id as string))];
-    const ports = realPorts(), flow = createFlow(ports);
-    for (const id of draftIds) {
-      const won = await ports.store.claim(id, ["pending"], approve ? "approved" : "rejected");
-      if (!won) continue;
-      won.decidedBy = byName; won.decidedAt = ports.nowText(); won.comment = reason.trim().slice(0, 300); won.selfApproved = false;
-      await ports.store.saveDraft(won);
-      await flow.finishDecision(won);
-    }
-  } catch (e) { console.warn(`[repairs-bot] could not update Telegram after a decision: ${e instanceof Error ? e.message : "unknown"}`); }
-}

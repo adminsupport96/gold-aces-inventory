@@ -69,7 +69,7 @@ async function repairsBot(): Promise<Check[]> {
   const people = await db.from("repair_people").select("role").eq("active", true);
   if (people.error) return [...out, fail(A, "Tables", "not there yet", "Apply migrations 42 and 43.")];
   const rows = (people.data ?? []) as { role: string }[];
-  out.push(rows.some((p) => p.role !== "repairman") && rows.some((p) => p.role === "repairman" || p.role === "admin") ? ok(A, "People", `${rows.length} (${rows.filter((p) => p.role !== "repairman").length} who can approve)`) : warn(A, "People", `${rows.length}: someone must report and someone must approve`, "Repairs page → Telegram bot: who may use it."));
+  out.push(rows.length ? ok(A, "People", String(rows.length)) : warn(A, "People", "nobody can report yet", "Repairs page → Telegram bot: who may use it."));
   if (e.REPAIRS_TELEGRAM_BOT_TOKEN) {
     try {
       const { repairsWebhookInfo } = await import("@/lib/repairs/bot/telegram");

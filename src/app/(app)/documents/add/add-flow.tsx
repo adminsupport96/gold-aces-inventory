@@ -441,7 +441,7 @@ function AddOneCar({ suggestions, initialPlate = "", fromSheet = null, tradeIn =
                   <p className="text-xs text-muted-foreground">Choose them now and they upload when you save the car. Or add them later.</p>
                   <input ref={stagedInput} type="file" accept={PAPER_ACCEPT} multiple className="sr-only" id="staged-photos" onChange={(e) => { const chosen = Array.from(e.target.files ?? []); setStaged((s) => [...s, ...chosen]); e.target.value = ""; }} />
                   <div className={cn("flex flex-wrap items-center gap-2", PAIR)}>
-                    <Button type="button" variant="outline" size="sm" onClick={() => setCamera("papers")}><Camera /> Take photos</Button>
+                    <Button type="button" size="sm" onClick={() => setCamera("papers")}><Camera /> Take photos</Button>
                     <Button type="button" variant="outline" size="sm" onClick={() => stagedInput.current?.click()}><ImageUp /> Choose photos</Button>
                     {staged.length > 0 && <span className="text-muted-foreground">{staged.length} {staged.length === 1 ? "photo" : "photos"} chosen</span>}
                     {staged.length > 0 && <button type="button" className="text-xs underline underline-offset-2" onClick={() => setStaged([])}>Clear</button>}

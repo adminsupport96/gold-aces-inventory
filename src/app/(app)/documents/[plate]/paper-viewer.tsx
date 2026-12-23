@@ -1,7 +1,8 @@
 "use client";
 
 import { useEffect, useRef, useState } from "react";
-import { ChevronLeft, ChevronRight, CircleAlert, Download, ExternalLink, Loader2, Replace, Trash2 } from "lucide-react";
+import { Camera, ChevronLeft, ChevronRight, CircleAlert, Download, ExternalLink, ImageUp, Loader2, Trash2 } from "lucide-react";
+import { CameraCapture } from "@/components/shared/camera-capture";
 import { ImageStage } from "@/components/shared/image-viewer";
 import { ResponsiveDialog } from "@/components/shared/responsive-dialog";
 import { notarizedOf } from "@/lib/docs/notarized";
@@ -311,6 +312,7 @@ const UPLOAD_ROUTE = { in: "/api/docs/add", out: "/api/docs/upload" } as const;
 function ReplacePhoto({ f, replace: { plate, screen }, busy, runNow }: { f: FileView; replace: Replacing; busy: boolean; runNow: Run }) {
   const input = useRef<HTMLInputElement>(null);
   const [copy, setCopy] = useState<"original" | "photocopy" | null>(null); // what the pressed button says the new photo is
+  const [camera, setCamera] = useState(false);
   const [sending, setSending] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const type = f.types.find((t) => isPick(screen, t));
@@ -329,13 +331,20 @@ function ReplacePhoto({ f, replace: { plate, screen }, busy, runNow }: { f: File
       runNow(() => replaceFileAction(f.id, data.result.fileId));
     } catch { setError("The photo could not be uploaded. Try again."); } finally { setSending(false); }
   }
-  const button = (as: "original" | "photocopy" | null, label: string) => (
-    <Button variant="outline" className="w-full justify-start" disabled={busy || sending} onClick={() => { setCopy(as); input.current?.click(); }}>{sending ? <Loader2 className="animate-spin" aria-hidden /> : <Replace aria-hidden />} {label}</Button>
+  const buttons = (as: "original" | "photocopy" | null, label: string) => (
+    <div role="group" aria-label={label} className="space-y-1.5">
+      <p className="text-sm font-medium">{label}</p>
+      <div className="flex flex-wrap gap-2">
+        <Button size="sm" disabled={busy || sending} onClick={() => { setCopy(as); setCamera(true); }}>{sending ? <Loader2 className="animate-spin" aria-hidden /> : <Camera aria-hidden />} Take a photo</Button>
+        <Button size="sm" variant="outline" disabled={busy || sending} onClick={() => { setCopy(as); input.current?.click(); }}><ImageUp aria-hidden /> Choose a photo</Button>
+      </div>
+    </div>
   );
   return (
     <div className="space-y-1.5">
-      <input ref={input} type="file" accept={IMAGE_ACCEPT} className="sr-only" aria-label="Choose or take the new photo" onChange={(e) => { const file = e.target.files?.[0]; e.target.value = ""; if (file) void send(file); }} />
-      {asksCopy(screen, type) ? <>{button("original", "Replace with a photo of the original")}{button("photocopy", "Replace with a photo of a photocopy")}</> : button(null, "Replace with a new photo")}
+      <input ref={input} type="file" accept={IMAGE_ACCEPT} className="sr-only" aria-label="Choose the new photo" onChange={(e) => { const file = e.target.files?.[0]; e.target.value = ""; if (file) void send(file); }} />
+      <CameraCapture open={camera} onOpenChange={setCamera} title={`New photo: ${typeLabel(type)}`} onPhoto={(photo) => void send(photo)} />
+      {asksCopy(screen, type) ? <>{buttons("original", "Replace with a photo of the original")}{buttons("photocopy", "Replace with a photo of a photocopy")}</> : buttons(null, "Replace with a new photo")}
       <p className="text-xs text-muted-foreground">For a clearer photo or a renewed paper. The old one stays in the Drive trash for 30 days.</p>
       {error && <p className="text-xs text-destructive" role="alert">{error}</p>}
     </div>

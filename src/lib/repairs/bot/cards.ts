@@ -44,17 +44,9 @@ export function renderDraft(draft: Draft, lang: string, head = "card.draft_head"
   return lines.join("\n").slice(0, 3900);
 }
 
-export function decisionLine(draft: Draft, lang: string): string {
-  const own = draft.selfApproved ? ` (${tr(lang, "status.own")})` : "";
-  if (draft.state === "approved") return `✅ <b>${tr(lang, "status.approved")}</b>\n${tr(lang, "status.by")}:  ${esc(draft.decidedBy)}${own}\n${tr(lang, "status.on")}:  ${esc(draft.decidedAt)}`;
-  if (draft.state === "rejected") return `❌ <b>${tr(lang, "status.rejected")}</b>\n${tr(lang, "status.by")}:  ${esc(draft.decidedBy)}\n${tr(lang, "status.on")}:  ${esc(draft.decidedAt)}\n${tr(lang, "status.reason")}:  ${esc(draft.comment)}`;
-  return "";
-}
-
-/** The report with its approval status, for the owner's card and the approval card. */
+/** A sent report: its repair has started. */
 export function renderStatus(draft: Draft, lang: string): string {
-  const tail = draft.state === "pending" ? `<b>${tr(lang, "status.waiting")}</b>` : decisionLine(draft, lang);
-  return `${renderDraft(draft, lang, "card.report_head", false)}\n\n${RULE}\n${tail}`;
+  return `${renderDraft(draft, lang, "card.report_head", false)}\n\n${RULE}\n✅ <b>${tr(lang, "status.started")}</b>`;
 }
 
 /** The draft's buttons; the repairman says here whether the car can be displayed while it is repaired (he can also say it in his words). */
@@ -63,9 +55,6 @@ export const draftKeyboard = (d: Draft, lang: string) => kb([
   [[tr(lang, "btn.submit"), `d:${d.id}:submit`], [tr(lang, "btn.edit"), `d:${d.id}:edit`]], [[tr(lang, "btn.read_again"), `d:${d.id}:redo`], [tr(lang, "btn.cancel"), `d:${d.id}:cancel`]],
 ]);
 export const failedKeyboard = (d: Draft, lang: string) => kb([[[tr(lang, "btn.try_again"), `d:${d.id}:redo`], [tr(lang, "btn.cancel"), `d:${d.id}:cancel`]]]);
-export const approvalKeyboard = (d: Draft, lang: string) => kb([[[tr(lang, "btn.approve"), `a:${d.id}:approve`], [tr(lang, "btn.reject"), `a:${d.id}:reject`]]]);
-export const selfApproveKeyboard = (d: Draft, lang: string) => kb([[[tr(lang, "btn.yes_approve"), `d:${d.id}:selfok`], [tr(lang, "btn.back"), `d:${d.id}:back`]]]);
-export const fixKeyboard = (d: Draft, lang: string) => kb([[[tr(lang, "btn.fix_resubmit"), `d:${d.id}:fix`]]]);
 
 function changeLines(u: UpdateItem, lang: string): string[] {
   const out: string[] = [];

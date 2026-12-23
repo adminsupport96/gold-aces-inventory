@@ -50,9 +50,9 @@ describe("the group chat", () => {
   });
   it("is told about a new unit for repairs: plate, car, every repair line and who added it", () => {
     const t = repairsAddedText({ plate: "NAS3571", car: "2019 Toyota Vios", lines: ["Flat tire", "Aircon weak"], by: "Franceska" }, "https://x/repairs");
-    expect(t).toBe("🔧 New unit for repairs: NAS3571\n2019 Toyota Vios\n• Flat tire\n• Aircon weak\nAdded by Franceska. Waiting for approval: https://x/repairs");
+    expect(t).toBe("🔧 New unit for repairs: NAS3571\n2019 Toyota Vios\n• Flat tire\n• Aircon weak\nAdded by Franceska: https://x/repairs");
   });
-  it("only informs when Repairs is switched off: no approval link", () => {
+  it("only informs when Repairs is switched off: no link", () => {
     expect(repairsAddedText({ plate: "NAS3571", car: "", lines: ["Flat tire"], by: "Franceska" }, null)).toBe("🔧 New unit for repairs: NAS3571\n• Flat tire\nAdded by Franceska.");
   });
 });

@@ -1,4 +1,4 @@
-// A report being written in Telegram: what was read from the words, what is still missing, and the draft's life (ready → pending → approved or rejected).
+// A report being written in Telegram: what was read from the words, what is still missing, and the draft's life (ready → applied, which starts the repair).
 
 export interface DraftItem { problem: string; reported_on: string; solution: string; solution_is_ai: boolean; supplier: string; company: string; est_timeline: string; timeline_text: string }
 export interface DraftData {
@@ -11,13 +11,12 @@ export interface DraftData {
 export interface UpdateItem { ref: string; jobId: string; problem: string; status_change: "done" | ""; est_timeline: string; timeline_text: string; supplier: string; company: string; note: string }
 export interface UpdateData { plate: string; year_model: string; vehicle: string; updates: UpdateItem[]; unmatched: string[]; warnings: string[] }
 
-export type DraftState = "parsing" | "ready" | "failed" | "pending" | "approved" | "rejected" | "applied" | "cancelled";
+export type DraftState = "parsing" | "ready" | "failed" | "applied" | "cancelled";
 
 export interface Draft {
   id: string; ownerId: number; ownerName: string; chatId: number; transcript: string;
   data: DraftData | null; update?: UpdateData | null; cardId: number | null; state: DraftState; kind: "report" | "update";
-  approvalId: number | null; decidedBy: string; decidedById: number; decidedAt: string; comment: string; selfApproved: boolean;
-  round: number; pendingAt: number; nudgedAt: number; createdAt: number;
+  createdAt: number;
 }
 
 export const MAX_ITEMS = 10, FIELD_LIMIT = 300;

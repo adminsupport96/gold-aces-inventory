@@ -1,11 +1,10 @@
 // Repairs: one row per problem of a car. Pure code (the reading and saving are in server.ts).
 
-/** The sheet's own status words, kept as they were. A job is OPEN while its status is one of the first four and a person approved it. */
+/** The sheet's own status words, kept as they were. A job is OPEN while its status is one of the first four (and it was not rejected, when repairs were still approved: until 23 Dec 2026). */
 export const OPEN_STATUSES = ["IN PROGRESS", "FOR REPAIR", "OPEN", "ONGOING"] as const;
 export const CLOSED_STATUSES = ["DONE", "PULLED OUT", "SOLD", "SELL AS IS", "CLOSED", "CANCELLED"] as const;
-export const PENDING_STATUS = "PENDING APPROVAL", REJECTED_STATUS = "REJECTED";
 
-export type Approval = "pending" | "approved" | "rejected";
+export type Approval = "approved" | "rejected";
 
 export interface Repair {
   id: string; key: string | null; unitId: string | null; plate: string; ym: string | null; brand: string | null; vehicle: string | null; problem: string | null; happenedOn: string | null; happenedRaw: string | null;
@@ -19,9 +18,8 @@ const norm = (s: string | null | undefined) => (s ?? "").replace(/\s+/g, " ").tr
 
 export const isOpen = (r: Pick<Repair, "status" | "approval">): boolean => r.approval === "approved" && (OPEN_STATUSES as readonly string[]).includes(norm(r.status));
 
-/** Pending, open or closed: the three places a job can be. */
-export function stageOf(r: Pick<Repair, "status" | "approval">): "pending" | "open" | "closed" | "rejected" {
-  if (r.approval === "pending") return "pending";
+/** Open, closed, or rejected (an old one). */
+export function stageOf(r: Pick<Repair, "status" | "approval">): "open" | "closed" | "rejected" {
   if (r.approval === "rejected") return "rejected";
   return isOpen(r) ? "open" : "closed";
 }
@@ -69,6 +67,20 @@ export function stateAfterRepairs(current: string | null, openCount: number): st
   if (openCount > 0 && (current === "Onhand" || current === null)) return "For repair";
   if (openCount === 0 && current === "For repair") return "Onhand";
   return null;
+}
+
+/** The repairs as the team types them in PRICELIST's REMARKS: "FOR REPAIR - LEFT FRONT DOOR REPAINT, AIRCON"; empty with none. */
+export const repairRemark = (problems: readonly string[]): string => (problems.length ? `FOR REPAIR - ${problems.map(norm).join(", ")}`.replace(/\s*\|\s*/g, " / ").slice(0, 250).trim() : "");
+
+/** The REMARKS cell after a car's open repairs went from `before` to `after`: only the app's own FOR REPAIR part changes, a person's words stay
+ *  (their own FOR REPAIR note too). A status (RESERVED, SOLD) keeps its place in front. */
+export function remarksAfterRepairs(now: string, before: readonly string[], after: readonly string[]): string {
+  const parts = now.split("|").map((x) => x.trim()).filter(Boolean), was = repairRemark(before), to = repairRemark(after);
+  const at = was ? parts.findIndex((x) => norm(x) === was) : -1;
+  if (at >= 0) parts.splice(at, 1, ...(to ? [to] : []));
+  else if (to && !parts.some((x) => /^FOR REPAIR\b/i.test(x))) parts.splice(/^(RESERVED|SOLD)\b/i.test(parts[0] ?? "") ? 1 : 0, 0, to);
+  else return now;
+  return parts.join(" | ");
 }
 
 /** How a job's display answer is told everywhere. */

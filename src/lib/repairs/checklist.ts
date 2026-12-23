@@ -1,6 +1,6 @@
 // The repairs checklist of Add a car (Docs/repairs-checklist.md, adapted): what the buying team ticks a new car needs. Pure.
-// Nothing of it is kept on the car: saving turns the ticks into one repair report (one line per group) in car_repairs, which an Approver
-// approves on the Repairs page like any other report. So keys and labels can change freely.
+// Nothing of it is kept on the car: saving turns the ticks into one repair report (one line per group) in car_repairs, started
+// right away like any other report. So keys and labels can change freely.
 
 export interface RepairItem { key: string; label: string; aliases?: string[]; /** search-only items: shown when searched for (Mechanical group) */ section?: string }
 export interface RepairGroup { key: string; label: string; items: RepairItem[]; searchable?: boolean }

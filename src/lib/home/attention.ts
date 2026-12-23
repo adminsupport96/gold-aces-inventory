@@ -2,7 +2,7 @@ import "server-only";
 import { countAwaitingPrice } from "@/lib/cars/read";
 import { getSettings } from "@/lib/data";
 import { docsDb } from "@/lib/docsbible/review-server";
-import { approvesOut, marketsCars, editsCars, editsPapers, editsTransfer, isAdmin, isSuper, type Role } from "@/lib/roles";
+import { approvesOut, marketsCars, editsPapers, editsTransfer, isAdmin, isSuper, type Role } from "@/lib/roles";
 import { handoffMap } from "@/lib/transfers/handoff";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { selectAll, allRows } from "@/lib/supabase/select-all";
@@ -22,10 +22,6 @@ export async function loadAttention(role: Role, modules: readonly ModuleId[], no
   const out: Promise<Tile | null>[] = [];
   const add = (p: PromiseLike<Tile | null>) => out.push(Promise.resolve(p).catch(() => null));
 
-  // repairs: whoever decides on them (Super Admin, Admin, Sales)
-  if (has("repairs") && editsCars(role)) {
-    add(db.from("car_repairs").select("id", head).eq("approval", "pending").then((r) => ({ key: "repairs", label: "Repair reports waiting for approval", value: r.count ?? 0, hint: "Open Repairs to approve or reject.", href: "/repairs", tone: (r.count ?? 0) > 0 ? "amber" : "zinc" } as Tile)));
-  }
   if (isAdmin(role)) {
     if (has("pricing")) add(countAwaitingPrice().then((n) => ({ key: "pricing", label: "New cars waiting for a price", value: n, hint: "They go into Car Inventory once priced.", href: "/new-cars", tone: n > 0 ? "amber" : "zinc" } as Tile)));
     add(db.from("docs_review_items").select("id", head).eq("status", "open").then((r) => ({ key: "review", label: "Things in the data check", value: r.count ?? 0, hint: "Same plate twice, statuses that differ.", href: "/data-check", tone: (r.count ?? 0) > 0 ? "amber" : "zinc" } as Tile)));

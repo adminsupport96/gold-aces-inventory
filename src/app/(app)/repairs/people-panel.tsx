@@ -14,7 +14,7 @@ export interface PersonRow { tgId: number; name: string; role: string }
 export function PeoplePanel({ people, botReady, webhook }: { people: PersonRow[]; botReady: boolean; webhook: { url: string; pending: number; error: string | null } | null }) {
   const [confirm, setConfirm] = useState("");
   const [busy, start] = useTransition();
-  const [f, setF] = useState({ tgId: "", name: "", role: "repairman" as "repairman" | "approver" | "admin" });
+  const [f, setF] = useState({ tgId: "", name: "", role: "repairman" as "repairman" | "admin" });
   const add = () => start(async () => {
     const r = await savePersonAction({ tgId: Number(f.tgId), name: f.name, role: f.role });
     if (r.ok) { toast.success("Saved."); setF({ tgId: "", name: "", role: "repairman" }); } else toast.error(r.error);
@@ -22,7 +22,7 @@ export function PeoplePanel({ people, botReady, webhook }: { people: PersonRow[]
   return (
     <FoldCard id="bot-people" icon={<Bot />} tint="bg-sky-600" title="Who may use the Telegram bot" hint={botReady ? undefined : "Not connected yet"} end={<span className="text-sm text-muted-foreground">{people.length}</span>}>
       <div className="space-y-3 px-4 text-sm">
-        <p className="text-muted-foreground">Repairmen report; Approvers and Admins approve. Send /whoami in the group to see a Telegram id.</p>
+        <p className="text-muted-foreground">Send /whoami in the group to see a Telegram id.</p>
         {people.length > 0 && (
           <ul className="divide-y rounded-lg ring-1 ring-foreground/10">
             {people.map((p) => (
@@ -47,7 +47,7 @@ export function PeoplePanel({ people, botReady, webhook }: { people: PersonRow[]
           <Input aria-label="Telegram id" inputMode="numeric" placeholder="Telegram id" value={f.tgId} onChange={(e) => setF({ ...f, tgId: e.target.value.replace(/\D/g, "") })} />
           <Input aria-label="Name" placeholder="Name" value={f.name} onChange={(e) => setF({ ...f, name: e.target.value })} />
           <select className="h-9 rounded-md border bg-background px-2" aria-label="Role" value={f.role} onChange={(e) => setF({ ...f, role: e.target.value as typeof f.role })}>
-            <option value="repairman">Repairman</option><option value="approver">Approver</option><option value="admin">Admin</option>
+            <option value="repairman">Repairman</option><option value="admin">Admin</option>
           </select>
           <Button disabled={busy || !f.tgId || !f.name.trim()} onClick={add}>Add or change</Button>
         </div>

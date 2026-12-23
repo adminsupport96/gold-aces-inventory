@@ -195,9 +195,9 @@ export function UploadDropzone({ queue, accept = PAPER_ACCEPT, label = "photos",
         <p className="text-sm"><b className="font-medium max-lg:hidden">Drop {label} here</b><span className="text-muted-foreground"><span className="max-lg:hidden"> or choose</span><span className="lg:hidden">Choose</span> as many as you like (up to {queue.max} at a time).</span></p>
         <div className="flex flex-wrap items-center justify-center gap-2 max-lg:w-full max-lg:[&>button]:flex-1">
           <input ref={choose} id={inputId} type="file" accept={accept} multiple className="sr-only" aria-label={`Choose ${label}`} onChange={(e) => { take(e.target.files); e.target.value = ""; }} />
-          <Button type="button" size="lg" onClick={() => choose.current?.click()}><FolderUp /> Choose files</Button>
           <input ref={camera} type="file" accept="image/*" capture="environment" className="sr-only" aria-label="Take a photo" onChange={(e) => { take(e.target.files); e.target.value = ""; }} />
-          <Button type="button" size="lg" variant="outline" onClick={takePhoto}><Camera /> Take a photo</Button>
+          <Button type="button" size="lg" onClick={takePhoto}><Camera /> Take a photo</Button>
+          <Button type="button" size="lg" variant="outline" onClick={() => choose.current?.click()}><FolderUp /> Choose files</Button>
           <CameraCapture open={live} onOpenChange={setLive} multiple title="Photos of the papers" hint="One paper per photo, flat and well lit." onPhoto={(f) => queue.add([f])} />
         </div>
         {queue.screen && <p className="text-xs text-muted-foreground">One photo per paper: the whole page, flat and well lit.</p>}

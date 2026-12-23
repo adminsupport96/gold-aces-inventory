@@ -6,9 +6,9 @@ import type { OpenLine } from "./cards";
 
 // What the bot's flow needs from the outside world, so the flow can be tested with fakes and run for real with Telegram and the database.
 
-export type PersonRole = "repairman" | "approver" | "admin";
+export type PersonRole = "repairman" | "admin";
 export interface Person { tgId: number; name: string; role: PersonRole; lang: Lang | null }
-export type AwaitKind = "edit" | "text" | "reject";
+export type AwaitKind = "edit" | "text";
 
 export interface Tg {
   send(chatId: number, text: string, opts?: { replyTo?: number | null; keyboard?: Keyboard | null }): Promise<number>;
@@ -19,7 +19,6 @@ export interface Tg {
 
 export interface Store {
   person(tgId: number): Promise<Person | null>;
-  approvers(): Promise<Person[]>;
   setLang(tgId: number, lang: Lang): Promise<void>;
   groupLang(): Promise<Lang | null>;
   setGroupLang(lang: Lang): Promise<void>;
@@ -44,16 +43,13 @@ export interface Ports {
   groupChatId: number;
   defaultLang: Lang;
   today(): string;
-  nowText(): string;
   newId(): string;
   caps: { jobs: number; voice: number };
   read(system: string, user: string): Promise<string>;
   cars(): Promise<CarLite[]>;
   vocabulary(): Promise<Vocabulary>;
-  /** The report's problems become pending jobs of the Repairs module. */
+  /** The report's problems become open jobs of the Repairs module. */
   saveReport(d: Draft): Promise<{ ok: true } | { ok: false; error: string }>;
-  /** An Approver's decision on the report's jobs. */
-  decide(d: Draft, approve: boolean, by: { name: string; tgId: number }, reason: string): Promise<{ ok: true } | { ok: false; error: string }>;
   /** The jobs that are open now (optionally one car's). */
   openJobs(plate?: string): Promise<(OpenLine & { key: string | null })[]>;
   /** Spoken news about open jobs, saved by the person who said it. Returns the jobs that could not be changed with the reason. */

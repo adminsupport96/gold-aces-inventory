@@ -2,18 +2,18 @@ import "server-only";
 import { manilaToday, daysBetween } from "@/lib/dates";
 import { docsDb } from "@/lib/docsbible/review-server";
 import { tell } from "@/lib/notify";
-import { esc, failedKeyboard, renderReminder, approvalKeyboard, type OpenLine } from "./cards";
+import { esc, failedKeyboard, renderReminder, type OpenLine } from "./cards";
 import type { Draft } from "./draft";
 import { realPorts } from "./runtime";
 import { tr } from "./texts";
 
-// What runs by itself every few minutes (with the app's scheduled job): reminders of overdue jobs in the group, a nudge for reports waiting for approval,
+// What runs by itself every few minutes (with the app's scheduled job): reminders of overdue jobs in the group,
 // and the sweep of reports that got stuck while being read (the server restarted or the model hung): they get a Try again button, nothing stays lost.
 
 const REMIND_FROM = () => Number(process.env.REPAIRS_REMINDER_START_HOUR) || 8;
 const REMIND_TO = () => Number(process.env.REPAIRS_REMINDER_END_HOUR) || 18;
 const REMIND_EVERY = () => Number(process.env.REPAIRS_REMINDER_INTERVAL_HOURS) || 4;
-export const STUCK_AFTER_MS = 3 * 60_000, NUDGE_AFTER_MS = 4 * 3_600_000;
+export const STUCK_AFTER_MS = 3 * 60_000;
 
 /** The hours (Manila) when reminders go out: 8, 12, 16 by default. */
 export const reminderHours = (start = 8, end = 18, every = 4): number[] => { const h: number[] = []; for (let x = start; x < end; x += Math.max(1, every)) h.push(x); return h; };
@@ -50,20 +50,7 @@ export async function repairsBotTick(now = new Date()): Promise<Record<string, u
   out.swept = swept;
   if (swept) await tell({ category: "system_alert", dedupe: `repairs-stuck:${today}:${hour}`, text: `⚠️ ${swept} repair report${swept === 1 ? "" : "s"} got stuck while being read. The repairman was given a Try again button.` });
 
-  // 2. a report waiting for an Approver for hours: one nudge every 4 hours
-  const waiting = (await db.from("repair_bot_drafts").select("id").eq("state", "pending").lt("updated_at", new Date(now.getTime() - NUDGE_AFTER_MS).toISOString()).limit(20)).data ?? [];
-  let nudged = 0;
-  for (const w of waiting) {
-    const d = await ports.store.getDraft(w.id as string);
-    if (!d || d.state !== "pending" || now.getTime() - Math.max(d.nudgedAt, d.pendingAt) < NUDGE_AFTER_MS) continue;
-    const hours = Math.round((now.getTime() - d.pendingAt) / 3_600_000);
-    const approvers = (await ports.store.approvers()).filter((a) => a.tgId !== d.ownerId).map((a) => `<a href="tg://user?id=${a.tgId}">${esc(a.name)}</a>`).join(" ");
-    await ports.tg.send(ports.groupChatId, `${tr(GL, "nudge.text", { who: approvers, hours, label: esc(`${d.data?.plate ?? ""} ${d.data?.vehicle ?? ""}`.trim()), owner: esc(d.ownerName) })}`, { replyTo: d.approvalId, keyboard: approvalKeyboard(d, GL) }).catch(() => 0);
-    d.nudgedAt = now.getTime(); await ports.store.saveDraft(d); nudged++;
-  }
-  out.nudged = nudged;
-
-  // 3. overdue jobs, in the group, at the reminder hours (once per hour slot)
+  // 2. overdue jobs, in the group, at the reminder hours (once per hour slot)
   if (reminderHours(REMIND_FROM(), REMIND_TO(), REMIND_EVERY()).includes(hour)) {
     const slot = `rem:${today}:${hour}`;
     const done = (await db.from("repair_bot_kv").select("value").eq("key", "last_reminder").maybeSingle()).data?.value;

@@ -79,11 +79,10 @@ describe("a car from Add a car as a row of the new units tab", () => {
 describe("The new units row, sent by itself once the OR and CR are checked", () => {
   it("is ready only with a checked OR/CR, none waiting and no warning left", async () => {
     const { sheetBlocker } = await import("@/lib/pricelist/sheet-rows");
-    const ok = { checked: true, waiting: false, warned: false };
+    const ok = { checked: true, waiting: false };
     expect(sheetBlocker([])).toMatch(/Add the car's OR and CR/);
     expect(sheetBlocker([ok, { ...ok, checked: false, waiting: true }])).toMatch(/waiting/);
     expect(sheetBlocker([{ ...ok, checked: false }])).toMatch(/Check the OR or CR/);
-    expect(sheetBlocker([ok, { ...ok, warned: true }])).toMatch(/warnings/);
     expect(sheetBlocker([ok, { ...ok, checked: false }])).toBeNull();
   });
 });

@@ -6,7 +6,7 @@ import { requireSuper } from "@/lib/auth";
 import { docsDb } from "@/lib/docsbible/review-server";
 
 export type PeopleResult = { ok: true } | { ok: false; error: string };
-const person = z.object({ tgId: z.number().int().positive(), name: z.string().trim().min(1).max(80), role: z.enum(["repairman", "approver", "admin"]) });
+const person = z.object({ tgId: z.number().int().positive(), name: z.string().trim().min(1).max(80), role: z.enum(["repairman", "admin"]) });
 
 /** The Admin says who may use the repairs bot in Telegram (their Telegram id comes from the bot's /whoami). */
 export async function savePersonAction(raw: z.input<typeof person>): Promise<PeopleResult> {

@@ -210,12 +210,12 @@ export function priceListDetails(values: string[][], plate: string): Record<stri
 export const NEW_UNIT_HEADINGS = ["Date Arrived", "Units", "YM", "MAKE", "COLOR", "ODO", "TRANS", "CONDUCTION", "PLATE #", "FUEL", "ORIGIN", "OWNER", "REMARKS", "w/ spare key"];
 
 
-/** Why a car may not go to the sheet yet, or null: it has an OR or CR checked by a person, none waiting, and no warning left on them. */
-export function sheetBlocker(orcr: { checked: boolean; waiting: boolean; warned: boolean }[]): string | null {
+/** Why a car may not go to the sheet yet, or null: it has an OR or CR checked by a person and none waiting. A warning on them holds
+ *  nothing back (23 Dec 2026): the docs officer checks every new row, and the warning stays on the car's page. */
+export function sheetBlocker(orcr: { checked: boolean; waiting: boolean }[]): string | null {
   if (!orcr.length) return "Add the car's OR and CR first.";
   if (orcr.some((f) => f.waiting)) return "An OR or CR photo is still waiting to be read or checked.";
   if (!orcr.some((f) => f.checked)) return "Check the OR or CR first.";
-  if (orcr.some((f) => f.warned)) return "Settle the warnings on the OR and CR first (use the paper's value, or keep Car Inventory's).";
   return null;
 }
 

@@ -482,7 +482,7 @@ const detailsSchema = z.object({
 
 const repairsSchema = z.object({ keys: z.array(z.string().refine(isRepairKey)).max(200), other: z.record(z.string(), z.string().max(OTHER_MAX)), typed: z.string().max(TYPED_MAX).optional() }).strict();
 
-/** The car's details are saved: a new car of the Docs Bible. The Buying team only (17 Dec 2026). The repairs ticked go to the Repairs page as one report waiting for approval. */
+/** The car's details are saved: a new car of the Docs Bible. The Buying team only (17 Dec 2026). The repairs ticked go to the Repairs page as one report, started right away. */
 export async function addUnitAction(plate: string, details: unknown, repairs?: unknown, /** "Bring it in again": the car is in Gold Aces, not sold, and came back */ again?: boolean): Promise<AddUnitResult & { repairNote?: string; sheetNote?: string; boughtBackNote?: string }> {
   const user = await requireModuleFor("documents", addsCars);
   const p = z.string().min(1).max(20).safeParse(plate), d = detailsSchema.safeParse(details), rp = repairsSchema.safeParse(repairs ?? { keys: [], other: {} });
@@ -561,7 +561,7 @@ export async function addUnitAction(plate: string, details: unknown, repairs?: u
   const rep = await reportRepairs({ plate: r.plate, ym: d.data.year_model, items, source: "app", reportedBy: user.fullName ?? undefined }, { name: user.fullName ?? "Buying", userId: user.id }).catch((e) => ({ ok: false as const, error: e instanceof Error ? e.message : "unknown" }));
   revalidatePath("/repairs");
   if (rep.ok) after(tellRepairs);
-  return { ...r, repairNote: rep.ok ? `${items.length} repair ${items.length === 1 ? "line" : "lines"} sent to Repairs for approval.` : `The car is saved, but the repairs were not sent (${rep.error}). Report them on the Repairs page.` };
+  return { ...r, repairNote: rep.ok ? `${items.length} repair ${items.length === 1 ? "line" : "lines"} added to Repairs.${rep.note ? ` ${rep.note}` : ""}` : `The car is saved, but the repairs were not sent (${rep.error}). Report them on the Repairs page.` };
 }
 
 /** The batch is in: the staff get one message that the scan is finished. */

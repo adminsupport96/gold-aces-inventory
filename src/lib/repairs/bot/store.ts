@@ -16,10 +16,6 @@ export function dbStore(): Store {
       const { data } = await db().from("repair_people").select("tg_id, name, role, lang").eq("tg_id", tgId).eq("active", true).maybeSingle();
       return data ? personOf(data) : null;
     },
-    async approvers() {
-      const { data } = await db().from("repair_people").select("tg_id, name, role, lang").in("role", ["approver", "admin"]).eq("active", true);
-      return (data ?? []).map(personOf);
-    },
     async setLang(tgId, lang) { await db().from("repair_people").update({ lang, updated_at: new Date().toISOString() }).eq("tg_id", tgId); },
     async groupLang() {
       const { data } = await db().from("repair_bot_kv").select("value").eq("key", "group_lang").maybeSingle();

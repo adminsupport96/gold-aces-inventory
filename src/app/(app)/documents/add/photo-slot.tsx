@@ -4,7 +4,6 @@ import { useState } from "react";
 import { Camera, Check, ImageUp } from "lucide-react";
 import { ImageViewer } from "@/components/shared/image-viewer";
 import { Button } from "@/components/ui/button";
-import { useDesktop } from "@/lib/use-desktop";
 import { cn } from "@/lib/utils";
 import { IMAGE_ACCEPT } from "../upload-photos";
 import { PAIR } from "./phone";
@@ -18,13 +17,12 @@ const drawable = (f: File) => !/hei[cf]$/i.test(f.type) && !/\.hei[cf]$/i.test(f
  * boxes are compared with the paper on the same screen. On a phone: two buttons.
  */
 export function PhotoSlot({ id, title, note, what, file, busy, first = true, onFile, onCamera, onRemove, children }: { id: string; title: string; note?: string; /** the photo, in words: "photo of the CR" */ what: string; file?: File; busy: boolean; /** its button is the gold one */ first?: boolean; onFile: (f: File) => void; onCamera: () => void; onRemove: () => void; children?: React.ReactNode }) {
-  const desktop = useDesktop();
   const [over, setOver] = useState(false);
   const [zoom, setZoom] = useState<string | null>(null);
   const buttons = (
-    <div className={cn("flex flex-wrap items-center gap-2", PAIR, !file && "lg:flex-row-reverse lg:justify-center")}>
-      <Button type="button" size="sm" variant={first && !desktop && !file ? "default" : "outline"} disabled={busy} onClick={onCamera}><Camera /> Take a photo</Button>
-      <Button type="button" size="sm" variant={first && desktop && !file ? "default" : "outline"} disabled={busy} onClick={() => document.getElementById(id)?.click()}><ImageUp /> Choose a photo</Button>
+    <div className={cn("flex flex-wrap items-center gap-2", PAIR, !file && "lg:justify-center")}>
+      <Button type="button" size="sm" variant={first && !file ? "default" : "outline"} disabled={busy} onClick={onCamera}><Camera /> Take a photo</Button>
+      <Button type="button" size="sm" variant="outline" disabled={busy} onClick={() => document.getElementById(id)?.click()}><ImageUp /> Choose a photo</Button>
     </div>
   );
   return (

@@ -14,8 +14,7 @@ export const NOTIFY_CATEGORIES: readonly NotifyCategory[] = [
   { id: "deal_settled", label: "My deal is settled or the loan was released", detail: "", when: "right away", roles: ["sales", "sales_manager"] },
   // Whoever has the Reminders module (the Super Admin and the people given it)
   { id: "overdue_digest", label: "Every deal that is due or overdue", detail: "Every deal: due in 7 days, due today, late, slow loans, collateral dates.", when: "every morning at 8:00", roles: ["sales_manager"], module: "reminders" },
-  // Whoever decides on repairs
-  { id: "repair_waiting", label: "A repair report is waiting for my approval", detail: "The car, the problems and who reported them. With a chain set, only the person whose turn it is gets it.", when: "right away", roles: ["super_admin", "admin", "sales", "sales_manager"] },
+  // Repairs
   { id: "for_repair", label: "A car is now for repair", detail: "", when: "within minutes, once per car", roles: ["super_admin", "admin", "sales_manager", "marketing_manager"] },
   // Buying and Documentation
   { id: "docs_lacking", label: "Cars lacking documents", detail: "Each car and what it lacks: the OR, the CR or the owner's ID.", when: "every 3 days at 9:00, to the whole Buying team", roles: ["buying"] },

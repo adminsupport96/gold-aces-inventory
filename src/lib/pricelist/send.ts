@@ -3,8 +3,9 @@ import type { Car } from "@/lib/docs/car";
 import { kindOfFile } from "@/lib/docs/ocr/fields";
 import { keptArrivals } from "@/lib/docs/rebuy";
 import { loadCar } from "@/lib/docs/service";
-import { hasWarning } from "@/lib/docs/stage";
 import { docsDb } from "@/lib/docsbible/review-server";
+import { repairRemark } from "@/lib/repairs/model";
+import { offDisplayRepairs } from "@/lib/repairs/server";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { normalizePlate } from "@/lib/rules/plate";
 import { appendNewUnit, insertPriceListRow, newUnitsTab, priceListSheetOn, readNewUnits, readOlderPlates, readPriceListValues } from "./sheet";
@@ -34,9 +35,8 @@ export async function sheetState(car: Car): Promise<SheetState | null> {
   // the newest tab's last row: the one the mirror follows; a row from the car's earlier time round (bought back, or came back) is not its row now
   const unit = units.filter((u) => u.plate === key && !earlierRound(u, sales, arrival, kept.get(key))).at(-1);
   if (unit) return { tab: unit.tab, row: unit.row, differences: data ? sheetDifferences(data as unknown as Record<string, unknown>, unit.details) : [], problems: unit.problems };
-  const warned = new Set(car.analysis.files.filter(hasWarning).map((r) => r.id));
   const blocker = sheetBlocker(car.files.filter((f) => kindOfFile(f)).map((f) => ({
-    checked: f.read_by === "person", waiting: ["pending", "reading", "to_check"].includes(f.read_status), warned: warned.has(f.id),
+    checked: f.read_by === "person", waiting: ["pending", "reading", "to_check"].includes(f.read_status),
   })));
   const preview = data ? newUnitRow(plate, data as unknown as Record<string, string | number | null>) : null;
   // a car checked before the automatic row began, or one on an older year's tab (2025 NEW UNITS), is left for a person: no duplicate rows
@@ -57,7 +57,9 @@ export async function sendToPriceList(plate: string): Promise<string | null> {
   const f = data as unknown as Record<string, string | number | null>;
   const section = PRICELIST_SECTION[String(f.body_type ?? "").toUpperCase()];
   if (!section) return "It is not on PRICELIST yet: it has no body type. Add its row there by hand.";
-  const w = await insertPriceListRow(priceListRow(key, f), section);
+  const row = priceListRow(key, f);
+  row[13] = repairRemark(await offDisplayRepairs(key).catch(() => [])); // REMARKS: a car put here late may have open repairs already; unread, the car still gets its row
+  const w = await insertPriceListRow(row, section);
   return w ? `It is on PRICELIST, row ${w.row} (${section}), in gray until its papers are VALIDATED.` : "It is already on PRICELIST.";
 }
 

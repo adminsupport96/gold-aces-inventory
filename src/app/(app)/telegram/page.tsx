@@ -10,10 +10,7 @@ import { botName, botToken } from "@/lib/notify/bot";
 import { categoriesForRole } from "@/lib/notify/categories";
 import { allLinks, getLink, mutedCategories, notifyDb } from "@/lib/notify/store";
 import { ROLE_LABELS } from "@/lib/navigation";
-import { loadChain } from "@/lib/repairs/approval-chain";
-import { loadChainChoices } from "@/lib/repairs/chain-choices";
 import { CardIcon } from "../documents/[plate]/card-icon";
-import { ChainPanel } from "../repairs/chain-panel";
 import { Connect, Toggle } from "./telegram-parts";
 
 export default function TelegramPage() {
@@ -26,13 +23,11 @@ async function Content() {
   const configured = !!botToken();
   const sup = isSuper(user.role);
   // everything is asked at the same time (it used to be one thing after the other)
-  const [link, muted, bot, everyone, chainRows, candidates] = await Promise.all([
+  const [link, muted, bot, everyone] = await Promise.all([
     getLink(user.id).catch(() => null),
     mutedCategories(user.id).catch(() => new Set<string>()),
     configured ? botName().catch(() => null) : null,
     sup ? Promise.all([allLinks().catch(() => []), notifyDb().from("profiles").select("id, full_name, role").order("full_name")]) : null,
-    sup ? loadChain().catch(() => []) : null,
-    sup ? loadChainChoices().catch(() => []) : null,
   ]);
 
   let people: { name: string; role: string; connected: boolean; problem: string | null }[] = [];
@@ -41,8 +36,6 @@ async function Content() {
     const byUser = new Map(links.map((l) => [l.userId, l]));
     people = (profiles ?? []).map((p) => ({ name: (p.full_name as string | null) ?? "(no name)", role: ROLE_LABELS[roleFromDb(p.role)], connected: byUser.has(String(p.id)), problem: byUser.get(String(p.id))?.lastError ?? null }));
   }
-
-  const chain = chainRows && candidates ? { initial: chainRows.map((c) => ({ userId: c.userId, waitMinutes: c.waitMinutes })), candidates } : null;
 
   return (
     <div className="space-y-6">
@@ -75,7 +68,6 @@ async function Content() {
               <CardHeader><CardTitle className="flex items-center gap-3"><CardIcon tint="bg-zinc-500"><Bot /></CardIcon>Admin: the bot</CardTitle></CardHeader>
               <CardContent className="text-sm text-muted-foreground">{!configured ? "TELEGRAM_BOT_TOKEN is not set on the server." : `The app only sends with ${bot ? `@${bot}` : "the bot"}; it never reads what people write to it. The group chat gets only the new units for repairs and the system problems.`}</CardContent>
             </Card>
-            {chain && <ChainPanel open candidates={chain.candidates} initial={chain.initial} />}
             <Card>
               <CardHeader><CardTitle className="flex items-center gap-3"><CardIcon tint="bg-emerald-600"><Users /></CardIcon>Who is connected</CardTitle></CardHeader>
               <CardContent className="divide-y text-sm">

@@ -9,36 +9,6 @@
   "Hindi ka pa rehistrado. Ipadala ang /whoami at ibigay ang mga numero sa admin.",
   "Hindi ka pa registered. I-send ang /whoami at ibigay ang numbers sa admin."
  ],
- "approval.review": [
-  "{who} <b>Please review this report</b>",
-  "{who} <b>Pakisuri ang ulat na ito</b>",
-  "{who} <b>Paki-review ang report na ito</b>"
- ],
- "approval.already": [
-  "This report was already decided by {who}.",
-  "Napagpasyahan na ang ulat na ito ni {who}.",
-  "Na-decide na ang report na ito ni {who}."
- ],
- "approval.already_msg": [
-  "Someone already decided this report ({who}).",
-  "May nagpasya na sa ulat na ito ({who}).",
-  "May nag-decide na sa report na ito ({who})."
- ],
- "approval.gone": [
-  "This report is no longer available. Ask the repairman to send it again.",
-  "Wala na ang ulat na ito. Hilingin sa mekaniko na ipadala ulit.",
-  "Wala na ang report na ito. Pakisabi sa repairman na i-send ulit."
- ],
- "approval.only_approvers": [
-  "Only approvers and admins can approve or reject reports.",
-  "Approver at admin lang ang puwedeng mag-aprubá o tumanggi ng ulat.",
-  "Approver at admin lang ang pwedeng mag-approve o mag-reject ng report."
- ],
- "approval.why_reject": [
-  "{name}, why are you rejecting this report?\nReply with your reason — type it or send a voice note.",
-  "{name}, bakit mo tinatanggihan ang ulat na ito?\nSagutin ang dahilan — i-type o magpadala ng voice note.",
-  "{name}, bakit mo ni-reject ang report na ito?\nI-reply ang reason — i-type o mag-send ng voice note."
- ],
  "ask.checking": [
   "Checking the records...",
   "Sinisilip ang mga talaan...",
@@ -69,11 +39,6 @@
   "Ilapat",
   "Apply"
  ],
- "btn.approve": [
-  "✅ Approve",
-  "✅ Aprubahan",
-  "✅ Approve"
- ],
  "btn.back": [
   "Back",
   "Bumalik",
@@ -89,20 +54,10 @@
   "I-edit",
   "I-edit"
  ],
- "btn.fix_resubmit": [
-  "Fix and resubmit",
-  "Ayusin at isumite ulit",
-  "Ayusin at i-resubmit"
- ],
  "btn.read_again": [
   "Read again",
   "Basahin ulit",
   "Basahin ulit"
- ],
- "btn.reject": [
-  "Reject",
-  "Tanggihan",
-  "Reject"
  ],
  "btn.retry_write": [
   "Try saving again",
@@ -118,11 +73,6 @@
   "Try again",
   "Subukan ulit",
   "Try ulit"
- ],
- "btn.yes_approve": [
-  "Yes, approve it",
-  "Oo, aprubahan ko",
-  "Oo, i-approve ko"
  ],
  "card.ai": [
   "AI suggestion",
@@ -509,11 +459,6 @@
   "Nakansela ang draft.",
   "Na-cancel ang draft."
  ],
- "msg.cannot_change": [
-  "This report can't be changed now.",
-  "Hindi na mababago ang ulat na ito.",
-  "Hindi na pwedeng baguhin ang report na ito."
- ],
  "msg.daily_cap": [
   "I've reached today's limit. Please try again tomorrow or ask an admin.",
   "Naabot ko na ang limitasyon ngayong araw. Subukan bukas o magtanong sa admin.",
@@ -614,11 +559,6 @@
   "<b>Binabasa ang iyong ulat…</b>\nKaraniwang wala pang isang minuto.",
   "<b>Binabasa ang report mo…</b>\nKaraniwan wala pang isang minuto."
  ],
- "msg.rejected_why": [
-  "<b>Rejected:</b> {why}",
-  "<b>Tinanggihan:</b> {why}",
-  "<b>Rejected:</b> {why}"
- ],
  "msg.restarted": [
   "the bot restarted",
   "nag-restart ang bot",
@@ -628,11 +568,6 @@
   "Saving...",
   "Isinusulat...",
   "Sini-save..."
- ],
- "msg.self_prompt": [
-  "<b>You can approve your own report.</b> Submit and approve it now?",
-  "<b>Puwede mong aprubahan ang sarili mong ulat.</b> Isumite at aprubahan na ngayon?",
-  "<b>Pwede mong i-approve ang sarili mong report.</b> I-submit at i-approve na ngayon?"
  ],
  "msg.slow_down": [
   "Please slow down a little and try again in a minute.",
@@ -653,26 +588,6 @@
   "<b>Updating your report…</b>",
   "<b>Ina-update ang iyong ulat…</b>",
   "<b>Ina-update ang report mo…</b>"
- ],
- "notify.approved": [
-  "{owner}, your report for <b>{label}</b> was approved by {by}.\nIt is saved.",
-  "{owner}, naaprubahan ni {by} ang ulat mo para sa <b>{label}</b>.\nNaisulat na.",
-  "{owner}, na-approve ni {by} ang report mo para sa <b>{label}</b>.\nNa-save na."
- ],
- "notify.rejected": [
-  "{owner}, your report for <b>{label}</b> was rejected by {by}.\nReason: {why}\nTap <b>Fix and resubmit</b> on the report above.",
-  "{owner}, tinanggihan ni {by} ang ulat mo para sa <b>{label}</b>.\nDahilan: {why}\nPindutin ang <b>Ayusin at isumite ulit</b> sa ulat sa itaas.",
-  "{owner}, ni-reject ni {by} ang report mo para sa <b>{label}</b>.\nReason: {why}\nI-tap ang <b>Ayusin at i-resubmit</b> sa report sa itaas."
- ],
- "notify.self_approved": [
-  "<b>{by}</b> approved their own report for <b>{label}</b>.\nIt is saved.",
-  "Inaprubahan ni <b>{by}</b> ang sarili niyang ulat para sa <b>{label}</b>.\nNaisulat na.",
-  "Ni-approve ni <b>{by}</b> ang sarili niyang report para sa <b>{label}</b>.\nNa-save na."
- ],
- "nudge.text": [
-  "{who} A report is still waiting for approval after {hours} hours:\n<b>{label}</b> from {owner}.",
-  "{who} May ulat na naghihintay pa ng pag-apruba pagkalipas ng {hours} oras:\n<b>{label}</b> mula kay {owner}.",
-  "{who} May report na naghihintay pa ng approval after {hours} oras:\n<b>{label}</b> mula kay {owner}."
  ],
  "open.checking": [
   "Checking the records...",
@@ -799,11 +714,6 @@
   "Admin",
   "Admin"
  ],
- "role.approver": [
-  "Approver",
-  "Approver",
-  "Approver"
- ],
  "role.none": [
   "not registered",
   "hindi rehistrado",
@@ -813,41 +723,6 @@
   "Repairman",
   "Mekaniko",
   "Repairman"
- ],
- "status.approved": [
-  "STATUS: APPROVED",
-  "KATAYUAN: NAAPRUBAHAN",
-  "STATUS: APPROVED"
- ],
- "status.by": [
-  "By",
-  "Ni",
-  "By"
- ],
- "status.on": [
-  "On",
-  "Noong",
-  "On"
- ],
- "status.own": [
-  "own report",
-  "sariling ulat",
-  "sariling report"
- ],
- "status.reason": [
-  "Reason",
-  "Dahilan",
-  "Reason"
- ],
- "status.rejected": [
-  "STATUS: REJECTED",
-  "KATAYUAN: TINANGGIHAN",
-  "STATUS: REJECTED"
- ],
- "status.waiting": [
-  "STATUS: WAITING FOR APPROVAL",
-  "KATAYUAN: NAGHIHINTAY NG PAG-APRUBA",
-  "STATUS: WAITING FOR APPROVAL"
  ],
  "sum.changed": [
   "changed",
@@ -1098,5 +973,20 @@
   "⚠️ The repairman did not say if the car can be displayed: it is off display (Unstated) until someone says.",
   "⚠️ Hindi sinabi ng repairman kung puwedeng i-display: hindi muna idi-display (Unstated) hanggang may magsabi.",
   "⚠️ Hindi sinabi ng repairman kung pwede i-display: hindi muna i-display (Unstated) hanggang may magsabi."
+ ],
+ "approval.none": [
+  "Repairs start right away now: no approval needed.",
+  "Nagsisimula na agad ang mga ayos: hindi na kailangan ng pag-apruba.",
+  "Diretso na ang repairs ngayon: hindi na kailangan ng approval."
+ ],
+ "status.started": [
+  "STATUS: REPAIR STARTED",
+  "KATAYUAN: SINIMULAN NA ANG AYOS",
+  "STATUS: STARTED NA ANG REPAIR"
+ ],
+ "notify.started": [
+  "{owner}'s repair report for <b>{label}</b> is saved. The repair has started.",
+  "Naisulat na ang ulat ni {owner} para sa <b>{label}</b>. Simula na ang ayos.",
+  "Na-save na ang report ni {owner} para sa <b>{label}</b>. Started na ang repair."
  ]
 }

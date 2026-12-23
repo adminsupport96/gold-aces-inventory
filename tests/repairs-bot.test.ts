@@ -9,11 +9,11 @@ import { missingRequired } from "@/lib/repairs/bot/draft";
 const GROUP = -100;
 const people: Person[] = [
   { tgId: 1, name: "Jun Repairman", role: "repairman", lang: "en" },
-  { tgId: 2, name: "Ana Approver", role: "approver", lang: "en" },
+  { tgId: 2, name: "Ana Admin", role: "admin", lang: "en" },
 ];
 const reading = (over: Record<string, unknown> = {}) => JSON.stringify({ not_a_report: false, plate: "NAS 3571", year_model: "2017", vehicle: "Mazda CX-5", items: [{ problem: "Flat tire", reported_on: "2026-11-19", solution: "Vulcanize", solution_is_ai: false, supplier: "Mang Jun", company: "", est_timeline: "2026-11-21", timeline_text: "Friday" }], warnings: [], ...over });
 
-function setup(opts: { read?: (system: string, user: string) => Promise<string>; open?: { jobId: string; plate: string; car: string; problem: string; supplier: string; due: string; overdue: boolean; key: string | null }[]; transcribe?: (id: string) => Promise<string> } = {}) {
+function setup(opts: { saveFails?: boolean; read?: (system: string, user: string) => Promise<string>; open?: { jobId: string; plate: string; car: string; problem: string; supplier: string; due: string; overdue: boolean; key: string | null }[]; transcribe?: (id: string) => Promise<string> } = {}) {
   const sent: { chat: number; text: string; keyboard: unknown; id: number }[] = [];
   const edits: { id: number; text: string; keyboard: unknown }[] = [];
   const answers: string[] = [];
@@ -27,7 +27,6 @@ function setup(opts: { read?: (system: string, user: string) => Promise<string>;
   const drafts = new Map<string, Draft>(); const awaiting = new Set<string>(); const refs = new Map<string, string | null>(); const seen = new Set<number>();
   const store: Store = {
     async person(id) { return people.find((p) => p.tgId === id) ?? null; },
-    async approvers() { return people.filter((p) => p.role !== "repairman"); },
     async setLang() {}, async groupLang() { return null; }, async setGroupLang() {},
     async saveDraft(d) { drafts.set(d.id, structuredClone(d)); },
     async getDraft(id) { const d = drafts.get(id); return d ? structuredClone(d) : null; },
@@ -40,33 +39,32 @@ function setup(opts: { read?: (system: string, user: string) => Promise<string>;
     async mute() {},
   };
   const applied: Draft[] = []; const done: string[] = [];
-  const saved: Draft[] = []; const decisions: { approve: boolean; by: string; reason: string }[] = [];
+  const saved: Draft[] = [];
   let n = 0;
   const ports: Ports = {
-    tg, store, groupChatId: GROUP, defaultLang: "en", today: () => "2026-11-19", nowText: () => "Nov 19, 3:00 PM", newId: () => `d${++n}`, caps: { jobs: 100, voice: 100 },
+    tg, store, groupChatId: GROUP, defaultLang: "en", today: () => "2026-11-19", newId: () => `d${++n}`, caps: { jobs: 100, voice: 100 },
     read: opts.read ?? (async () => reading()),
     async cars() { return [{ plate: "NAS3571", display: "NAS 3571", label: "Mazda CX-5" }, { plate: "CAS1019", display: "CAS 1019", label: "Toyota Vios" }]; },
     async vocabulary() { return { suppliers: ["Mang Jun"], companies: [] }; },
-    async saveReport(d) { saved.push(d); return { ok: true }; },
+    async saveReport(d) { if (opts.saveFails) return { ok: false, error: "no database" }; saved.push(d); return { ok: true }; },
     async openJobs(plate) { return (opts.open ?? []).filter((j) => !plate || j.plate === plate); },
     async applyUpdates(d) { applied.push(d); return new Map(); },
     async markDone(jobId) { done.push(jobId); return { ok: true }; },
     ...(opts.transcribe ? { transcribe: opts.transcribe } : {}),
-    async decide(_d, approve, by, reason) { decisions.push({ approve, by: by.name, reason }); return { ok: true }; },
   };
   const flow = createFlow(ports);
   let uid = 0;
   const say = (from: number, text: string, chat = GROUP) => flow.handle({ update_id: ++uid, message: { message_id: ++mid, chat: { id: chat, type: chat === GROUP ? "supergroup" : "private" }, from: { id: from, first_name: "X" }, text } } as TgUpdate);
   const press = (from: number, data: string, onMessage = 100) => flow.handle({ update_id: ++uid, callback_query: { id: `cb${uid}`, from: { id: from, first_name: "X" }, data, message: { message_id: onMessage, chat: { id: GROUP, type: "supergroup" } } } } as TgUpdate);
   const voice = (from: number, duration = 10) => flow.handle({ update_id: ++uid, message: { message_id: ++mid, chat: { id: GROUP, type: "supergroup" }, from: { id: from, first_name: "X" }, voice: { file_id: "f1", duration } } } as TgUpdate);
-  return { flow, sent, edits, answers, drafts, saved, decisions, say, press, store, voice, applied, done };
+  return { flow, sent, edits, answers, drafts, saved, say, press, store, voice, applied, done };
 }
 
 const draftOf = (t: ReturnType<typeof setup>) => [...t.drafts.values()][0];
 
 describe("repairs bot flow", () => {
   it("every message the bot can say exists in all three languages", () => {
-    for (const k of ["card.draft_head", "btn.submit", "approval.review", "notify.approved", "msg.reading", "msg.fill_first"]) expect(hasText(k)).toBe(true);
+    for (const k of ["card.draft_head", "btn.submit", "approval.none", "status.started", "notify.started", "msg.reading", "msg.fill_first"]) expect(hasText(k)).toBe(true);
     expect(tr("tl", "btn.submit")).not.toBe(tr("en", "btn.submit"));
   });
 
@@ -99,15 +97,13 @@ describe("repairs bot flow", () => {
     expect(t.sent).toHaveLength(1);
   });
 
-  it("Submit sends the report for approval once, even when tapped twice", async () => {
+  it("Submit saves the report once, even when tapped twice", async () => {
     const t = setup();
     await t.say(1, "/report"); await t.say(1, "flat tire");
     const id = draftOf(t).id;
     await Promise.all([t.press(1, `d:${id}:submit`), t.press(1, `d:${id}:submit`)]);
     expect(t.saved).toHaveLength(1);
-    expect(draftOf(t).state).toBe("pending");
-    const approval = t.sent.find((s) => s.chat === GROUP && s.text.includes("Please review"))!;
-    expect(JSON.stringify(approval.keyboard)).toContain(":approve");
+    expect(draftOf(t).state).toBe("applied");
   });
 
   it("will not submit while something required is missing", async () => {
@@ -119,7 +115,7 @@ describe("repairs bot flow", () => {
     expect(t.answers.at(-1)).toContain("Please fill in first");
   });
 
-  it("the repairman says whether the car can be displayed: in his words, or with a button; the Approver only approves", async () => {
+  it("the repairman says whether the car can be displayed: in his words, or with a button", async () => {
     const t = setup({ read: async () => reading({ display: "yes" }) });
     await t.say(1, "/report"); await t.say(1, "flat tire, pwede pa i-display");
     const id = draftOf(t).id;
@@ -130,9 +126,6 @@ describe("repairs bot flow", () => {
     expect(t.edits.at(-1)!.text).toContain("cannot be displayed");
     await t.press(1, `d:${id}:submit`);
     expect(t.saved.at(-1)!.data!.display).toBe("no");
-    const approval = t.sent.find((s) => s.chat === GROUP && s.text.includes("Please review"))!;
-    expect(JSON.stringify(approval.keyboard)).not.toContain("display");
-    await t.press(2, `a:${id}:approve`);
     expect(t.sent.at(-1)!.text).toContain("The repairman says the car cannot be displayed");
   });
 
@@ -144,7 +137,6 @@ describe("repairs bot flow", () => {
     expect(t.edits.at(-1)!.text).toContain("can the car be displayed while it is repaired");
     await t.press(1, `d:${id}:submit`);
     expect(t.saved).toHaveLength(1);
-    await t.press(2, `a:${id}:approve`);
     expect(t.sent.at(-1)!.text).toContain("did not say if the car can be displayed");
   });
 
@@ -152,60 +144,41 @@ describe("repairs bot flow", () => {
     const t = setup();
     await t.say(1, "/report"); await t.say(1, "flat tire");
     const id = draftOf(t).id;
-    await t.press(2, `d:${id}:dy`);
+    await t.press(999, `d:${id}:dy`);
     expect(draftOf(t).data!.display).toBe("");
     await t.press(1, `d:${id}:submit`);
     await t.press(1, `d:${id}:dy`);
     expect(draftOf(t).data!.display).toBe("");
   });
 
-  it("an Approver approves: the jobs are decided and the cards and the group follow", async () => {
+  it("Submit starts the repair: the card says so, the group is told, and nobody is asked to approve", async () => {
     const t = setup();
     await t.say(1, "/report"); await t.say(1, "flat tire");
-    const id = draftOf(t).id;
-    await t.press(1, `d:${id}:submit`);
-    await t.press(2, `a:${id}:approve`);
-    expect(t.decisions).toEqual([{ approve: true, by: "Ana Approver", reason: "" }]);
-    expect(draftOf(t).state).toBe("approved");
-    expect(t.sent.at(-1)!.text).toContain("was approved by Ana Approver");
+    await t.press(1, `d:${draftOf(t).id}:submit`);
+    expect(t.edits.at(-1)!.text).toContain("REPAIR STARTED");
+    expect(t.sent.at(-1)!.text).toContain("The repair has started");
+    expect(JSON.stringify([...t.sent, ...t.edits])).not.toMatch(/approv|:reject/i);
   });
 
-  it("a repairman cannot approve", async () => {
-    const t = setup();
-    await t.say(1, "/report"); await t.say(1, "flat tire");
-    const id = draftOf(t).id;
-    await t.press(1, `d:${id}:submit`);
-    await t.press(1, `a:${id}:approve`);
-    expect(t.decisions).toHaveLength(0);
-    expect(t.answers.at(-1)).toContain("Only approvers");
-  });
-
-  it("a rejection needs the reason, then the repairman can fix and send it again", async () => {
-    const t = setup();
-    await t.say(1, "/report"); await t.say(1, "flat tire");
-    const id = draftOf(t).id;
-    await t.press(1, `d:${id}:submit`);
-    await t.press(2, `a:${id}:reject`);
-    expect(t.sent.at(-1)!.text).toContain("why are you rejecting");
-    await t.say(2, "wrong plate");
-    expect(t.decisions).toEqual([{ approve: false, by: "Ana Approver", reason: "wrong plate" }]);
-    expect(draftOf(t).state).toBe("rejected");
-    await t.press(1, `d:${id}:fix`);
-    expect(draftOf(t).state).toBe("ready");
-    expect(draftOf(t).round).toBe(2);
-    await t.press(1, `d:${id}:submit`);
-    expect(t.saved.map((d) => d.round)).toEqual([1, 2]);
-  });
-
-  it("an Approver who reports gets asked before approving their own report", async () => {
+  it("an Admin's own report starts at once too", async () => {
     const t = setup();
     await t.say(2, "/report"); await t.say(2, "flat tire");
-    const id = draftOf(t).id;
-    await t.press(2, `d:${id}:submit`);
-    expect(t.edits.at(-1)!.text).toContain("approve your own report");
-    await t.press(2, `d:${id}:selfok`);
-    expect(draftOf(t).state).toBe("approved");
-    expect(draftOf(t).selfApproved).toBe(true);
+    await t.press(2, `d:${draftOf(t).id}:submit`);
+    expect(t.saved).toHaveLength(1);
+  });
+
+  it("a report that could not be saved can be submitted again", async () => {
+    const t = setup({ saveFails: true });
+    await t.say(1, "/report"); await t.say(1, "flat tire");
+    await t.press(1, `d:${draftOf(t).id}:submit`);
+    expect(draftOf(t).state).toBe("ready");
+    expect(t.sent.at(-1)!.text).toContain("no database");
+  });
+
+  it("an old card's Approve button says no approval is needed", async () => {
+    const t = setup();
+    await t.press(2, "a:old:approve");
+    expect(t.answers.at(-1)).toContain("no approval needed");
   });
 
   it("a report that cannot be read shows what was heard and a Try again button", async () => {

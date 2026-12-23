@@ -2,24 +2,23 @@
 
 import { useMemo, useState, useTransition } from "react";
 import { toast } from "sonner";
-import { Check, Clock, EyeOff, Hourglass, Loader2, Search, Store, X } from "lucide-react";
+import { Clock, EyeOff, Loader2, Search, Store, Wrench } from "lucide-react";
 import { CarName } from "@/components/shared/car-name";
 import { StatCard } from "@/components/shared/stat-card";
 import { Pill } from "@/components/shared/status-badge";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { CLOSED_STATUSES, displayText, isOverdue, OPEN_STATUSES, stageOf, type Repair } from "@/lib/repairs/model";
-import { REJECT_REASONS } from "@/lib/repairs/chain";
-import { approveRepairsAction, rejectRepairsAction, updateRepairAction } from "./actions";
+import { updateRepairAction } from "./actions";
 
-type Tab = "pending" | "open" | "closed";
-const TABS: [Tab, string][] = [["pending", "Waiting for approval"], ["open", "Open"], ["closed", "Done and closed"]];
+type Tab = "open" | "closed";
+const TABS: [Tab, string][] = [["open", "Open"], ["closed", "Done and closed"]];
 /** The repairman's answer: can the car be shown while it is repaired (Unstated: he did not say, so it is off display) */
 const DISPLAY_TONE = (v: boolean | null) => (v === true ? "emerald" : v === false ? "amber" : "zinc") as "emerald" | "amber" | "zinc";
 const displayValue = (v: boolean | null) => (v === true ? "yes" : v === false ? "no" : "unstated");
 const day = (iso: string | null) => (iso ? new Date(iso).toLocaleDateString("en-PH", { month: "short", day: "numeric", year: "numeric", timeZone: "Asia/Manila" }) : "");
 
-function Job({ r, today, canDecide }: { r: Repair; today: string; canDecide: boolean }) {
+function Job({ r, today, canEdit }: { r: Repair; today: string; canEdit: boolean }) {
   const [busy, start] = useTransition();
   const [open, setOpen] = useState(false);
   const [f, setF] = useState({ status: r.status ?? "", estTimeline: r.estTimeline ?? "", supplier: r.supplier ?? "", note: "", display: displayValue(r.canDisplay) });
@@ -32,14 +31,14 @@ function Job({ r, today, canDecide }: { r: Repair; today: string; canDecide: boo
     <li className="px-4 py-3 text-sm">
       <div className="flex flex-wrap items-center gap-x-3 gap-y-1">
         <span className="font-medium">{r.problem ?? "(no problem written)"}</span>
-        {r.status && <Pill tone={stageOf(r) === "open" ? "amber" : stageOf(r) === "pending" ? "zinc" : stageOf(r) === "rejected" ? "red" : "emerald"}>{r.status}</Pill>}
-        {(stageOf(r) === "open" || stageOf(r) === "pending") && <Pill tone={DISPLAY_TONE(r.canDisplay)}>{r.canDisplay === null ? "Display: Unstated" : displayText(r.canDisplay)}</Pill>}
+        {r.status && <Pill tone={stageOf(r) === "open" ? "amber" : stageOf(r) === "rejected" ? "red" : "emerald"}>{r.status}</Pill>}
+        {stageOf(r) === "open" && <Pill tone={DISPLAY_TONE(r.canDisplay)}>{r.canDisplay === null ? "Display: Unstated" : displayText(r.canDisplay)}</Pill>}
         {late && <Pill tone="red">Late</Pill>}
         <span className="ml-auto text-muted-foreground">{r.supplier ? `${r.supplier}${r.company ? ` · ${r.company}` : ""}` : r.company ?? ""}{r.estTimeline ? ` · due ${/^\d{4}-/.test(r.estTimeline) ? day(r.estTimeline) : r.estTimeline}` : ""}</span>
       </div>
       {r.solution && <p className="mt-1 text-muted-foreground">{r.solution}</p>}
       {r.rejectReason && <p className="mt-1 text-red-700">Rejected: {r.rejectReason}</p>}
-      {canDecide && r.approval === "approved" && (
+      {canEdit && r.approval === "approved" && (
         open ? (
           <div className="mt-3 grid gap-2 sm:grid-cols-5">
             <select className="h-9 rounded-md border bg-background px-2" aria-label="Display while repaired (the repairman's answer)" value={f.display} onChange={(e) => setF({ ...f, display: e.target.value })}>
@@ -59,55 +58,30 @@ function Job({ r, today, canDecide }: { r: Repair; today: string; canDecide: boo
   );
 }
 
-function Report({ plate, body, jobs, today, canDecide, pending }: { plate: string; body: string; jobs: Repair[]; today: string; canDecide: boolean; pending: boolean }) {
-  const [busy, start] = useTransition();
-  const [rejecting, setRejecting] = useState(false);
-  const [reason, setReason] = useState("");
-  const ids = jobs.map((j) => j.id);
+function Report({ plate, body, jobs, today, canEdit }: { plate: string; body: string; jobs: Repair[]; today: string; canEdit: boolean }) {
   const first = jobs[0];
-  const decide = (approve: boolean) => start(async () => {
-    const res = approve ? await approveRepairsAction(ids) : await rejectRepairsAction(ids, reason);
-    if (res.ok) toast.success(res.message); else toast.error(res.error);
-  });
   const car = [first.ym, first.vehicle ?? first.brand].filter(Boolean).join(" ");
   return (
     <section className="rounded-xl ring-1 ring-foreground/10">
       <header className="flex flex-wrap items-center gap-x-3 gap-y-1 border-b px-4 py-3 text-sm">
         <CarName body={body} name={car || plate} plate={plate} href={first.unitId ? `/documents/${plate}` : undefined} />
         {!first.unitId && <Pill tone="zinc">Not in Documents</Pill>}
-        {first.reportedBy && pending && <span className="text-muted-foreground">Reported by {first.reportedBy}</span>}
-        {pending && canDecide && (
-          <span className="ml-auto flex flex-wrap items-center gap-2">
-            {rejecting ? (
-              <>
-                {REJECT_REASONS.map((r) => <button key={r} type="button" className={`rounded-full px-2.5 py-1 text-xs ring-1 ${reason === r ? "bg-foreground text-background ring-foreground" : "ring-foreground/15 hover:bg-muted"}`} onClick={() => setReason(r)}>{r}</button>)}
-                <Input aria-label="Reason for rejecting" className="h-8 w-48" placeholder="Or type the reason" value={reason} onChange={(e) => setReason(e.target.value)} />
-                <Button size="sm" variant="destructive" disabled={busy || !reason.trim()} onClick={() => decide(false)}>{busy ? <Loader2 className="animate-spin" /> : <X />}Reject</Button>
-                <Button size="sm" variant="ghost" onClick={() => setRejecting(false)}>Cancel</Button>
-              </>
-            ) : (
-              <>
-                <Button size="sm" disabled={busy} onClick={() => decide(true)}>{busy ? <Loader2 className="animate-spin" /> : <Check />}Approve</Button>
-                <Button size="sm" variant="outline" disabled={busy} onClick={() => setRejecting(true)}>Reject</Button>
-              </>
-            )}
-          </span>
-        )}
+        {first.reportedBy && <span className="text-muted-foreground">Reported by {first.reportedBy}</span>}
       </header>
-      <ul className="divide-y">{jobs.map((j) => <Job key={j.id} r={j} today={today} canDecide={canDecide} />)}</ul>
+      <ul className="divide-y">{jobs.map((j) => <Job key={j.id} r={j} today={today} canEdit={canEdit} />)}</ul>
     </section>
   );
 }
 
-export function RepairsBoard({ repairs, today, canDecide, bodies = {} }: { repairs: Repair[]; bodies?: Record<string, string>; today: string; canDecide: boolean }) {
-  const [tab, setTab] = useState<Tab>(repairs.some((r) => r.approval === "pending") ? "pending" : "open");
+export function RepairsBoard({ repairs, today, canEdit, bodies = {} }: { repairs: Repair[]; bodies?: Record<string, string>; today: string; canEdit: boolean }) {
+  const [tab, setTab] = useState<Tab>("open");
   const [q, setQ] = useState("");
   const [offOnly, setOffOnly] = useState(false);
   const openJobs = repairs.filter((r) => stageOf(r) === "open");
   const off = new Set(openJobs.filter((r) => r.canDisplay !== true).map((r) => r.plate)); // cannot, or Unstated
   const onShow = new Set(openJobs.filter((r) => r.canDisplay === true && !off.has(r.plate)).map((r) => r.plate));
   const late = new Set(openJobs.filter((r) => isOverdue(r, today)).map((r) => r.plate));
-  const counts = useMemo(() => ({ pending: repairs.filter((r) => stageOf(r) === "pending").length, open: repairs.filter((r) => stageOf(r) === "open").length, closed: repairs.filter((r) => ["closed", "rejected"].includes(stageOf(r))).length }), [repairs]);
+  const counts = useMemo(() => ({ open: repairs.filter((r) => stageOf(r) === "open").length, closed: repairs.filter((r) => ["closed", "rejected"].includes(stageOf(r))).length }), [repairs]);
   const shown = useMemo(() => {
     const want = q.toUpperCase().replace(/[^A-Z0-9]/g, "");
     const mine = repairs.filter((r) => (tab === "closed" ? ["closed", "rejected"].includes(stageOf(r)) : stageOf(r) === tab) && (!offOnly || tab !== "open" || off.has(r.plate)) && (!want || r.plate.includes(want) || (r.problem ?? "").toUpperCase().includes(q.toUpperCase().trim())));
@@ -118,7 +92,7 @@ export function RepairsBoard({ repairs, today, canDecide, bodies = {} }: { repai
   return (
     <div className="space-y-4">
       <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
-        <StatCard icon={<Hourglass />} tint="bg-orange-600" label="Waiting for approval" value={counts.pending} sub="reports to decide" onClick={() => setTab("pending")} />
+        <StatCard icon={<Wrench />} tint="bg-orange-600" label="Open" value={counts.open} sub="repairs in progress" onClick={() => { setTab("open"); setOffOnly(false); }} />
         <StatCard icon={<EyeOff />} tint="bg-zinc-500" label="Off display" value={off.size} sub="until repaired, or Unstated" onClick={() => { setTab("open"); setOffOnly(true); }} />
         <StatCard icon={<Store />} tint="bg-emerald-600" label="On display while repaired" value={onShow.size} sub="cars still for sale" onClick={() => { setTab("open"); setOffOnly(false); }} />
         <StatCard icon={<Clock />} tint="bg-red-600" label="Late" value={late.size} sub="cars past the due date" tone={late.size ? "text-red-700 dark:text-red-300" : ""} />
@@ -129,7 +103,7 @@ export function RepairsBoard({ repairs, today, canDecide, bodies = {} }: { repai
         <div className="relative w-full sm:ml-auto sm:w-64"><Search className="pointer-events-none absolute top-1/2 left-2.5 size-4 -translate-y-1/2 text-muted-foreground" aria-hidden /><Input aria-label="Search repairs" className="pl-8" placeholder="Plate or problem" value={q} onChange={(e) => setQ(e.target.value)} /></div>
       </div>
       {!shown.length ? <p className="text-sm text-muted-foreground">Nothing here.</p> : (
-        <div className="space-y-4">{shown.map((jobs) => <Report key={jobs[0].id} plate={jobs[0].plate} body={bodies[jobs[0].plate] ?? ""} jobs={jobs} today={today} canDecide={canDecide} pending={tab === "pending"} />)}</div>
+        <div className="space-y-4">{shown.map((jobs) => <Report key={jobs[0].id} plate={jobs[0].plate} body={bodies[jobs[0].plate] ?? ""} jobs={jobs} today={today} canEdit={canEdit} />)}</div>
       )}
     </div>
   );

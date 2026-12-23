@@ -28,7 +28,7 @@ export function RepairsChecklist({ ticks, onChange }: { ticks: RepairTicks; onCh
   return (
     <details className={cn("group text-sm", CARD)}>
       <summary className="flex cursor-pointer list-none items-center gap-3 [&::-webkit-details-marker]:hidden"><Title tint="bg-red-600" icon={<Wrench />}>Repairs needed (optional){count ? `: ${count}` : ""}</Title><FoldMark /></summary>
-      <p className="mt-2 text-xs text-muted-foreground">Type or pick what the car needs. It goes to Repairs for approval when you save. Left is the driver&apos;s side.</p>
+      <p className="mt-2 text-xs text-muted-foreground">Type or pick what the car needs. It goes to Repairs when you save. Left is the driver&apos;s side.</p>
       <div className="mt-3 inline-flex rounded-lg border p-0.5" role="group" aria-label="How to add the repairs">
         {([["type", "Type them"], ["list", "Pick from a list"]] as const).map(([m, label]) => (
           <Button key={m} type="button" size="sm" variant={mode === m ? "default" : "ghost"} aria-pressed={mode === m} onClick={() => setMode(m)}>{label}</Button>

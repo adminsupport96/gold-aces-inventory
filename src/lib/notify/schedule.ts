@@ -29,8 +29,7 @@ export async function runScheduled(now = new Date()): Promise<Record<string, unk
   await part("outbox", () => flushOutbox(now));
   await part("dailyCopy", () => saveDailyCopyOnce()); // before the alert below: on a day nobody opens the app, no page saved it
   await part("alerts", () => problemAlerts(now, today, hour));
-  if (featureOn("REPAIRS")) await part("repairApprovals", async () => (await import("@/lib/repairs/approval-chain")).escalateRepairApprovals(now)); // Repairs is switched off unless REPAIRS=on
-  if (featureOn("REPAIRS")) await part("repairsBot", async () => (await import("@/lib/repairs/bot/tick")).repairsBotTick(now));
+  if (featureOn("REPAIRS")) await part("repairsBot", async () => (await import("@/lib/repairs/bot/tick")).repairsBotTick(now)); // Repairs is switched off unless REPAIRS=on
   if (isQuiet(now)) return out; // the morning messages wait for 7:00; they go at their own hour
   await part("forRepair", async () => (await import("./car-digests")).newForRepair(today));
 

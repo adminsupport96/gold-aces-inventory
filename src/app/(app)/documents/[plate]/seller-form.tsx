@@ -6,7 +6,8 @@ import { Check, Copy, FileDown, Loader2 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
-import { checkSeller, needsPayee, PAYEE, WHO, WHO_KEYS, type AboutAnswers, type AboutKey, type Seller, type SellerKey, type WhoAnswers, withAnswers } from "@/lib/docs/seller";
+import { NativeSelect } from "@/components/ui/native-select";
+import { checkSeller, NAME, needsName, needsPayee, PAYEE, WHO, WHO_KEYS, type AboutAnswers, type AboutKey, type Seller, type SellerKey, type WhoAnswers, withAnswers } from "@/lib/docs/seller";
 import type { CarLines } from "@/lib/docs/seller-server";
 import { sellerSheet, sellerSheetFileName } from "@/lib/deed/seller-sheet";
 import { formatPlate } from "@/lib/cars/standards";
@@ -39,6 +40,21 @@ export function SellerForm({ plate, saved, start: begin, car, readOnly, link, an
     setBase(incoming);
     setD(Object.fromEntries((Object.keys(incoming) as (keyof Seller)[]).map((k) => [k, k === "name" || d[k] === base[k] ? incoming[k] : d[k]])) as unknown as Seller);
   }
+  // who is selling: the seller's form answers it, and a person can fill or correct it here
+  const [w, setW] = useState<WhoAnswers>(who), [whoBase, setWhoBase] = useState(who);
+  if (JSON.stringify(who) !== JSON.stringify(whoBase)) { setWhoBase(who); setW(who); }
+  const saveWho = (next: WhoAnswers) => {
+    setW(next);
+    start(async () => {
+      const r = await saveSellerAction(plate, {}, next).catch(() => ({ ok: false as const, message: "Could not save. Check the connection, then try again." }));
+      setFailed(r.ok ? null : r.message);
+      if (r.ok) router.refresh();
+    });
+  };
+  const whoBox = (k: "name" | "payee", label: string) => (
+    <div className="space-y-1.5"><Label htmlFor={`seller-${k}`}>{label}</Label>
+      <Input id={`seller-${k}`} value={w[k] ?? ""} maxLength={NAME.max} autoComplete="off" onChange={(e) => setW({ ...w, [k]: e.target.value })} onBlur={() => { if ((w[k] ?? "").trim() !== (who[k] ?? "")) saveWho(w); }} /></div>
+  );
   const [errors, setErrors] = useState<Partial<Record<SellerKey, string>>>({});
   const [failed, setFailed] = useState<string | null>(null);
   const unsaved = BOXES.some(([k]) => d[k] !== saved[k]) || !!answers;
@@ -93,10 +109,14 @@ export function SellerForm({ plate, saved, start: begin, car, readOnly, link, an
         <p className="text-xs text-muted-foreground">Registered owner <span className="text-muted-foreground">(from the checked CR)</span></p>
         <p className="font-medium">{d.name || <span className="text-muted-foreground">Not yet: check the CR first.</span>}</p>
       </div>
-      <dl className="grid gap-4 sm:grid-cols-2">
-        {WHO_KEYS.map((k) => <div key={k} className="space-y-1"><dt className="text-xs text-muted-foreground">{WHO[k].label} (from the seller&apos;s form)</dt><dd className="font-medium">{aboutValue(who[k]) || <span className="text-muted-foreground">Not answered yet</span>}</dd></div>)}
-        {needsPayee(who) && <div className="space-y-1"><dt className="text-xs text-muted-foreground">{PAYEE.label} (from the seller&apos;s form)</dt><dd className="font-medium break-words">{who.payee || <span className="text-muted-foreground">Not answered yet</span>}</dd></div>}
-      </dl>
+      <div className="grid gap-4 sm:grid-cols-2">
+        {WHO_KEYS.map((k) => (
+          <div key={k} className="space-y-1.5"><Label htmlFor={`seller-${k}`}>{WHO[k].label}</Label>
+            <NativeSelect id={`seller-${k}`} value={w[k] ?? ""} onChange={(e) => saveWho({ ...w, [k]: (e.target.value || undefined) as "yes" | "no" | undefined })}><option value="">Not answered yet</option><option value="yes">Yes</option><option value="no">No</option></NativeSelect></div>
+        ))}
+        {needsName(w) && whoBox("name", NAME.label)}
+        {needsPayee(w) && whoBox("payee", w.isOwner === "no" && w.getsPayment !== "no" ? `${NAME.label}, who is paid` : PAYEE.label)}
+      </div>
       <div className="grid gap-4 sm:grid-cols-2">
         {BOXES.map(([k, label, hint, attrs]) => (
           <div key={k} className={`space-y-1.5 ${k === "address" ? "sm:col-span-2" : ""}`}>
@@ -107,7 +127,7 @@ export function SellerForm({ plate, saved, start: begin, car, readOnly, link, an
         ))}
       </div>
       {!readOnly && <p className="flex flex-wrap items-center gap-1.5 text-xs" role="status" aria-live="polite">{busy ? <><Loader2 className="size-3.5 animate-spin" aria-hidden /> Saving…</>
-        : failed ? <span className="text-destructive">Not saved: {failed} <button type="button" className="underline underline-offset-2" onClick={() => save(toSave())}>Try again</button></span>
+        : failed ? <span className="text-destructive">Not saved: {failed} <button type="button" className="underline underline-offset-2" onClick={() => { if (JSON.stringify(w) !== JSON.stringify(who)) saveWho(w); else save(toSave()); }}>Try again</button></span>
           : unsaved ? <span className="text-muted-foreground">Saved when you leave the box.</span> : <span className="flex items-center gap-1.5 text-emerald-800 dark:text-emerald-300"><Check className="size-3.5" aria-hidden /> Saved</span>}</p>}
       <div className="flex flex-wrap items-center gap-2">
         <Button type="button" variant="outline" onClick={download} disabled={unsaved}><FileDown className="size-4" aria-hidden /> Download details for the seller</Button>

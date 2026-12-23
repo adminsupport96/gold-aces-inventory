@@ -44,12 +44,15 @@ export function withAnswers(start: Seller, answers: Partial<Record<SellerKey, st
 
 /** Who is selling (22 Dec 2026): asked on the seller's form, yes or no; kept on the car record when Buying saves. */
 export const WHO = {
-  isOwner: { column: "seller_is_owner", question: "Are you the owner of the car?", label: "Seller is the owner", no: "The seller says they are not the owner of the car." },
-  getsPayment: { column: "seller_gets_payment", question: "Are you the one receiving the payment?", label: "Seller receives the payment", no: "The seller says someone else receives the payment." },
+  isOwner: { column: "seller_is_owner", question: "Are you the owner of the car?", label: "Seller is the owner", no: "The seller is not the owner of the car." },
+  getsPayment: { column: "seller_gets_payment", question: "Are you the one receiving the payment?", label: "Seller receives the payment", no: "Someone else receives the payment." },
 } as const;
 export type WhoKey = keyof typeof WHO;
-export type WhoAnswers = Partial<Record<WhoKey, "yes" | "no">> & { /** who receives the payment, in capitals: asked when `needsPayee` */ payee?: string };
+export type WhoAnswers = Partial<Record<WhoKey, "yes" | "no">> & { /** who receives the payment, in capitals: asked when `needsPayee` */ payee?: string; /** the seller's own name, in capitals: asked when `needsName` */ name?: string };
 export const PAYEE = { column: "seller_payee_name", question: "Full name of the person receiving the payment", label: "Receives the payment", max: 160 } as const;
+/** The seller is neither the owner nor the one paid: their own name is asked, no other answer has it (23 Dec 2026). */
+export const NAME = { column: "seller_name", question: "Your full name", label: "Name of the seller", max: 160 } as const;
+export const needsName = (who: WhoAnswers): boolean => WHO_KEYS.every((k) => who[k] === "no");
 /** The seller is not the owner, or someone else is paid: the form asks for the name of who receives the money. */
 export const needsPayee = (who: WhoAnswers): boolean => WHO_KEYS.some((k) => who[k] === "no");
 export const WHO_KEYS = Object.keys(WHO) as WhoKey[];
@@ -58,11 +61,14 @@ export function payeeOf(who: WhoAnswers, owner: string): string | null {
   const same = (x: string) => x.toUpperCase().replace(/[^A-Z0-9]/g, "");
   return needsPayee(who) && who.payee && same(who.payee) !== same(owner) ? who.payee : null;
 }
+/** Who sold the car, for the list of sellers: the owner on the CR, or the person who sold it for them (a son selling his mother's car). Blank: someone else sold it, not named yet. */
+export const soldBy = (who: WhoAnswers, owner: string): string => (who.isOwner !== "no" ? owner : (needsName(who) ? who.name : who.payee) ?? "");
 export function cleanWho(raw: unknown): WhoAnswers {
   const r = (raw && typeof raw === "object" ? raw : {}) as Record<string, unknown>;
   const who = Object.fromEntries(WHO_KEYS.filter((k) => r[k] === "yes" || r[k] === "no").map((k) => [k, r[k]])) as WhoAnswers;
-  const payee = typeof r.payee === "string" ? s(r.payee).replace(/\s+/g, " ").toUpperCase().slice(0, PAYEE.max) : "";
-  return payee && needsPayee(who) ? { ...who, payee } : who;
+  const named = (v: unknown) => (typeof v === "string" ? s(v).replace(/\s+/g, " ").toUpperCase().slice(0, PAYEE.max) : "");
+  const payee = named(r.payee), name = named(r.name);
+  return { ...who, ...(payee && needsPayee(who) ? { payee } : {}), ...(name && needsName(who) ? { name } : {}) };
 }
 
 export function sellerWarnings(seller: Seller, today: string, who: WhoAnswers = {}): string[] {

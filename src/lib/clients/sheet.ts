@@ -13,16 +13,16 @@ const id = () => process.env.CLIENTS_SHEET_ID?.trim() || "";
 export const clientsSheetOn = () => Boolean(id());
 
 export const BUYER_HEADER = ["FULL NAME", "MOBILE", "EMAIL", "ADDRESS", "BIRTHDAY", "ID TYPE", "ID NO", "PROMOTIONS", "REGISTERED", "REGISTERED BY", "DEALS"];
-export const SELLER_HEADER = ["PLATE", "CAR", "NAME (CR OWNER)", "ADDRESS", "ID TYPE", "ID NO", "ID EXPIRES", "CONTACT", "EMAIL", "ARRIVED"];
+export const SELLER_HEADER = ["PLATE", "CAR", "SELLER", "OWNER (ON THE CR)", "OWNER'S ADDRESS", "OWNER'S ID TYPE", "OWNER'S ID NO", "OWNER'S ID EXPIRES", "CONTACT", "EMAIL", "ARRIVED"];
 
 /** The Buyers tab, header first, newest buyer first. */
 export const buyerRows = (rows: BuyerRow[]): string[][] => [BUYER_HEADER, ...rows.map((b) => [
   b.fullName, b.mobile, b.email, b.address, b.birthday ?? "", b.idType ?? "", b.idNo ?? "", b.promoOk ? "YES" : "NO", b.createdAt.slice(0, 10), b.createdByName ?? "", b.deals.map((d) => d.dealNo).join(", "),
 ])];
 
-/** The Sellers tab, header first, newest arrival first: one row per car (its registered owner). */
+/** The Sellers tab, header first, newest arrival first: one row per car. */
 export const sellerRows = (rows: SellerRow[]): string[][] => [SELLER_HEADER, ...rows.map((s) => [
-  s.plate, s.car, s.name, s.address ?? "", s.idType ?? "", s.idNo ?? "", s.idExpiry ?? "", s.contact ?? "", s.email ?? "", s.arrived ?? "",
+  s.plate, s.car, s.name, s.owner, s.address ?? "", s.idType ?? "", s.idNo ?? "", s.idExpiry ?? "", s.contact ?? "", s.email ?? "", s.arrived ?? "",
 ])];
 
 /** The tab's own name in the sheet ("buyers" finds "Buyers"); a missing tab is added. */

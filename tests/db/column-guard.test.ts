@@ -18,7 +18,7 @@ const CAR_INTERNAL = [
   // what the seller sent through the seller's link, waiting for Buying (18 Dec 2026)
   "seller_answers", "seller_answered_at",
   // who is selling, named on the Seller card (WHO in src/lib/docs/seller.ts)
-  "seller_is_owner", "seller_gets_payment", "seller_payee_name",
+  "seller_is_owner", "seller_gets_payment", "seller_payee_name", "seller_name",
   // the About-the-car answers, named on the About card
   "owner_no", "casa_maintained", "casa_when", "casa_where", "battery_when", "bought_from", "ev_type", "wall_charger", "portable_charger", "key_card", "charging_card", "condition_note",
 ];

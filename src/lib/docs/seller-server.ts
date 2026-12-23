@@ -5,7 +5,7 @@ import { formatPlate } from "@/lib/cars/standards";
 import { deedCarLines, type DeedInput } from "@/lib/deed/layout";
 import { detectionsOf, type Car } from "./car";
 import { carRecordOf, carRecords } from "./ocr/car-record";
-import { checkSeller, cleanWho, PAYEE, SELLER_COLUMN, sellerStart, sellerWarnings, withAbout, withAnswers, type AboutAnswers, type Seller, type SellerKey, WHO, WHO_KEYS, type WhoAnswers } from "./seller";
+import { checkSeller, cleanWho, NAME, PAYEE, SELLER_COLUMN, sellerStart, sellerWarnings, withAbout, withAnswers, type AboutAnswers, type Seller, type SellerKey, WHO, WHO_KEYS, type WhoAnswers } from "./seller";
 import { DETAIL_COLUMNS, detailsFromRow, type DetailColumns } from "./details-record";
 import type { UnitDetails } from "./details";
 import { docsDb } from "@/lib/docsbible/review-server";
@@ -14,7 +14,7 @@ type Admin = ReturnType<typeof createAdminClient>;
 export type CarLines = Pick<DeedInput, "make_type" | "motor_no" | "serial_no" | "color" | "plate_no">;
 /** What the seller sent: their details, (`about`) what they said about the car, and (`who`) whether they own it and receive the payment. */
 export type Answers = Partial<Record<SellerKey, string>> & { about?: AboutAnswers; who?: WhoAnswers };
-const WHO_COLUMNS = [...WHO_KEYS.map((k) => WHO[k].column), PAYEE.column].join(", ");
+const WHO_COLUMNS = [...WHO_KEYS.map((k) => WHO[k].column), PAYEE.column, NAME.column].join(", ");
 /** `answers`: what the seller sent through the seller's link, not on the car record yet (null when none: it is saved as it is sent). */
 export interface SellerView { saved: Seller; start: Seller; warnings: string[]; car: CarLines; hasRecord: boolean; answers: Answers | null; answeredAt: string | null; /** saved, with what the seller sent over it */ who: WhoAnswers }
 
@@ -26,7 +26,7 @@ export async function loadSeller(car: Car, admin: Admin = createAdminClient()): 
   const [{ data }, { data: sent }, { data: whoRow }] = record ? await Promise.all([
     carRecords(admin).select(Object.values(SELLER_COLUMN).join(", ")).eq("id", record.id).maybeSingle(),
     carRecords(admin).select("seller_answers, seller_answered_at").eq("id", record.id).maybeSingle(),
-    carRecords(admin).select(WHO_COLUMNS).eq("id", record.id).maybeSingle(), // on their own too: migrations 20261222000100 and 200
+    carRecords(admin).select(WHO_COLUMNS).eq("id", record.id).maybeSingle(), // on their own too: migrations 20261222000100 and 200, 20261223000200
   ]) : [{ data: null }, { data: null }, { data: null }];
   const extra = (sent ?? {}) as Record<string, unknown>;
   const unit = { ...(record?.values ?? {}), ...((data as Record<string, string | null> | null) ?? {}) };
@@ -34,7 +34,7 @@ export async function loadSeller(car: Car, admin: Admin = createAdminClient()): 
   const ids = car.files.flatMap((f) => f.doc_types.filter((t) => t === "owner_id" || t === "representative_id")
     .flatMap((type) => (detectionsOf(f.details) ?? []).filter((d) => d.type === "government_id").slice(0, 1).map((detection) => ({ type, detection }))));
   const row = (whoRow ?? {}) as unknown as Record<string, unknown>;
-  const who = cleanWho({ ...Object.fromEntries(WHO_KEYS.map((k) => [k, row[WHO[k].column]])), payee: row[PAYEE.column], ...cleanWho(answers?.who) });
+  const who = cleanWho({ ...Object.fromEntries(WHO_KEYS.map((k) => [k, row[WHO[k].column]])), payee: row[PAYEE.column], name: row[NAME.column], ...cleanWho(answers?.who) });
   const { saved, start } = sellerStart(unit, ids, car.caseType);
   return { saved, start, warnings: sellerWarnings(withAnswers(start, answers), manilaToday(), who), car: deedCarLines(unit, formatPlate(plate)), hasRecord: !!record, answers, answeredAt: answers ? (extra.seller_answered_at as string | null) ?? null : null, who };
 }
@@ -47,7 +47,7 @@ export async function loadAbout(plate: string): Promise<UnitDetails> {
 
 /** The seller's details kept on the car record (never the name: it comes from the checked CR). Saved by themselves (22 Dec 2026): what the seller
  *  sent as soon as it is sent (`actor` null), and each box a person changes. Only the boxes given, over what the seller sent and still waits. */
-export async function saveSeller(plate: string, input: Partial<Record<SellerKey, string>>, actor: string | null, admin: Admin = createAdminClient()): Promise<{ ok: true } | { ok: false; message: string; errors?: Partial<Record<SellerKey, string>> }> {
+export async function saveSeller(plate: string, input: Partial<Record<SellerKey, string>>, actor: string | null, admin: Admin = createAdminClient(), /** who is selling, as a person of Gold Aces set it on the card: it wins over what the seller sent */ staffWho?: WhoAnswers): Promise<{ ok: true } | { ok: false; message: string; errors?: Partial<Record<SellerKey, string>> }> {
   const record = await carRecordOf(admin, plate);
   if (!record) return { ok: false, message: "This car is not in Car Inventory yet." };
   const { data: waiting } = await carRecords(admin).select("seller_answers").eq("id", record.id).maybeSingle();
@@ -57,10 +57,10 @@ export async function saveSeller(plate: string, input: Partial<Record<SellerKey,
   if (!checked.ok) return { ok: false, message: "Some boxes need a look.", errors: checked.errors };
   const patch = Object.fromEntries((Object.keys(SELLER_COLUMN) as SellerKey[]).filter((k) => given[k] !== undefined).map((k) => [SELLER_COLUMN[k], checked.value[k]]));
   const by = { updated_by: actor, last_change_source: actor ? "app" : "seller link" };
-  // who is selling, first: when it cannot be kept (migration 20261222000100 or 200 not applied) nothing is saved, so the answers still wait
-  const who = cleanWho(rawWho);
-  if (Object.keys(who).length) {
-    const { error } = await carRecords(admin).update({ ...Object.fromEntries(WHO_KEYS.filter((k) => who[k]).map((k) => [WHO[k].column, who[k]])), [PAYEE.column]: who.payee ?? null, ...by }).eq("id", record.id);
+  // who is selling, first: when it cannot be kept (its migrations not applied) nothing is saved, so the answers still wait
+  const who = staffWho ?? cleanWho(rawWho);
+  if (staffWho || Object.keys(who).length) {
+    const { error } = await carRecords(admin).update({ ...Object.fromEntries(WHO_KEYS.filter((k) => staffWho || who[k]).map((k) => [WHO[k].column, who[k] ?? null])), [PAYEE.column]: who.payee ?? null, [NAME.column]: who.name ?? null, ...by }).eq("id", record.id);
     if (error) return { ok: false, message: `Could not save who is selling: ${error.message}` };
   }
   if (about && Object.keys(about).length) { // what the seller said about the car goes into About the car

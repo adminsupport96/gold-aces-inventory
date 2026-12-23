@@ -9,8 +9,8 @@ describe("the clients sheet", () => {
     expect(rows[1]).toHaveLength(BUYER_HEADER.length);
   });
   it("puts each car's seller on one row, blanks where nothing was saved", () => {
-    const rows = sellerRows([{ plate: "NKF4771", car: "19 TOYOTA VIOS", name: "PEDRO REYES", address: null, idType: "UMID", idNo: "0111-2345678-9", idExpiry: null, contact: null, email: null, arrived: "2026-12-18" }]);
+    const rows = sellerRows([{ plate: "NKF4771", car: "19 TOYOTA VIOS", name: "JUAN REYES", owner: "PEDRO REYES", address: null, idType: "UMID", idNo: "0111-2345678-9", idExpiry: null, contact: null, email: null, arrived: "2026-12-18" }]);
     expect(rows[0]).toEqual(SELLER_HEADER);
-    expect(rows[1]).toEqual(["NKF4771", "19 TOYOTA VIOS", "PEDRO REYES", "", "UMID", "0111-2345678-9", "", "", "", "2026-12-18"]);
+    expect(rows[1]).toEqual(["NKF4771", "19 TOYOTA VIOS", "JUAN REYES", "PEDRO REYES", "", "UMID", "0111-2345678-9", "", "", "", "2026-12-18"]);
   });
 });

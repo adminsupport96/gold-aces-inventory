@@ -6,7 +6,7 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { NativeSelect } from "@/components/ui/native-select";
-import { needsPayee, PAYEE, WHO, WHO_KEYS, type AboutAnswers, type SellerKey, type WhoAnswers } from "@/lib/docs/seller";
+import { NAME, needsName, needsPayee, PAYEE, WHO, WHO_KEYS, type AboutAnswers, type SellerKey, type WhoAnswers } from "@/lib/docs/seller";
 import { idExpires } from "@/lib/docs/seller-id";
 import { IdTypeField } from "@/app/(app)/documents/add/seller-id";
 import { sendSellerAnswersAction } from "./actions";
@@ -36,8 +36,15 @@ export function SellerAnswersForm({ token, asked, start, about: aboutStart, who:
   const txt = (k: "casaWhen" | "casaWhere" | "boughtFrom" | "note", label: string, max: number, placeholder?: string) => (
     <div className="space-y-1.5"><Label htmlFor={`f-${k}`}>{label}</Label><Input id={`f-${k}`} value={about[k] ?? ""} maxLength={max} placeholder={placeholder} onChange={(e) => set({ [k]: e.target.value })} /></div>
   );
-  const [errors, setErrors] = useState<Partial<Record<SellerKey | "payee", string>>>({});
+  const [errors, setErrors] = useState<Partial<Record<SellerKey | "payee" | "name", string>>>({});
   const [message, setMessage] = useState("");
+  const whoBox = (k: "name" | "payee", label: string) => (
+    <div className="space-y-1.5">
+      <Label htmlFor={`f-${k}`}>{label}</Label>
+      <Input id={`f-${k}`} value={who[k] ?? ""} maxLength={NAME.max} autoComplete="off" autoCapitalize="characters" required onChange={(e) => setWho((w) => ({ ...w, [k]: e.target.value }))} aria-invalid={!!errors[k] || undefined} aria-describedby={errors[k] ? `f-${k}-err` : undefined} />
+      {errors[k] && <p id={`f-${k}-err`} className="text-xs text-destructive">{errors[k]}</p>}
+    </div>
+  );
   const [sent, setSent] = useState(false);
   const [busy, go] = useTransition();
   if (sent) return <p className="rounded-lg bg-muted p-4 text-sm" role="status">Thank you. We received your details. You can hand the device back now.</p>;
@@ -59,13 +66,8 @@ export function SellerAnswersForm({ token, asked, start, about: aboutStart, who:
             ))}</div>
           </fieldset>
         ))}
-        {needsPayee(who) && (
-          <div className="space-y-1.5">
-            <Label htmlFor="f-payee">{PAYEE.question}</Label>
-            <Input id="f-payee" value={who.payee ?? ""} maxLength={PAYEE.max} autoComplete="off" autoCapitalize="characters" required onChange={(e) => setWho((w) => ({ ...w, payee: e.target.value }))} aria-invalid={!!errors.payee || undefined} aria-describedby={errors.payee ? "f-payee-err" : undefined} />
-            {errors.payee && <p id="f-payee-err" className="text-xs text-destructive">{errors.payee}</p>}
-          </div>
-        )}
+        {needsName(who) && whoBox("name", NAME.question)}
+        {needsPayee(who) && whoBox("payee", PAYEE.question)}
         {asked.map((k) => k === "idType" ? (
           <IdTypeField key={k} idPrefix="f" label={BOX[k][0]} value={d[k] ?? ""} error={errors[k]} onChange={(t) => setD({ ...d, idType: t })} />
         ) : k === "idExpiry" && !idExpires(d.idType || "Others") ? null : (

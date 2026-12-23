@@ -1,5 +1,5 @@
 import { describe, expect, it, vi } from "vitest";
-import { checkAnswers, payeeOf, SELLER_KEYS, sellerWarnings, withAnswers } from "@/lib/docs/seller";
+import { checkAnswers, cleanWho, payeeOf, SELLER_KEYS, sellerWarnings, soldBy, withAnswers } from "@/lib/docs/seller";
 import { plateOfSellerToken, sellerLinkFor, sellerSecret, sellerToken, SELLER_LINK_DAYS } from "@/lib/docs/seller-link";
 import { saveSeller, saveSellerAnswers } from "@/lib/docs/seller-server";
 import { fakeDb } from "./fake-db";
@@ -67,7 +67,7 @@ describe("who is selling (22 Dec 2026)", () => {
     expect(cleanWho(null)).toEqual({});
     const seller = { name: "A", address: "", idType: "", idNo: "", idExpiry: "", contact: "09170000000", email: "a@b.com" };
     expect(sellerWarnings(seller, "2026-12-22", { isOwner: "yes", getsPayment: "yes" })).toEqual([]);
-    expect(sellerWarnings(seller, "2026-12-22", { isOwner: "no", getsPayment: "no" })).toEqual(["The seller says they are not the owner of the car.", "The seller says someone else receives the payment.", "No name yet for the person receiving the payment."]);
+    expect(sellerWarnings(seller, "2026-12-22", { isOwner: "no", getsPayment: "no" })).toEqual(["The seller is not the owner of the car.", "Someone else receives the payment.", "No name yet for the person receiving the payment."]);
   });
   it("asks who receives the money when the seller is not the owner or is not the one paid, and drops the name otherwise", async () => {
     const { cleanWho, needsPayee } = await import("@/lib/docs/seller");
@@ -75,7 +75,7 @@ describe("who is selling (22 Dec 2026)", () => {
     expect(cleanWho({ isOwner: "no", payee: "  juan  dela cruz " })).toEqual({ isOwner: "no", payee: "JUAN DELA CRUZ" });
     expect(cleanWho({ isOwner: "yes", getsPayment: "yes", payee: "JUAN" })).toEqual({ isOwner: "yes", getsPayment: "yes" });
     const seller = { name: "A", address: "", idType: "", idNo: "", idExpiry: "", contact: "09170000000", email: "a@b.com" };
-    expect(sellerWarnings(seller, "2026-12-22", { isOwner: "no", payee: "JUAN" })).toEqual(["The seller says they are not the owner of the car.", "The payment goes to JUAN."]);
+    expect(sellerWarnings(seller, "2026-12-22", { isOwner: "no", payee: "JUAN" })).toEqual(["The seller is not the owner of the car.", "The payment goes to JUAN."]);
   });
 });
 
@@ -85,6 +85,14 @@ describe("whose name goes on the agreement and the receipt (23 Dec 2026)", () =>
     expect(payeeOf({ isOwner: "no", getsPayment: "no", payee: "Maria  Reyes" }, "MARIA REYES")).toBeNull(); // the son sells, his mother is paid
     expect(payeeOf({ isOwner: "yes", getsPayment: "yes" }, "MARIA REYES")).toBeNull();
     expect(payeeOf({}, "MARIA REYES")).toBeNull();
+  });
+  it("the list of sellers names who sold it: the owner, or the son who sold it for his mother, paid or not", () => {
+    expect(soldBy({}, "MARIA REYES")).toBe("MARIA REYES");
+    expect(soldBy({ isOwner: "yes", getsPayment: "no", payee: "ANA CRUZ" }, "MARIA REYES")).toBe("MARIA REYES"); // the owner sells, someone else is paid
+    expect(soldBy({ isOwner: "no", getsPayment: "yes", payee: "JUAN REYES" }, "MARIA REYES")).toBe("JUAN REYES");
+    expect(soldBy({ isOwner: "no", getsPayment: "no", payee: "MARIA REYES", name: "JUAN REYES" }, "MARIA REYES")).toBe("JUAN REYES");
+    expect(soldBy({ isOwner: "no", getsPayment: "no", payee: "MARIA REYES" }, "MARIA REYES")).toBe(""); // someone else, not named yet: never the owner
+    expect(cleanWho({ isOwner: "no", getsPayment: "yes", payee: "Juan", name: "left over" })).toEqual({ isOwner: "no", getsPayment: "yes", payee: "JUAN" });
   });
 });
 
@@ -130,6 +138,15 @@ describe("the seller's details save by themselves (22 Dec 2026)", () => {
     expect(db.tables.docs_units[0]).toMatchObject({ seller_email: "fixed@b.com", seller_contact: "0917 123 4567", seller_id_no: "KEEP-1" });
     await saveSeller("ZZT4821", { email: "" }, "user-1", db.admin);
     expect(db.tables.docs_units[0]).toMatchObject({ seller_email: null, seller_contact: "0917 123 4567" });
+  });
+  it("keeps who is selling as a person of Gold Aces set it, also when an answer is taken back", async () => {
+    const db = car();
+    await saveSeller("ZZT4821", {}, "user-1", db.admin, { isOwner: "no", getsPayment: "no", payee: "MARIA REYES", name: "JUAN REYES" });
+    expect(db.tables.docs_units[0]).toMatchObject({ seller_is_owner: "no", seller_gets_payment: "no", seller_payee_name: "MARIA REYES", seller_name: "JUAN REYES", seller_email: "old@b.com" });
+    await saveSeller("ZZT4821", { email: "new@b.com" }, "user-1", db.admin);
+    expect(db.tables.docs_units[0]).toMatchObject({ seller_name: "JUAN REYES", seller_email: "new@b.com" });
+    await saveSeller("ZZT4821", {}, "user-1", db.admin, { isOwner: "yes" });
+    expect(db.tables.docs_units[0]).toMatchObject({ seller_is_owner: "yes", seller_gets_payment: null, seller_payee_name: null, seller_name: null });
   });
   it("saves nothing when a box is wrong", async () => {
     const db = car();

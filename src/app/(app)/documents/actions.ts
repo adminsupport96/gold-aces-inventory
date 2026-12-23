@@ -46,7 +46,7 @@ import { featureOn } from "@/lib/features";
 import { loadSeller, saveSeller } from "@/lib/docs/seller-server";
 import { fixConcern, raiseConcern } from "@/lib/docs/concerns";
 import { sellerLinkFor } from "@/lib/docs/seller-link";
-import type { SellerKey } from "@/lib/docs/seller";
+import { cleanWho, type SellerKey } from "@/lib/docs/seller";
 import { isBuyingPayment } from "@/lib/cars/buying-payment";
 import { loadBuyingForms, type BuyingForms } from "@/lib/deed/buying-forms";
 import { carRecordOf, carRecords } from "@/lib/docs/ocr/car-record";
@@ -287,7 +287,7 @@ export async function applyPaperValueAction(fileId: string, field: string): Prom
 const sellerSchema = z.object({ address: z.string().max(400), idType: z.string().max(100), idNo: z.string().max(100), idExpiry: z.string().max(20), contact: z.string().max(100), email: z.string().max(200) }).partial().strict();
 
 /** The seller's details on the car record: the owner's address and ID, the contact and email (Buying, Documentation). */
-export async function saveSellerAction(plate: string, input: unknown): Promise<Done & { errors?: Partial<Record<SellerKey, string>> }> {
+export async function saveSellerAction(plate: string, input: unknown, /** who is selling, when that is what changed */ who?: unknown): Promise<Done & { errors?: Partial<Record<SellerKey, string>> }> {
   const user = await requireModule("documents");
   const p = plateSchema.safeParse(plate);
   const body = sellerSchema.safeParse(input);
@@ -295,7 +295,7 @@ export async function saveSellerAction(plate: string, input: unknown): Promise<D
   if (!editsPapers(user.role)) return { ok: false, message: "Buying and Documentation keep the seller's details." };
   const key = normalizePlate(p.data);
   return guard<Done & { errors?: Partial<Record<SellerKey, string>> }>(async () => {
-    const r = await saveSeller(key, body.data, user.id);
+    const r = await saveSeller(key, body.data, user.id, undefined, who === undefined ? undefined : cleanWho(who));
     if (!r.ok) return { ok: false as const, message: r.message, errors: r.errors };
     revalidatePath(`/documents/${key}`);
     refreshClientsSheet();

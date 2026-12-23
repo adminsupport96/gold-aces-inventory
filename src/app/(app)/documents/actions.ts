@@ -554,8 +554,8 @@ export async function addUnitAction(plate: string, details: unknown, repairs?: u
   const items = repairProblems(rp.data).map((problem) => ({ problem }));
   if (!items.length) return r;
   const car = [d.data.year_model, d.data.make, d.data.model_variant].filter(Boolean).join(" ");
-  // the repairs group chat is told of every unit added for repairs (17 Dec 2026), with Repairs switched on or not (19 Dec 2026: the team is only informed)
-  const tellRepairs = () => tellGroup(repairsAddedText({ plate: r.plate, car, lines: items.map((i) => i.problem), by: user.fullName ?? "Buying" }, featureOn("REPAIRS") ? appUrl("/repairs") : null), `repairs-added:${r.plate}:${new Date().toISOString().slice(0, 10)}`);
+  // the repairs group chat is told of every unit added for repairs (17 Dec 2026), with Repairs switched on or not (19 Dec 2026: the team is only informed); a car cleared and added again the same day is told again (23 Dec 2026)
+  const tellRepairs = () => tellGroup(repairsAddedText({ plate: r.plate, car, lines: items.map((i) => i.problem), by: user.fullName ?? "Buying" }, featureOn("REPAIRS") ? appUrl("/repairs") : null));
   if (!featureOn("REPAIRS")) { after(tellRepairs); return { ...r, repairNote: `The repairs group was told of ${items.length} repair ${items.length === 1 ? "line" : "lines"}.` }; }
   // the car is saved either way: a report that fails is said, and can be sent from the Repairs page
   const rep = await reportRepairs({ plate: r.plate, ym: d.data.year_model, items, source: "app", reportedBy: user.fullName ?? undefined }, { name: user.fullName ?? "Buying", userId: user.id }).catch((e) => ({ ok: false as const, error: e instanceof Error ? e.message : "unknown" }));

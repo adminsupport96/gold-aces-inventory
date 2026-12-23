@@ -6,6 +6,7 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { NativeSelect } from "@/components/ui/native-select";
 import { AGREEMENT_PAGE, AGREEMENT_PAPERS, agreementFileName, agreementLayout, balanceOf, type AgreementInput } from "@/lib/deed/agreement";
+import type { Receivers } from "@/lib/deed/buying-forms";
 import { downloadPaper, PaperPreview, usePaperWidth } from "./paper-print";
 
 type TextKey = Exclude<keyof AgreementInput, "papers">;
@@ -17,13 +18,22 @@ const LABELS: Record<TextKey, string> = {
 const LEGEND = "mb-2 text-xs font-medium tracking-wide text-muted-foreground uppercase";
 
 /** The agreement when the car is only reserved with its seller: prefilled, checked by a person, printed whole on 8.5 x 13 bond. Nothing is saved. */
-export function AgreementForm({ plate, initial }: { plate: string; initial: AgreementInput }) {
+export function AgreementForm({ plate, initial, receivers }: { plate: string; initial: AgreementInput; receivers: Receivers }) {
   const [edits, setEdits] = useState<Partial<AgreementInput>>({}); // only what a person typed: the rest follows the car (its CR read, its price)
-  const d = useMemo(() => { const x = { ...initial, ...edits }; return { ...x, balance: edits.balance ?? balanceOf(x.price, x.reservation) }; }, [initial, edits]);
+  const [picked, setPicked] = useState<"owner" | "other" | null>(null);
+  const named = picked ?? (receivers.payee ? "other" : "owner"); // starts with who receives the money, from the seller's form
+  const d = useMemo(() => {
+    const who = named === "owner" ? { seller_name: receivers.owner, seller_address: receivers.address } : { seller_name: receivers.payee ?? "", seller_address: "" }; // the app has the owner's address only
+    const x = { ...initial, ...who, ...edits };
+    return { ...x, balance: edits.balance ?? balanceOf(x.price, x.reservation) };
+  }, [initial, edits, named, receivers]);
   const width = usePaperWidth();
   const [status, setStatus] = useState<{ ok: boolean; text: string } | null>(null);
   const L = useMemo(() => agreementLayout(d, width), [d, width]);
   const set = (k: keyof AgreementInput, v: string | string[]) => setEdits((e) => ({ ...e, [k]: v }));
+
+  // the name and address of the one picked, over what was typed for the other
+  const pick = (v: "owner" | "other") => { setPicked(v); setEdits((e) => { const rest = { ...e }; delete rest.seller_name; delete rest.seller_address; return rest; }); };
 
   async function download() {
     setStatus({ ok: true, text: "Preparing the file…" });
@@ -51,7 +61,9 @@ export function AgreementForm({ plate, initial }: { plate: string; initial: Agre
           <div className="grid gap-3 sm:grid-cols-3">{box("reservation", "type it")}{box("price")}{box("balance", "worked out")}</div>
         </fieldset>
         <fieldset className="space-y-3"><legend className={LEGEND}>The seller</legend>
-          <div className="grid gap-3 sm:grid-cols-2">{box("seller_name")}{civil("seller_status")}</div>{box("seller_address")}
+          <div className="space-y-1"><Label htmlFor="ag-named">Who receives the money</Label>
+            <NativeSelect id="ag-named" value={named} onChange={(e) => pick(e.target.value as "owner" | "other")}><option value="owner">The owner{receivers.owner && `: ${receivers.owner}`}</option><option value="other">Someone else{receivers.payee && `: ${receivers.payee}`}</option></NativeSelect></div>
+          <div className="grid gap-3 sm:grid-cols-2">{box("seller_name")}{civil("seller_status")}</div>{box("seller_address", named === "other" ? "type theirs, not the owner's" : undefined)}
         </fieldset>
         <fieldset className="space-y-3"><legend className={LEGEND}>The buyer</legend>
           <div className="grid gap-3 sm:grid-cols-2">{box("buyer_name", "blank to fill in by hand")}{civil("buyer_status")}</div>{box("buyer_address", "blank to fill in by hand")}
@@ -72,7 +84,7 @@ export function AgreementForm({ plate, initial }: { plate: string; initial: Agre
         </fieldset>
         <div className="flex flex-wrap gap-2">
           <Button type="button" disabled={L.tooLong.length > 0} onClick={download}>Download agreement (PDF)</Button>
-          <Button type="button" variant="ghost" onClick={() => { setEdits({}); setStatus(null); }}>Start again from the car</Button>
+          <Button type="button" variant="ghost" onClick={() => { setEdits({}); setPicked(null); setStatus(null); }}>Start again from the car</Button>
         </div>
         {status && <p className={status.ok ? "text-muted-foreground" : "text-destructive"} role="status">{status.text}</p>}
       </div>

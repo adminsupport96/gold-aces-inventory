@@ -1,5 +1,5 @@
 import { describe, expect, it, vi } from "vitest";
-import { checkAnswers, SELLER_KEYS, sellerWarnings, withAnswers } from "@/lib/docs/seller";
+import { checkAnswers, payeeOf, SELLER_KEYS, sellerWarnings, withAnswers } from "@/lib/docs/seller";
 import { plateOfSellerToken, sellerLinkFor, sellerSecret, sellerToken, SELLER_LINK_DAYS } from "@/lib/docs/seller-link";
 import { saveSeller, saveSellerAnswers } from "@/lib/docs/seller-server";
 import { fakeDb } from "./fake-db";
@@ -76,6 +76,15 @@ describe("who is selling (22 Dec 2026)", () => {
     expect(cleanWho({ isOwner: "yes", getsPayment: "yes", payee: "JUAN" })).toEqual({ isOwner: "yes", getsPayment: "yes" });
     const seller = { name: "A", address: "", idType: "", idNo: "", idExpiry: "", contact: "09170000000", email: "a@b.com" };
     expect(sellerWarnings(seller, "2026-12-22", { isOwner: "no", payee: "JUAN" })).toEqual(["The seller says they are not the owner of the car.", "The payment goes to JUAN."]);
+  });
+});
+
+describe("whose name goes on the agreement and the receipt (23 Dec 2026)", () => {
+  it("who receives the money, from the seller's form; the owner when it is them or nobody answered", () => {
+    expect(payeeOf({ isOwner: "no", getsPayment: "yes", payee: "JUAN REYES" }, "MARIA REYES")).toBe("JUAN REYES"); // the son sells his mother's car and is paid
+    expect(payeeOf({ isOwner: "no", getsPayment: "no", payee: "Maria  Reyes" }, "MARIA REYES")).toBeNull(); // the son sells, his mother is paid
+    expect(payeeOf({ isOwner: "yes", getsPayment: "yes" }, "MARIA REYES")).toBeNull();
+    expect(payeeOf({}, "MARIA REYES")).toBeNull();
   });
 });
 

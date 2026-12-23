@@ -31,6 +31,9 @@ type Check = { ok: true; value: string } | { ok: false; reason: string };
 const words = (v: string) => v.toUpperCase().replace(/\s+/g, " ").trim();
 const fromChecked = (r: { ok: true; value: string | null } | { ok: false; error: string }, fallback: string): Check => (r.ok ? { ok: true, value: r.value ?? fallback } : { ok: false, reason: r.error });
 
+/** "- TAMBULI TOWER" → "TAMBULI TOWER": the photo reader takes the form's line before an address for a dash. */
+export const noLeadMark = (v: string) => v.replace(/^[^\p{L}\p{N}#]+/u, "");
+
 /** A value in the form Gold Aces keeps it, or why it does not fit. A person can still confirm a value that does not fit, as printed. */
 export function checkOrcrValue(field: OrcrField, raw: string): Check {
   const v = words(raw);
@@ -54,7 +57,7 @@ export function checkOrcrValue(field: OrcrField, raw: string): Check {
     }
     case "documentDate": case "validUntil":
       return /^\d{4}-\d{2}-\d{2}$/.test(v) && !Number.isNaN(Date.parse(v)) ? { ok: true, value: v } : { ok: false, reason: "A date like 2027-05-01." };
-    case "ownerAddress": return /[A-Z]/.test(v) && v.length <= 300 ? { ok: true, value: v } : { ok: false, reason: "Letters, 300 at most." };
+    case "ownerAddress": return /[A-Z]/.test(v) && v.length <= 300 ? { ok: true, value: noLeadMark(v) } : { ok: false, reason: "Letters, 300 at most." };
     default: // names, make, series, colour, vehicle type
       return /[A-Z]/.test(v) && v.length <= 80 ? { ok: true, value: v } : { ok: false, reason: "Letters, 80 at most." };
   }

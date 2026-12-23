@@ -2,6 +2,7 @@
 // owner (a company's representative's), and the contact and email of the person Buying deals with. Pure: the page loads, this decides.
 import { contactOk, CONTACT_ERROR, emailOk } from "@/lib/docsbible/add-unit";
 import type { CaseType, Detection } from "./types";
+import { noLeadMark } from "./ocr/fields";
 import { cleanDetails, type UnitDetails } from "./details";
 
 export interface Seller { name: string; address: string; idType: string; idNo: string; idExpiry: string; contact: string; email: string }
@@ -19,7 +20,7 @@ export function sellerOf(unit: Record<string, string | null | undefined>, ids: {
   const col = (k: SellerKey) => s(unit[SELLER_COLUMN[k]]);
   return {
     name: s(unit.reg_owner_name),
-    address: col("address") || s(id?.address),
+    address: noLeadMark(col("address") || s(id?.address)),
     idType: col("idType") || s(id?.idType).toUpperCase(),
     idNo: col("idNo") || s(id?.documentNumber).toUpperCase(),
     idExpiry: col("idExpiry").slice(0, 10) || s(id?.idExpiry),
@@ -52,6 +53,11 @@ export const PAYEE = { column: "seller_payee_name", question: "Full name of the 
 /** The seller is not the owner, or someone else is paid: the form asks for the name of who receives the money. */
 export const needsPayee = (who: WhoAnswers): boolean => WHO_KEYS.some((k) => who[k] === "no");
 export const WHO_KEYS = Object.keys(WHO) as WhoKey[];
+/** Whose name the seller's agreement and acknowledgment receipt carry: who receives the money (the owner's rule, 23 Dec 2026), when it is not the registered owner. Null: the owner. */
+export function payeeOf(who: WhoAnswers, owner: string): string | null {
+  const same = (x: string) => x.toUpperCase().replace(/[^A-Z0-9]/g, "");
+  return needsPayee(who) && who.payee && same(who.payee) !== same(owner) ? who.payee : null;
+}
 export function cleanWho(raw: unknown): WhoAnswers {
   const r = (raw && typeof raw === "object" ? raw : {}) as Record<string, unknown>;
   const who = Object.fromEntries(WHO_KEYS.filter((k) => r[k] === "yes" || r[k] === "no").map((k) => [k, r[k]])) as WhoAnswers;

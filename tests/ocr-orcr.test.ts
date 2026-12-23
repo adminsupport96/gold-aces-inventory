@@ -172,6 +172,7 @@ describe("the owner's address on the CR (16 Dec 2026)", () => {
     expect(CR_FIELDS).toContain("ownerAddress");
     expect(REQUIRED.cr).not.toContain("ownerAddress");
     expect(checkOrcrValue("ownerAddress", "12 mango st,  lahug, cebu city")).toEqual({ ok: true, value: "12 MANGO ST, LAHUG, CEBU CITY" });
+    expect(checkOrcrValue("ownerAddress", "- TOWER A UNIT 50, CEBU")).toEqual({ ok: true, value: "TOWER A UNIT 50, CEBU" });
     expect(checkOrcrValue("ownerAddress", "A".repeat(301)).ok).toBe(false);
     expect(checkOrcrValue("ownerAddress", "A".repeat(200)).ok).toBe(true);
     expect(CAR_COLUMN.ownerAddress).toBe("reg_owner_address");

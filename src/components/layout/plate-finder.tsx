@@ -38,6 +38,7 @@ export function PlateFinder() {
   const box = useRef<HTMLInputElement>(null);
   const pathname = usePathname(), [page, setPage] = useState(pathname);
   if (page !== pathname) { setPage(pathname); setQ(""); } // another page was opened: the answer goes
+  const already = (plate: string) => () => { if (pathname === `/documents/${plate}`) setQ(""); }; // that car is the page behind: only the answer goes
   const asked = q.trim().length >= 2;
 
   useEffect(() => {
@@ -79,7 +80,7 @@ export function PlateFinder() {
                 {car && (
                   <header className="flex flex-wrap items-center gap-3 border-b px-6 py-5">
                     <div className="min-w-0 flex-1"><h2 className="text-2xl leading-8 font-bold tracking-tight">{car.plateDisplay}</h2><p className="text-sm text-muted-foreground">{[car.name, car.color].filter(Boolean).join(", ")}</p></div>
-                    <Button variant="outline" nativeButton={false} render={<Link href={`/documents/${car.plate}`} />}>Open car</Button>
+                    <Button variant="outline" nativeButton={false} render={<Link href={`/documents/${car.plate}`} onClick={already(car.plate)} />}>Open car</Button>
                   </header>
                 )}
                 <div className="mx-auto max-w-6xl p-6">
@@ -98,7 +99,7 @@ export function PlateFinder() {
                   {found.papers && (found.papers.files.length === 0 ? (
                     <div className="grid justify-items-center gap-3 rounded-2xl bg-muted px-6 py-16 text-center">
                       <FileX className="size-9 text-muted-foreground" strokeWidth={1.6} aria-hidden /><p className="text-lg font-semibold">No documents available</p>
-                      <Button variant="outline" nativeButton={false} render={<Link href={`/documents/${found.papers.plate}?tab=documents`} />}>Open its documents</Button>
+                      <Button variant="outline" nativeButton={false} render={<Link href={`/documents/${found.papers.plate}?tab=documents`} onClick={already(found.papers.plate)} />}>Open its documents</Button>
                     </div>
                   ) : (
                     <div className="grid gap-6 xl:grid-cols-2">

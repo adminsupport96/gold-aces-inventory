@@ -1,8 +1,9 @@
 import { Suspense } from "react";
-import Link from "next/link";
 import { PageHeader } from "@/components/layout/page-header";
+import { CarName } from "@/components/shared/car-name";
 import { PageSkeleton } from "@/components/shared/page-skeleton";
 import { requireModule } from "@/lib/auth";
+import { loadBodies } from "@/lib/cars/bodies";
 import { getSettings } from "@/lib/data";
 import { daysBetween, formatDate, manilaToday } from "@/lib/dates";
 import { createAdminClient } from "@/lib/supabase/admin";
@@ -18,7 +19,7 @@ export default function HandoffPage() {
 
 async function Content() {
   await requireModule("documents");
-  const [{ print }, rows] = await Promise.all([getSettings(), carsOut()]);
+  const [{ print }, rows, bodies] = await Promise.all([getSettings(), carsOut(), loadBodies()]);
   const admin = createAdminClient();
   const { data: folders } = rows.length ? await admin.from("unit_folders").select("plate_no, plate_display, folder_name").in("plate_no", rows.map((r) => r.plate)) : { data: [] };
   const nameOf = new Map((folders ?? []).map((f) => [f.plate_no, f]));
@@ -31,8 +32,8 @@ async function Content() {
         <ul className="divide-y rounded-xl ring-1 ring-foreground/10">
           {rows.map((r) => (
             <li key={r.transferId} className="flex flex-wrap items-center gap-3 px-4 py-3 text-sm">
-              <Link href={`/documents/${r.plate}?tab=sale#handoff`} className="font-medium underline-offset-2 hover:underline">{nameOf.get(r.plate)?.folder_name ?? nameOf.get(r.plate)?.plate_display ?? r.plate}</Link>
-              <span className="text-muted-foreground">handed off {formatDate(r.handedOffAt!.slice(0, 10))}{r.note ? ` · ${r.note}` : ""}</span>
+              <CarName body={bodies.get(r.plate) ?? ""} name={nameOf.get(r.plate)?.folder_name ?? nameOf.get(r.plate)?.plate_display ?? r.plate} plate={r.plate} href={`/documents/${r.plate}?tab=sale#handoff`} />
+              <span className="text-muted-foreground">Handed off {formatDate(r.handedOffAt!.slice(0, 10))}{r.note ? ` · ${r.note}` : ""}</span>
               <span className="ml-auto font-medium">{days(r.handedOffAt!)} {days(r.handedOffAt!) === 1 ? "day" : "days"}</span>
             </li>
           ))}

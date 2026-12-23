@@ -2,7 +2,7 @@ import Link from "next/link";
 import { Sheet, TriangleAlert } from "lucide-react";
 import { SheetProblems } from "./sheet-problems";
 import { Button } from "@/components/ui/button";
-import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
+import { FoldCard } from "./[plate]/fold-card";
 import { sheetOverview } from "@/lib/pricelist/send";
 
 const day = (iso: string | null) => (iso ? new Date(`${iso}T00:00:00Z`).toLocaleDateString("en-PH", { month: "short", day: "numeric", year: "numeric", timeZone: "UTC" }) : "—");
@@ -34,12 +34,8 @@ export async function SheetOnlyCars({ canAct }: { canAct: boolean }) {
         <ul className="space-y-1">{got.orphans.map((o) => <li key={o.plate}><Link className="font-mono font-medium underline underline-offset-2" href={`/documents/${o.plate}`}>{o.plate}</Link> {o.car}</li>)}</ul>
       </div>
     )}
-    {got.units.length > 0 && <Card id="sheet-only">
-      <details>
-        <summary className="cursor-pointer list-none">
-          <CardHeader><CardTitle className="flex flex-wrap items-center gap-2"><Sheet className="size-5" aria-hidden /> On {tabs}, not in the app yet ({got.units.length})<span className="ml-auto text-xs font-normal text-muted-foreground">Show</span></CardTitle></CardHeader>
-        </summary>
-        <CardContent className="space-y-3 text-sm">
+    {got.units.length > 0 && <FoldCard id="sheet-only" icon={<Sheet />} tint="bg-emerald-600" title={`On ${tabs}, not in the app yet`} end={<span className="text-sm text-muted-foreground">{got.units.length}</span>}>
+        <div className="space-y-3 px-4 text-sm">
           <p className="text-muted-foreground">{got.blocked ? "Held back: too many at once (see above)." : "The app adds these by itself within a minute."} Sold cars are left out.</p>
           <ul className="divide-y rounded-lg ring-1 ring-foreground/10">
             {got.units.map((u) => (
@@ -53,9 +49,8 @@ export async function SheetOnlyCars({ canAct }: { canAct: boolean }) {
               </li>
             ))}
           </ul>
-        </CardContent>
-      </details>
-    </Card>}
+        </div>
+    </FoldCard>}
     </>
   );
 }

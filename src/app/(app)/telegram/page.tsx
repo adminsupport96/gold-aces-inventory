@@ -1,4 +1,5 @@
 import { Suspense } from "react";
+import { Bell, Bot, Send, Users } from "lucide-react";
 import { PageHeader } from "@/components/layout/page-header";
 import { PageSkeleton } from "@/components/shared/page-skeleton";
 import { Badge } from "@/components/ui/badge";
@@ -11,6 +12,7 @@ import { allLinks, getLink, mutedCategories, notifyDb } from "@/lib/notify/store
 import { ROLE_LABELS } from "@/lib/navigation";
 import { loadChain } from "@/lib/repairs/approval-chain";
 import { loadChainChoices } from "@/lib/repairs/chain-choices";
+import { CardIcon } from "../documents/[plate]/card-icon";
 import { ChainPanel } from "../repairs/chain-panel";
 import { Connect, Toggle } from "./telegram-parts";
 
@@ -45,9 +47,9 @@ async function Content() {
   return (
     <div className="space-y-6">
       <PageHeader title="My Telegram" description="Get your own Gold Aces messages in Telegram." />
-      <div className="max-w-3xl space-y-6">
+      <div className="space-y-6">
         <Card>
-          <CardHeader><CardTitle className="flex items-center gap-2">Connection {link ? <Badge>Connected</Badge> : <Badge variant="secondary">Not connected</Badge>}</CardTitle></CardHeader>
+          <CardHeader><CardTitle className="flex items-center gap-3"><CardIcon tint="bg-sky-600"><Send /></CardIcon>Connection {link ? <Badge>Connected</Badge> : <Badge variant="secondary">Not connected</Badge>}</CardTitle></CardHeader>
           <CardContent className="space-y-3 text-sm">
             {!configured && <p className="text-muted-foreground">Telegram is not set up on the server yet. Tell the Admin.</p>}
             {configured && <Connect connected={!!link} username={link?.username ?? null} problem={link?.lastError ?? null} bot={bot} />}
@@ -56,7 +58,7 @@ async function Content() {
         </Card>
 
         <Card>
-          <CardHeader><CardTitle>What I get ({ROLE_LABELS[user.role]})</CardTitle></CardHeader>
+          <CardHeader><CardTitle className="flex items-center gap-3"><CardIcon tint="bg-orange-600"><Bell /></CardIcon>What I get ({ROLE_LABELS[user.role]})</CardTitle></CardHeader>
           <CardContent className="divide-y">
             {mine.map((c) => (
               <div key={c.id} className="flex items-start justify-between gap-4 py-3 first:pt-0 last:pb-0">
@@ -70,12 +72,12 @@ async function Content() {
         {isSuper(user.role) && (
           <>
             <Card>
-              <CardHeader><CardTitle>Admin: the bot</CardTitle></CardHeader>
+              <CardHeader><CardTitle className="flex items-center gap-3"><CardIcon tint="bg-zinc-500"><Bot /></CardIcon>Admin: the bot</CardTitle></CardHeader>
               <CardContent className="text-sm text-muted-foreground">{!configured ? "TELEGRAM_BOT_TOKEN is not set on the server." : `The app only sends with ${bot ? `@${bot}` : "the bot"}; it never reads what people write to it. The group chat gets only the new units for repairs and the system problems.`}</CardContent>
             </Card>
             {chain && <ChainPanel open candidates={chain.candidates} initial={chain.initial} />}
             <Card>
-              <CardHeader><CardTitle>Who is connected</CardTitle></CardHeader>
+              <CardHeader><CardTitle className="flex items-center gap-3"><CardIcon tint="bg-emerald-600"><Users /></CardIcon>Who is connected</CardTitle></CardHeader>
               <CardContent className="divide-y text-sm">
                 {people.map((p) => (
                   <div key={p.name + p.role} className="flex items-center justify-between gap-3 py-2 first:pt-0 last:pb-0">

@@ -5,7 +5,7 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { OTHER_MAX, REPAIR_GROUPS, searchRepairs, TYPED_MAX, type RepairItem, type RepairTicks } from "@/lib/repairs/checklist";
 import { cn } from "@/lib/utils";
-import { FoldChevron } from "../[plate]/card-icon";
+import { FoldMark } from "../[plate]/card-icon";
 import { CARD, Title } from "./phone";
 
 const AREA = "min-h-28 w-full rounded-lg border border-input bg-transparent px-2.5 py-2 text-base outline-none focus-visible:border-ring focus-visible:ring-3 focus-visible:ring-ring/50 md:text-sm";
@@ -26,8 +26,8 @@ export function RepairsChecklist({ ticks, onChange }: { ticks: RepairTicks; onCh
   const count = listed + typedRows;
 
   return (
-    <details className={cn("group rounded-lg border p-3 text-sm", CARD)}>
-      <summary className="cursor-pointer font-medium max-lg:flex max-lg:list-none max-lg:items-center max-lg:gap-3"><Title tint="max-lg:bg-red-600" icon={<Wrench />}>Repairs needed (optional){count ? `: ${count}` : ""}</Title><FoldChevron /></summary>
+    <details className={cn("group text-sm", CARD)}>
+      <summary className="flex cursor-pointer list-none items-center gap-3 [&::-webkit-details-marker]:hidden"><Title tint="bg-red-600" icon={<Wrench />}>Repairs needed (optional){count ? `: ${count}` : ""}</Title><FoldMark /></summary>
       <p className="mt-2 text-xs text-muted-foreground">Type or pick what the car needs. It goes to Repairs for approval when you save. Left is the driver&apos;s side.</p>
       <div className="mt-3 inline-flex rounded-lg border p-0.5" role="group" aria-label="How to add the repairs">
         {([["type", "Type them"], ["list", "Pick from a list"]] as const).map(([m, label]) => (

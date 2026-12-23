@@ -1,14 +1,16 @@
 import { Suspense } from "react";
 import { TRANSFER_STEPS_SHOWN } from "@/lib/transfers/steps";
 import Link from "next/link";
+import { Download, History } from "lucide-react";
 import { PageHeader } from "@/components/layout/page-header";
 import { PageSkeleton } from "@/components/shared/page-skeleton";
 import { Button } from "@/components/ui/button";
 import { requireModule } from "@/lib/auth";
-import { addsCars, isAdmin, seesSales } from "@/lib/roles";
+import { addsCars, isAdmin } from "@/lib/roles";
 import { loadUnified } from "@/lib/docsbible/unified-server";
 import { docsDb } from "@/lib/docsbible/review-server";
 import { listSavedCopies } from "@/lib/docsbible/export-server";
+import { FoldCard } from "./[plate]/fold-card";
 import { DocumentsBoard } from "./documents-board";
 import { SheetOnlyCars } from "./sheet-only-cars";
 
@@ -31,22 +33,16 @@ async function Content() {
   ]);
   return (
     <div className="space-y-4">
-      {(canAct || seesSales(role)) && <div className="flex flex-wrap gap-2">
-        {canAct && TRANSFER_STEPS_SHOWN && <Button variant="outline" nativeButton={false} render={<Link href="/documents/handoff" />}>Documents on handoff</Button>}
-      </div>}
+      {canAct && TRANSFER_STEPS_SHOWN && <Button variant="outline" nativeButton={false} render={<Link href="/documents/handoff" />}>Documents on handoff</Button>}
       <Suspense fallback={null}><SheetOnlyCars canAct={canAct && addsCars(role)} /></Suspense>
       <DocumentsBoard rows={rows} role={role} canAct={canAct} openDecisions={open.count ?? 0} />
-      <div className="flex flex-wrap items-center gap-3 text-sm">
-        <Button size="sm" variant="outline" nativeButton={false} render={<a href="/api/docs-bible/export" download />}>Download as CSV (sheet layout)</Button>
-        <span className="text-muted-foreground">Opens in Google Sheets or Excel.</span>
-      </div>
+      <Button size="sm" variant="outline" nativeButton={false} render={<a href="/api/docs-bible/export" download />}><Download /> Download as CSV (sheet layout)</Button>
       {isAdmin(role) && (
-        <details className="rounded-lg p-3 text-sm ring-1 ring-foreground/10">
-          <summary className="cursor-pointer font-medium">Saved copies ({copies.length})</summary>
-          <p className="mt-2 text-muted-foreground">One copy is saved every day and kept for 30 days.</p>
+        <FoldCard id="saved-copies" icon={<History />} tint="bg-zinc-500" title="Saved copies" end={<span className="text-sm text-muted-foreground">{copies.length}</span>}><div className="px-4 text-sm">
+          <p className="text-muted-foreground">One copy is saved every day and kept for 30 days.</p>
           <ul className="mt-2 grid gap-1 sm:grid-cols-2">{copies.map((c) => <li key={c.name}><a className="underline underline-offset-2" href={`/api/docs-bible/export?copy=${encodeURIComponent(c.name)}`}>{c.name}</a>{c.size ? <span className="text-muted-foreground"> · {Math.round(c.size / 1024)} KB</span> : null}</li>)}</ul>
           {copies.length === 0 && <p className="mt-2 text-muted-foreground">Today&apos;s copy is saved when someone first opens Documents, Car Inventory or Sold units.</p>}
-        </details>
+        </div></FoldCard>
       )}
     </div>
   );

@@ -1,7 +1,7 @@
 import { Suspense } from "react";
 import Link from "next/link";
 import { notFound } from "next/navigation";
-import { Plus } from "lucide-react";
+import { CarFront, FolderLock, Landmark, Plus, ReceiptText, Wallet } from "lucide-react";
 import { PageHeader } from "@/components/layout/page-header";
 import { LedgerView } from "@/components/deal/ledger-view";
 import { PageSkeleton } from "@/components/shared/page-skeleton";
@@ -17,6 +17,7 @@ import { buildLedger, totals } from "@/lib/deal/math";
 import { dealStatusKey, relativeDay } from "@/lib/deal/status";
 import { KIND_LABELS } from "@/lib/deal/types";
 import { formatPeso } from "@/lib/rules/money";
+import { CardIcon } from "../../documents/[plate]/card-icon";
 import { DealAdminActions, PrintReceiptButton } from "./deal-actions";
 import { FileArButton } from "./file-ar-button";
 import { DeleteDeal } from "./delete-deal";
@@ -60,8 +61,7 @@ async function Content({ params }: { params: PageProps<"/deals/[id]">["params"] 
       <div className="grid grid-cols-1 gap-6 xl:grid-cols-[minmax(0,1fr)_22rem] xl:items-start">
         <div className="space-y-6">
           <Card>
-            <CardHeader><CardTitle className="flex items-center justify-between gap-3">Where the money stands <DealStatusBadge status={status} /></CardTitle>
-              <p className="text-sm text-muted-foreground">Every saved receipt is counted.</p></CardHeader>
+            <CardHeader><CardTitle className="flex items-center gap-3"><CardIcon tint="bg-blue-600"><Wallet /></CardIcon><span className="flex-1">Where the money stands</span><DealStatusBadge status={status} /></CardTitle></CardHeader>
             <CardContent className="space-y-4">
               <div className="h-2 overflow-hidden rounded-full bg-muted"><div className="h-full rounded-full bg-primary" style={{ width: `${pct}%` }} /></div>
               <LedgerView ledger={ledger} />
@@ -69,7 +69,7 @@ async function Content({ params }: { params: PageProps<"/deals/[id]">["params"] 
           </Card>
 
           <Card>
-            <CardHeader><CardTitle>Receipts on this deal</CardTitle><p className="text-sm text-muted-foreground">{receipts.length} in all, in the order they were filled in.</p></CardHeader>
+            <CardHeader><CardTitle className="flex items-center gap-3"><CardIcon tint="bg-orange-600"><ReceiptText /></CardIcon><span className="flex-1">Receipts on this deal</span><span className="text-sm font-normal text-muted-foreground">{receipts.length}</span></CardTitle></CardHeader>
             <CardContent>
               <div className="overflow-x-auto rounded-lg ring-1 ring-foreground/10">
                 <table className="w-full text-sm">
@@ -78,7 +78,7 @@ async function Content({ params }: { params: PageProps<"/deals/[id]">["params"] 
                     {receipts.map((r) => (
                       <tr key={r.id} className="border-t align-top">
                         <td className="px-3 py-2.5"><b className="font-mono">{r.receiptNo}</b><p className="text-xs text-muted-foreground">{KIND_LABELS[r.kind]}</p></td>
-                        <td className="px-3 py-2.5">{formatDate(r.date)}<p className="text-xs text-muted-foreground">by {r.submittedByName}</p></td>
+                        <td className="px-3 py-2.5 whitespace-nowrap">{formatDate(r.date)}<p className="text-xs text-muted-foreground">by {r.submittedByName}</p></td>
                         <td className="px-3 py-2.5">{r.payments.map((p) => <p key={p.id}>{p.label} {formatPeso(p.amount)}<span className="text-xs text-muted-foreground"> · {p.proofs} {p.proofs === 1 ? "proof" : "proofs"}</span></p>)}{r.payout > 0 && <p>Paid out {formatPeso(r.payout)}</p>}</td>
                         <td className="px-3 py-2.5 text-right font-semibold tabular-nums">{formatPeso(r.amount)}</td>
                         <td className="px-3 py-2.5"><ReceiptStatusBadge status={r.status} />{r.status === "rejected" && <p className="text-xs text-muted-foreground">{r.rejectReason}</p>}{r.status === "void" && <p className="text-xs text-muted-foreground">{r.voidReason}</p>}{r.status === "approved" && r.reviewedByName && <p className="text-xs text-muted-foreground">by {r.reviewedByName}</p>}</td>
@@ -111,7 +111,7 @@ async function Content({ params }: { params: PageProps<"/deals/[id]">["params"] 
 
           {deal.saleType === "financing" && (
             <Card size="sm">
-              <CardHeader><CardTitle>The lender · {deal.institution}</CardTitle></CardHeader>
+              <CardHeader><CardTitle className="flex items-center gap-3"><CardIcon tint="bg-teal-600"><Landmark /></CardIcon>The lender · {deal.institution}</CardTitle></CardHeader>
               <CardContent className="space-y-3">
                 <Kv rows={[["Loan", formatPeso(deal.loan)], ["Processing fee", formatPeso(deal.fee)], ["Loan status", deal.loanStatus === "released" ? <Pill key="l" tone="emerald">Released {deal.loanReleasedOn ? formatDate(deal.loanReleasedOn) : ""}</Pill> : <Pill key="l" tone="teal">Waiting{deal.loanSince ? ` since ${formatDate(deal.loanSince)}` : ""}</Pill>]]} />
                 <p className="text-xs text-muted-foreground">The buyer owes the fee to the lender, not us. The lender pays us the loan, so it is not in the buyer&apos;s balance.</p>
@@ -121,7 +121,7 @@ async function Content({ params }: { params: PageProps<"/deals/[id]">["params"] 
           )}
 
           <Card size="sm">
-            <CardHeader><CardTitle>Car Inventory</CardTitle><p className="text-sm text-muted-foreground">What Car Inventory shows for the car</p></CardHeader>
+            <CardHeader><CardTitle className="flex items-center gap-3"><CardIcon tint="bg-indigo-600"><CarFront /></CardIcon>In Car Inventory</CardTitle></CardHeader>
             <CardContent className="space-y-2">
               {deal.units.map((u) => <div key={u.plate_no} className="flex items-center justify-between gap-3 text-sm"><span><b className="font-medium">{u.make_type}</b><br /><span className="font-mono text-xs text-muted-foreground">{u.plate}</span></span><Pill tone={invStatus === "Sold" ? "zinc" : invStatus === "Reserved" ? "amber" : "emerald"}>{invStatus}</Pill></div>)}
               <p className="text-xs text-muted-foreground">Sold only when the buyer&apos;s part is paid{deal.saleType === "financing" ? " and the loan is released" : ""}. Reserved until then. Cancelling frees the car.</p>
@@ -129,7 +129,7 @@ async function Content({ params }: { params: PageProps<"/deals/[id]">["params"] 
           </Card>
 
           {deal.lieu > 0 && (
-            <Card size="sm"><CardHeader><CardTitle>Documents held</CardTitle></CardHeader><CardContent className="text-sm text-muted-foreground">We hold the buyer&apos;s documents. {formatPeso(deal.lieu)} is still owed and is paid on or before {deal.lieuUntil ? `${formatDate(deal.lieuUntil)} (${relativeDay(deal.lieuUntil, today)})` : "the date given"}, once the documents are transferred to the buyer.</CardContent></Card>
+            <Card size="sm"><CardHeader><CardTitle className="flex items-center gap-3"><CardIcon tint="bg-violet-600"><FolderLock /></CardIcon>Documents held</CardTitle></CardHeader><CardContent className="text-sm text-muted-foreground">We hold the buyer&apos;s documents. {formatPeso(deal.lieu)} is still owed and is paid on or before {deal.lieuUntil ? `${formatDate(deal.lieuUntil)} (${relativeDay(deal.lieuUntil, today)})` : "the date given"}, once the documents are transferred to the buyer.</CardContent></Card>
           )}
 
           {isAdmin && deal.status === "open" && <DealAdminActions mode="deal" dealId={deal.id} today={today} loanStatus="none" institution="" loanAmount="" canCancel />}

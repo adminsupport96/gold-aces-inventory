@@ -1,9 +1,11 @@
 "use client";
 
 import { useState, useTransition } from "react";
+import { Bot } from "lucide-react";
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
+import { FoldCard } from "../documents/[plate]/fold-card";
 import { goBackAction, switchBotAction } from "./bot-actions";
 import { removePersonAction, savePersonAction } from "./people-actions";
 
@@ -18,9 +20,8 @@ export function PeoplePanel({ people, botReady, webhook }: { people: PersonRow[]
     if (r.ok) { toast.success("Saved."); setF({ tgId: "", name: "", role: "repairman" }); } else toast.error(r.error);
   });
   return (
-    <details className="rounded-xl ring-1 ring-foreground/10">
-      <summary className="cursor-pointer px-4 py-3 text-sm font-medium">Telegram bot: who may use it ({people.length}){botReady ? "" : " · not connected yet"}</summary>
-      <div className="space-y-3 border-t px-4 py-4 text-sm">
+    <FoldCard id="bot-people" icon={<Bot />} tint="bg-sky-600" title="Who may use the Telegram bot" hint={botReady ? undefined : "Not connected yet"} end={<span className="text-sm text-muted-foreground">{people.length}</span>}>
+      <div className="space-y-3 px-4 text-sm">
         <p className="text-muted-foreground">Repairmen report; Approvers and Admins approve. Send /whoami in the group to see a Telegram id.</p>
         {people.length > 0 && (
           <ul className="divide-y rounded-lg ring-1 ring-foreground/10">
@@ -51,6 +52,6 @@ export function PeoplePanel({ people, botReady, webhook }: { people: PersonRow[]
           <Button disabled={busy || !f.tgId || !f.name.trim()} onClick={add}>Add or change</Button>
         </div>
       </div>
-    </details>
+    </FoldCard>
   );
 }

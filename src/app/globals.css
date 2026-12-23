@@ -195,17 +195,17 @@ html:has(.app-shell, .login-page) { --font-geist-sans: -apple-system, system-ui,
 @media screen and (width >= 64rem) {
   html:has(.app-shell) { --font-geist-mono: var(--font-geist-sans); }
   html:has(.app-shell, .login-page) [data-slot="button"] { border-radius: 1.25rem; }
-  .app-shell main:not(:has(.wide-page)) {
+  .app-shell main:not(:has(.wide-page:not([style*="none"]))) {
     .ring-foreground\/10 { --card: #f5f5f7; --muted: #e9e9ee; --border: #dcdce2; --color-zinc-100: #e4e4e9; --tw-ring-color: transparent; }
     .ring-foreground\/10 .ring-foreground\/10, .ring-foreground\/10:has(> table) { --card: var(--background); --muted: #f5f5f7; --tw-ring-color: var(--border); }
     [role="tab"]:is(.rounded-full, [data-slot="button"]) { border-color: transparent; }
     [role="tab"]:is(.rounded-full, [data-slot="button"]).bg-primary { background-color: var(--secondary); color: var(--foreground); font-weight: 600; }
   }
-  .dark .app-shell main:not(:has(.wide-page)) {
+  .dark .app-shell main:not(:has(.wide-page:not([style*="none"]))) {
     .ring-foreground\/10 { --card: #1c1c1e; --muted: #2c2c2e; --border: #3a3a3c; }
     .ring-foreground\/10 .ring-foreground\/10, .ring-foreground\/10:has(> table) { --card: var(--background); --muted: #1f1f21; }
   }
-  @layer components { .app-shell main:not(:has(.wide-page)) .ring-foreground\/10 { background-color: var(--card); } }
+  @layer components { .app-shell main:not(:has(.wide-page:not([style*="none"]))) .ring-foreground\/10 { background-color: var(--card); } }
   .app-shell main :is([type="checkbox"], [type="radio"]) { accent-color: var(--primary); }
   html:not(.dark) .app-shell main :is(input, select, textarea).bg-transparent { background-color: #fff; }
 }

@@ -5,6 +5,7 @@ import { ChevronDown, Keyboard, Loader2, Mic, Square, Wand2 } from "lucide-react
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
 import type { VoiceProposal } from "@/lib/voice/schema";
+import { CardIcon } from "../documents/[plate]/card-icon";
 import { cn } from "@/lib/utils";
 
 export interface VoiceOutcome { filled: string[]; kept: string[]; notes: string[] }
@@ -81,7 +82,7 @@ export function VoicePanel({ apply }: { apply: (p: VoiceProposal, overwrite: boo
   return (
     <div className="overflow-hidden rounded-xl ring-1 ring-foreground/10">
       <button type="button" onClick={() => setOpen(!open)} aria-expanded={open} className="flex w-full items-center gap-3 px-4 py-3 text-left hover:bg-muted/50">
-        <span className="grid size-8 place-items-center rounded-lg bg-muted"><Wand2 className="size-4" /></span>
+        <CardIcon tint="bg-violet-600"><Wand2 /></CardIcon>
         <span className="min-w-0 flex-1"><b className="block text-sm font-medium">Fill it by voice</b><span className="block text-xs text-muted-foreground">Say the details in English or Tagalog. Only what you say is filled in.</span></span>
         <ChevronDown className={cn("size-4 transition-transform", open && "rotate-180")} aria-hidden />
       </button>

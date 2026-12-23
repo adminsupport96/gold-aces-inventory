@@ -5,6 +5,7 @@ import { Bot, Loader2 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { BOTS, type BotName } from "@/lib/grokbot/client";
 import { BOT_NAME } from "@/lib/grokbot/labels";
+import { CardIcon } from "../../documents/[plate]/card-icon";
 import { testGrokbotAction } from "./grokbot-actions";
 
 /** Admin: proves each scanner is connected (the message goes there and comes back). */
@@ -14,10 +15,10 @@ export function GrokbotPanel({ missing }: { missing: string[] }) {
   const [result, setResult] = useState<{ bot: BotName; ok: boolean; message: string } | null>(null);
   const test = (bot: BotName) => { setResult(null); setRunning(bot); start(async () => { const r = await testGrokbotAction(bot); setResult({ bot, ...r }); setRunning(null); }); };
   return (
-    <div className="space-y-2 rounded-xl p-3 text-sm ring-1 ring-foreground/10">
+    <div className="space-y-2 rounded-xl p-4 text-sm ring-1 ring-foreground/10">
       <div className="flex flex-wrap items-center gap-3">
-        <Bot className="size-4 text-muted-foreground" aria-hidden />
-        <span className="font-medium">Scanner bots</span>
+        <CardIcon tint="bg-sky-600"><Bot /></CardIcon>
+        <span className="text-base font-medium">Scanner bots</span>
         {missing.length ? <span className="text-amber-800 dark:text-amber-300">Not set up yet: {missing.join(", ")}</span> : <span className="text-muted-foreground">Each scanner reads one stage. One with no address uses the first one&apos;s.</span>}
       </div>
       <div className="flex flex-wrap items-center gap-2">

@@ -2,7 +2,8 @@
 
 import { Fragment, useMemo, useState } from "react";
 import Link from "next/link";
-import { Search, X } from "lucide-react";
+import { Ban, CircleCheck, Clock, Search, Wallet, X } from "lucide-react";
+import { StatCard } from "@/components/shared/stat-card";
 import { Pill, type Tone } from "@/components/shared/status-badge";
 import { Input } from "@/components/ui/input";
 import { NativeSelect } from "@/components/ui/native-select";
@@ -26,21 +27,13 @@ export function SoldBoard({ rows, canOpenDocs }: { rows: SoldRow[]; canOpenDocs:
   const active = f.q || f.status.length || f.month || f.from || f.to;
   const key = (r: SoldRow) => `${r.monthKey}-${r.no}`;
 
-  const tile = (label: string, value: string | number, sub: string) => (
-    <div className="rounded-xl p-3 ring-1 ring-foreground/10 sm:p-4">
-      <p className="text-[11px] font-medium tracking-wide text-muted-foreground uppercase">{label}</p>
-      <p className="mt-1 text-2xl font-semibold tabular-nums">{value}</p>
-      <p className="text-xs text-muted-foreground">{sub}</p>
-    </div>
-  );
-
   return (
     <div className="space-y-5">
-      <div className="grid grid-cols-2 gap-3 md:grid-cols-4">
-        {tile("Sold", count("SOLD"), "in what is shown")}
-        {tile("Reservation", count("RESERVATION"), "not paid in full yet")}
-        {tile("Cancelled", count("CANCELLED"), "in what is shown")}
-        {tile("Sold for", peso(soldTotal), "agreed prices of the sold")}
+      <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
+        <StatCard icon={<CircleCheck />} tint="bg-emerald-600" label="Sold" value={count("SOLD")} sub="in what is shown" />
+        <StatCard icon={<Clock />} tint="bg-blue-600" label="Reservation" value={count("RESERVATION")} sub="not paid in full yet" />
+        <StatCard icon={<Ban />} tint="bg-red-600" label="Cancelled" value={count("CANCELLED")} sub="in what is shown" />
+        <StatCard icon={<Wallet />} tint="bg-violet-600" label="Sold for" value={peso(soldTotal)} sub="agreed prices of the sold" />
       </div>
 
       <div className="space-y-3 rounded-xl p-3 ring-1 ring-foreground/10 sm:p-4">
@@ -57,7 +50,7 @@ export function SoldBoard({ rows, canOpenDocs }: { rows: SoldRow[]; canOpenDocs:
         </div>
         <div className="flex flex-wrap gap-1.5" role="group" aria-label="Status">
           {statuses.map((s) => (
-            <button key={s} type="button" aria-pressed={f.status.includes(s)} onClick={() => set({ status: f.status.includes(s) ? f.status.filter((x) => x !== s) : [...f.status, s] })} className={`rounded-full border px-3 py-1 text-sm ${f.status.includes(s) ? "border-primary bg-primary/10 font-medium" : "hover:bg-muted"}`}>{s} <span className="text-muted-foreground">{rows.filter((r) => r.status === s).length}</span></button>
+            <button key={s} type="button" aria-pressed={f.status.includes(s)} onClick={() => set({ status: f.status.includes(s) ? f.status.filter((x) => x !== s) : [...f.status, s] })} className={`rounded-full border px-3 py-1 text-sm ${f.status.includes(s) ? "border-foreground/25 bg-secondary font-medium" : "bg-background hover:bg-muted"}`}>{s} <span className="text-muted-foreground">{rows.filter((r) => r.status === s).length}</span></button>
           ))}
         </div>
         <div className="flex flex-wrap items-center gap-3 text-sm text-muted-foreground">
@@ -69,14 +62,13 @@ export function SoldBoard({ rows, canOpenDocs }: { rows: SoldRow[]; canOpenDocs:
 
       <div className="overflow-x-auto rounded-xl ring-1 ring-foreground/10">
         <table className="w-full min-w-[60rem] text-sm">
-          <thead className="bg-muted/50 text-left text-xs tracking-wide text-muted-foreground uppercase"><tr>{["Month", "Plate", "Car", "Agreed", "Balance", "Reserved", "Status", "Sales", "Release"].map((h) => <th key={h} className="px-3 py-2 font-medium">{h}</th>)}</tr></thead>
+          <thead className="bg-muted/50 text-left text-xs tracking-wide text-muted-foreground uppercase"><tr>{["Month", "Car", "Agreed", "Balance", "Reserved", "Status", "Sales", "Release"].map((h) => <th key={h} className="px-3 py-2 font-medium">{h}</th>)}</tr></thead>
           <tbody className="divide-y">
             {shown.map((r) => (
               <Fragment key={key(r)}>
                 <tr className="cursor-pointer hover:bg-muted/40" onClick={() => setOpen(open === key(r) ? null : key(r))} aria-expanded={open === key(r)}>
                   <td className="px-3 py-2 whitespace-nowrap text-muted-foreground">{r.month}</td>
-                  <td className="px-3 py-2 font-mono text-xs">{r.plateDisplay}</td>
-                  <td className="px-3 py-2 font-medium">{[r.year, r.make, r.model, r.trans].filter(Boolean).join(" ")}</td>
+                  <td className="px-3 py-2"><span className="block font-medium">{[r.year, r.make, r.model, r.trans].filter(Boolean).join(" ")}</span><span className="block font-mono text-xs text-muted-foreground">{r.plateDisplay}</span></td>
                   <td className="px-3 py-2 tabular-nums">{peso(r.agreedPrice)}</td>
                   <td className="px-3 py-2 tabular-nums">{peso(r.balance)}</td>
                   <td className="px-3 py-2 whitespace-nowrap">{day(r.reservedOn)}</td>
@@ -85,7 +77,7 @@ export function SoldBoard({ rows, canOpenDocs }: { rows: SoldRow[]; canOpenDocs:
                   <td className="max-w-56 truncate px-3 py-2 text-muted-foreground" title={r.release}>{r.release || "—"}</td>
                 </tr>
                 {open === key(r) && (
-                  <tr className="bg-muted/20"><td colSpan={9} className="px-3 py-3">
+                  <tr className="bg-muted/20"><td colSpan={8} className="px-3 py-3">
                     <dl className="grid gap-x-6 gap-y-2 text-sm sm:grid-cols-2 lg:grid-cols-4">
                       {([
                         ["Selling price", peso(r.sellingPrice)], ["Reservation", peso(r.reservation)], ["Partial payment", peso(r.partial)], ["Full payment", `${peso(r.full)}${r.fullPaidOn ? ` · ${day(r.fullPaidOn)}` : ""}`],
@@ -98,7 +90,7 @@ export function SoldBoard({ rows, canOpenDocs }: { rows: SoldRow[]; canOpenDocs:
                 )}
               </Fragment>
             ))}
-            {shown.length === 0 && <tr><td colSpan={9} className="px-3 py-6 text-center text-muted-foreground">No row matches.</td></tr>}
+            {shown.length === 0 && <tr><td colSpan={8} className="px-3 py-6 text-center text-muted-foreground">No row matches.</td></tr>}
           </tbody>
         </table>
       </div>

@@ -4,6 +4,7 @@ import { useMemo, useState } from "react";
 import Link from "next/link";
 import { Search } from "lucide-react";
 import { DealStatusBadge } from "@/components/shared/status-badge";
+import { CarName } from "@/components/shared/car-name";
 import { Input } from "@/components/ui/input";
 import { NativeSelect } from "@/components/ui/native-select";
 import { cn } from "@/lib/utils";
@@ -18,6 +19,8 @@ export interface BoardDeal {
   dealNo: string;
   unitName: string;
   plates: string;
+  /** the car's body type, for its outline */
+  body: string;
   buyerName: string;
   createdByName: string;
   saleType: "cash" | "financing";
@@ -55,9 +58,9 @@ export function DealsBoard({ deals, today }: { deals: BoardDeal[]; today: string
   return (
     <div className="space-y-4">
       <div className="flex flex-wrap items-center gap-3">
-        <div className="relative w-full max-w-sm">
+        <div className="relative w-full sm:max-w-sm">
           <Search className="pointer-events-none absolute top-1/2 left-2.5 size-4 -translate-y-1/2 text-muted-foreground" aria-hidden />
-          <Input value={q} onChange={(e) => setQ(e.target.value)} placeholder="Search buyer, plate, car, receipt no. or salesperson" className="pl-8" aria-label="Search deals" />
+          <Input value={q} onChange={(e) => setQ(e.target.value)} placeholder="Buyer, plate, car, receipt, salesperson" className="pl-8" aria-label="Search deals" />
         </div>
         <div><NativeSelect value={month} onChange={(e) => setMonth(e.target.value)} aria-label="Filter by month">
           <option value="all">All months</option>
@@ -78,7 +81,7 @@ export function DealsBoard({ deals, today }: { deals: BoardDeal[]; today: string
         <p className="rounded-xl border p-10 text-center text-muted-foreground">No deals match. Try another word or filter.</p>
       ) : (
         <>
-        <ul className="space-y-3 lg:hidden">
+        <ul className="grid grid-cols-1 gap-3 md:grid-cols-2 xl:hidden">
           {rows.map((d) => (
             <li key={d.id}>
               <Link href={d.href} className="block space-y-3 rounded-xl p-4 ring-1 ring-foreground/10 active:bg-muted/50">
@@ -100,25 +103,24 @@ export function DealsBoard({ deals, today }: { deals: BoardDeal[]; today: string
             </li>
           ))}
         </ul>
-        <div className="hidden overflow-x-auto rounded-xl ring-1 ring-foreground/10 lg:block">
+        <div className="hidden overflow-x-auto rounded-xl ring-1 ring-foreground/10 xl:block">
           <table className="w-full text-sm">
             <thead className="bg-muted/50 text-left text-xs tracking-wide text-muted-foreground uppercase">
-              <tr>{["Car", "Buyer", "Sale", "Price", "Received", "Balance", "Due", "Status", "Receipts"].map((h, i) => <th key={h} className={cn("px-4 py-2.5 font-medium", i >= 3 && i <= 5 && "text-right")}>{h}</th>)}</tr>
+              <tr>{["Car", "Buyer", "Sale", "Price", "Received", "Balance", "Due", "Status"].map((h, i) => <th key={h} className={cn("px-4 py-2.5 font-medium", i >= 3 && i <= 5 && "text-right")}>{h}</th>)}</tr>
             </thead>
             <tbody>
               {rows.map((d) => (
                 <tr key={d.id} className="border-t hover:bg-muted/40">
-                  <td className="px-4 py-3"><Link href={d.href} className="font-medium underline-offset-2 hover:underline">{d.unitName}</Link><p className="font-mono text-xs text-muted-foreground">{d.plates}</p></td>
+                  <td className="px-4 py-3"><CarName body={d.body} name={d.unitName} plate={d.plates} href={d.href} /></td>
                   <td className="px-4 py-3">{d.buyerName}<p className="text-xs text-muted-foreground">{d.createdByName}</p></td>
                   <td className="px-4 py-3">{d.saleType === "financing" ? <>Financing<p className="text-xs text-muted-foreground">{d.institution}</p></> : "Cash"}</td>
                   <td className="px-4 py-3 text-right tabular-nums whitespace-nowrap">{formatPeso(d.price)}</td>
-                  <td className="px-4 py-3 text-right tabular-nums whitespace-nowrap">{formatPeso(d.received)}</td>
+                  <td className="px-4 py-3 text-right tabular-nums whitespace-nowrap">{formatPeso(d.received)}<p className="text-xs text-muted-foreground">{d.receiptCount} {d.receiptCount === 1 ? "receipt" : "receipts"}</p></td>
                   <td className={cn("px-4 py-3 text-right font-semibold tabular-nums whitespace-nowrap", d.status === "overdue" && "text-destructive")}>{d.status === "cancelled" ? "—" : formatPeso(Math.max(0, d.balance))}{d.lieuText && <p className="text-xs font-normal text-muted-foreground">{d.lieuText}</p>}</td>
-                  <td className="px-4 py-3">
+                  <td className="px-4 py-3 whitespace-nowrap">
                     {d.status === "cancelled" || d.balance <= 0 ? "—" : d.dueDate ? <>{formatDate(d.dueDate)}<p className={cn("text-xs", d.status === "overdue" ? "text-destructive" : "text-muted-foreground")}>{relativeDay(d.dueDate, today)}</p></> : (d.dueText ?? "No date")}
                   </td>
                   <td className="px-4 py-3"><DealStatusBadge status={d.status} /></td>
-                  <td className="px-4 py-3">{d.receiptCount}</td>
                 </tr>
               ))}
             </tbody>

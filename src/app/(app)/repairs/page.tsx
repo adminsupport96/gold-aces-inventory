@@ -4,9 +4,11 @@ import { PageSkeleton } from "@/components/shared/page-skeleton";
 import { requireModule } from "@/lib/auth";
 import { editsCars, isSuper } from "@/lib/roles";
 import { manilaToday } from "@/lib/dates";
+import { loadBodies } from "@/lib/cars/bodies";
 import { loadRepairs } from "@/lib/repairs/server";
 import { docsDb } from "@/lib/docsbible/review-server";
 import { botStateAction } from "./bot-actions";
+import { FOLDS } from "../documents/[plate]/fold-card";
 import { ChainPanel } from "./chain-panel";
 import { PeoplePanel } from "./people-panel";
 import { loadChain } from "@/lib/repairs/approval-chain";
@@ -22,21 +24,24 @@ async function Content() {
   const canDecide = editsCars(user.role);
   const sup = isSuper(user.role);
   // everything is asked at the same time
-  const [repairs, peopleRows, chainRows, candidates, webhook] = await Promise.all([
+  const [repairs, peopleRows, chainRows, candidates, webhook, bodies] = await Promise.all([
     loadRepairs(),
     sup ? docsDb().from("repair_people").select("tg_id, name, role").eq("active", true).order("name").then((r) => r.data ?? []) : null,
     sup ? loadChain().catch(() => []) : null,
     sup ? loadChainChoices().catch(() => []) : null,
     sup && process.env.REPAIRS_TELEGRAM_BOT_TOKEN ? botStateAction() : null,
+    loadBodies(),
   ]);
   const people = peopleRows ? peopleRows.map((p) => ({ tgId: Number(p.tg_id), name: p.name as string, role: p.role as string })) : null;
   const chain = chainRows && candidates ? { initial: chainRows.map((c) => ({ userId: c.userId, waitMinutes: c.waitMinutes })), candidates } : null;
   return (
     <>
       <PageHeader title="Repairs" description="Repair reports for every car." />
-      {chain && <ChainPanel candidates={chain.candidates} initial={chain.initial} />}
-      {people && <PeoplePanel people={people} botReady={!!process.env.REPAIRS_TELEGRAM_BOT_TOKEN} webhook={webhook} />}
-      <RepairsBoard repairs={repairs} today={manilaToday()} canDecide={canDecide} />
+      <RepairsBoard repairs={repairs} today={manilaToday()} canDecide={canDecide} bodies={Object.fromEntries(repairs.map((r) => [r.plate, bodies.get(r.plate) ?? ""]))} />
+      {(chain || people) && <div className={FOLDS}>
+        {chain && <ChainPanel candidates={chain.candidates} initial={chain.initial} />}
+        {people && <PeoplePanel people={people} botReady={!!process.env.REPAIRS_TELEGRAM_BOT_TOKEN} webhook={webhook} />}
+      </div>}
     </>
   );
 }

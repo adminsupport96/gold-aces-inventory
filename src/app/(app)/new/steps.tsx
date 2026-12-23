@@ -1,7 +1,7 @@
 "use client";
 
 import { useState } from "react";
-import { Banknote, Bold, CircleCheck, CircleDollarSign, Coins, HandCoins, Landmark, List, Minus, Pencil, Plus, Search, ShieldCheck, Trash2, TriangleAlert } from "lucide-react";
+import { Banknote, Bold, CarFront, CircleCheck, CircleDollarSign, Coins, HandCoins, Landmark, List, Minus, Pencil, Plus, Search, ShieldCheck, Trash2, TriangleAlert } from "lucide-react";
 import { LedgerView, SourcesView } from "@/components/deal/ledger-view";
 import { FormField } from "@/components/shared/form-field";
 import { Button } from "@/components/ui/button";
@@ -17,6 +17,8 @@ import { KIND_LABELS, type FormState, type MethodRow, type PaymentKind, type Uni
 import { formatDate } from "@/lib/dates";
 import { formatPeso, toCentavos } from "@/lib/rules/money";
 import { cn } from "@/lib/utils";
+import { paintOf } from "../cars/car-art";
+import { CardIcon } from "../documents/[plate]/card-icon";
 import { BuyerPicker } from "./buyer-picker";
 import { showMobile } from "@/lib/buyers/model";
 import { brandOf, emptyMethod, emptyUnit, prettyPhone, switchDpMode, switchFeeMode, type DpMode, type FeeMode, type FinUi } from "./form-state";
@@ -50,8 +52,9 @@ function LieuNote({ s }: { s: FormState }) {
   );
 }
 const Warn = ({ list }: { list: string[] }) => (<>{list.map((w) => <p key={w} className="flex gap-2 rounded-lg bg-amber-50 p-3 text-sm text-amber-900 dark:bg-amber-500/10 dark:text-amber-200"><TriangleAlert className="mt-0.5 size-4 shrink-0" aria-hidden />{w}</p>)}</>);
-const Title = ({ icon, title, desc }: { icon: React.ReactNode; title: string; desc: string }) => (
-  <CardHeader><div className="flex items-center gap-3"><span className="grid size-8 place-items-center rounded-lg bg-muted">{icon}</span><div><CardTitle>{title}</CardTitle><p className="text-sm text-muted-foreground">{desc}</p></div></div></CardHeader>
+/** A card's first line: its colored icon, its name and what it is for. */
+const Title = ({ icon, tint, title, desc, children }: { icon: React.ReactNode; tint: string; title: string; desc?: string; children?: React.ReactNode }) => (
+  <CardHeader className="block"><div className="flex min-h-8 items-center gap-3"><CardIcon tint={tint}>{icon}</CardIcon><div className="min-w-0 flex-1 lg:flex lg:flex-wrap lg:items-baseline lg:gap-x-2"><CardTitle>{title}</CardTitle>{desc && <p className="text-sm text-muted-foreground">{desc}</p>}</div>{children}</div></CardHeader>
 );
 
 // ======================= 1. Buyer =======================
@@ -59,7 +62,7 @@ export function StepBuyer({ ctx }: { ctx: Ctx }) {
   const { s, set } = ctx;
   const digits = s.contact.replace(/\D/g, "");
   return (
-    <Card><Title icon={<ShieldCheck className="size-4" />} title="Who is paying" desc="The buyer and how to reach them" />
+    <Card><Title icon={<ShieldCheck />} tint="bg-indigo-600" title="Who is paying" desc="The buyer and how to reach them" />
       <CardContent className="grid gap-4 sm:grid-cols-6">
         <div className="sm:col-span-2"><FormField id="receiptNo" label="Receipt No." hint="Given by the app when you save."><Input id="receiptNo" className="font-mono" value={s.receiptNo} readOnly aria-readonly /></FormField></div>
         <div className="sm:col-span-2"><FormField id="date" label="Date"><Input id="date" type="date" value={s.date} onChange={(e) => set({ date: e.target.value })} /></FormField></div>
@@ -81,7 +84,7 @@ function UnitCard({ ctx, i }: { ctx: Ctx; i: number }) {
   const [picker, setPicker] = useState(false);
   const [manual, setManual] = useState(inventory.length === 0);
   const [typedPlate, setTypedPlate] = useState(false);
-  const [otherColor, setOtherColor] = useState(false);
+  const [otherColor, setOtherColor] = useState(false), [colorList, setColorList] = useState(false); // typing the color; the list opened again to change it
   const update = (p: Partial<UnitInput>) => set({ units: s.units.map((x, j) => (j === i ? { ...x, ...p } : x)) });
   const usedElsewhere = new Set(s.units.filter((_, j) => j !== i).map((x) => x.plate.replace(/[^A-Za-z0-9]/g, "").toUpperCase()));
   const same = inventory.filter((x) => x.makeType === u.makeType);
@@ -89,9 +92,7 @@ function UnitCard({ ctx, i }: { ctx: Ctx; i: number }) {
   // a common color the brand already lists under its own name is shown once, with the brand's colors
   const commonColors = settings.colors.common.filter(([c]) => !brandColors.some(([b]) => b.toLowerCase() === c.toLowerCase()));
   const allColors = [...brandColors, ...commonColors];
-  const customColor = u.color !== "" && !allColors.some(([c]) => c === u.color);
-  const showOther = otherColor || customColor;
-  const chip = ([c, hex]: [string, string]) => <Chip key={c} selected={u.color === c} dot={hex} onClick={() => { update({ color: u.color === c ? "" : c }); setOtherColor(false); }}>{c}</Chip>;
+  const chip = ([c, hex]: [string, string]) => <Chip key={c} selected={u.color === c} dot={hex} onClick={() => { update({ color: u.color === c ? "" : c }); setOtherColor(false); setColorList(false); }}>{c}</Chip>;
   const plateOk = !u.plate || /^[A-Z]{3}\s?\d{3,4}$/.test(u.plate.toUpperCase());
 
   function pick(makeType: string, only: InvUnit | null) {
@@ -103,8 +104,8 @@ function UnitCard({ ctx, i }: { ctx: Ctx; i: number }) {
 
   return (
     <Card>
-      <CardHeader><div className="flex items-center gap-3"><span className="grid size-8 place-items-center rounded-lg bg-muted"><Search className="size-4" /></span><div><CardTitle>{n > 1 ? `Unit ${i + 1} of ${n}` : "Vehicle"}</CardTitle><p className="text-sm text-muted-foreground">Description of the car</p></div>
-        <Button type="button" size="sm" variant="outline" className="ml-auto" onClick={() => setPicker(true)}><Search /> Search inventory</Button></div></CardHeader>
+      <Title icon={<CarFront />} tint="bg-blue-600" title={n > 1 ? `Unit ${i + 1} of ${n}` : "Vehicle"}>
+        <Button type="button" size="sm" variant="outline" onClick={() => setPicker(true)}><Search /> Search inventory</Button></Title>
       <CardContent className="grid gap-4 sm:grid-cols-6">
         <div className="sm:col-span-4"><FormField id={unitFieldId(i, "makeType")} label="Make / type" error={bad(ctx, unitFieldId(i, "makeType")) ? "Required" : undefined}
           hint={manual ? undefined : u.makeType ? `${same.filter((x) => x.status === "Available").length} in stock` : undefined}>
@@ -122,11 +123,17 @@ function UnitCard({ ctx, i }: { ctx: Ctx; i: number }) {
           ) : <Input id={unitFieldId(i, "plate")} className="font-mono uppercase" value={u.plate} onChange={(e) => update({ plate: e.target.value.toUpperCase() })} placeholder="ABC1234" />}</FormField></div>
         <div className="space-y-2 sm:col-span-6" id={unitFieldId(i, "color")} tabIndex={-1}>
           <Label>Color{bad(ctx, unitFieldId(i, "color")) && <span className="ml-2 text-xs font-normal text-destructive">Required</span>}</Label>
-          {brandColors.length > 0 && <><p className="text-xs text-muted-foreground">{brand} factory colors</p><div className="flex flex-wrap gap-1.5">{brandColors.map(chip)}</div></>}
-          <p className="text-xs text-muted-foreground">{brandColors.length ? "Other common car colors" : "Common car colors"}</p>
-          <div className="flex flex-wrap gap-1.5">{commonColors.map(chip)}<Chip dashed selected={showOther} onClick={() => setOtherColor(!otherColor)}><Pencil className="size-3.5" />Other, type your own</Chip></div>
-          {showOther && <Input aria-label="Color name" className="max-w-sm" value={customColor ? u.color : ""} onChange={(e) => update({ color: e.target.value })} placeholder="Type the color name" />}
-          <p className="text-xs text-muted-foreground">{brand ? `${brand}'s own color names. Do the papers say something else? Choose Other.` : "Pick the make and type to see its colors."}</p>
+          {!colorList && (u.color || otherColor) ? (
+            <div className="flex max-w-md items-center gap-2">
+              <span className="size-6 shrink-0 rounded-full ring-1 ring-foreground/20" style={{ background: allColors.find(([c]) => c === u.color)?.[1] ?? paintOf(u.color) }} aria-hidden />
+              <Input aria-label="Color name" value={u.color} onFocus={() => setOtherColor(true)} onChange={(e) => update({ color: e.target.value })} placeholder="Type the color name" />
+              <Button type="button" variant="outline" onClick={() => setColorList(true)}>See the colors</Button>
+            </div>
+          ) : (<>
+            {brandColors.length > 0 && <><p className="text-xs text-muted-foreground">{brand} factory colors</p><div className="flex flex-wrap gap-1.5">{brandColors.map(chip)}</div></>}
+            <p className="text-xs text-muted-foreground">{brandColors.length ? "Other common car colors" : "Common car colors"}</p>
+            <div className="flex flex-wrap gap-1.5">{commonColors.map(chip)}<Chip dashed onClick={() => { setOtherColor(true); setColorList(false); }}><Pencil className="size-3.5" />Other, type your own</Chip></div>
+          </>)}
         </div>
       </CardContent>
       <InventoryPicker open={picker} onOpenChange={setPicker} units={inventory} onPick={pick} />
@@ -138,14 +145,12 @@ export function StepVehicles({ ctx }: { ctx: Ctx }) {
   const { s, set } = ctx, n = s.units.length;
   return (
     <>
-      <Card><Title icon={<Coins className="size-4" />} title="How many units" desc="Each unit gets its own description card" />
-        <CardContent className="flex items-center gap-3">
-          <Button type="button" size="icon" variant="outline" aria-label="Fewer units" disabled={n <= 1} onClick={() => set({ units: s.units.slice(0, n - 1) })}><Minus /></Button>
-          <b className="w-8 text-center text-lg" aria-live="polite">{n}</b>
-          <Button type="button" size="icon" variant="outline" aria-label="More units" disabled={n >= 10} onClick={() => set({ units: [...s.units, emptyUnit()] })}><Plus /></Button>
-          <p className="text-sm text-muted-foreground">Pick the make and type, then the plate.</p>
-        </CardContent></Card>
       {s.units.map((_, i) => <UnitCard key={i} ctx={ctx} i={i} />)}
+      <Card><Title icon={<Coins />} tint="bg-stone-600" title="How many units" desc="Each one gets its own card">
+          <Button type="button" size="icon" variant="outline" aria-label="Fewer units" disabled={n <= 1} onClick={() => set({ units: s.units.slice(0, n - 1) })}><Minus /></Button>
+          <b className="w-6 text-center text-lg" aria-live="polite">{n}</b>
+          <Button type="button" size="icon" variant="outline" aria-label="More units" disabled={n >= 10} onClick={() => set({ units: [...s.units, emptyUnit()] })}><Plus /></Button>
+        </Title></Card>
     </>
   );
 }
@@ -162,10 +167,10 @@ export function StepDeal({ ctx }: { ctx: Ctx }) {
   const dpIn = fin.dpMode === "percent" ? "%" : "₱";
   return (
     <>
-      <Card><Title icon={<Banknote className="size-4" />} title="Agreed price" desc={`The full price of the unit${s.units.length > 1 ? ` (all ${s.units.length} units)` : ""}`} />
+      <Card><Title icon={<Banknote />} tint="bg-green-700" title="Agreed price" desc={`The full price of the unit${s.units.length > 1 ? ` (all ${s.units.length} units)` : ""}`} />
         <CardContent><div className="max-w-xs"><FormField id="price" label="Agreed price" hint="Everything below is taken off this price." error={bad(ctx, "price") ? "Required" : undefined}><MoneyInput id="price" value={s.price} onChange={(v) => set({ price: v })} disabled={ctx.linked} /></FormField></div></CardContent></Card>
 
-      <Card><Title icon={<Landmark className="size-4" />} title="How the unit is paid" desc="Cash or financing" />
+      <Card><Title icon={<Landmark />} tint="bg-sky-700" title="How the unit is paid" desc="Cash or financing" />
         <CardContent className="space-y-5">
           <PickCards cols={2} label="How the unit is paid" value={s.sale} onChange={(v) => { set({ sale: v }); if (v === "financing" && !fin.feeTouched && !fin.feeIn.trim()) setFin({ ...fin, feeMode: "percent", feeIn: settings.feeStd, feeLock: null }); }}
             options={[{ value: "cash", title: "Cash", hint: "The buyer pays the whole price", icon: <Banknote className="size-5" /> }, { value: "financing", title: "Financing", hint: "A lender pays the loan", icon: <Landmark className="size-5" /> }]} />
@@ -210,7 +215,7 @@ export function StepDeal({ ctx }: { ctx: Ctx }) {
         </CardContent></Card>
 
       {settings.sections.trade && (
-        <Card><Title icon={<Coins className="size-4" />} title="Trade-in" desc="Is the buyer handing in a car?" />
+        <Card><Title icon={<Coins />} tint="bg-orange-600" title="Trade-in" desc="Is the buyer handing in a car?" />
           <CardContent className="space-y-4">
             <Seg label="Trade-in" value={s.hasTi ? "yes" : "no"} options={[["no", "No"], ["yes", "Yes, trade-in"]]} onChange={(v) => set({ hasTi: v === "yes" })} />
             {s.hasTi && (
@@ -230,7 +235,7 @@ export function StepDeal({ ctx }: { ctx: Ctx }) {
       )}
 
       {settings.sections.lieu && (
-        <Card><Title icon={<ShieldCheck className="size-4" />} title="In lieu of documents" desc="We keep the buyer's documents until they pay" />
+        <Card><Title icon={<ShieldCheck />} tint="bg-violet-600" title="In lieu of documents" desc="We keep the buyer's documents until they pay" />
           <CardContent className="space-y-4">
             <Switch checked={s.hasLieu} onChange={(v) => set({ hasLieu: v })} label="Hold the documents as collateral" hint="We hold the buyer's documents. This stays in the balance until they are transferred." />
             {s.hasLieu && <div className="grid max-w-xl gap-4 sm:grid-cols-2"><FormField id="lieuAmount" label="Amount to be paid after the documents are transferred" hint="Stays in the balance" error={bad(ctx, "lieuAmount") ? "Required" : undefined}><MoneyInput id="lieuAmount" value={s.lieuAmount} onChange={(v) => set({ lieuAmount: v })} /></FormField>
@@ -238,7 +243,7 @@ export function StepDeal({ ctx }: { ctx: Ctx }) {
           </CardContent></Card>
       )}
 
-      <Card><Title icon={<CircleDollarSign className="size-4" />} title="What the buyer pays" desc="Worked out from the price, the loan and the trade-in" />
+      <Card><Title icon={<CircleDollarSign />} tint="bg-teal-700" title="What the buyer pays" desc="Worked out from the price, the loan and the trade-in" />
         <CardContent className="space-y-3">
           {t.price ? <LedgerView ledger={ctx.ledger} stage="deal" showProof={false} /> : <p className="rounded-lg border border-dashed p-6 text-center text-sm text-muted-foreground">Enter the agreed price to see what the buyer pays.</p>}
           <Warn list={ctx.warnings.filter((w) => w.step === 3).map((w) => w.text)} />
@@ -256,8 +261,8 @@ export function StepPayment({ ctx }: { ctx: Ctx }) {
   const b = ctx.ledger.balance;
   return (
     <>
-      {ctx.isAdmin && settings.required.proofs && <label className="flex items-center gap-2 rounded-lg bg-muted/60 p-3 text-sm"><input type="checkbox" checked={s.skipProofs} onChange={(e) => set({ skipProofs: e.target.checked })} /> Save without proof photos (Admin only, for example past ARs)</label>}
-      <Card><Title icon={<HandCoins className="size-4" />} title="This payment" desc="What kind of payment, and how the money came in" />
+      {ctx.isAdmin && settings.required.proofs && <label className="flex items-center gap-2 rounded-xl bg-card p-3 text-sm ring-1 ring-foreground/10 lg:px-4"><input type="checkbox" className="size-4" checked={s.skipProofs} onChange={(e) => set({ skipProofs: e.target.checked })} /> Save without proof photos (Admin only, for example past ARs)</label>}
+      <Card><Title icon={<HandCoins />} tint="bg-green-700" title="This payment" desc="What kind of payment, and how the money came in" />
         <CardContent className="space-y-5">
           <LieuNote s={s} />
           <PickCards label="Kind of payment" value={s.kind} onChange={(kind: PaymentKind) => set({ kind })} options={[
@@ -296,7 +301,7 @@ export function StepPayment({ ctx }: { ctx: Ctx }) {
           <div className="space-y-1"><Label>The sum of pesos <span className="font-normal text-muted-foreground">written out automatically</span></Label><p className="rounded-lg bg-muted px-3 py-2 font-medium">{words(t.today) || "Fill in an amount above"}</p></div>
         </CardContent></Card>
 
-      <Card><Title icon={<Banknote className="size-4" />} title="Balance" desc="What is left after everything received" />
+      <Card><Title icon={<Banknote />} tint="bg-amber-700" title="Balance" desc="What is left after everything received" />
         <CardContent className="space-y-5">
           <div className="max-w-xs"><FormField id="earlier" label="Earlier payments" hint={ctx.linked ? "Every receipt already on this deal, counted for you." : ctx.earlierLocked ? "This is the first payment, so nothing was paid before. Press Edit if something was." : "Received before today, for example on a paper receipt."}><div className="flex gap-2"><MoneyInput id="earlier" value={s.earlier} onChange={(v) => set({ earlier: v })} disabled={ctx.linked || ctx.earlierLocked} />{ctx.earlierLocked && <Button type="button" variant="outline" onClick={ctx.unlockEarlier}><Pencil className="size-4" /> Edit</Button>}</div></FormField></div>
           {t.due < 0 && (
@@ -345,9 +350,9 @@ export function StepFinish({ ctx, confirmed, onConfirm }: { ctx: Ctx; confirmed:
   const b = ledger.balance;
   return (
     <>
-      <Card><Title icon={<Coins className="size-4" />} title="Payment details" desc="Compare every peso with the paper before saving." />
+      <Card><Title icon={<Coins />} tint="bg-green-700" title="Payment details" desc="Compare every peso with the paper before saving." />
         <CardContent className="space-y-4">
-          <details className="rounded-lg border p-3 text-sm"><summary className="cursor-pointer font-medium">How the math works <span className="font-normal text-muted-foreground">· the rules this page follows</span></summary>
+          <details className="rounded-lg border bg-background p-3 text-sm"><summary className="cursor-pointer font-medium">How the math works <span className="font-normal text-muted-foreground">· the rules this page follows</span></summary>
             <ol className="mt-3 list-decimal space-y-1.5 pl-5">
               <li><b>Agreed price</b> is the full price, all units together.</li>
               <li><b>Trade-in value</b> comes off the price. It is a car, not cash, so it is not in the balance.</li>
@@ -363,7 +368,7 @@ export function StepFinish({ ctx, confirmed, onConfirm }: { ctx: Ctx; confirmed:
         </CardContent></Card>
 
       {settings.sections.remarks && (
-        <Card><Title icon={<Pencil className="size-4" />} title="Remarks" desc="Only if there is something extra to write down" />
+        <Card><Title icon={<Pencil />} tint="bg-stone-600" title="Remarks" desc="Only if there is something extra to write down" />
           <CardContent className="space-y-4">
             <Switch checked={s.hasRem} onChange={(v) => set({ hasRem: v })} label="Add remarks" hint="Type it, or tap a ready-made line" />
             {s.hasRem && (
@@ -376,7 +381,7 @@ export function StepFinish({ ctx, confirmed, onConfirm }: { ctx: Ctx; confirmed:
               </div>
             )}
             <div className="space-y-2 border-t pt-4"><p className="text-xs font-medium tracking-wider text-muted-foreground uppercase">Standard notes</p>
-              <details className="rounded-lg border p-3"><summary className="cursor-pointer text-sm font-medium">{s.notes.filter((n) => n.on && n.text.trim()).length} standard notes will print <span className="font-normal text-muted-foreground">· tap to edit or switch off</span></summary>
+              <details className="rounded-lg border bg-background p-3"><summary className="cursor-pointer text-sm font-medium">{s.notes.filter((n) => n.on && n.text.trim()).length} standard notes will print <span className="font-normal text-muted-foreground">· tap to edit or switch off</span></summary>
                 <div className="mt-3 space-y-2">{s.notes.map((n, i) => (
                   <div key={i} className="flex items-center gap-2 rounded-lg border px-3 py-1.5"><input type="checkbox" aria-label="Print this note" checked={n.on} onChange={(e) => set({ notes: s.notes.map((x, j) => (j === i ? { ...x, on: e.target.checked } : x)) })} />
                     <input aria-label={`Note ${i + 1}`} className={cn("flex-1 bg-transparent text-sm outline-none", !n.on && "text-muted-foreground line-through")} value={n.text} onChange={(e) => set({ notes: s.notes.map((x, j) => (j === i ? { ...x, text: e.target.value } : x)) })} placeholder="Write the note" />
@@ -385,7 +390,7 @@ export function StepFinish({ ctx, confirmed, onConfirm }: { ctx: Ctx; confirmed:
           </CardContent></Card>
       )}
 
-      <Card><Title icon={<ShieldCheck className="size-4" />} title="Check before saving" desc="Read it back against the buyer's ID and the car's papers" />
+      <Card><Title icon={<ShieldCheck />} tint="bg-blue-600" title="Check before saving" desc="Read it back against the buyer's ID and the car's papers" />
         <CardContent className="space-y-3">
           {ctx.missing.length > 0 && <div className="rounded-lg bg-amber-50 p-3 text-sm text-amber-950 dark:bg-amber-500/10 dark:text-amber-100"><p className="flex gap-2"><TriangleAlert className="mt-0.5 size-4 shrink-0" aria-hidden /><span><b>Still to fill in:</b> {ctx.missing.map((m, i) => <span key={m.label}>{i > 0 && ", "}<button type="button" className="font-semibold underline" onClick={() => ctx.go(m.target, m.step)}>{m.label}</button></span>)}.</span></p></div>}
           <Warn list={ctx.warnings.map((w) => w.text)} />
@@ -396,7 +401,7 @@ export function StepFinish({ ctx, confirmed, onConfirm }: { ctx: Ctx; confirmed:
             {s.units.map((u, i) => cell(s.units.length > 1 ? `Unit ${i + 1}` : "Unit", <>{unitLines[i]}</>))}
             {cell("Agreed price", t.price ? formatPeso(t.price) : "", true)}{cell(b.label, t.price ? formatPeso(b.amount) : "", true)}{cell("Paid today", t.today ? formatPeso(t.today) : "", true)}
           </div>
-          <label className="mt-2 flex cursor-pointer items-center gap-3 rounded-lg border border-dashed p-3 font-medium"><input type="checkbox" className="size-5" checked={confirmed} onChange={(e) => onConfirm(e.target.checked)} />I checked every field above against the buyer and the paperwork.</label>
+          <label className="mt-2 flex cursor-pointer items-center gap-3 rounded-lg border bg-background p-3 font-medium"><input type="checkbox" className="size-5" checked={confirmed} onChange={(e) => onConfirm(e.target.checked)} />I checked every field above against the buyer and the paperwork.</label>
         </CardContent></Card>
     </>
   );

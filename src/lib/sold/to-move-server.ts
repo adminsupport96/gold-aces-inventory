@@ -14,6 +14,7 @@ import { soldSince, soldToMove, type SoldReport, type SoldToMove } from "./to-mo
 type Actor = { id: string; fullName: string | null; email: string; role: Role };
 const nameOf = (a: Actor) => a.fullName || a.email;
 const carText = (u: Record<string, unknown> | undefined) => (u ? [u.year_model, u.make, u.model_variant, u.color].filter(Boolean).join(" ") : "");
+const bodyOf = (u: Record<string, unknown> | undefined) => String(u?.body_type ?? "");
 
 async function openReports(plate?: string): Promise<SoldReport[]> {
   const db = createAdminClient() as unknown as SupabaseClient; // sold_reports and docs_units_current are not in the generated types
@@ -48,7 +49,7 @@ export async function openReportOf(plate: string): Promise<SoldReport | null> {
   return reports.find((r) => !arrival || r.reportedAt.slice(0, 10) >= arrival) ?? null;
 }
 
-export type SoldToMoveRow = SoldToMove & { car: string };
+export type SoldToMoveRow = SoldToMove & { car: string; body: string };
 
 /** The Sales Manager's list: reported cars until they are off PRICELIST and SOLD on the sold sheet, and sold cars still on PRICELIST. */
 export async function loadSoldToMove(): Promise<SoldToMoveRow[]> {
@@ -57,14 +58,14 @@ export async function loadSoldToMove(): Promise<SoldToMoveRow[]> {
     openReports(),
     loadSales(),
     priceListSheetOn() ? readPriceListValues() : Promise.resolve([] as string[][]),
-    allRows<Record<string, unknown>>((from, to) => db.from("docs_units_current").select("plate_no, year_model, make, model_variant, color, stock_state, arrival_date").order("id").range(from, to)),
+    allRows<Record<string, unknown>>((from, to) => db.from("docs_units_current").select("plate_no, year_model, make, model_variant, color, body_type, stock_state, arrival_date").order("id").range(from, to)),
   ]);
   const listed = new Set(priceList.map((r) => normalizePlate(r[8] || r[7] || "")).filter(Boolean));
   const byPlate = new Map((units.data ?? []).map((u) => [normalizePlate(u.plate_no), u]));
   const appSold = new Set([...byPlate].filter(([, u]) => u.stock_state === "Sold").map(([p]) => p));
   const arrived = new Map([...byPlate].filter(([, u]) => u.arrival_date).map(([p, u]) => [p, String(u.arrival_date)]));
   const sold = soldSince(soldRows, arrived);
-  return soldToMove(reports, listed, sold, appSold, arrived).map((r) => ({ ...r, car: carText(byPlate.get(r.plate)) }));
+  return soldToMove(reports, listed, sold, appSold, arrived).map((r) => ({ ...r, car: carText(byPlate.get(r.plate)), body: bodyOf(byPlate.get(r.plate)) }));
 }
 
 /** "Tell the Sales Manager it's sold": kept with who and when, and sent to the Sales Manager on Telegram. A car already reported is not reported twice. */
@@ -99,16 +100,16 @@ export async function withdrawSoldReport(id: string, actor: Actor): Promise<{ ok
   return error ? { ok: false, error: "It could not be taken back. Try again." } : { ok: true };
 }
 
-export type ReleasingRow = SoldReport & { car: string };
+export type ReleasingRow = SoldReport & { car: string; body: string };
 
 /** The document officer's page: the requests for the releasing docs, waiting first (oldest on top), then the ones given (newest on top). */
 export async function loadReleasing(): Promise<{ waiting: ReleasingRow[]; given: ReleasingRow[] }> {
   const db = createAdminClient() as unknown as SupabaseClient; // sold_reports and docs_units_current are not in the generated types
   const reports = await openReports();
   const plates = [...new Set(reports.map((r) => r.plate))];
-  const { data: units } = plates.length ? await db.from("docs_units_current").select("plate_no, year_model, make, model_variant, color").in("plate_no", plates) : { data: [] };
+  const { data: units } = plates.length ? await db.from("docs_units_current").select("plate_no, year_model, make, model_variant, color, body_type").in("plate_no", plates) : { data: [] };
   const byPlate = new Map((units ?? []).map((u) => [normalizePlate(u.plate_no as string), u as Record<string, unknown>]));
-  const rows = reports.map((r) => ({ ...r, car: carText(byPlate.get(r.plate)) }));
+  const rows = reports.map((r) => ({ ...r, car: carText(byPlate.get(r.plate)), body: bodyOf(byPlate.get(r.plate)) }));
   return {
     waiting: rows.filter((r) => !r.releasedAt).sort((a, b) => a.reportedAt.localeCompare(b.reportedAt)),
     given: rows.filter((r) => r.releasedAt).sort((a, b) => b.releasedAt!.localeCompare(a.releasedAt!)),

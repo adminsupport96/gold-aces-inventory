@@ -1,9 +1,10 @@
 "use client";
 
 import { useMemo, useState, useTransition } from "react";
-import Link from "next/link";
 import { toast } from "sonner";
-import { Check, Loader2, X } from "lucide-react";
+import { Check, Clock, EyeOff, Hourglass, Loader2, Search, Store, X } from "lucide-react";
+import { CarName } from "@/components/shared/car-name";
+import { StatCard } from "@/components/shared/stat-card";
 import { Pill } from "@/components/shared/status-badge";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -58,7 +59,7 @@ function Job({ r, today, canDecide }: { r: Repair; today: string; canDecide: boo
   );
 }
 
-function Report({ plate, jobs, today, canDecide, pending }: { plate: string; jobs: Repair[]; today: string; canDecide: boolean; pending: boolean }) {
+function Report({ plate, body, jobs, today, canDecide, pending }: { plate: string; body: string; jobs: Repair[]; today: string; canDecide: boolean; pending: boolean }) {
   const [busy, start] = useTransition();
   const [rejecting, setRejecting] = useState(false);
   const [reason, setReason] = useState("");
@@ -72,10 +73,9 @@ function Report({ plate, jobs, today, canDecide, pending }: { plate: string; job
   return (
     <section className="rounded-xl ring-1 ring-foreground/10">
       <header className="flex flex-wrap items-center gap-x-3 gap-y-1 border-b px-4 py-3 text-sm">
-        {first.unitId ? <Link href={`/documents/${plate}`} className="font-semibold underline-offset-2 hover:underline">{plate}</Link> : <span className="font-semibold">{plate}</span>}
-        {car && <span className="text-muted-foreground">{car}</span>}
+        <CarName body={body} name={car || plate} plate={plate} href={first.unitId ? `/documents/${plate}` : undefined} />
         {!first.unitId && <Pill tone="zinc">Not in Documents</Pill>}
-        {first.reportedBy && pending && <span className="text-muted-foreground">reported by {first.reportedBy}</span>}
+        {first.reportedBy && pending && <span className="text-muted-foreground">Reported by {first.reportedBy}</span>}
         {pending && canDecide && (
           <span className="ml-auto flex flex-wrap items-center gap-2">
             {rejecting ? (
@@ -99,7 +99,7 @@ function Report({ plate, jobs, today, canDecide, pending }: { plate: string; job
   );
 }
 
-export function RepairsBoard({ repairs, today, canDecide }: { repairs: Repair[]; today: string; canDecide: boolean }) {
+export function RepairsBoard({ repairs, today, canDecide, bodies = {} }: { repairs: Repair[]; bodies?: Record<string, string>; today: string; canDecide: boolean }) {
   const [tab, setTab] = useState<Tab>(repairs.some((r) => r.approval === "pending") ? "pending" : "open");
   const [q, setQ] = useState("");
   const [offOnly, setOffOnly] = useState(false);
@@ -115,26 +115,21 @@ export function RepairsBoard({ repairs, today, canDecide }: { repairs: Repair[];
     for (const r of mine) { const k = `${r.plate}|${r.key?.replace(/-\d+(-u\d+)?$/, "") ?? r.id}`; (by.get(k) ?? by.set(k, []).get(k)!).push(r); }
     return [...by.values()];
   }, [repairs, tab, q, offOnly]); // eslint-disable-line react-hooks/exhaustive-deps
-  const tile = (label: string, n: number, hint: string, tone: string, go?: () => void) => (
-    <button type="button" onClick={go} disabled={!go} className="rounded-xl p-3 text-left ring-1 ring-foreground/10 enabled:hover:bg-muted">
-      <p className="text-xs text-muted-foreground">{label}</p><p className={`text-2xl font-semibold tabular-nums ${tone}`}>{n}</p><p className="text-xs text-muted-foreground">{hint}</p>
-    </button>
-  );
   return (
     <div className="space-y-4">
       <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
-        {tile("Waiting for approval", counts.pending, "reports to decide", counts.pending ? "text-amber-700 dark:text-amber-300" : "", () => setTab("pending"))}
-        {tile("Off display", off.size, "cars not shown until repaired (or Unstated)", off.size ? "text-amber-700 dark:text-amber-300" : "", () => { setTab("open"); setOffOnly(true); })}
-        {tile("On display while repaired", onShow.size, "cars still for sale", "text-emerald-700 dark:text-emerald-300", () => { setTab("open"); setOffOnly(false); })}
-        {tile("Late", late.size, "cars with a job past its due date", late.size ? "text-red-700 dark:text-red-300" : "")}
+        <StatCard icon={<Hourglass />} tint="bg-orange-600" label="Waiting for approval" value={counts.pending} sub="reports to decide" onClick={() => setTab("pending")} />
+        <StatCard icon={<EyeOff />} tint="bg-zinc-500" label="Off display" value={off.size} sub="until repaired, or Unstated" onClick={() => { setTab("open"); setOffOnly(true); }} />
+        <StatCard icon={<Store />} tint="bg-emerald-600" label="On display while repaired" value={onShow.size} sub="cars still for sale" onClick={() => { setTab("open"); setOffOnly(false); }} />
+        <StatCard icon={<Clock />} tint="bg-red-600" label="Late" value={late.size} sub="cars past the due date" tone={late.size ? "text-red-700 dark:text-red-300" : ""} />
       </div>
       <div className="flex flex-wrap items-center gap-2">
-        {TABS.map(([t, label]) => <Button key={t} role="tab" aria-selected={tab === t} size="sm" variant={tab === t ? "default" : "outline"} onClick={() => setTab(t)}>{label} ({counts[t]})</Button>)}
+        {TABS.map(([t, label]) => <Button key={t} role="tab" aria-selected={tab === t} size="sm" variant={tab === t ? "default" : "outline"} onClick={() => setTab(t)}>{label} <span className="font-normal opacity-70">{counts[t]}</span></Button>)}
         {tab === "open" && <label className="flex items-center gap-2 text-sm"><input type="checkbox" className="size-4" checked={offOnly} onChange={(e) => setOffOnly(e.target.checked)} />Off display only</label>}
-        <Input aria-label="Search repairs" className="h-9 w-full sm:ml-auto sm:w-56" placeholder="Search plate or problem" value={q} onChange={(e) => setQ(e.target.value)} />
+        <div className="relative w-full sm:ml-auto sm:w-64"><Search className="pointer-events-none absolute top-1/2 left-2.5 size-4 -translate-y-1/2 text-muted-foreground" aria-hidden /><Input aria-label="Search repairs" className="pl-8" placeholder="Plate or problem" value={q} onChange={(e) => setQ(e.target.value)} /></div>
       </div>
       {!shown.length ? <p className="text-sm text-muted-foreground">Nothing here.</p> : (
-        <div className="space-y-4">{shown.map((jobs) => <Report key={jobs[0].id} plate={jobs[0].plate} jobs={jobs} today={today} canDecide={canDecide} pending={tab === "pending"} />)}</div>
+        <div className="space-y-4">{shown.map((jobs) => <Report key={jobs[0].id} plate={jobs[0].plate} body={bodies[jobs[0].plate] ?? ""} jobs={jobs} today={today} canDecide={canDecide} pending={tab === "pending"} />)}</div>
       )}
     </div>
   );

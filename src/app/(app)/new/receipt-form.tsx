@@ -3,11 +3,12 @@
 import { useEffect, useMemo, useRef, useState, useTransition } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { Check, ChevronLeft, ChevronRight, Loader2, Receipt as ReceiptIcon, Send } from "lucide-react";
+import { ChevronLeft, ChevronRight, Loader2, Receipt as ReceiptIcon, Send } from "lucide-react";
 import { toast } from "sonner";
 import { ReceiptPaper } from "@/components/receipt/receipt-paper";
 import { PaperZoom } from "@/components/receipt/paper-zoom";
 import { halfOf, MM } from "@/lib/paper";
+import { StepBar } from "@/components/shared/step-bar";
 import { ResponsiveDialog } from "@/components/shared/responsive-dialog";
 import { Button } from "@/components/ui/button";
 import type { AppSettings } from "@/lib/deal/settings";
@@ -26,7 +27,7 @@ import type { VoiceProposal } from "@/lib/voice/schema";
 export interface LiveDeal { id: string; dealNo: string; buyerName: string; plateNos: string[]; receiptCount: number; committed: number; balance: number }
 export interface ContinueDeal { id: string; dealNo: string; buyerName: string; committed: number; receiptCount: number; terms: Partial<FormState> }
 
-const STEPS = [["Buyer", "Who is paying"], ["Vehicle", "What they buy"], ["Deal", "Price, loan, trade-in"], ["Payment", "Money received"], ["Finish", "Check the math"]] as const;
+const STEPS = ["Buyer", "Vehicle", "Deal", "Payment", "Finish"];
 const norm = (p: string) => p.replace(/[^A-Za-z0-9]/g, "").toUpperCase();
 
 function initial(settings: AppSettings, today: string, cont: ContinueDeal | null, receiptNo: string, car?: InvUnit): { form: FormState; fin: FinUi } {
@@ -128,17 +129,10 @@ export function ReceiptForm({ receiptNo, userId, today, settings, inventory, liv
 
   return (
     <div className="space-y-5">
-      <ol className="grid grid-cols-5 gap-1.5 sm:gap-2" aria-label="Steps">
-        {STEPS.map(([name, hint], i) => {
-          const n = i + 1, done = visited.has(n) && n !== step && n < 5 && stepMissing(n) === 0, left = revealed.has(n) && n !== step && n < 5 ? stepMissing(n) : 0, active = n === step;
-          return (
-            <li key={name}><button type="button" onClick={() => show(n)} aria-current={active ? "step" : undefined}
-              className={cn("flex w-full flex-col items-center gap-1 rounded-lg border p-1.5 text-center transition-colors sm:flex-row sm:gap-2.5 sm:p-2.5 sm:text-left", active ? "border-primary bg-primary text-primary-foreground" : "hover:bg-muted")}>
-              <span className={cn("grid size-6 shrink-0 place-items-center rounded-full text-xs font-semibold", active ? "bg-primary-foreground/20" : done ? "bg-emerald-100 text-emerald-800" : "bg-muted")}>{done ? <Check className="size-3.5" /> : n}</span>
-              <span className="min-w-0 text-[11px] leading-tight font-medium sm:text-sm">{name}{left > 0 && <b className="ml-1 rounded-full bg-amber-100 px-1.5 py-0.5 text-[10px] font-semibold text-amber-900" title={`${left} still to fill in`}>{left}</b>}<small className={cn("hidden truncate text-xs font-normal sm:block", active ? "text-primary-foreground/70" : "text-muted-foreground")}>{hint}</small></span></button></li>
-          );
-        })}
-      </ol>
+      <StepBar label="Steps" at={step} onPick={show} steps={STEPS.map((name, i) => {
+        const n = i + 1, waiting = n < 5 ? stepMissing(n) : 0;
+        return { name, done: visited.has(n) && n < 5 && waiting === 0, left: revealed.has(n) && n !== step ? waiting : 0 };
+      })} />
 
       <div className="grid gap-6 xl:grid-cols-[minmax(0,1fr)_26rem] xl:items-start">
         <div className="min-w-0 space-y-5">
@@ -156,7 +150,7 @@ export function ReceiptForm({ receiptNo, userId, today, settings, inventory, liv
 
         <aside className="space-y-3 xl:sticky xl:top-6">
           <div className="overflow-hidden rounded-xl ring-1 ring-foreground/10">
-            <div className="flex items-center justify-between gap-2 px-4 py-3"><b className="text-sm font-medium">Live preview</b>
+            <div className="flex items-center justify-between gap-2 px-4 py-3"><b className="text-base font-medium">The receipt</b>
               <PaperZoom width={natural} height={naturalHeight}><ReceiptPaper state={s} company={settings.company} print={settings.print} copy={settings.copyNames[0] ?? "Customer's copy"} /></PaperZoom>
             </div>
             <div ref={wrap} className="relative overflow-hidden bg-neutral-200 dark:bg-neutral-800" style={{ height: `${Math.round(naturalHeight * scale + 24)}px` }}>
@@ -164,7 +158,7 @@ export function ReceiptForm({ receiptNo, userId, today, settings, inventory, liv
                 <ReceiptPaper state={s} company={settings.company} print={settings.print} copy={settings.copyNames[0] ?? "Customer's copy"} />
               </div>
             </div>
-            <p className="px-4 py-2.5 text-xs text-muted-foreground">How the receipt prints. It updates as you type.</p>
+            <p className="px-4 py-2.5 text-xs text-muted-foreground">It updates as you type.</p>
           </div>
         </aside>
       </div>
@@ -177,7 +171,7 @@ export function ReceiptForm({ receiptNo, userId, today, settings, inventory, liv
           {step < 3 && <span className="self-center text-muted-foreground">Step {step} of 5</span>}
           {step < 5 && (hereMissing.length > 0 ? <span className={cn("self-center rounded-full px-2.5 py-1 text-xs font-medium", revealed.has(step) ? "bg-amber-100 text-amber-900" : "bg-muted text-muted-foreground")} role="status">{hereMissing.length} to fill in{revealed.has(step) ? ", or press Next again to continue" : ""}</span> : <span className="self-center rounded-full bg-emerald-50 px-2.5 py-1 text-xs font-medium text-emerald-800" role="status">✓ This step is done</span>)}
         </div>
-        {step < 5 ? <Button size="lg" onClick={next}><span className="max-sm:hidden">Next: {STEPS[step][0]}</span><span className="sm:hidden">Next</span> <ChevronRight /></Button>
+        {step < 5 ? <Button size="lg" onClick={next}><span className="max-sm:hidden">Next: {STEPS[step]}</span><span className="sm:hidden">Next</span> <ChevronRight /></Button>
           : <Button size="lg" disabled={!canSend} onClick={send} title={missing.length ? "Fill in the missing fields first" : !confirmed ? "Tick the box to confirm you checked everything" : undefined}>{pending ? <Loader2 className="animate-spin" /> : <Send />} <span className="max-sm:hidden">Save the receipt</span><span className="sm:hidden">Save</span></Button>}
       </div>
 

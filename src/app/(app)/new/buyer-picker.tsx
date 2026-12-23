@@ -22,7 +22,7 @@ export function BuyerPicker({ chosen, onPick, onClear, missing }: { chosen: { na
   }, [q]);
 
   if (chosen) return (
-    <div className="flex flex-wrap items-start justify-between gap-3 rounded-lg border bg-muted/40 p-3 text-sm">
+    <div className="flex flex-wrap items-start justify-between gap-3 rounded-lg border bg-background p-3 text-sm">
       <div className="space-y-0.5"><p className="font-medium">{chosen.name}</p><p className="font-mono text-muted-foreground">{chosen.contact}</p><p className="text-muted-foreground">{chosen.address}</p></div>
       <Button type="button" size="sm" variant="outline" onClick={onClear}><X /> Change buyer</Button>
     </div>
@@ -38,7 +38,7 @@ export function BuyerPicker({ chosen, onPick, onClear, missing }: { chosen: { na
       </div>
       {error && <p role="alert" className="text-sm text-destructive">{error}</p>}
       {q.trim().length >= 2 && found && (found.length ? (
-        <ul className="divide-y rounded-lg border text-sm">{found.map((b) => (
+        <ul className="divide-y overflow-hidden rounded-lg border bg-background text-sm">{found.map((b) => (
           <li key={b.id}><button type="button" className="w-full p-2.5 text-left hover:bg-muted" onClick={() => onPick(b)}><span className="font-medium">{b.fullName}</span> <span className="font-mono text-muted-foreground">{showMobile(b.mobile)}</span><span className="block truncate text-xs text-muted-foreground">{b.address}</span></button></li>))}</ul>
       ) : !searching && <p className="text-sm text-muted-foreground">No match. Press <b>New buyer</b> and let the buyer fill it in.</p>)}
       {missing && <p className="text-sm text-destructive">Pick the buyer, or register a new one.</p>}

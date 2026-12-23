@@ -49,7 +49,7 @@ export function OrcrCheck({ fileId, kind, values: read, unsure, unavailable, cop
   });
 
   return (
-    <section aria-label={`Check the ${kind.toUpperCase()}`} className={cn("min-w-0 space-y-4 rounded-lg border-2 border-primary/30 p-3", copyOutside && "max-lg:border-0 max-lg:p-0 max-lg:pt-1")}>
+    <section aria-label={`Check the ${kind.toUpperCase()}`} className={cn("min-w-0 space-y-4 rounded-lg border-2 border-primary/30 p-3", copyOutside && "border-0 p-0 pt-1")}>
       <div className="space-y-1">
         <h3 className="flex items-center gap-2 font-medium"><ShieldCheck className="size-4 text-primary" aria-hidden /> Check the {kind === "cr" ? "CR" : "OR"} against the paper</h3>
         <p className="text-sm text-muted-foreground">
@@ -57,7 +57,7 @@ export function OrcrCheck({ fileId, kind, values: read, unsure, unavailable, cop
         </p>
       </div>
 
-      <div className={cn("grid gap-3", ROWS)}>
+      <div className={cn("grid gap-3", ROWS, copyOutside && "lg:grid-cols-2")}>
         {fields.map((f) => {
           const v = values[f] ?? "";
           const live = v.trim() ? checkOrcrValue(f, v) : null;

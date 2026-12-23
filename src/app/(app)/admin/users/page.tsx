@@ -1,4 +1,5 @@
 import { Suspense } from "react";
+import { Users } from "lucide-react";
 import { PageHeader } from "@/components/layout/page-header";
 import { PageSkeleton } from "@/components/shared/page-skeleton";
 import { Pill, type Tone } from "@/components/shared/status-badge";
@@ -10,6 +11,7 @@ import { ROLE_LABELS, isAdmin as adminRole, isSuper, roleFromDb, type Role } fro
 const PILL_TONE: Partial<Record<Role, Tone>> = { buying: "blue", documentation: "emerald", marketing: "purple", marketing_manager: "purple" };
 import { canManageUser } from "@/lib/user-rules";
 import { createAdminClient } from "@/lib/supabase/admin";
+import { CardIcon } from "../../documents/[plate]/card-icon";
 import { AccessDialog } from "./access-dialog";
 import { ActiveToggle } from "./active-toggle";
 import { AddUserButton } from "./add-user-button";
@@ -59,16 +61,16 @@ async function UsersContent() {
   return (
     <Card>
       <CardHeader>
-        <CardTitle className="flex flex-wrap items-center justify-between gap-2">All users ({users.length})<AddUserButton canMakeAdmin={isAdmin} /></CardTitle>
+        <CardTitle className="flex flex-wrap items-center gap-3"><CardIcon tint="bg-blue-600"><Users /></CardIcon><span className="flex-1">All users ({users.length})</span><AddUserButton canMakeAdmin={isAdmin} /></CardTitle>
       </CardHeader>
       <CardContent className="space-y-3">
         <ul className="-my-2 divide-y">
           {users.map((u) => (
             <li key={u.id} className="flex flex-wrap items-center justify-between gap-3 py-3">
-              <div className="min-w-0">
-                <p className="truncate font-medium">{u.name}</p>
-                <p className="truncate text-sm text-muted-foreground">{usernameOf(u.email)}</p>
-                <div className="mt-1 flex flex-wrap gap-1.5">
+              <div className="flex min-w-0 flex-wrap items-center gap-x-3 gap-y-1">
+                <span aria-hidden className="grid size-9 shrink-0 place-items-center rounded-full bg-secondary text-sm font-medium">{u.name.split(/\s+/).slice(0, 2).map((w) => w[0]).join("").toUpperCase()}</span>
+                <span className="min-w-0"><span className="block truncate font-medium">{u.name}</span><span className="block truncate text-sm text-muted-foreground">{usernameOf(u.email)}</span></span>
+                <div className="flex flex-wrap gap-1.5">
                   {isSuper(u.role) ? <Badge>Super Admin</Badge> : adminRole(u.role) ? <Badge variant="secondary">Admin</Badge> : <Pill tone={PILL_TONE[u.role] ?? "grey"}>{ROLE_LABELS[u.role]}</Pill>}
                   {u.disabled && <Pill tone="red">Disabled</Pill>}
                 </div>

@@ -1,6 +1,6 @@
 import { Suspense } from "react";
 import Link from "next/link";
-import { TriangleAlert } from "lucide-react";
+import { TriangleAlert, Users } from "lucide-react";
 import { PageHeader } from "@/components/layout/page-header";
 import { PageSkeleton } from "@/components/shared/page-skeleton";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
@@ -12,13 +12,14 @@ import { listSellers } from "@/lib/docs/sellers";
 import { formatManilaDateTime } from "@/lib/dates";
 import { seesBuyers, seesSellers } from "@/lib/roles";
 import { cn } from "@/lib/utils";
+import { CardIcon } from "../documents/[plate]/card-icon";
 
 // Buyers & Sellers (21 Dec 2026): the clients in one page, a tab each. Buyers are registered from New receipt; sellers are the cars' registered owners.
 
 export default function ClientsPage({ searchParams }: PageProps<"/buyers">) {
   return (
     <div className="space-y-6">
-      <PageHeader title="Buyers & Sellers" description="Buyers from receipts and sellers from each car's CR, with their contact details." />
+      <PageHeader title="Buyers & Sellers" description="Buyers from receipts, sellers from each car's CR." />
       <Suspense fallback={<PageSkeleton />}><Content searchParams={searchParams} /></Suspense>
     </div>
   );
@@ -39,8 +40,8 @@ async function Content({ searchParams }: { searchParams: PageProps<"/buyers">["s
   return (
     <div className="space-y-4">
       {tabs.length > 1 && (
-        <nav aria-label="Buyers or sellers" className="flex gap-1 border-b">
-          {tabs.map((t) => <Link key={t} href={`/buyers?tab=${t}`} aria-current={t === tab ? "page" : undefined} className={cn("-mb-px border-b-2 px-3 py-2 text-sm font-medium", t === tab ? "border-primary text-foreground" : "border-transparent text-muted-foreground hover:text-foreground")}>{t === "buyers" ? "Buyers" : "Sellers"}</Link>)}
+        <nav aria-label="Buyers or sellers" className="inline-flex rounded-full bg-secondary p-0.5">
+          {tabs.map((t) => <Link key={t} href={`/buyers?tab=${t}`} aria-current={t === tab ? "page" : undefined} className={cn("rounded-full px-5 py-1.5 text-sm font-medium", t === tab ? "bg-card text-foreground shadow-sm dark:bg-zinc-500" : "text-muted-foreground hover:text-foreground")}>{t === "buyers" ? "Buyers" : "Sellers"}</Link>)}
         </nav>
       )}
       {tab === "buyers" ? <Buyers /> : <Sellers />}
@@ -54,7 +55,7 @@ async function Buyers() {
   const rows = loaded.rows;
   return (
     <Card>
-      <CardHeader><CardTitle>{rows.length} {rows.length === 1 ? "buyer" : "buyers"}</CardTitle></CardHeader>
+      <CardHeader><CardTitle className="flex items-center gap-3"><CardIcon tint="bg-blue-600"><Users /></CardIcon>{rows.length} {rows.length === 1 ? "buyer" : "buyers"}</CardTitle></CardHeader>
       <CardContent>
         {rows.length ? (
           <Table>
@@ -85,7 +86,7 @@ async function Sellers() {
   const rows = loaded.rows;
   return (
     <Card>
-      <CardHeader><CardTitle>{rows.length} {rows.length === 1 ? "seller" : "sellers"}</CardTitle></CardHeader>
+      <CardHeader><CardTitle className="flex items-center gap-3"><CardIcon tint="bg-violet-600"><Users /></CardIcon>{rows.length} {rows.length === 1 ? "seller" : "sellers"}</CardTitle></CardHeader>
       <CardContent>
         {rows.length ? (
           <Table>

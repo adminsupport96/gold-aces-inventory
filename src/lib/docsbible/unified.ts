@@ -42,6 +42,8 @@ export interface UnifiedRow {
   /** the register row (null for a car that has a folder but is not in the register yet) */
   unitId: string | null;
   plate: string; plateDisplay: string; car: string;
+  /** the body type, for its outline (empty: not filled in) */
+  body: string;
   caseLabel: string; stage: StageKey; papers: { have: number; need: number } | null;
   flagged: boolean; decisions: number; files: number; location: "available" | "sold" | null;
   /** which Drive folder the car is in right now: Available units, Sold units, or none (no folder linked) */

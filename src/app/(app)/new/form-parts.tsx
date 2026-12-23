@@ -5,10 +5,10 @@ import { cn } from "@/lib/utils";
 /** Two or three buttons, one chosen (like a radio group). */
 export function Seg<T extends string>({ value, options, onChange, label, className }: { value: T; options: [T, string][]; onChange: (v: T) => void; label: string; className?: string }) {
   return (
-    <div role="radiogroup" aria-label={label} className={cn("inline-flex rounded-lg bg-muted p-0.5", className)}>
+    <div role="radiogroup" aria-label={label} className={cn("inline-flex rounded-full bg-secondary p-1", className)}>
       {options.map(([v, text]) => (
         <button key={v} type="button" role="radio" aria-checked={value === v} onClick={() => onChange(v)}
-          className={cn("rounded-md px-3 py-1 text-sm font-medium whitespace-nowrap transition-colors", value === v ? "bg-background text-foreground shadow-sm" : "text-muted-foreground hover:text-foreground")}>{text}</button>
+          className={cn("flex-1 rounded-full px-3 py-1 text-sm font-medium whitespace-nowrap transition-colors", value === v ? "bg-background text-foreground shadow-sm" : "text-muted-foreground hover:text-foreground")}>{text}</button>
       ))}
     </div>
   );
@@ -20,9 +20,9 @@ export function PickCards<T extends string>({ value, options, onChange, label, c
     <div role="radiogroup" aria-label={label} className={cn("grid gap-2", cols === 3 ? "sm:grid-cols-3" : "sm:grid-cols-2")}>
       {options.map((o) => (
         <button key={o.value} type="button" role="radio" aria-checked={value === o.value} onClick={() => onChange(o.value)}
-          className={cn("flex items-center gap-3 rounded-lg border p-3 text-left transition-colors", value === o.value ? "border-primary bg-primary text-primary-foreground" : "hover:bg-muted")}>
-          <span className={cn("grid size-9 shrink-0 place-items-center rounded-md", value === o.value ? "bg-primary-foreground/15" : "bg-muted")}>{o.icon}</span>
-          <span className="text-sm font-medium">{o.title}<span className={cn("block text-xs font-normal", value === o.value ? "text-primary-foreground/70" : "text-muted-foreground")}>{o.hint}</span></span>
+          className={cn("flex items-center gap-3 rounded-xl border bg-background p-3 text-left transition-colors", value === o.value ? "border-primary bg-primary/10 ring-1 ring-primary" : "hover:border-ring")}>
+          <span className={cn("grid size-9 shrink-0 place-items-center rounded-full", value === o.value ? "bg-primary text-primary-foreground" : "bg-muted")}>{o.icon}</span>
+          <span className="text-sm font-medium">{o.title}<span className="block text-xs font-normal text-muted-foreground">{o.hint}</span></span>
         </button>
       ))}
     </div>
@@ -32,7 +32,7 @@ export function PickCards<T extends string>({ value, options, onChange, label, c
 export function Chip({ selected, onClick, children, dot, dashed }: { selected?: boolean; onClick: () => void; children: React.ReactNode; dot?: string; dashed?: boolean }) {
   return (
     <button type="button" onClick={onClick} aria-pressed={selected}
-      className={cn("inline-flex items-center gap-1.5 rounded-full border px-3 py-1 text-sm font-medium transition-colors", selected ? "border-primary bg-primary text-primary-foreground" : "hover:bg-muted", dashed && !selected && "border-dashed text-muted-foreground hover:text-foreground")}>
+      className={cn("inline-flex items-center gap-1.5 rounded-full border px-3 py-1 text-sm font-medium transition-colors", selected ? "border-primary bg-primary text-primary-foreground" : "bg-background hover:border-ring", dashed && !selected && "border-dashed text-muted-foreground hover:text-foreground")}>
       {dot && <i className="size-3.5 rounded-full ring-1 ring-black/25" style={{ background: dot }} />}{children}
     </button>
   );

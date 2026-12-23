@@ -1,9 +1,10 @@
 "use client";
 
 import { useState, useTransition } from "react";
-import { ArrowDown, ArrowUp, X } from "lucide-react";
+import { ArrowDown, ArrowUp, ListOrdered, X } from "lucide-react";
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
+import { FoldCard } from "../documents/[plate]/fold-card";
 import { saveApprovalChainAction } from "./chain-actions";
 
 export interface ChainCandidate { userId: string; name: string; role: string; connected: boolean }
@@ -22,9 +23,8 @@ export function ChainPanel({ candidates, initial, open = false }: { candidates: 
   const save = () => start(async () => { const r = await saveApprovalChainAction(rows); if (r.ok) toast.success("Saved."); else toast.error(r.error); });
   const dirty = JSON.stringify(rows) !== JSON.stringify(initial);
   return (
-    <details open={open} className="rounded-xl ring-1 ring-foreground/10">
-      <summary className="cursor-pointer px-4 py-3 text-sm font-medium">Who approves repair reports on Telegram, in what order ({rows.length})</summary>
-      <div className="space-y-3 border-t px-4 py-4 text-sm">
+    <FoldCard id="approvers" icon={<ListOrdered />} tint="bg-blue-600" title="Who approves repair reports" hint="On Telegram, in this order" end={<span className="text-sm text-muted-foreground">{rows.length}</span>} open={open}>
+      <div className="space-y-3 px-4 text-sm">
         <p className="text-muted-foreground">A new report goes to the first person. If they don&apos;t answer in time, the next one is asked. Nothing is sent from 21:00 to 07:00. If the list is empty, everyone who can decide is told.</p>
         {rows.length > 0 && (
           <ol className="divide-y rounded-lg ring-1 ring-foreground/10">
@@ -57,6 +57,6 @@ export function ChainPanel({ candidates, initial, open = false }: { candidates: 
           <Button size="sm" disabled={busy || !dirty} onClick={save}>Save the order</Button>
         </div>
       </div>
-    </details>
+    </FoldCard>
   );
 }

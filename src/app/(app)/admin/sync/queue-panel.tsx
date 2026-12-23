@@ -1,10 +1,11 @@
-import { Bot } from "lucide-react";
+import { ListOrdered } from "lucide-react";
 import { Pill, type Tone } from "@/components/shared/status-badge";
 import { Button } from "@/components/ui/button";
 import { stageOfAction } from "@/lib/docs/bot-scan";
 import { BOTS, type BotName } from "@/lib/grokbot/client";
 import { BOT_NAME, workLabel } from "@/lib/grokbot/labels";
 import { queueSnapshot, type QueueRow } from "@/lib/grokbot/store";
+import { CardIcon } from "../../documents/[plate]/card-icon";
 import { cancelQueuedJobAction, retryScanAction } from "./grokbot-actions";
 
 const dur = (seconds: number | null) => (seconds === null ? "" : seconds < 90 ? `${seconds}s` : `${Math.round(seconds / 60)} min`);
@@ -18,8 +19,8 @@ export async function QueuePanel() {
   const order = (list: QueueRow[]) => [...list].sort((a, b) => (a.status === b.status ? b.priority - a.priority || a.createdAt.localeCompare(b.createdAt) : a.status === "sent" ? -1 : 1));
   return (
     <section className="space-y-3 rounded-xl p-4 ring-1 ring-foreground/10" aria-label="Grokbot queue">
-      <h2 className="flex items-center gap-2 text-base font-medium"><Bot className="size-4" aria-hidden /> Grokbot queue</h2>
-      <div className="grid gap-4">
+      <h2 className="flex items-center gap-3 text-base font-medium"><CardIcon tint="bg-indigo-600"><ListOrdered /></CardIcon> Grokbot queue</h2>
+      <div className="grid gap-4 xl:grid-cols-3">
         {BOTS.map((bot) => {
           const list = order(byBot(bot));
           return (

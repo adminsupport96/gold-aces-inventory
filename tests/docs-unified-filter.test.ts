@@ -3,7 +3,7 @@ import { filterUnified, inYear, yearsOf, type UnifiedRow } from "@/lib/docsbible
 
 const row = (plate: string, folder: UnifiedRow["folder"], stage: UnifiedRow["stage"] = "review", year: string | null = "2026"): UnifiedRow => ({
   payment: null, year,
-  unitId: plate, plate, plateDisplay: plate, car: `car ${plate}`, caseLabel: "Clean", stage, papers: null, flagged: false, decisions: 0, files: 1,
+  unitId: plate, plate, plateDisplay: plate, car: `car ${plate}`, body: "", caseLabel: "Clean", stage, papers: null, flagged: false, decisions: 0, files: 1,
   location: folder === "none" ? null : folder, folder, or: { state: "unknown", days: null }, buyer: null, complete: null, searchText: plate.toLowerCase(),
 });
 const rows = [row("AAA1111", "available"), row("BBB2222", "available", "approved"), row("CCC3333", "sold", "sold"), row("DDD4444", "none", "none")];

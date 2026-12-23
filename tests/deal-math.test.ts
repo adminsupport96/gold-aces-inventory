@@ -17,7 +17,7 @@ const input = (c: Case): MathInput => ({
   price: C(c.price), sale: c.fin ? "financing" : "cash", dp: C(c.dp ?? 0), fee: C(c.fee ?? 0), tradeIn: C(c.trade ?? 0),
   earlier: C(c.earlier ?? 0), today: C(c.cash ?? 0), payout: C(c.payout ?? 0), lieu: C(c.lieu ?? 0), monthly: 0, years: 0,
 });
-const info = { units: 1, institution: "BDO", tradeInText: "Old car", payRows: [], payoutProofs: 0, lieuUntilText: "" };
+const info = { units: 1, institution: "BDO", tradeInText: "Old car", payRows: [], lieuUntilText: "" };
 
 const named: [string, Case][] = [
   ["cash, nothing paid", { price: 500000 }],

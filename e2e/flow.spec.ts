@@ -1,5 +1,5 @@
 import { expect, test, type Browser, type Page } from "@playwright/test";
-import { PROOF, RECEIPT_PREFIX, adminClient, credentials } from "./support";
+import { RECEIPT_PREFIX, adminClient, credentials } from "./support";
 
 const NO = (n: number) => `${RECEIPT_PREFIX}-${n}`;
 
@@ -77,16 +77,7 @@ test("the whole flow: Sales fills in and saves, it is final at once, the numbers
 
   await sales.getByLabel("Due date").fill("2026-12-15"); // a balance is left, so a due date is needed
 
-  // sending without the proof is blocked
-  await next(sales, "Finish");
-  await sales.getByLabel(/I checked every field/).check();
-  await expect(sales.getByRole("button", { name: /Save the receipt/ })).toBeDisabled();
-  await expect(sales.getByText("Photo of the cash")).toBeVisible();
-
-  // attach the proof, and it can be sent
-  await sales.getByRole("button", { name: "Back" }).click();
-  await sales.locator("#cash-proof input[type=file]").setInputFiles(PROOF);
-  await expect(sales.getByText("✓ 1 attached")).toBeVisible();
+  // no proof is asked here: it is added on the car's Sale and transfer tab once the buyer has paid
   await next(sales, "Finish");
   await sales.getByLabel(/I checked every field/).check();
   await sales.getByRole("button", { name: /Save the receipt/ }).click();

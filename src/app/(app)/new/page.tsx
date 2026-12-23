@@ -4,9 +4,10 @@ import { PageHeader } from "@/components/layout/page-header";
 import { PageSkeleton } from "@/components/shared/page-skeleton";
 import { requireModule } from "@/lib/auth";
 import { salespeopleNames } from "@/lib/deal/salespeople";
-import { changesUnits, isAdmin, isSalesRole } from "@/lib/roles";
-import { getDeal, getSettings, listDeals, upcomingReceiptNo } from "@/lib/data";
+import { changesUnits, isSalesRole, seesSales } from "@/lib/roles";
+import { getDeal, getSettings, listDeals, receiptsOfDeal, upcomingReceiptNo } from "@/lib/data";
 import { manilaToday } from "@/lib/dates";
+import { paymentsAgain } from "@/lib/deal/payments";
 import { registerCarsOffTheList } from "@/lib/deal/cars";
 import { inventory } from "@/lib/inventory";
 import { withYear } from "@/lib/inventory/year";
@@ -36,8 +37,9 @@ async function Content({ searchParams }: { searchParams: PageProps<"/new">["sear
     committed: d.openingPaid + d.approvedPaid + d.pendingPaid, balance: d.balance,
   }));
   // Change unit, from the deal's page: a new AR for another car, with the same buyer and what they already paid
+  const paid = changing && found?.status === "open" ? (await receiptsOfDeal(found.id)).filter((r) => r.status === "approved") : [];
   const change: ChangeDeal | null = changing && found?.status === "open" ? {
-    id: found.id, dealNo: found.dealNo, buyerName: found.buyerName, contact: found.buyerContact ?? "", address: found.buyerAddress ?? "", paid: found.openingPaid + found.approvedPaid - found.approvedPayout,
+    id: found.id, dealNo: found.dealNo, buyerName: found.buyerName, contact: found.buyerContact ?? "", address: found.buyerAddress ?? "", paid: found.openingPaid + found.approvedPaid, opening: found.openingPaid, ...paymentsAgain(paid),
     from: found.units.map((u) => `${u.make_type} (${u.plate})`).join(", "), terms: found.terms,
   } : null;
   const cont: ContinueDeal | null = !changing && found && found.status === "open" ? {
@@ -50,5 +52,5 @@ async function Content({ searchParams }: { searchParams: PageProps<"/new">["sear
   ];
   const car = cont || change || !plate ? undefined : invUnits.find((u) => normalizePlate(u.plate) === plate && u.status === "Available"); // Sell this car, from Car Inventory
   const receiptNo = await upcomingReceiptNo(settings.print.firstReceiptNo).catch(() => "");
-  return <ReceiptForm key={cont?.id ?? change?.id ?? car?.plate ?? "new"} receiptNo={receiptNo} userId={user.id} today={manilaToday()} settings={settings} inventory={invUnits} liveDeals={live} continueDeal={cont} changeDeal={change} firstCar={car} isAdmin={isAdmin(user.role)} picksSeller={!isSalesRole(user.role)} salespeople={salespeople} voice={featureOn("VOICE_RECEIPT")} />;
+  return <ReceiptForm key={cont?.id ?? change?.id ?? car?.plate ?? "new"} receiptNo={receiptNo} today={manilaToday()} settings={settings} inventory={invUnits} liveDeals={live} continueDeal={cont} changeDeal={change} firstCar={car} seesSale={seesSales(user.role) && user.modules.includes("register")} picksSeller={!isSalesRole(user.role)} salespeople={salespeople} voice={featureOn("VOICE_RECEIPT")} />;
 }

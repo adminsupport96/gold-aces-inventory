@@ -25,7 +25,7 @@ The details of every feature, moved out of the README so the README stays short.
 
 | When | Status |
 |---|---|
-| Deal open (earnest / partial) | `RESERVED - DAVID 11/2 10%` |
+| Deal open (reservation / partial) | `RESERVED - DAVID 11/2 10%` |
 | Fully paid | `SOLD - DAVID 11/2 100%` |
 | Deal cancelled | with the sheet: nothing is written, a manager frees the car by hand; without it: status removed, other notes stay |
 
@@ -198,27 +198,33 @@ Switched off since 22 Dec 2026 (`SWITCHED_OFF` in `src/lib/features.ts`), with i
 
 ## How a receipt works
 
-Staff fill in the form by hand (Buyer, Vehicle, Deal, Payment, Finish), attach a proof for every payment, check
+Staff fill in the form by hand (Buyer, Vehicle, Deal, Payment, Finish), choose **Reservation** or **Full payment**, check
 the live receipt preview and save it. A saved receipt is final and counts in the deal's balance at once (the database
 marks it approved by itself, migration 44). Saving queues the Drive audit copy, Telegram and the car's status
 (see Background sync). An Admin can delete a whole transaction from its page (receipts, proofs, the audit and AR copies in Drive).
+
+**Proofs come after printing** (23 Dec 2026, migration `20261223000200_receipt_void_and_proofs.sql`): the form asks for none. The receipt is printed, the buyer pays, and the photos are added on the car's page, **Sale and transfer** tab, card **Receipts of the sale** (`sale-receipts-card.tsx`, `POST /api/docs/receipt-file`): one place for each payment, one for the copy the buyer signed (it also counts as the OUT documents' AR), one for a payout. A missing one shows in amber and stops nothing. They are kept in the car's folder and linked to their receipt (`folder_files.receipt_id`, `payment_id`).
+
+**Status on the price list:** a reservation writes `RESERVED - NAME 12/22` in PRICELIST's REMARKS, a deal with nothing left to pay writes `SOLD - NAME 12/22`. On the same card, **Fully paid** saves a receipt for the balance (paid one way; use Add a payment for two) and the car becomes SOLD. With a loan, SOLD waits until an Admin marks the loan released.
+
+**Trade-in:** the Buying team gets a Telegram message whose link opens Add a car with the plate and details filled in (`/documents/add?tradein=<deal>`). Cancelling such a deal warns that the traded car must be given back or bought.
 
 **Money rules** (the database function `submit_receipt` is the authority, `src/lib/deal/math.ts` only mirrors it
 for the screen; `tests/deal-math.test.ts` and `tests/db/manual-entry.test.ts` check both against an independent calculator):
 
 - Buyer pays us = (down payment for financing, or the price for cash) − trade-in + processing fee.
 - The trade-in is part of the down payment. If it is worth more than the buyer's share, we pay the buyer the
-  difference (needs a proof). Financing with a trade-in above the down payment is refused.
+  difference (its proof is added on the car's page). Financing with a trade-in above the down payment is refused.
 - Loan = price − down payment, paid to us by the lender. It is never part of the buyer's balance.
 - Processing fee (financing only) is paid by the buyer on top of the down payment, so it is part of the amount due.
   Default 7% of the loan; one button for no fee; "Other" takes any percent or peso amount and shows the other one.
-  Earnest money, the down payment and the fee all come off the same balance.
+  The reservation, the down payment and the fee all come off the same balance.
 - "In lieu of documents" is the amount the buyer still pays, on or before its date, once the documents are transferred. It stays in the balance (migration 72; before that it was taken off), never more than the buyer owes.
 - Balance = amount due − earlier payments − paid today + payout. An overpayment cannot be saved.
 - Always: price + fee = trade-in + loan + received − payout + balance.
 
 **Roles** (migration 49; the rules are in `src/lib/roles.ts` and `src/lib/navigation.ts`):
-- **Super Admin** (the owner): everything, including the administration tools: Settings (colors, banks, institutions, notes, phrases, required proofs...), Users, Sync jobs, the bot set-up, wiping test data. Settings live in one document (`app_settings`) and change the form at once.
+- **Super Admin** (the owner): everything, including the administration tools: Settings (colors, banks, institutions, notes, phrases...), Users, Sync jobs, the bot set-up, wiping test data. Settings live in one document (`app_settings`) and change the form at once.
 - **Admin**: every module (dashboard, activity log, reminders, Car Inventory, Car documents, Repairs), can edit, delete and add anything in them, but has no administration tools.
 - **Buying** (what Documentation was): the car papers, Car Inventory and Repairs to look at.
 - **Online Marketing**: Car Inventory, Car documents and Repairs, view only; no prices behind the quoted one, no sale or transfer records.
@@ -261,6 +267,8 @@ The only bot the app talks to now is the **scanner**: it reads the photos of a c
 ### The car page: one stage at a time
 
 **Clear this car's data** (Admin, Details tab, `remove-unit-server.ts`; was Remove this car until 23 Dec 2026): what the app saved on the car and its papers go, and **the car stays in the app for as long as it is on the sheet** (PRICELIST or a NEW UNITS tab), with only what its row says (`carFromSheet` in `mirror.ts`). Deleting its rows there too takes it out: an empty car leaves by itself, one that still has papers stays until an Admin clears it. A car on neither leaves the app at once. A car with no record that is on the sheet is made from its row when it is opened (`[plate]/from-sheet.tsx`), so its page is never a 404. Nothing is written to a sheet. The car's rows are archived (kept with who and when), its photo list, approvals and transmittal dropped, its open concerns and sold report closed; its repairs and history stay. Its Drive folder goes to the Drive trash with every file in it (`docs.trashFolder`: only a folder inside Available or Sold whose name carries that plate; 30 days to restore), so the car starts with an empty folder. If the folder cannot be trashed the car is still cleared and the person is told. A sold car, or one with an AR, cannot be cleared.
+
+**A car that was not added on Add a car (23 Dec 2026).** One that came from the price list sheet has a record and no Drive folder. Its page is the full one all the same (`folderRowOf` in `src/lib/docs/service.ts` stands in for the missing folder row, nothing is saved by looking): the IN and OUT documents, the seller type, the buying price, the seller, the forms. The first photo, IN or OUT, finds or makes the folder. Only a plate on several Drive folders asks a person to choose one. Take a photo works on a computer too: its camera opens inside the page.
 
 Each car in **Car documents** once showed a stage bar and a **Do this next** box, and a **What the scan checks** card: removed on 19 Dec 2026 (the owner: the app was too wordy); the page header's Next button stays. The page has two columns: on the left the photos (with **What the bot saw** under each: every document found, how sure the bot was, original or photocopy, damage, and the numbers and names it read), the papers needed, About the car; on the right the steps in order: Approval, the Sheets (Docs Bible and pricelist), the sold papers with the **Move to Sold** button, and the Handoff.
 
@@ -354,15 +362,16 @@ documents, other payment methods, earlier payments, several units, remarks and n
 
 ## Split and foreign payments
 
-One receipt takes any mix of payments (23 Dec 2026, `src/lib/deal/payments.ts`): cash, check, **Card** (bank, approval number, photo of the slip), **Foreign cash**, the e-wallets, bank transfer and others. Foreign cash, a bank transfer and any named method can be in another currency: tap **₱ PHP**, pick it, type the amount and the rate (pesos for one). The app works out the pesos, to the nearest whole peso, and the server works them out again on saving. The price, the balance and any payout stay in pesos. The AR, the deal page and the Drive copy say the currency and rate ("USD 5,000 at 58.00"). A rate far from the usual warns and never stops the save. A saved foreign payment's amount cannot be edited: void the receipt and make a new one. The agreed price is also shown in words as it is typed.
+One receipt takes any mix of payments (23 Dec 2026, `src/lib/deal/payments.ts`): cash, check, **Card** (bank, approval number), **Foreign cash**, the e-wallets, bank transfer and others. Foreign cash, a bank transfer and any named method can be in another currency: tap **₱ PHP**, pick it, type the amount and the rate (pesos for one). The app works out the pesos, to the nearest whole peso, and the server works them out again on saving. The price, the balance and any payout stay in pesos. The AR, the deal page and the Drive copy say the currency and rate ("USD 5,000 at 58.00"). A rate far from the usual warns and never stops the save. A saved foreign payment's amount cannot be edited: void the receipt and make a new one. The agreed price is also shown in words as it is typed.
 
 ## Cancel, change unit and back on sale
 
-All on the deal's page (23 Dec 2026, migration `20261223000100_change_unit.sql`):
+On the deal's page and on the car's Sale and transfer tab (23 Dec 2026, migrations `20261223000100_change_unit.sql` and `20261223000200_receipt_void_and_proofs.sql`):
 
-- **Cancel this deal:** the Sales team and the Admins (`cancelsDeals`), with a reason. The receipts stay on record, the car's open request for releasing docs is closed, and both managers get a Telegram message to put the car back on sale (and to get the releasing docs back if they were given).
-- **Change unit:** the Marketing Manager, the Sales Manager and the Admins (`changesUnits`). It opens Sell a car with the buyer and what they already paid filled in (`/new?change=<deal>`). Saving makes a new deal and a new AR marked **CHANGE UNIT REQUEST**, and closes the old deal, in one step (`change_unit`); the two deals link to each other (`deals.changed_from`). No payment is needed that day. Refused: the same car, a car in another open deal, a released loan, and a new car that costs less than what was already paid.
-- **Back on sale:** no button. A manager puts the car back on PRICELIST (or clears its REMARKS) by hand, and the app shows it as available by itself. The app never writes the sold units sheet.
+- **Cancel this deal:** the Sales team and the Admins (`cancelsDeals`), with a reason. The receipts are marked VOID and stay on record, the car's status is erased on PRICELIST, its open request for releasing docs is closed, and both managers get a Telegram message (it says when the app could not clear the price list, and to get the releasing docs back if they were given).
+- **The old buyer's OUT documents** (ID, deed, signed AR) leave the car's OUT list by themselves on a cancel or a change of unit, with their approval: the car starts at 0 for the next buyer. They stay under **Void receipts** on the Sale and transfer tab, where an Admin can remove them (`clear_out_papers`). When a status was cleared by hand on the price list instead, the OUT tab asks and one button sends them to the Drive trash (`clearOutAction`).
+- **Change unit:** the Marketing Manager, the Sales Manager and the Admins (`changesUnits`). It opens Sell a car with the buyer and the same payments filled in (`/new?change=<deal>`). Saving makes a new deal and a new AR marked **CHANGE UNIT REQUEST**, voids the old receipts and closes the old deal, in one step (`change_unit`); the two deals link to each other (`deals.changed_from`). The new AR carries at least what the old ones did, and shows their proofs. The first car is cleared on PRICELIST, the new one gets the status. Refused: a deal we already paid out on, the same car, a car in another open deal, a released loan, and a new car that costs less than what was already paid.
+- **Back on sale:** no button. Clearing its REMARKS frees the car, and the app shows it as available by itself. If the cell names someone else, nothing is erased and a manager looks at it. The app never writes the sold units sheet.
 
 ## Conflicts with Car Inventory (checked before every write)
 

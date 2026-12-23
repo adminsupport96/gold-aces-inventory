@@ -14,7 +14,7 @@ const EXT: Record<string, string> = { "image/jpeg": "jpg", "image/png": "png", "
 const logCar = async (deps: Pick<DocsDeps, "admin">, actor: string, action: string, plate: string, after: object) => { await deps.admin.from("audit_logs").insert({ actor_id: actor, action, entity: "unit_folder", entity_id: null, after: { plate, ...after } as never }); };
 
 export type ArchiveKind = "payment" | "transfer";
-export interface ArchiveInput { plate: string; actor: string; bytes: Uint8Array; mime: string; name: string; tag: string; /** payment papers (default) or the papers handed to the new owner */ kind?: ArchiveKind; amount?: unknown; on?: unknown; note?: unknown; /** a new OR or CR: the uploader's tick */ copy?: "original" | "photocopy" | null; /** why it was uploaded although the photo check warned */ photoNote?: string | null }
+export interface ArchiveInput { plate: string; actor: string; bytes: Uint8Array; mime: string; name: string; tag: string; /** payment papers (default) or the papers handed to the new owner */ kind?: ArchiveKind; amount?: unknown; on?: unknown; note?: unknown; /** a new OR or CR: the uploader's tick */ copy?: "original" | "photocopy" | null; /** why it was uploaded although the photo check warned */ photoNote?: string | null; /** the saved receipt, and the payment of it, this is the proof of */ receiptId?: string; paymentId?: string | null }
 
 /** One paper into the car's folder and the archive: a payment paper, or a paper handed to the new owner (kind "transfer"). The car must have its folder linked (the papers live there). */
 export async function uploadArchive(input: ArchiveInput, deps: DocsDeps = defaultDocsDeps()): Promise<{ id: string; filename: string }> {
@@ -32,6 +32,7 @@ export async function uploadArchive(input: ArchiveInput, deps: DocsDeps = defaul
     read_status: kind === "transfer" && (tag === "OR" || tag === "CR") ? "pending" : "done",
     copy_chosen: kind === "transfer" && (tag === "OR" || tag === "CR") ? input.copy ?? null : null, photo_note: input.photoNote ?? null, stage: kind === "transfer" ? "transfer" : "in", doc_types: [] as string[], archive: kind, archive_tag: tag, archive_amount: cleanAmount(input.amount), archive_on: day(input.on),
     archive_note: typeof input.note === "string" ? input.note.trim().slice(0, 300) || null : null,
+    ...(input.receiptId ? { receipt_id: input.receiptId, payment_id: input.paymentId ?? null } : {}), // newer than the generated types
   };
   const saved = await deps.admin.from("folder_files").insert(row).select("id").single();
   if (saved.error || !saved.data) throw new Error(`Uploaded, but could not record the file: ${saved.error?.message ?? "unknown"}`);

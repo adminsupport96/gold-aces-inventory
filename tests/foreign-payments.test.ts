@@ -6,11 +6,11 @@ import { DEFAULT_SETTINGS } from "@/lib/deal/settings";
 import { formStateSchema } from "@/lib/deal/form-schema";
 import type { FormState, MethodRow } from "@/lib/deal/types";
 
-const row = (p: Partial<MethodRow>): MethodRow => ({ type: "wallet", name: "Bank transfer", amount: "", ref: "", checkNo: "", bank: "", branch: "", proofs: [], ...p });
+const row = (p: Partial<MethodRow>): MethodRow => ({ type: "wallet", name: "Bank transfer", amount: "", ref: "", checkNo: "", bank: "", branch: "", ...p });
 const form = (methods: MethodRow[], cash = ""): FormState => ({
   receiptNo: "1", date: "2026-12-23", receivedFrom: "A", contact: "09171234567", address: "Cebu", kind: "partial", units: [{ makeType: "VIOS", plate: "ABC1234", color: "WHITE" }], price: "830,000", sale: "cash",
   institution: "", dp: "", fee: "", monthly: "", years: "", hasTi: false, ti: { year: "", unit: "", plate: "", mileage: "", value: "" }, hasLieu: false, lieuAmount: "", lieuUntil: "", dueMode: "date", dueDate: "2027-01-05", dueText: "",
-  earlier: "", cash, cashProofs: [], methods, payout: "", payoutProofs: [], hasRem: false, remarks: "", soldBy: "", skipProofs: true, notes: [],
+  earlier: "", cash, methods, payout: "", hasRem: false, remarks: "", soldBy: "", notes: [],
 });
 
 describe("foreign money", () => {

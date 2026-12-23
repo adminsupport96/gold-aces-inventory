@@ -4,10 +4,10 @@ import { revalidatePath } from "next/cache";
 import { after } from "next/server";
 import { requireModule } from "@/lib/auth";
 import { firstNameOf, salespeopleNames } from "@/lib/deal/salespeople";
-import { changesUnits, isAdmin, isSalesRole } from "@/lib/roles";
+import { changesUnits, isSalesRole } from "@/lib/roles";
 import { fromCentavos } from "@/lib/rules/money";
 import { centsOf } from "@/lib/deal/status";
-import { getSettings, upcomingReceiptNo } from "@/lib/data";
+import { getDeal, getSettings, upcomingReceiptNo } from "@/lib/data";
 import { isRegisteredBuyer } from "@/lib/buyers/server";
 import { friendlyError } from "@/lib/deal/errors";
 import { formStateSchema } from "@/lib/deal/form-schema";
@@ -17,10 +17,11 @@ import { missingFields, totalsOf } from "@/lib/deal/validate";
 import type { FormState } from "@/lib/deal/types";
 import { createAdminClient } from "@/lib/supabase/admin";
 import type { Json } from "@/lib/supabase/database.types";
-import { backOnSale, receiptSaved } from "@/lib/notify/events";
+import { backOnSale, receiptSaved, tradeInComing } from "@/lib/notify/events";
 import { processDueJobs } from "@/lib/sync/process";
 import { TELEGRAM_QUIET_DAYS } from "@/lib/sync/targets";
 import { manilaToday } from "@/lib/dates";
+import { continuedForm, emptyMethod } from "./form-state";
 
 export type SubmitResult =
   | { ok: true; dealId: string; receiptId: string; dealNo: string; receiptNo: string; balanceAfter: string }
@@ -37,14 +38,15 @@ export async function submitReceipt(input: unknown, dealId: string | null, /** C
   if (!parsed.success) return { ok: false, error: "The form could not be read. Reload the page and try again." };
   const state = parsed.data as FormState;
   state.methods = state.methods.map(withPesos); // foreign money: the pesos are worked out here, whatever the screen sent
-  const admin = isAdmin(user.role);
   // who sold the car: Sales are themselves; anyone else (an Admin, Buying, Marketing...) chooses one of the people with the Sales role (needed when a new deal starts)
   const picksSeller = !isSalesRole(user.role);
+  let oldTradeIn = ""; // Buying was already told about it
   if (changes) {
     // the buyer, who sold it and what was paid come from the old deal, whatever the screen sent
     const old = await dealToChange(changes);
     if (!old) return { ok: false, error: "That deal was not found." };
-    Object.assign(state, old);
+    ({ tradeIn: oldTradeIn } = old);
+    Object.assign(state, old.form);
   } else if (!dealId) {
     if (picksSeller) {
       const people = await salespeopleNames();
@@ -52,20 +54,18 @@ export async function submitReceipt(input: unknown, dealId: string | null, /** C
       state.soldBy = state.soldBy.toUpperCase();
     } else state.soldBy = firstNameOf(user.fullName);
   }
-  state.skipProofs = admin && state.skipProofs; // only an Admin may save without the proof photos
   const settings = await getSettings();
-  const effective = state.skipProofs ? { ...settings, required: { ...settings.required, proofs: false } } : settings;
 
   // the app gives the number (19 Dec 2026): whatever the form sent is replaced by the next free one
   state.receiptNo = await upcomingReceiptNo(settings.print.firstReceiptNo);
   // a new deal's buyer is registered first (19 Dec 2026): their mobile is the receipt's contact
   if (!dealId && !changes && (await isRegisteredBuyer(state.contact)) === false) return { ok: false, error: "Register the buyer first: search them or press New buyer." };
-  const missing = missingFields(state, totalsOf(state), effective, { continuing: !!dealId, needsSoldBy: picksSeller && !dealId && !changes, changing: !!changes });
+  const missing = missingFields(state, totalsOf(state), settings, { continuing: !!dealId, needsSoldBy: picksSeller && !dealId && !changes, changing: !!changes });
   if (missing.length) return { ok: false, error: "Fill in the missing fields first.", missing: missing.map((m) => m.label) };
 
   const payload = { ...buildSubmitPayload(state, dealId), ...(changes ? { changes_deal: changes } : {}) };
   const { data, error } = await createAdminClient().rpc(changes ? "change_unit" : "submit_receipt", {
-    p_actor: user.id, p_payload: payload as unknown as Json, p_require_proofs: effective.required.proofs,
+    p_actor: user.id, p_payload: payload as unknown as Json, p_require_proofs: false, // the proofs come after, on the car's Sale and transfer tab
   });
   if (error) {
     console.warn(`[submit] refused: ${error.message.slice(0, 80)}`);
@@ -75,23 +75,42 @@ export async function submitReceipt(input: unknown, dealId: string | null, /** C
   revalidatePath("/", "layout"); // every screen that shows deals, receipts or balances
   // What the database queued on saving (the car's status, the Drive audit copy, Telegram, the car's folder link) runs now instead of waiting for the next cron.
   after(async () => {
-    await processDueJobs({ receiptId: r.receipt_id }).catch((e) => console.error(`[sync] after submit failed: ${e instanceof Error ? e.message : "unknown"}`));
+    await processDueJobs(changes ? {} : { receiptId: r.receipt_id }).catch((e) => console.error(`[sync] after submit failed: ${e instanceof Error ? e.message : "unknown"}`));
     // the jobs have just changed the car's state and the sale: the screens that show them are made fresh
+    if (changes) await backOnSale(user.id, { dealId: changes, plates: r.freed ?? [], docsGiven: r.docs_given ?? [], reason: `The buyer changed unit: deal ${r.deal_no}` }); // after the first car was cleared on the price list
     try { revalidatePath("/cars"); revalidatePath("/documents", "layout"); revalidatePath("/deals", "layout"); } catch { /* the next visit shows it anyway */ }
   });
-  if (changes) after(() => backOnSale(user.id, { dealId: changes, plates: r.freed ?? [], docsGiven: r.docs_given ?? [], reason: `The buyer changed unit: deal ${r.deal_no}` }));
+  if (!dealId && state.hasTi && !(changes && state.ti.plate === oldTradeIn)) after(() => tradeInComing(user.id, r.deal_id, r.deal_no, state));
   if (!TELEGRAM_QUIET_DAYS.includes(manilaToday())) after(() => receiptSaved(r.receipt_id)); // the deal's owner hears when it settles the deal (not on a quiet day)
   return { ok: true, dealId: r.deal_id, receiptId: r.receipt_id, dealNo: r.deal_no, receiptNo: r.receipt_no, balanceAfter: String(r.balance_after) };
 }
 
-/** What a change unit AR takes from the deal it changes: the buyer, the salesperson, the car given up and everything paid so far. */
-async function dealToChange(id: string): Promise<Partial<FormState> | null> {
+/** What a change unit AR takes from the deal it changes: the buyer, the salesperson, the car given up and what was paid before its first AR. (The database checks that the payments are all there.) */
+async function dealToChange(id: string): Promise<{ form: Partial<FormState>; tradeIn: string } | null> {
   if (!/^[0-9a-f-]{36}$/i.test(id)) return null;
-  const { data: d } = await createAdminClient().from("deal_summaries").select("buyer_name, terms, created_by_name, units, opening_paid, approved_paid, approved_payout").eq("id", id).maybeSingle();
+  const { data: d } = await createAdminClient().from("deal_summaries").select("buyer_name, terms, created_by_name, units, opening_paid").eq("id", id).maybeSingle();
   if (!d) return null;
   const units = (Array.isArray(d.units) ? d.units : []) as unknown as { make_type: string; plate: string }[];
-  return {
-    receivedFrom: d.buyer_name, soldBy: String((d.terms as { soldBy?: string } | null)?.soldBy ?? "").trim() || firstNameOf(d.created_by_name),
-    earlier: fromCentavos(centsOf(d.opening_paid) + centsOf(d.approved_paid) - centsOf(d.approved_payout)), changeFrom: units.map((u) => `${u.make_type} (${u.plate})`).join(", "),
-  };
+  const terms = d.terms as Partial<FormState> | null;
+  return { tradeIn: terms?.ti?.plate ?? "", form: {
+    receivedFrom: d.buyer_name, soldBy: String(terms?.soldBy ?? "").trim() || firstNameOf(d.created_by_name),
+    earlier: fromCentavos(centsOf(d.opening_paid)), changeFrom: units.map((u) => `${u.make_type} (${u.plate})`).join(", "),
+  } };
+}
+
+/**
+ * "Fully paid" on the car's page: the buyer came back and paid all that was left, one way. It is saved as a receipt of its own (it can be printed),
+ * so the money, the sale record and the price list (SOLD) all follow. Paid in more than one way: Add a payment.
+ */
+export async function markFullyPaid(dealId: string, v: { how: string; ref: string; on: string }): Promise<SubmitResult> {
+  await requireModule("new");
+  const [deal, settings] = await Promise.all([getDeal(dealId), getSettings()]);
+  if (!deal || deal.status !== "open") return { ok: false, error: "That deal was not found." };
+  if (deal.balance <= 0) return { ok: false, error: "This deal has nothing left to pay." };
+  const state = continuedForm(settings, manilaToday(), { committed: deal.openingPaid + deal.approvedPaid + deal.pendingPaid, terms: deal.terms }), amount = fromCentavos(deal.balance), how = v.how.trim().slice(0, 60), ref = v.ref.trim().slice(0, 30);
+  if (/^\d{4}-\d{2}-\d{2}$/.test(v.on)) state.date = v.on;
+  state.kind = "full";
+  if (how === "Cash" || !how) state.cash = amount;
+  else state.methods = [how === "Check" ? { ...emptyMethod("check"), amount, checkNo: ref } : { ...emptyMethod("wallet", how), amount, ref }];
+  return submitReceipt(state, dealId);
 }

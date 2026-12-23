@@ -163,8 +163,7 @@ describe("what each role may do", () => {
     expect(tabHint("documents", sales)).toMatch(/Read only/);
     expect(tabHint("payments", sales)).toMatch(/upload the buyer's ID, the signed deed and the physical AR/);
     expect(tabHint("overview", marketing)).toMatch(/add the OUT documents/);
-    expect(tabHint("sale", { ...sales, editsTransfer: true, receiver: "Maria Santos" })).toMatch(/hand them to Maria Santos,/); // the name set in Settings
-    expect(tabHint("sale", sales)).toMatch(/Read only/);
+    expect(tabHint("sale", sales)).toMatch(/receipts with their proofs/); // the liaison and transfer steps are hidden (TRANSFER_STEPS_SHOWN)
     for (const t of ["overview", "documents", "payments", "sale", "receipts", "details"] as const) for (const w of [buying, sales, marketing]) expect(tabHint(t, w).length).toBeGreaterThan(20);
   });
   it("what the database held before the roles still reads correctly", () => {

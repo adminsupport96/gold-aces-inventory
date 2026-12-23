@@ -2,6 +2,7 @@
 
 import { useCallback, useEffect, useRef, useState } from "react";
 import { Camera, Check, CircleAlert, FolderUp, Loader2, RotateCw, Send, X } from "lucide-react";
+import { CameraCapture } from "@/components/shared/camera-capture";
 import { ImageViewer } from "@/components/shared/image-viewer";
 import { Button } from "@/components/ui/button";
 import { NativeSelect } from "@/components/ui/native-select";
@@ -162,7 +163,7 @@ function PickControls({ item, queue, onRetake }: { item: QueueItem; queue: Retur
 }
 
 /**
- * Where files are added: drop them on the box, choose any number of them, or take a photo (on a phone). Under it, the queue: a small picture, the name and size,
+ * Where files are added: drop them on the box, choose any number of them, or take photos. Under it, the queue: a small picture, the name and size,
  * and how each one is going, with a progress bar for the whole batch.
  */
 export function UploadDropzone({ queue, accept = PAPER_ACCEPT, label = "photos", inputId, lines }: {
@@ -173,6 +174,9 @@ export function UploadDropzone({ queue, accept = PAPER_ACCEPT, label = "photos",
   const choose = useRef<HTMLInputElement>(null);
   const camera = useRef<HTMLInputElement>(null);
   const [over, setOver] = useState(false);
+  const [live, setLive] = useState(false);
+  // a phone opens its own camera app; a computer has none, so its camera opens inside the page
+  const takePhoto = () => { if (window.matchMedia("(pointer: coarse)").matches) camera.current?.click(); else setLive(true); };
   const { items } = queue;
   const done = items.filter((i) => i.status === "done").length, failed = items.filter((i) => i.status === "error").length;
   const waiting = items.filter((i) => i.status === "needs_pick" || i.status === "checking");
@@ -193,7 +197,8 @@ export function UploadDropzone({ queue, accept = PAPER_ACCEPT, label = "photos",
           <input ref={choose} id={inputId} type="file" accept={accept} multiple className="sr-only" aria-label={`Choose ${label}`} onChange={(e) => { take(e.target.files); e.target.value = ""; }} />
           <Button type="button" size="lg" onClick={() => choose.current?.click()}><FolderUp /> Choose files</Button>
           <input ref={camera} type="file" accept="image/*" capture="environment" className="sr-only" aria-label="Take a photo" onChange={(e) => { take(e.target.files); e.target.value = ""; }} />
-          <Button type="button" size="lg" variant="outline" className="hidden pointer-coarse:inline-flex" onClick={() => camera.current?.click()}><Camera /> Take a photo</Button>
+          <Button type="button" size="lg" variant="outline" onClick={takePhoto}><Camera /> Take a photo</Button>
+          <CameraCapture open={live} onOpenChange={setLive} multiple title="Photos of the papers" hint="One paper per photo, flat and well lit." onPhoto={(f) => queue.add([f])} />
         </div>
         {queue.screen && <p className="text-xs text-muted-foreground">One photo per paper: the whole page, flat and well lit.</p>}
       </div>
@@ -213,7 +218,7 @@ export function UploadDropzone({ queue, accept = PAPER_ACCEPT, label = "photos",
                     <button type="button" className="shrink-0 text-muted-foreground hover:text-foreground" aria-label={`Remove ${i.file.name}`} onClick={() => queue.remove(i.id)}><X className="size-4" /></button></p>
                   {i.status === "checking"
                     ? <p className="flex items-center gap-1.5 text-muted-foreground"><Loader2 className="size-3.5 animate-spin" aria-hidden /> Checking the photo…</p>
-                    : <PickControls item={i} queue={queue} onRetake={() => { queue.remove(i.id); camera.current?.click(); }} />}
+                    : <PickControls item={i} queue={queue} onRetake={() => { queue.remove(i.id); takePhoto(); }} />}
                 </div>
               </li>
             ))}

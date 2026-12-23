@@ -1,7 +1,7 @@
 import { Suspense } from "react";
 import Link from "next/link";
 import { notFound } from "next/navigation";
-import { ArrowLeftRight, CarFront, FolderLock, Landmark, Plus, ReceiptText, Wallet } from "lucide-react";
+import { ArrowLeftRight, CarFront, FolderLock, Landmark, Plus, ReceiptText, Upload, Wallet } from "lucide-react";
 import { PageHeader } from "@/components/layout/page-header";
 import { LedgerView } from "@/components/deal/ledger-view";
 import { PageSkeleton } from "@/components/shared/page-skeleton";
@@ -44,7 +44,7 @@ async function Content({ params }: { params: PageProps<"/deals/[id]">["params"] 
   const status = dealStatusKey({ status: deal.status, balance: deal.balance, due_date: deal.dueDate, sale_type: deal.saleType, loan_status: deal.loanStatus }, today);
   const t = totals({ price: deal.price, sale: deal.saleType, dp: deal.downPayment, fee: deal.fee, tradeIn: deal.tradeIn, earlier: deal.openingPaid + deal.approvedPaid, today: 0, payout: deal.approvedPayout, lieu: deal.lieu, monthly: deal.monthly, years: deal.years });
   const tradeText = [[deal.tradeInInfo?.year, deal.tradeInInfo?.unit].filter(Boolean).join(" "), deal.tradeInInfo?.plate].filter(Boolean).join(" · ");
-  const ledger = buildLedger(t, { units: deal.units.length, institution: deal.institution ?? "", tradeInText: tradeText, payRows: [], payoutProofs: 0, lieuUntilText: deal.lieuUntil ? formatDate(deal.lieuUntil) : "" });
+  const ledger = buildLedger(t, { units: deal.units.length, institution: deal.institution ?? "", tradeInText: tradeText, payRows: [], lieuUntilText: deal.lieuUntil ? formatDate(deal.lieuUntil) : "" });
   const pct = t.due > 0 ? Math.max(0, Math.min(100, Math.round(((deal.openingPaid + deal.approvedPaid) / t.due) * 100))) : 100;
   const isAdmin = isAdminRole(user.role);
   const superAdmin = isSuper(user.role);
@@ -83,7 +83,7 @@ async function Content({ params }: { params: PageProps<"/deals/[id]">["params"] 
                       <tr key={r.id} className="border-t align-top">
                         <td className="px-3 py-2.5"><b className="font-mono">{r.receiptNo}</b><p className="text-xs text-muted-foreground">{KIND_LABELS[r.kind]}</p></td>
                         <td className="px-3 py-2.5 whitespace-nowrap">{formatDate(r.date)}<p className="text-xs text-muted-foreground">by {r.submittedByName}</p></td>
-                        <td className="px-3 py-2.5">{r.payments.map((p) => <p key={p.id}>{p.label} {formatPeso(p.amount)}<span className="text-xs text-muted-foreground"> · {p.proofs} {p.proofs === 1 ? "proof" : "proofs"}</span></p>)}{r.payout > 0 && <p>Paid out {formatPeso(r.payout)}</p>}</td>
+                        <td className="px-3 py-2.5">{r.payments.map((p) => <p key={p.id}>{p.label} {formatPeso(p.amount)}</p>)}{r.payout > 0 && <p>Paid out {formatPeso(r.payout)}</p>}</td>
                         <td className="px-3 py-2.5 text-right font-semibold tabular-nums">{formatPeso(r.amount)}</td>
                         <td className="px-3 py-2.5"><ReceiptStatusBadge status={r.status} />{r.snapshot?.changeFrom && <p className="text-xs text-muted-foreground">Change unit request</p>}{r.status === "rejected" && <p className="text-xs text-muted-foreground">{r.rejectReason}</p>}{r.status === "void" && <p className="text-xs text-muted-foreground">{r.voidReason}</p>}{r.status === "approved" && r.reviewedByName && <p className="text-xs text-muted-foreground">by {r.reviewedByName}</p>}</td>
                         <td className="px-3 py-2.5"><div className="flex justify-end gap-1.5"><PrintReceiptButton receiptId={r.id} />
@@ -94,6 +94,7 @@ async function Content({ params }: { params: PageProps<"/deals/[id]">["params"] 
                   </tbody>
                 </table>
               </div>
+              {seesSales(user.role) && user.modules.includes("register") && deal.units[0] && <Button variant="outline" className="mt-3" nativeButton={false} render={<Link href={`/documents/${deal.units[0].plate_no}?tab=sale`} />}><Upload /> Proofs and signed copies</Button>}
               {(user.modules.includes("documents") || user.modules.includes("new")) && receipts.some((r) => r.status === "approved") && <FileArButton dealId={deal.id} />}
             </CardContent>
           </Card>
@@ -140,10 +141,10 @@ async function Content({ params }: { params: PageProps<"/deals/[id]">["params"] 
 
           {deal.status === "open" && (changesUnits(user.role) || cancelsDeals(user.role)) && <div className="flex flex-wrap gap-2">
             {changesUnits(user.role) && deal.loanStatus !== "released" && <Button variant="outline" nativeButton={false} render={<Link href={`/new?change=${deal.id}`} />}><ArrowLeftRight /> Change unit</Button>}
-            {cancelsDeals(user.role) && <DealAdminActions mode="deal" dealId={deal.id} today={today} loanStatus="none" institution="" loanAmount="" canCancel />}
+            {cancelsDeals(user.role) && <DealAdminActions mode="deal" dealId={deal.id} today={today} loanStatus="none" institution="" loanAmount="" canCancel tradeIn={tradeText} />}
           </div>}
           {superAdmin && deal.status !== "cancelled" && <div className="flex flex-wrap gap-2"><EditDeal deal={{ id: deal.id, dealNo: deal.dealNo, buyer: deal.buyerName, address: deal.buyerAddress ?? "", contact: deal.buyerContact ?? "", price: deal.price, sale: deal.saleType, institution: deal.institution ?? "", dp: deal.downPayment, fee: deal.fee, years: deal.years ? String(deal.years) : "", tradeIn: deal.tradeIn, tradeInUnit: deal.tradeInInfo?.unit ?? "", lieu: deal.lieu, lieuUntil: deal.lieuUntil ?? "", earlier: deal.openingPaid, due: deal.dueDate ?? "", dueText: deal.dueText ?? "", units: deal.units.map((u) => ({ make: u.make_type, plate: u.plate, color: u.color ?? "" })) }} /><AddEarlierReceipt dealId={deal.id} earlier={deal.openingPaid} /></div>}
-          {isAdmin && <DeleteDeal dealId={deal.id} dealNo={deal.dealNo} receipts={receipts.length} proofs={receipts.reduce((n, r) => n + r.payments.reduce((m, p) => m + p.proofs, 0), 0)} />}
+          {isAdmin && <DeleteDeal dealId={deal.id} dealNo={deal.dealNo} receipts={receipts.length} />}
         </div>
       </div>
     </div>

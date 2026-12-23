@@ -30,9 +30,9 @@ const Line = ({ k, v }: { k: string; v: React.ReactNode }) => <p className="flex
  * The first thing on the car's page: where this car stands, in a few lines each, with a way into the tab that has the rest.
  * Status, documents, the sale, the transfer of the originals, repairs, and what needs a person.
  */
-export function Overview({ data, facts, sale, steps, approval, canSale, detailsMissing, carDescription, payments, buyerPapers }: {
+export function Overview({ data, facts, sale, steps, approval, canSale, detailsMissing, payments, buyerPapers }: {
   data: CarViewData; facts: CarFacts; sale: Transfer | null; steps: Parameters<typeof stepsOf>[0] | null; approval: { at: string | null; by: string | null };
-  canSale: boolean; detailsMissing: number; carDescription: string | null;
+  canSale: boolean; detailsMissing: number;
   /** the payment papers kept for the car: null for the roles that do not see money */
   payments: { count: number; total: number } | null;
   /** how many of the papers for the new owner (OR, CR, PNP clearance, macro-etching) have a copy: null when the roles or the car have no sale side */
@@ -47,8 +47,8 @@ export function Overview({ data, facts, sale, steps, approval, canSale, detailsM
   const attention: { text: string; tab: CarTab }[] = [
     ...(data.pending ? [{ text: `${data.pending} photo${data.pending === 1 ? "" : "s"} still to scan`, tab: "documents" as const }] : []),
     ...(flaggedFiles ? [{ text: `${flaggedFiles} file${flaggedFiles === 1 ? "" : "s"} with a warning to check`, tab: "documents" as const }] : []),
-    ...(data.match === "linked" && before.length - have > 0 ? [{ text: `${before.length - have} paper${before.length - have === 1 ? "" : "s"} missing before the sale`, tab: "documents" as const }] : []),
-    ...(state === "Sold" && data.match === "linked" && soldPapers.length && soldHave < soldPapers.length ? [{ text: `${soldPapers.length - soldHave} paper${soldPapers.length - soldHave === 1 ? "" : "s"} missing after the sale`, tab: "payments" as const }] : []),
+    ...(data.match !== "several" && before.length - have > 0 ? [{ text: `${before.length - have} paper${before.length - have === 1 ? "" : "s"} missing before the sale`, tab: "documents" as const }] : []),
+    ...(state === "Sold" && data.match !== "several" && soldPapers.length && soldHave < soldPapers.length ? [{ text: `${soldPapers.length - soldHave} paper${soldPapers.length - soldHave === 1 ? "" : "s"} missing after the sale`, tab: "payments" as const }] : []),
     ...(detailsMissing ? [{ text: `${detailsMissing} detail${detailsMissing === 1 ? "" : "s"} of the car not filled in`, tab: "details" as const }] : []),
     ...(data.orState.state === "overdue" || data.orState.state === "soon" ? [{ text: `The OR: ${orLabel(data.orState)}`, tab: "documents" as const }] : []),
     ...(canSale && state === "Sold" && !sale ? [{ text: "Sold, but no sale is recorded for this car", tab: "sale" as const }] : []),
@@ -65,13 +65,12 @@ export function Overview({ data, facts, sale, steps, approval, canSale, detailsM
           <p className="flex flex-wrap items-center gap-2">{state ? <Pill tone={STATE_TONE[state] ?? "zinc"}>{state}</Pill> : <Pill tone="zinc">No status</Pill>}
             {facts.unit?.inStock && <Pill tone="zinc">On the sale list</Pill>}{data.match !== "linked" && data.location !== "sold" && <Pill tone="zinc">No folder yet</Pill>}</p>
           {facts.unit?.stateOn && <Line k={state === "Sold" ? "Sold on" : "Since"} v={`${day(facts.unit.stateOn)}${facts.unit.stateFor ? ` · ${facts.unit.stateFor}` : ""}`} />}
-          {carDescription && <Line k="Car" v={carDescription} />}
           {facts.unit?.owner && <Line k="Registered owner" v={facts.unit.owner} />}
           {facts.unit?.chassisNo && <Line k="Chassis" v={facts.unit.chassisNo} />}
         </Block>
 
         <Block title="Documents" icon={<FolderCheck />} tint="bg-blue-600" plate={data.plate} tab="documents">
-          {data.match === "linked" ? <>
+          {data.match !== "several" ? <>
             {thumbs.length > 0 && <div className="flex gap-2 pb-1.5 max-lg:hidden">{thumbs.map((i) => (
               <Link key={i.key} href={carHref(data.plate, "documents")} title={i.label} className="grid h-16 min-w-0 flex-1 place-items-center overflow-hidden rounded-lg border bg-background">
                 {/* eslint-disable-next-line @next/next/no-img-element */}
@@ -81,7 +80,7 @@ export function Overview({ data, facts, sale, steps, approval, canSale, detailsM
             <Line k="Before the sale" v={<>{have} of {before.length} papers in the folder{data.pending ? ` (${data.pending} still to scan)` : ""}</>} />
             {state === "Sold" && soldPapers.length > 0 && <Line k="After the sale" v={`${soldHave} of ${soldPapers.length} papers (the signed AR, the buyer's ID, the deed)`} />}
             <Line k="Approval" v={approval.at ? <span className="text-emerald-800 dark:text-emerald-300">Approved by {approval.by ?? "someone"} on {day(approval.at)}</span> : "Not approved yet"} />
-          </> : <p className="text-muted-foreground">No Drive folder yet. Add documents, or link its folder.</p>}
+          </> : <p className="text-muted-foreground">More than one Drive folder has this plate.</p>}
         </Block>
 
         {canSale ? (

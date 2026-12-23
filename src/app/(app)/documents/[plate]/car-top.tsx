@@ -1,7 +1,6 @@
 "use client";
 
 import { orLabel } from "@/lib/docsbible/or-expiry";
-import { UploadButton } from "./upload-button";
 import { useTransition } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
@@ -17,8 +16,8 @@ import type { CarViewData } from "./types";
 
 const STATUS_TONE: Record<string, Tone> = { complete: "emerald", missing: "amber", review: "red", unread: "blue", unlinked: "zinc" };
 
-/** The line under the car's name (where it is, its AR, links), what the bots are doing for it, and the folder chooser when it has no single folder. */
-export function CarTop({ data, readOnly = false, folderBox = true, canSell = false }: { data: CarViewData; readOnly?: boolean; folderBox?: boolean; /** a car for sale, and this person makes receipts */ canSell?: boolean }) {
+/** The line under the car's name (where it is, its AR, links), what the bots are doing for it. */
+export function CarTop({ data, readOnly = false, canSell = false }: { data: CarViewData; readOnly?: boolean; /** a car for sale, and this person makes receipts */ canSell?: boolean }) {
   const orState = data.orState;
   return (
     <div className="space-y-4">
@@ -41,23 +40,21 @@ export function CarTop({ data, readOnly = false, folderBox = true, canSell = fal
           {data.botWork.map((w) => <li key={w.label} className="flex items-center gap-2"><Loader2 className={`size-4 shrink-0 ${w.waiting ? "" : "animate-spin"}`} aria-hidden />{w.label}</li>)}
         </ul>
       )}
-
-      {folderBox && <FolderBox data={data} readOnly={readOnly} />}
     </div>
   );
 }
 
-/** Finding the car's folder in Drive, or making it by uploading its documents. Shown while the car has no single folder. */
-export function FolderBox({ data, readOnly = false }: { data: CarViewData; readOnly?: boolean }) {
+/** Choosing the car's folder when several in Drive have its plate. */
+export function FolderBox({ data }: { data: CarViewData }) {
   const router = useRouter();
   const [busy, start] = useTransition();
   const run = (fn: () => Promise<{ ok: boolean; message: string }>) => start(async () => { const r = await fn(); if (r.ok) toast.success(r.message); else toast.error(r.message); router.refresh(); });
-  if (data.match === "linked" || readOnly) return null;
+  if (data.match !== "several") return null;
   return (
     <Card id="folder">
-      <CardHeader><CardTitle>{data.match === "none" ? "No folder found for this plate" : "More than one folder matches this plate"}</CardTitle></CardHeader>
+      <CardHeader><CardTitle>More than one folder matches this plate</CardTitle></CardHeader>
       <CardContent className="space-y-3 text-sm">
-        <p className="text-muted-foreground">{data.match === "none" ? "Upload the documents here and the folder is made for you. Or name the car's Drive folder with the plate in brackets, like “14 Toyota Vios (AAX-3622)”, then search again." : "Choose the right one. The others stay where they are."}</p>
+        <p className="text-muted-foreground">Choose the right one. The others stay where they are.</p>
         {data.candidates.map((c) => (
           <div key={c.id} className="flex flex-wrap items-center gap-2 rounded-lg border p-2.5">
             <span className="min-w-0 flex-1 truncate">{c.name} <span className="text-muted-foreground">({c.root})</span></span>
@@ -66,7 +63,6 @@ export function FolderBox({ data, readOnly = false }: { data: CarViewData; readO
           </div>
         ))}
         <div className="flex flex-wrap items-start gap-2">
-          {data.match === "none" && <UploadButton plate={data.plate} />}
           <Button variant="outline" disabled={busy} onClick={() => run(() => relinkAction(data.plate))}><RefreshCw /> Search Drive again</Button>
         </div>
       </CardContent>

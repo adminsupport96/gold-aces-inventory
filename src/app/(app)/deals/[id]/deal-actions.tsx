@@ -11,10 +11,10 @@ type Dialog = null | { kind: "cancel" } | { kind: "void"; receiptId: string; rec
 
 /** The buttons on a deal: release the loan and void a receipt (Admins), cancel the deal (Sales and the Admins). */
 export function DealAdminActions({
-  dealId, today, loanStatus, institution, loanAmount, canCancel, mode, receiptId, receiptNo, amountText, carFreed,
+  dealId, today, loanStatus, institution, loanAmount, canCancel, mode, receiptId, receiptNo, amountText, carFreed, tradeIn,
 }: {
   dealId: string; today: string; loanStatus: string; institution: string; loanAmount: string; canCancel: boolean;
-  mode: "deal" | "receipt"; receiptId?: string; receiptNo?: string; amountText?: string; carFreed?: boolean;
+  mode: "deal" | "receipt"; receiptId?: string; receiptNo?: string; amountText?: string; carFreed?: boolean; /** the car the buyer traded in, to give back on a cancel */ tradeIn?: string;
 }) {
   const router = useRouter();
   const [dialog, setDialog] = useState<Dialog>(null);
@@ -47,7 +47,7 @@ export function DealAdminActions({
       {canCancel && (
         <>
           <Button variant="outline" className="text-destructive" onClick={() => setDialog({ kind: "cancel" })}>Cancel this deal</Button>
-          <AskDialog open={dialog?.kind === "cancel"} onOpenChange={(o) => !o && setDialog(null)} title="Cancel this deal?" description="Its receipts stay on record. Both managers are told to put the car back on sale."
+          <AskDialog open={dialog?.kind === "cancel"} onOpenChange={(o) => !o && setDialog(null)} title="Cancel this deal?" description={`Its receipts become VOID and the car is free again on the price list.${tradeIn ? ` The buyer traded in ${tradeIn}: give it back, or buy it as a normal purchase.` : ""}`}
             fields={[{ id: "reason", label: "Reason", type: "textarea", required: true }, { id: "refund", label: "Refunded to the buyer (0 if the payment is kept)", type: "money", value: "0" }]} confirm="Cancel the deal" danger
             onConfirm={async (v) => { const r = await cancelDeal(dealId, v.reason, v.refund); if (r.ok) done(); else return r.error; }} />
         </>

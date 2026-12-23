@@ -1,34 +1,26 @@
 import { fromCentavos, toCentavos } from "@/lib/rules/money";
 import { foreignText, methodLabel } from "./payments";
-import type { FormState, ProofFile } from "./types";
+import type { FormState } from "./types";
 
 const money = (text: string) => {
   const c = toCentavos(text);
   return c === null || c === 0 ? undefined : fromCentavos(c);
 };
-const proofs = (list: ProofFile[]) => list.map((p) => ({ path: p.path, filename: p.filename, mime: p.mime, size: p.size }));
-
-/** The form without the files' browser-only parts: what is stored with the receipt to print it again. */
-export function snapshotOf(s: FormState): FormState {
-  const clean = (list: ProofFile[]) => list.map((p) => ({ path: p.path, filename: p.filename, mime: p.mime, size: p.size }));
-  return { ...s, cashProofs: clean(s.cashProofs), payoutProofs: clean(s.payoutProofs), methods: s.methods.map((m) => ({ ...m, proofs: clean(m.proofs) })) };
-}
 
 /** What the database function receives. Amounts are exact peso strings; the database does the math again. */
 export function buildSubmitPayload(s: FormState, dealId: string | null) {
-  const snap = snapshotOf(s);
   const payments = [
-    ...(money(s.cash) ? [{ method: "cash", label: "Cash", amount: money(s.cash), attachments: proofs(s.cashProofs) }] : []),
+    ...(money(s.cash) ? [{ method: "cash", label: "Cash", amount: money(s.cash) }] : []),
     ...s.methods.filter((m) => money(m.amount)).map((m) => ({
-      method: m.type, label: methodLabel(m) + (foreignText(m) && ` (${foreignText(m)})`), amount: money(m.amount), reference: m.ref, check_no: m.checkNo, bank: m.bank, branch: m.branch, attachments: proofs(m.proofs),
+      method: m.type, label: methodLabel(m) + (foreignText(m) && ` (${foreignText(m)})`), amount: money(m.amount), reference: m.ref, check_no: m.checkNo, bank: m.bank, branch: m.branch,
     })),
   ];
-  const { cashProofs: _c, payoutProofs: _p, methods: _m, cash: _cash, payout: _pay, earlier: _e, skipProofs: _s, ...terms } = snap;
-  void [_c, _p, _m, _cash, _pay, _e, _s];
+  const { methods: _m, cash: _cash, payout: _pay, earlier: _e, ...terms } = s;
+  void [_m, _cash, _pay, _e];
   const base = {
     deal_id: dealId, receipt_no: s.receiptNo.trim(), receipt_date: s.date, kind: s.kind, payments,
-    payout: money(s.payout) ? { amount: money(s.payout), attachments: proofs(s.payoutProofs) } : null,
-    remarks: s.hasRem ? s.remarks : null, notes: s.notes.filter((n) => n.on && n.text.trim()), snapshot: snap,
+    payout: money(s.payout) ? { amount: money(s.payout) } : null,
+    remarks: s.hasRem ? s.remarks : null, notes: s.notes.filter((n) => n.on && n.text.trim()), snapshot: s,
   };
   if (dealId) return base;
   return {

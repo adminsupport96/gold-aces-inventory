@@ -65,7 +65,7 @@ export const DEFAULT_SETTINGS = {
     paper: "a4" as "a4" | "letter" | "folio" | "legal",
     defaultCopies: 3,
   },
-  required: { contact: true, address: true, color: true, proofs: true },
+  required: { contact: true, address: true, color: true },
   sections: { trade: true, lieu: true, remarks: true },
   // the Approver's dashboards: units to buy and to sell each month, and how long a reservation may stay open when the sheet gives no date
   dashboard: { buyGoal: 60, sellGoal: 60, pendingDays: 14, months: {} as Record<string, { buy?: number; sell?: number }> },
@@ -111,7 +111,7 @@ export const settingsSchema = z.object({
     paper: z.enum(["a4", "letter", "folio", "legal"]).catch("a4"),
     defaultCopies: z.number().int().min(1).max(10).catch(3),
   }).catch(D.print),
-  required: z.object({ contact: flag(true), address: flag(true), color: flag(true), proofs: flag(true) }).catch(D.required),
+  required: z.object({ contact: flag(true), address: flag(true), color: flag(true) }).catch(D.required),
   sections: z.object({ trade: flag(true), lieu: flag(true), remarks: flag(true) }).catch(D.sections),
   dashboard: z.object({
     buyGoal: z.number().int().min(1).max(1000).catch(60), sellGoal: z.number().int().min(1).max(1000).catch(60), pendingDays: z.number().int().min(1).max(365).catch(14),

@@ -6,7 +6,7 @@ export const PAYMENT_LABEL: Record<PaymentStatus, string> = { unpaid: "Unpaid", 
 export const isPaymentStatus = (v: unknown): v is PaymentStatus => typeof v === "string" && (PAYMENT_STATUSES as readonly string[]).includes(v);
 
 /** What a payment paper is, chosen when it is added (the signed AR has its own button and is read by the bot). */
-export const PAYMENT_TAGS = ["Proof of payment", "Down payment", "Loan or financing release", "Trade-in", "Other"] as const;
+export const PAYMENT_TAGS = ["Proof of payment", "Down payment", "Loan or financing release", "Trade-in", "Other", "Proof of payout", "Proof of refund"] as const;
 export type PaymentTag = (typeof PAYMENT_TAGS)[number];
 export const isPaymentTag = (v: unknown): v is PaymentTag => typeof v === "string" && (PAYMENT_TAGS as readonly string[]).includes(v);
 

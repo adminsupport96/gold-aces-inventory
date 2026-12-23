@@ -50,18 +50,18 @@ const EVERY_CAR: [string, string][] = [["OR", "the official receipt (OR)"], ["CR
 const ASKED: Record<string, string> = { ...Object.fromEntries(REQUIRED_DETAILS.map((r) => [r.key, r.label])), bought_as: "How the car is held", owner_no: "Which owner", buying_payment: "Payment to the seller" };
 type Reading = { values: Partial<Record<OrcrField, string>>; unsure: OrcrField[] };
 
-type AddFlowProps = { suggestions: { makes: string[]; colors: string[]; models: string[] }; initialPlate?: string; /** the car's row on the new units tab, to start the form from */ fromSheet?: { row: number; details: Record<string, string>; remarks: string; arrived: string | null } | null; /** the roles that may see what Gold Aces paid */ buyingPrices?: boolean };
+type AddFlowProps = { suggestions: { makes: string[]; colors: string[]; models: string[] }; initialPlate?: string; /** the car's row on the new units tab, to start the form from */ fromSheet?: { row: number; details: Record<string, string>; remarks: string; arrived: string | null } | null; /** a car a buyer trades in: what the receipt says of it, and who from */ tradeIn?: { details: Record<string, string>; from: string } | null; /** the roles that may see what Gold Aces paid */ buyingPrices?: boolean };
 
 /** Add a car; "Add another car" starts it again empty, nothing of the last car stays in the boxes. */
 export function AddFlow(props: AddFlowProps) {
   const [round, setRound] = useState(0);
   const again = () => { window.history.replaceState(null, "", window.location.pathname); window.scrollTo({ top: 0 }); setRound((n) => n + 1); };
-  return <AddOneCar key={round} {...props} {...(round ? { initialPlate: "", fromSheet: null } : {})} onAnother={again} />;
+  return <AddOneCar key={round} {...props} {...(round ? { initialPlate: "", fromSheet: null, tradeIn: null } : {})} onAnother={again} />;
 }
 
 /** The new car, one step at a time (22 Dec 2026: one long form was too much at once): papers, car, buying, then its documents and the seller's form.
  *  Every step stays on the page, hidden, so nothing typed is lost going back; the car is saved once, at the end of step 3. Each photo is filed and read; when the batch ends the team is told once. */
-function AddOneCar({ suggestions, initialPlate = "", fromSheet = null, buyingPrices = false, onAnother }: AddFlowProps & { onAnother: () => void }) {
+function AddOneCar({ suggestions, initialPlate = "", fromSheet = null, tradeIn = null, buyingPrices = false, onAnother }: AddFlowProps & { onAnother: () => void }) {
   const [plate, setPlate] = useState(initialPlate);
   const [preview, setPreview] = useState<FolderPreview | null>(null);
   const [looking, setLooking] = useState(false);
@@ -69,7 +69,7 @@ function AddOneCar({ suggestions, initialPlate = "", fromSheet = null, buyingPri
   const [unit, setUnit] = useState<Awaited<ReturnType<typeof unitStatusAction>> | null>(null);
   const [boughtBackNote, setBoughtBackNote] = useState<string | null>(null);
   const [saved, setSaved] = useState<string | null>(null);
-  const [details, setDetails] = useState<UnitDetailsInput>({ make: "", model_variant: "", year_model: "", color: "", category: "NORMAL", ...(fromSheet?.details as Partial<UnitDetailsInput> | undefined) });
+  const [details, setDetails] = useState<UnitDetailsInput>({ make: "", model_variant: "", year_model: "", color: "", category: "NORMAL", ...(tradeIn?.details as Partial<UnitDetailsInput> | undefined), ...(fromSheet?.details as Partial<UnitDetailsInput> | undefined) });
   const [sheetRow, setSheetRow] = useState<{ tab?: string; row: number; remarks: string; arrived: string | null } | null>(fromSheet); // the new units row the form started from
   const sheetFilled = useRef<Record<string, string>>({}); // what a looked-up row put in the boxes: taken out again when the plate changes
   const [boughtAs, setBoughtAs] = useState<BoughtAs | "">("");
@@ -309,6 +309,7 @@ function AddOneCar({ suggestions, initialPlate = "", fromSheet = null, buyingPri
   // the car on the new units tab: said with the plate, and with the date it arrived, which decides whether it gets a new row
   const sheetNotice = (
     <>
+      {tradeIn && <p className="rounded-lg bg-sky-50 p-3 text-sm text-sky-900 dark:bg-sky-500/10 dark:text-sky-200" role="status">Trade-in of {tradeIn.from}. Check every box against the OR/CR.</p>}
       {sheetRow && <p className={`rounded-lg p-3 text-sm ${newRow ? "bg-amber-50 text-amber-950 dark:bg-amber-500/10 dark:text-amber-100" : "bg-sky-50 text-sky-900 dark:bg-sky-500/10 dark:text-sky-200"}`} role="status">{newRow
         ? <>This car is already on the price list sheet&apos;s {sheetRow.tab ?? "new units tab"} (row {sheetRow.row}, arrived {sheetRow.arrived}). You can still add it: it gets a new row there once its OR and CR are checked, and the old row stays. PRICELIST never lists it twice. The make, model, year and color are filled from the old row: check them against the OR/CR. Not a new arrival, only recording that old row&apos;s car? Type {sheetRow.arrived} as the date it arrived.</>
         : <>Filled from the price list sheet&apos;s {sheetRow.tab ?? "new units tab"}, row {sheetRow.row}{sheetRow.remarks ? ` (remarks: ${sheetRow.remarks})` : ""}. Check every box against the OR/CR. {sheetRow.arrived ? <>The date it arrived is not later than that row&apos;s ({sheetRow.arrived}), so the car keeps that row. Bought again? Type the new date it arrived and it gets a new row.</> : "That row has no date it arrived, so the car keeps that row."}</>}</p>}

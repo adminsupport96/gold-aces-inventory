@@ -12,7 +12,7 @@ import { ActivityList } from "./activity-list";
 import { loadCarActivity, loadReplacements } from "@/lib/docs/activity";
 import { versionsOf } from "@/lib/docs/versions";
 import type { ActivityEntry } from "@/lib/docs/activity-text";
-import { approvesOut, isAdmin, movesToSold, reportsSold, seesBuyingPrice, seesSales, type Role } from "@/lib/roles";
+import { approvesOut, isAdmin, movesToSold, reportsSold, seesBuyingPrice, seesSales } from "@/lib/roles";
 import { loadStageApprovals } from "@/lib/docs/stage-approval";
 import { hasWarning, stageApprovalRule } from "@/lib/docs/stage";
 import { getSettings } from "@/lib/data";
@@ -68,6 +68,7 @@ import { SoldCard } from "./sold-card";
 import { EarlierArrivals } from "./earlier-arrivals";
 import { SheetCard } from "./sheet-card";
 import { DeedCard } from "./deed-card";
+import { SaleReceiptsCard } from "./sale-receipts-card";
 import { SoldReportCard } from "./sold-report-card";
 import { SellerCard } from "./seller-card";
 import { AgreementCard, BuyingArCard } from "./buying-ar-card";
@@ -107,10 +108,11 @@ async function Content({ params, searchParams }: { params: PageProps<"/documents
     loadCarFacts(key0).catch(() => ({ unit: null, repairs: [] } as CarFacts)),
     loadReplacements(key0).catch(() => []),
   ]);
-  if (!detail) return <RegisterOnly plate={plate} userId={user.id} role={user.role} modules={user.modules} canAct={canAct} canUpload={canUpload} wanted={wanted} />;
+  if (!detail) return <NoRecord plate={plate} />;
   const { car, deal } = detail;
   const key = car.folder.plate_no;
   const linked = car.folder.match_status === "linked" && !!car.folder.folder_id;
+  const noFolder = car.folder.match_status === "none", ready = linked || noFolder; // no folder yet: the whole page still works, the first photo makes it
   const stage = deriveStage(stageInputOf(car, flow.workflow, settings, scanning));
   const orDate = orRow.data?.or_expiry ? String(orRow.data.or_expiry).slice(0, 10) : null;
 
@@ -144,7 +146,7 @@ async function Content({ params, searchParams }: { params: PageProps<"/documents
     };
   };
   const data: CarViewData = {
-    plate: key, plateDisplay: car.folder.plate_display, name: car.folder.folder_name ?? car.folder.plate_display, location: car.folder.location as "available" | "sold",
+    plate: key, plateDisplay: car.folder.plate_display, name: car.folder.folder_name ?? ([register?.values.year_model, register?.values.make, register?.values.model_variant].filter(Boolean).join(" ") || car.folder.plate_display), location: car.folder.location as "available" | "sold",
     match: car.folder.match_status as "linked" | "none" | "several", folderUrl: car.folder.folder_url, candidates: (car.folder.candidates ?? []) as unknown as { id: string; name: string; url: string; root: string }[],
     caseType: car.caseType, suggestedCase: car.suggestedCase, caseReason: car.caseReason, caseSource: car.folder.case_source as "auto" | "manual",
     deal: deal ? { id: deal.id, dealNo: deal.dealNo, buyerName: deal.buyerName, hasReceipt: deal.hasReceipt } : null,
@@ -153,7 +155,7 @@ async function Content({ params, searchParams }: { params: PageProps<"/documents
     botMode: false /* nothing is scanned by a bot any more: the OR and CR are read by OCR and checked by a person */, scanning, orExpiry: orDate, orState: orStatus(orDate, manilaToday()),
     lastScan: lastScanRow ? { at: lastScanRow.completed_at ?? lastScanRow.created_at, seconds: lastScanRow.completed_at ? Math.round((Date.parse(lastScanRow.completed_at) - Date.parse(lastScanRow.created_at)) / 1000) : null, photos: Array.isArray((lastScanRow.request as { files?: unknown[] } | null)?.files) ? ((lastScanRow.request as { files: unknown[] }).files.length) : 0, ok: lastScanRow.status === "done", error: lastScanRow.error } : null,
     botWork: botWork.map((w) => ({ label: workLabel(w.action, w.status, w.position), waiting: w.status === "queued" })),
-    scanned: !!car.folder.scanned_at, pending: car.pending, failed: car.files.filter((f) => f.read_status === "failed").length, stuck: car.files.filter((f) => isStuckRead(f)).length, statusLabel: car.status.label, statusKey: car.status.key,
+    scanned: noFolder || !!car.folder.scanned_at, pending: car.pending, failed: car.files.filter((f) => f.read_status === "failed").length, stuck: car.files.filter((f) => isStuckRead(f)).length, statusLabel: car.status.label, statusKey: car.status.key,
     isAdmin: isAdmin(user.role),
     dealLinks: user.modules.includes("deals"),
   };
@@ -194,22 +196,22 @@ async function Content({ params, searchParams }: { params: PageProps<"/documents
   const transferLoose = transferFiles.filter((f) => f.read_status === "pending" || !TRANSFER_PAPERS.some((p) => p.key === f.archive_tag)).map(fileView);
   const transferCheck = { missing: transferStageItems.filter((i) => !i.present).map((i) => i.key), ...transferCounts(transferFiles), stuck: transferFiles.filter((f) => isStuckRead(f)).length, scanning: scanningTransfer };
   // what each person does next on this car
-  const inNext = linked ? { anchor: stage.next.anchor, title: stage.next.title } : { anchor: "folder", title: "Add the car's documents" };
+  const inNext = linked ? { anchor: stage.next.anchor, title: stage.next.title } : noFolder ? { anchor: "papers", title: "Add the car's documents" } : { anchor: "folder", title: "Choose the car's folder" };
   // from the OUT checklist itself (the buyer's ID, the deed, the AR): the sale record comes later from the passbook, and is shown as a note, not as a step
   const outToGo = outCheck.missing.length;
-  const outNext = linked && transfers ? (outToGo ? { anchor: "sold-upload", title: `Upload the OUT documents (${outToGo} to go)` } : !approvals.out && approvesOut(user.role) && outFiles.length ? { anchor: "sold-upload", title: "Approve the OUT documents" } : null) : null;
+  const outNext = ready && transfers ? (outToGo ? { anchor: "sold-upload", title: `Upload the OUT documents (${outToGo} to go)` } : !approvals.out && approvesOut(user.role) && outFiles.length ? { anchor: "sold-upload", title: "Approve the OUT documents" } : null) : null;
   const next = canAct ? inNext : canUpload ? outNext : null;
   const who = { editsIn: canAct, editsOut: canUpload, seesSales: !!transfers, editsTransfer: canTransfer, receiver: recipient };
   const panels: Panel[] = [
     { key: "overview", label: "Overview", node: (
       <div className="space-y-4">
         {!canAct && <YourPart hint={tabHint("overview", who)} />}
-        <Overview buyerPapers={transferProgress(newOwnerFiles.map((f) => f.tag))} data={data} facts={facts} sale={sale} steps={hand ? { ...hand, stage: sale?.stage ?? hand.stage } : sale ? { handedOffAt: null, backAt: null, releasedOn: null, deliveredOn: null, stage: sale.stage } : null} approval={{ at: flow.workflow.approvedAt, by: flow.workflow.approvedByName }} payments={seesSales(user.role) ? { count: archive.length, total: archiveTotal(archive) } : null} canSale={!!transfers} detailsMissing={detailsMissing} carDescription={null} />
+        <Overview buyerPapers={transferProgress(newOwnerFiles.map((f) => f.tag))} data={data} facts={facts} sale={sale} steps={hand ? { ...hand, stage: sale?.stage ?? hand.stage } : sale ? { handedOffAt: null, backAt: null, releasedOn: null, deliveredOn: null, stage: sale.stage } : null} approval={{ at: flow.workflow.approvedAt, by: flow.workflow.approvedByName }} payments={seesSales(user.role) ? { count: archive.length, total: archiveTotal(archive) } : null} canSale={!!transfers} detailsMissing={detailsMissing} />
         <Suspense fallback={null}><EarlierArrivals plate={key} seesSales={seesSales(user.role)} /></Suspense>
         {deedSale && <Suspense fallback={null}><DeedCard car={car} sale={deedSale} /></Suspense>}
         {reportsSold(user.role) && !transfers && <Suspense fallback={null}><SoldReportCard plate={key} me={{ id: user.id, role: user.role }} /></Suspense>}
       </div>) },
-    { key: "documents", label: "IN documents", badge: linked ? `${before.filter((i) => i.present).length}/${before.length}` : null, tone: linked && before.some((i) => !i.present) ? "amber" : "emerald", node: linked ? (
+    { key: "documents", label: "IN documents", badge: ready ? `${before.filter((i) => i.present).length}/${before.length}` : null, tone: ready && before.some((i) => !i.present) ? "amber" : "emerald", node: ready ? (
       <div className={FOLDS}>
         <PapersCard approved={inApproved} data={data} rules={stage.rules} readOnly={!canAct} confirmEdits={data.isAdmin && data.location === "sold"} register={register ? { id: register.id, values: register.values } : null} canEditRegister={canAct} differs={register && car.folder.case_source === "manual" ? registerDiff(car, register.values) : null} />
         <Suspense fallback={null}><ConcernsCard plate={key} role={user.role} /></Suspense>
@@ -219,12 +221,12 @@ async function Content({ params, searchParams }: { params: PageProps<"/documents
         {canAct && <Suspense fallback={null}><BuyingArCard car={car} /></Suspense>}
         {canAct && seesBuyingPrice(user.role) && <Suspense fallback={null}><AgreementCard car={car} /></Suspense>}
         <FoldCard id="approval" icon={<BadgeCheck />} tint="bg-green-700" title="Approval" end={inApproved ? <Pill tone="emerald">Approved</Pill> : <Pill tone="zinc">Not approved yet</Pill>}><CardContent className="space-y-3 text-sm"><p className="text-muted-foreground">{inApproved ? (flow.workflow.approvedByName ? `Approved by ${flow.workflow.approvedByName}.` : "Every needed paper is in.") : "Approval is automatic once every needed paper is in."}</p><div className="space-y-1 border-t pt-3"><p className="text-xs font-medium tracking-wide text-muted-foreground uppercase">Activity on this car</p><ActivityList entries={inActivity} /></div></CardContent></FoldCard>
-      </div>) : <NoFolder data={data} canAct={canAct} /> },
-    ...((transfers || canUpload) && linked ? [{ key: "payments" as CarTab, label: "OUT documents", badge: `${outStageItems.filter((i) => i.present).length}/${outStageItems.filter((i) => !i.optional).length}`, tone: (outToGo ? "amber" : "emerald") as Tone2, node: (
+      </div>) : <SeveralFolders data={data} canAct={canAct} /> },
+    ...((transfers || canUpload) && ready ? [{ key: "payments" as CarTab, label: "OUT documents", badge: `${outStageItems.filter((i) => i.present).length}/${outStageItems.filter((i) => !i.optional).length}`, tone: (outToGo ? "amber" : "emerald") as Tone2, node: (
       <div className="space-y-3">
         {buyerName && transfers && <p className="text-sm text-muted-foreground">Buyer <b className="text-foreground">{buyerName}</b>.</p>}
         {transfers && !sale && <p className="text-sm text-muted-foreground">Not in the passbook yet. The sale shows here once it is.</p>}
-        <StagePanel stage="out" title="OUT documents" plate={key} items={outStageItems} loose={outLoose}
+        <StagePanel stage="out" notSold={!deal && !soldCar && !!facts.unit?.stockState && facts.unit.stockState !== "Reserved"} title="OUT documents" plate={key} items={outStageItems} loose={outLoose}
           pending={outCheck.pending} failed={outCheck.failed} stuck={outCheck.stuck} scanning={scanningOut} botName="The OUT scanner" approval={approvals.out} rule={stageApprovalRule(outCheck)} canEdit={canUpload} canApprove={approvesOut(user.role)} isAdmin={data.isAdmin}
           canMoveToSold={!soldCar && stage.rules.moveToSold.allowed && approvesOut(user.role)} uploadTitle="Upload the OUT documents" uploadDescription="The buyer's ID, the signed deed and the physical AR. One photo per paper, in any order." uploader={<OutUploader plate={key} />} />
         <div className={FOLDS}>
@@ -234,6 +236,7 @@ async function Content({ params, searchParams }: { params: PageProps<"/documents
       </div>) }] : []),
     ...(transfers ? [{ key: "sale" as CarTab, label: "Sale and transfer", badge: TRANSFER_STEPS_SHOWN && sale ? STAGE_LABEL[sale.stage].split(" (")[0].split(",")[0].replace("In process at LTO", "In process") : null, tone: (sale?.flags.length ? "amber" : "zinc") as Tone2, node: (
       <div className="space-y-3">
+        <Suspense fallback={null}><SaleReceiptsCard plate={key} user={user} /></Suspense>
         {reportsSold(user.role) && <Suspense fallback={null}><SoldReportCard plate={key} me={{ id: user.id, role: user.role }} /></Suspense>}
         {TRANSFER_STEPS_SHOWN && <HandoffCard isAdmin={data.isAdmin} canEdit={canTransfer} rules={stage.rules} data={handData} />}
         <Suspense fallback={null}><DeedCard car={car} sale={sale} /></Suspense>
@@ -267,9 +270,9 @@ interface Panel { key: CarTab; label: string; badge?: string | null; tone?: Tone
 /** The latest sale of the car that is not cancelled (the page lists them newest first). */
 function saleOf(list: Transfer[]): Transfer | null { return list.find((t) => t.stage !== "cancelled") ?? null; }
 
-/** The Documents tab of a car with no single folder in Drive yet: the way to find or make it. */
-function NoFolder({ data, canAct }: { data: CarViewData; canAct: boolean }) {
-  return <div className="space-y-4"><Empty>No Drive folder yet, so there are no papers to check. {canAct ? "Add documents or link its folder below." : "Documentation adds them."}</Empty><FolderBox data={data} readOnly={!canAct} /></div>;
+/** The IN documents tab of a car whose plate is on several Drive folders: a person says which. */
+function SeveralFolders({ data, canAct }: { data: CarViewData; canAct: boolean }) {
+  return canAct ? <FolderBox data={data} /> : <Empty>More than one Drive folder has this plate. Documentation chooses the right one.</Empty>;
 }
 
 const Empty = ({ children }: { children: React.ReactNode }) => <Card><CardContent className="pt-4 text-sm text-muted-foreground">{children}</CardContent></Card>;
@@ -294,7 +297,7 @@ function Shell({ data, who, linked, busy, canSync, next, panels, wanted, look }:
             {color && <span className="flex items-center gap-1.5 max-lg:hidden"><span className="size-2.5 rounded-full ring-1 ring-foreground/20" style={{ background: paintOf(color) }} aria-hidden />{color}</span>}
             {availability && <StatusDot of={availability} className="text-foreground max-lg:hidden" />}</span>} actions={next ? <Button className="max-lg:h-12 max-lg:w-full max-lg:text-base" nativeButton={false} render={<Link href={hrefOfAnchor(data.plate, next.anchor)} />}><ArrowRight /> Next: {next.title}</Button> : undefined} />
           <CarLive plate={data.plate} linked={linked} scanned={data.scanned} busy={busy} canSync={canSync} />
-          <CarTop data={data} readOnly={!who.editsIn} folderBox={false} canSell={look.canSell} />
+          <CarTop data={data} readOnly={!who.editsIn} canSell={look.canSell} />
         </div>
       </div>
       <CarTabs fallback={active} tabs={panels.map((p) => ({ ...p, hint: p.key === "overview" ? null : tabHint(p.key, who) }))} />
@@ -333,42 +336,9 @@ function RepairsCard({ repairs }: { repairs: CarFacts["repairs"] }) {
   );
 }
 
-/** A car that is in Gold Aces' register but has no folder in Car documents yet: the same page, with what Gold Aces knows (its record, its sale, its repairs) and the way to find its folder. */
-async function RegisterOnly({ plate, userId, role, modules, canAct, canUpload, wanted }: { plate: string; userId: string; role: Role; modules: string[]; canAct: boolean; canUpload: boolean; wanted: string | string[] | undefined }) {
+/** No record of the car: an Admin cleared it, or it is only on the sheet. It is made from its row; on neither, there is no such car. */
+async function NoRecord({ plate }: { plate: string }) {
   const key = normalizePlate(plate);
-  const register = await loadRegisterRow(key).catch(() => null);
-  if (!register) {
-    // no record: an Admin cleared it, or it is only on the sheet. It is made from its row; on neither, there is no such car (23 Dec 2026: this was a plain 404)
-    const onSheet = await sheetDetails(key).catch(() => null);
-    return <div className="space-y-4"><PageHeader title={key} />{onSheet ? <FromSheet plate={key} /> : <EmptyState icon={SearchX} title="This car is not in the app" description="It is not on PRICELIST or NEW UNITS either." action={<Button variant="outline" nativeButton={false} render={<Link href="/cars" />}>Car Inventory</Button>} />}</div>;
-  }
-  const [facts, transfers, hand, settings] = await Promise.all([loadCarFacts(key).catch(() => ({ unit: null, repairs: [] } as CarFacts)), seesSales(role) ? loadTransfers(key) : Promise.resolve(null), handoffOf(key).catch(() => null), getSettings()]);
-  const recipient = settings.print.transmittalReceiver || "the receiver";
-  const data: CarViewData = {
-    plate: key, plateDisplay: register.values.plate_display ?? key, name: [register.values.year_model, register.values.make, register.values.model_variant].filter(Boolean).join(" ") || key, location: "available", match: "none", folderUrl: null, candidates: [],
-    caseType: "clean", suggestedCase: "clean", caseReason: "", caseSource: "auto", deal: null, items: [], files: [], botMode: false, scanning: false, lastScan: null, botWork: [], orExpiry: null, orState: { state: "unknown", days: null }, scanned: false, pending: 0, failed: 0, stuck: 0, statusLabel: "No folder", statusKey: "unlinked", isAdmin: isAdmin(role), dealLinks: modules.includes("deals"),
-  };
-  const sale = transfers ? saleOf(transfers.transfers) : null;
-  const archive: ArchiveFile[] = [];
-  const soldCar = facts.unit?.stockState === "Sold";
-  const rules = { handoff: soldCar && !(hand?.handedOffAt && !hand.backAt) ? { allowed: true, reason: null } : { allowed: false, reason: soldCar ? "Already handed off." : "Mark the car as Sold first.", adminOverride: false }, markReturned: hand?.handedOffAt && !hand.backAt ? { allowed: true, reason: null } : { allowed: false, reason: "The papers have not been handed off.", adminOverride: false } };
-  const handData = { plate: key, location: "available" as const, soldCar, recipient, at: hand?.handedOffAt ?? null, note: hand?.note ?? null, checked: hand?.checked ?? [], returnedAt: hand?.backAt ?? null, releasedOn: hand?.releasedOn ?? null, deliveredOn: hand?.deliveredOn ?? null, stage: sale?.stage ?? hand?.stage ?? null, items: [] };
-  const panels: Panel[] = [
-    { key: "overview", label: "Overview", node: <div className="space-y-4"><Overview buyerPapers={null} data={data} facts={facts} sale={sale} steps={hand ? { ...hand, stage: sale?.stage ?? hand.stage } : sale ? { handedOffAt: null, backAt: null, releasedOn: null, deliveredOn: null, stage: sale.stage } : null} approval={{ at: null, by: null }} payments={seesSales(role) ? { count: archive.length, total: archiveTotal(archive) } : null} canSale={!!transfers} detailsMissing={0} carDescription={[register.values.year_model, register.values.make, register.values.model_variant, register.values.color].filter(Boolean).join(" ") || null} /><Suspense fallback={null}><EarlierArrivals plate={key} seesSales={seesSales(role)} /></Suspense></div> },
-    { key: "documents", label: "IN documents", node: <NoFolder data={data} canAct={canAct} /> },
-    ...(transfers ? [{ key: "payments" as CarTab, label: "OUT documents", tone: "zinc" as Tone2, node: <Empty>No Drive folder yet. Documentation adds it first.</Empty> }] : []),
-    ...(transfers ? [{ key: "sale" as CarTab, label: "Sale and transfer", badge: TRANSFER_STEPS_SHOWN && sale ? STAGE_LABEL[sale.stage].split(" (")[0].split(",")[0].replace("In process at LTO", "In process") : null, tone: (sale?.flags.length ? "amber" : "zinc") as Tone2, node: (
-      <div className="space-y-3">
-        {reportsSold(role) && <Suspense fallback={null}><SoldReportCard plate={key} me={{ id: userId, role }} /></Suspense>}
-        {TRANSFER_STEPS_SHOWN && <HandoffCard isAdmin={isAdmin(role)} canEdit={modules.includes("transfer")} rules={rules} data={handData} />}
-      </div>) }] : []),
-    { key: "details", label: "Details", node: (
-      <div className="space-y-3">
-        <RegisterCard plate={key} row={register} role={role} canAct={canAct} />
-        <RepairsCard repairs={facts.repairs} />
-        {data.isAdmin && <RemoveCarCard plate={key} name={data.name} />}
-      </div>) },
-  ];
-  void canUpload;
-  return <Shell data={data} who={{ editsIn: canAct, editsOut: canUpload, seesSales: !!transfers, editsTransfer: modules.includes("transfer") }} linked={false} busy={false} canSync={canAct} next={canAct ? { anchor: "folder", title: "Add the car's documents" } : null} panels={panels} wanted={wanted} look={lookOf(register.values, facts, modules.includes("new"))} />;
+  const onSheet = await sheetDetails(key).catch(() => null);
+  return <div className="space-y-4"><PageHeader title={key} />{onSheet ? <FromSheet plate={key} /> : <EmptyState icon={SearchX} title="This car is not in the app" description="It is not on PRICELIST or NEW UNITS either." action={<Button variant="outline" nativeButton={false} render={<Link href="/cars" />}>Car Inventory</Button>} />}</div>;
 }

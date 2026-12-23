@@ -11,7 +11,7 @@ const SEPARATOR = " | ";
 
 // Our status text at the start of the cell: words and percents, then M/D, then the end of the
 // cell or a " | ".
-const TOKEN = String.raw`(?:\p{L}[\p{L}.'-]*|\d+(?:\.\d+)?%)`;
+const TOKEN = String.raw`(?:\p{L}[\p{L}.'-]*|&|\d+(?:\.\d+)?%)`; // "JHAY & CLOI": two names as staff type them
 const STATUS_SEGMENT = new RegExp(
   String.raw`^\s*(?:RESERVED|SOLD) - ${TOKEN}(?: ${TOKEN})*? \d{1,2}\/\d{1,2}(?=\s*(?:\||$))\s*(?:\|\s*)?`,
   "iu",

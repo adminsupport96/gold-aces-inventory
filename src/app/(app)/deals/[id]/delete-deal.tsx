@@ -10,7 +10,7 @@ import { Card, CardContent } from "@/components/ui/card";
 import { deleteDeal } from "./actions";
 
 /** Admin only: delete the transaction and everything that hangs on it. Collapsed, and the deal number must be typed. */
-export function DeleteDeal({ dealId, dealNo, receipts, proofs }: { dealId: string; dealNo: string; receipts: number; proofs: number }) {
+export function DeleteDeal({ dealId, dealNo, receipts }: { dealId: string; dealNo: string; receipts: number }) {
   const router = useRouter();
   const [open, setOpen] = useState(false);
   return (
@@ -20,7 +20,7 @@ export function DeleteDeal({ dealId, dealNo, receipts, proofs }: { dealId: strin
         <CardContent className="space-y-3 pb-4 text-sm">
           <p className="text-muted-foreground">For a test or a mistake. It cannot be undone in the app.</p>
           <ul className="list-disc space-y-1 pl-5 text-muted-foreground">
-            <li>The deal, its {receipts} receipt{receipts === 1 ? "" : "s"}, the payments and the {proofs} proof photo{proofs === 1 ? "" : "s"} are deleted.</li>
+            <li>The deal, its {receipts} receipt{receipts === 1 ? "" : "s"}, the payments and their proof photos are deleted.</li>
             <li>Its receipt copies in Drive, the signed AR too, go to the Drive trash for 30 days.</li>
             <li>The buyer&apos;s ID, the deed and the car&apos;s other papers stay.</li>
             <li>The car goes back to Onhand.</li>

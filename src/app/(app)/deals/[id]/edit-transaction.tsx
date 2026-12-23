@@ -66,7 +66,7 @@ export function AddEarlierReceipt({ dealId, earlier }: { dealId: string; earlier
         fields={[
           { id: "no", label: "Receipt number", required: true },
           { id: "date", label: "Receipt date", type: "date", required: true },
-          { id: "kind", label: "Kind (earnest, partial or full)", value: "earnest" },
+          { id: "kind", label: "Kind (reservation, partial or full)", value: "reservation" },
           { id: "amount", label: "Amount", type: "money", required: true },
           { id: "method", label: "Paid by (cash or check)", value: "cash" },
         ]} confirm="Add the receipt"
@@ -82,7 +82,7 @@ export function EditReceipt({ receipt }: { receipt: { id: string; no: string; da
   const fields: AskField[] = [
     { id: "no", label: "Receipt number", value: receipt.no, required: true },
     { id: "date", label: "Receipt date", type: "date", value: receipt.date, required: true },
-    { id: "kind", label: "Kind (earnest, partial or full)", value: receipt.kind },
+    { id: "kind", label: "Kind (reservation, partial or full)", value: receipt.kind === "earnest" ? "reservation" : receipt.kind },
     { id: "remarks", label: "Remarks", type: "textarea", value: receipt.remarks },
     ...receipt.payments.map((p) => ({ id: `p_${p.id}`, label: `${p.label} amount`, type: "money" as const, value: money(p.amount) })),
   ];

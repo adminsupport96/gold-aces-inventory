@@ -76,17 +76,22 @@ export async function voidedOrCancelled(kind: "void" | "cancel", actorId: string
   } catch (e) { console.warn(`[notify] void/cancel: ${e instanceof Error ? e.message : "unknown"}`); }
 }
 
-/** A sale was cancelled or changed to another car: the two managers are told which cars to put back on PRICELIST. Not a car the sheet already shows for sale. */
+/** A sale was cancelled or changed to another car: the two managers are told. The app has already cleared PRICELIST; what it could not clear is theirs to do. */
 export async function backOnSale(actorId: string, what: { dealId: string; plates: string[]; docsGiven: string[]; reason: string }): Promise<void> {
   try {
     const sheet = await sheetStatuses();
-    const waiting = what.plates.filter((p) => !isFree(sheet?.get(p)));
-    if (!sheet || !waiting.length) return; // no sheet: the app itself put the car back on sale
+    if (!sheet || !what.plates.length) return; // no sheet: the app itself put the car back on sale
     const [who, deal] = await Promise.all([nameOf(actorId), dealLine(what.dealId)]);
-    const cars = waiting.map((p) => [formatPlate(p), sheet.get(p)?.makeType].filter(Boolean).join(" ")).join(", ");
-    const given = what.docsGiven.filter((p) => waiting.includes(p)).map(formatPlate).join(", ");
-    await tell({ category: "back_on_sale", dedupe: `back-on-sale:${what.dealId}`, text: `🔁 Back on sale: ${cars}\n${deal ? `${deal.dealNo} · ${deal.buyer}\n` : ""}${what.reason}\nBy ${who}.\nPut it back on PRICELIST without RESERVED or SOLD, and update the sold units sheet.${given ? `\nThe releasing docs of ${given} were already given out: get them back.` : ""}\n${appUrl(`/deals/${what.dealId}`)}` });
+    const cars = (list: string[]) => list.map((p) => [formatPlate(p), sheet.get(p)?.makeType].filter(Boolean).join(" ")).join(", ");
+    const left = what.plates.filter((p) => !isFree(sheet.get(p))), given = what.docsGiven.map(formatPlate).join(", ");
+    await tell({ category: "back_on_sale", dedupe: `back-on-sale:${what.dealId}`, text: `🔁 Back on sale: ${cars(what.plates)}\n${deal ? `${deal.dealNo} · ${deal.buyer}\n` : ""}${what.reason}\nBy ${who}.${left.length ? `\nStill to do for ${cars(left)}: put it back on PRICELIST without RESERVED or SOLD, and update the sold units sheet.` : "\nPRICELIST is already cleared."}${given ? `\nThe releasing docs of ${given} were already given out: get them back.` : ""}\n${appUrl(`/deals/${what.dealId}`)}` });
   } catch (e) { console.warn(`[notify] back on sale: ${e instanceof Error ? e.message : "unknown"}`); }
+}
+
+/** The buyer of a new deal hands in a car: Buying hears it, with a link that starts Add a car from what the receipt says. */
+export async function tradeInComing(actorId: string, dealId: string, dealNo: string, s: { receivedFrom: string; ti: { year: string; unit: string; plate: string; value: string } }): Promise<void> {
+  const car = [s.ti.year, s.ti.unit].filter(Boolean).join(" "), plate = s.ti.plate.trim();
+  await tell({ category: "trade_in", dedupe: `trade-in:${dealId}`, text: `🔄 Trade-in coming: ${car}${plate ? ` (${plate})` : ""}\nFrom ${s.receivedFrom}, deal ${dealNo}, valued at ₱${s.ti.value}.\nBy ${await nameOf(actorId)}. Add the car when it arrives:\n${appUrl(`/documents/add?tradein=${dealId}`)}` });
 }
 
 export const userChanged = (actorId: string, text: string) => nameOf(actorId).then((who) => tell({ category: "user_change", except: actorId, text: `👤 ${text}\nBy ${who}.` }));

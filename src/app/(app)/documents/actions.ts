@@ -14,6 +14,7 @@ import { runOcrQueue, tellUntyped } from "@/lib/docs/ocr/queue";
 import { confirmOrcr, applyPaperValue } from "@/lib/docs/ocr/confirm";
 import { CR_FIELDS, OR_FIELDS, type OrcrField } from "@/lib/docs/ocr/fields";
 import { approveStage, loadStageApprovals, withdrawStage } from "@/lib/docs/stage-approval";
+import { loadCarFacts } from "@/lib/cars/car-file";
 import { isTransferTag } from "@/lib/docs/transfer-papers";
 import { outCheck, transferCheck } from "@/lib/docs/stage-checks";
 import { allowed } from "@/lib/docs/stage";
@@ -811,6 +812,28 @@ export async function removeStageFileAction(fileId: string, stage: "out" | "tran
   }, (message) => ({ ok: false as const, message }));
 }
 
+/** The car is for sale again without a cancelled deal in the app (its status was cleared on the price list): the old buyer's OUT documents go to the Drive trash. */
+export async function clearOutAction(plate: string): Promise<Done> {
+  const user = await requireModule("upload");
+  const p = plateSchema.safeParse(plate);
+  if (!p.success) return { ok: false, message: "Bad plate." };
+  const key = normalizePlate(p.data), db = createAdminClient();
+  return guard<Done>(async () => {
+    const [facts, live, approvals, files] = await Promise.all([
+      loadCarFacts(key), db.from("deal_units").select("deal_id").eq("plate_no", key).eq("active", true).limit(1), loadStageApprovals(key),
+      db.from("folder_files").select("id").eq("plate_no", key).eq("stage", "out").is("archive", null),
+    ]);
+    if (live.error || files.error) return { ok: false as const, message: "The car could not be read. Try again." };
+    const state = facts.unit?.stockState;
+    if (!state || state === "Reserved" || state === "Sold" || live.data.length) return { ok: false as const, message: "This car is reserved or sold, so its OUT documents stay." };
+    if (approvals.out && !isAdmin(user.role)) return { ok: false as const, message: "This stage is approved. Ask an Admin to take the approval back first." };
+    for (const f of files.data) await removeFile(f.id, user.id);
+    if (approvals.out) await withdrawStage(key, "out", user.id);
+    revalidatePath("/documents", "layout");
+    return { ok: true as const, message: "The OUT documents are cleared." };
+  }, (message) => ({ ok: false as const, message }));
+}
+
 /** The seller's form for the last step of Add a car (18 Dec 2026): the link Buying opens and hands to the seller on the phone or tablet. */
 export async function sellerLinkAction(plate: string): Promise<{ url: string | null; why: string | null }> {
   const user = await requireModule("documents");
@@ -818,7 +841,7 @@ export async function sellerLinkAction(plate: string): Promise<{ url: string | n
   if (!p.success || !editsPapers(user.role)) return { url: null, why: "Buying and Documentation open the seller's form." };
   const key = normalizePlate(p.data);
   const car = await loadCar(key).catch(() => null);
-  if (!car) return { url: null, why: "No folder yet: add the OR or CR photo first." };
+  if (!car) return { url: null, why: "This car is not in the app yet." };
   return sellerLinkFor(key, (await loadSeller(car)).hasRecord);
 }
 

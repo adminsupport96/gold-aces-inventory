@@ -65,7 +65,8 @@ export function ReceiptPaper({ state: s, company: co, print: pr = DEFAULT_SETTIN
   const tradeText = [[s.ti.year, s.ti.unit].filter(Boolean).join(" "), s.ti.plate, s.ti.mileage && `${s.ti.mileage} km`].filter(Boolean);
   const v = (x: string) => x || NB;
 
-  const kinds = (Object.keys(KIND_LABELS) as PaymentKind[]);
+  // two kinds are chosen on the page; "partial payment" is for a payment in between
+  const kinds = (Object.keys(KIND_LABELS) as PaymentKind[]).filter((k) => k !== "partial" || s.kind === k);
   const methods = rows.filter((r) => r.label !== "Cash");
   const cash = peso(s.cash) > 0 || methods.some((r) => r.label === FOREIGN_CASH);
   const check = methods.find((r) => r.label === "Check");

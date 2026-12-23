@@ -35,8 +35,12 @@ it("a saved AR writes the status the way the team types it, and keeps the rest o
   await inventory().setStatus("free 001", "Reserved", mafi);
   expect(h.wrote).toEqual([{ range: "'PRICELIST'!N3", values: [["RESERVED - MAFI 12/23 | BIG DROP"]] }]);
 });
-it("writes nothing for a cancelled deal, nor for a car already on the sold units sheet; a car on neither is an error, so the job tries again", async () => {
+it("a cancelled deal clears the status it wrote and keeps the rest of the note", async () => {
+  h.rows[3] = row("HELD001", "RESERVED - MAFI 12/19 | BIG DROP");
   await inventory().setStatus("HELD001", "Available", mafi);
+  expect(h.wrote).toEqual([{ range: "'PRICELIST'!N4", values: [["BIG DROP"]] }]);
+});
+it("writes nothing for a car already on the sold units sheet; a car on neither is an error, so the job tries again", async () => {
   await inventory().setStatus("GONE001", "Sold", mafi);
   await expect(inventory().setStatus("NONE001", "Reserved", mafi)).rejects.toThrow("not on PRICELIST");
   expect(h.wrote).toEqual([]);

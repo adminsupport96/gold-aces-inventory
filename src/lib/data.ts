@@ -137,7 +137,6 @@ export interface PaymentView {
   checkNo: string | null;
   bank: string | null;
   branch: string | null;
-  proofs: number;
 }
 
 export interface ReceiptView {
@@ -162,13 +161,12 @@ export interface ReceiptView {
   rejectReason: string | null;
   voidReason: string | null;
   payments: PaymentView[];
-  payoutProofs: number;
   snapshot: Partial<FormState>;
 }
 
 type ReceiptRow = Tables<"receipt_list">;
 
-function toReceiptView(r: ReceiptRow): ReceiptView {
+export function toReceiptView(r: ReceiptRow): ReceiptView {
   const payments = (Array.isArray(r.payments) ? r.payments : []) as unknown as Record<string, unknown>[];
   return {
     id: r.id, receiptNo: r.receipt_no, dealId: r.deal_id, dealNo: r.deal_no, buyerName: r.buyer_name, saleType: r.sale_type as SaleType,
@@ -178,9 +176,9 @@ function toReceiptView(r: ReceiptRow): ReceiptView {
     payments: payments.map((p) => ({
       id: String(p.id), method: p.method as PaymentView["method"], label: String(p.label), amount: centsOf(p.amount as number),
       reference: (p.reference as string | null) ?? null, checkNo: (p.check_no as string | null) ?? null, bank: (p.bank as string | null) ?? null,
-      branch: (p.branch as string | null) ?? null, proofs: Number(p.proofs ?? 0),
+      branch: (p.branch as string | null) ?? null,
     })),
-    payoutProofs: Number(r.payout_proofs ?? 0), snapshot: (r.snapshot ?? {}) as Partial<FormState>,
+    snapshot: (r.snapshot ?? {}) as Partial<FormState>,
   };
 }
 
@@ -197,7 +195,6 @@ export async function getReceipt(id: string): Promise<ReceiptView | null> {
   return data ? toReceiptView(data) : null;
 }
 
-/** Signed links to the proof files of a receipt, grouped by payment (or the payout). */
 export interface ActivityEntry {
   id: string;
   action: string;

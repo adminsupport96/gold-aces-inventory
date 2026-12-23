@@ -47,5 +47,19 @@ export function rateLooksWrong(m: MethodRow): boolean {
   const about = CURRENCIES.find(([c]) => c === m.currency)?.[2], r = Number(plain(m.rate));
   return !!about && r > 0 && (r < about / 2 || r > about * 2);
 }
+/** The payments of saved receipts as the form types them, for the new AR of a changed unit: the cash together, every other payment as it was. */
+export function paymentsAgain(receipts: { amount: number; snapshot: { cash?: string; methods?: MethodRow[] }; payments: { method: string; label: string; amount: number; reference: string | null; checkNo: string | null; bank: string | null; branch: string | null }[] }[]): { cash: string; methods: MethodRow[] } {
+  let cash = 0; const methods: MethodRow[] = [];
+  for (const r of receipts) {
+    const typed = r.snapshot.methods ?? [], typedCash = toCentavos(r.snapshot.cash ?? "") ?? 0;
+    // what was typed keeps the currency and the rate; a receipt corrected afterwards (or with no form) goes by its saved payments
+    if (typedCash + typed.reduce((n, m) => n + (toCentavos(m.amount) ?? 0), 0) === r.amount) { cash += typedCash; methods.push(...typed.filter((m) => toCentavos(m.amount))); continue; }
+    for (const p of r.payments) {
+      if (p.method === "cash") cash += p.amount;
+      else methods.push({ type: p.method === "check" ? "check" : "wallet", name: p.method === "check" ? "" : p.label, amount: fromCentavos(p.amount), ref: p.reference ?? "", checkNo: p.checkNo ?? "", bank: p.bank ?? "", branch: p.branch ?? "" });
+    }
+  }
+  return { cash: cash ? fromCentavos(cash) : "", methods };
+}
 /** A payment saved in foreign money carries it in its label: its pesos come from the rate, so they are not typed over. */
 export const isForeignLabel = (label: string) => /\([A-Z]{3} [\d,.]+ at [\d.]+\)$/.test(label);

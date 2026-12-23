@@ -28,12 +28,13 @@ export const NOTIFY_CATEGORIES: readonly NotifyCategory[] = [
   { id: "or_renewal", label: "A car's OR is due or late", detail: "Cars whose OR has expired or expires within 30 days.", when: "every morning at 9:00, on 30, 14, 7 and 0 days before the expiry and then every 7 days while it is late", roles: ["buying", "documentation"] },
   { id: "car_added", label: "Someone else added a new car", detail: "", when: "right away", roles: ["buying", "documentation"] },
   { id: "car_concern", label: "Someone raised a concern about a car's details", detail: "A detail looks wrong. Fix it, then mark it fixed on the car's page.", when: "right away", roles: ["buying"] },
+  { id: "trade_in", label: "A buyer is trading in a car", detail: "The car, its value and a link to add it.", when: "right away", roles: ["buying"] },
   // The new units handover (17 Dec 2026): the NEW UNITS tab, the docs officer's DOCS CHECK (column P) and PRICELIST
   { id: "new_unit", label: "A new unit is on the NEW UNITS tab", detail: "The docs officer checks its row (column P); Marketing adds it to PRICELIST.", when: "right away, once per unit", roles: ["documentation", "marketing_manager"] },
   { id: "pricelist_waiting", label: "New units not on PRICELIST yet", detail: "Unsold units of the NEW UNITS tab that are still not on PRICELIST.", when: "every morning at 9:00, when there are some", roles: ["marketing_manager"] },
   { id: "release_requested", label: "A salesperson needs a sold car's releasing docs", detail: "Give the originals to the salesperson, then mark it on Releasing docs.", when: "right away", roles: ["documentation"] },
   { id: "sold_reported", label: "Someone says a car is sold", detail: "Take it off PRICELIST and put it on the sold units sheet.", when: "right away", roles: ["sales_manager"] },
-  { id: "back_on_sale", label: "A car goes back on sale", detail: "A sale was cancelled or changed to another unit. Put the car back on PRICELIST.", when: "right away", roles: ["sales_manager", "marketing_manager"] },
+  { id: "back_on_sale", label: "A car goes back on sale", detail: "A sale was cancelled or changed to another unit, and if something is left to do.", when: "right away", roles: ["sales_manager", "marketing_manager"] },
   // Admins
   { id: "system_alert", label: "Something is broken", detail: "The scanner is stuck, an upload or a sync job failed, or the daily backup is missing.", when: "right away, at most once an hour per problem", roles: ["super_admin"], urgent: true, group: true },
   { id: "void_cancel", label: "A receipt was voided, a deal cancelled or deleted", detail: "And who did it.", when: "right away", roles: ["super_admin", "admin"] },

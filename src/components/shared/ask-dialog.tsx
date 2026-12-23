@@ -6,12 +6,15 @@ import { ResponsiveDialog } from "@/components/shared/responsive-dialog";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
+import { NativeSelect } from "@/components/ui/native-select";
 import { cn } from "@/lib/utils";
 
 export interface AskField {
   id: string;
   label: string;
-  type?: "text" | "textarea" | "date" | "money";
+  type?: "text" | "textarea" | "date" | "money" | "select";
+  /** the choices of a select */
+  options?: string[];
   value?: string;
   placeholder?: string;
   required?: boolean;
@@ -56,6 +59,8 @@ export function AskDialog({
             {f.type === "textarea" ? (
               <textarea id={`ask-${f.id}`} value={get(f)} placeholder={f.placeholder} onChange={(e) => setValues({ ...values, [f.id]: e.target.value })}
                 className="min-h-20 w-full rounded-lg border border-input bg-transparent px-2.5 py-2 text-base outline-none focus-visible:border-ring focus-visible:ring-3 focus-visible:ring-ring/50 md:text-sm" />
+            ) : f.type === "select" ? (
+              <NativeSelect id={`ask-${f.id}`} value={get(f)} onChange={(e) => setValues({ ...values, [f.id]: e.target.value })}>{f.options?.map((o) => <option key={o}>{o}</option>)}</NativeSelect>
             ) : f.type === "money" ? (
               <div className="flex"><span className="grid place-items-center rounded-l-lg border border-r-0 bg-muted px-2.5 text-sm text-muted-foreground">₱</span>
                 <Input id={`ask-${f.id}`} inputMode="decimal" value={commas(get(f))} onChange={(e) => { const v = typedNumber(e.target); setValues({ ...values, [f.id]: v }); }} className="rounded-l-none text-right" /></div>

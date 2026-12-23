@@ -12,13 +12,11 @@ const dress = (u: InventoryUnit, s: SheetStatus | undefined): InventoryUnit => (
 
 /**
  * The price list sheet decides each car's status (23 Dec 2026): the app reads it there and keeps none of its own. A saved AR writes
- * "RESERVED - MAFI 12/19" (or SOLD) into the car's REMARKS cell. After a cancel or a change of unit nothing is cleared: the managers put the car
- * back on PRICELIST, and the next read finds it.
+ * "RESERVED - MAFI 12/19" (or SOLD) into the car's REMARKS cell; a cancel or a change of unit takes that note out again (the rest of the cell stays).
  */
 export function createSheetInventory(db: InventoryAdapter): InventoryAdapter {
   const read = async () => (await sheetStatuses()) ?? new Map<string, SheetStatus>();
   return {
-    clearsByHand: true,
     async listUnits() {
       const [units, sheet] = await Promise.all([db.listUnits(), read()]);
       const mine = new Set(units.map((u) => u.plate));
@@ -31,7 +29,6 @@ export function createSheetInventory(db: InventoryAdapter): InventoryAdapter {
       return s ? dress(unit, s) : { ...unit, remarks: undefined };
     },
     async setStatus(plate, status, ref) {
-      if (status === "Available") return;
       const key = normalizePlate(plate), s = (await read()).get(key);
       if (s && !s.listed) return; // already moved to the sold units sheet, which the app never writes
       await writeRemarks(key, (now) => applyStatus(now, status, ref)); // not on PRICELIST: it says so, and the job tries again later

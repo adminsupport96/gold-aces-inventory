@@ -3,7 +3,7 @@
 import { useEffect, useMemo, useRef, useState, useTransition } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { ArrowLeftRight, ChevronLeft, ChevronRight, Loader2, Receipt as ReceiptIcon, Send } from "lucide-react";
+import { ArrowLeftRight, ChevronLeft, ChevronRight, Loader2, Printer, Receipt as ReceiptIcon, Send, Upload } from "lucide-react";
 import { toast } from "sonner";
 import { ReceiptPaper } from "@/components/receipt/receipt-paper";
 import { PaperZoom } from "@/components/receipt/paper-zoom";
@@ -13,11 +13,11 @@ import { ResponsiveDialog } from "@/components/shared/responsive-dialog";
 import { Button } from "@/components/ui/button";
 import type { AppSettings } from "@/lib/deal/settings";
 import { missingFields, warningsFor } from "@/lib/deal/validate";
-import type { FormState } from "@/lib/deal/types";
+import type { FormState, MethodRow } from "@/lib/deal/types";
 import { formatPeso } from "@/lib/rules/money";
 import { cn } from "@/lib/utils";
 import { submitReceipt, type SubmitResult } from "./actions";
-import { emptyFin, emptyForm, prettyMoney, resolveFinance, workOut, type FinUi } from "./form-state";
+import { continuedForm, emptyFin, emptyForm, prettyMoney, resolveFinance, workOut, type FinUi } from "./form-state";
 import type { InvUnit } from "./inventory-picker";
 import { StepBuyer, StepDeal, StepFinish, StepPayment, StepVehicles, type Ctx } from "./steps";
 import { applyVoice } from "./voice-apply";
@@ -27,8 +27,8 @@ import type { VoiceProposal } from "@/lib/voice/schema";
 export interface LiveDeal { id: string; dealNo: string; buyerName: string; plateNos: string[]; receiptCount: number; committed: number; balance: number }
 export interface ContinueDeal { id: string; dealNo: string; buyerName: string; committed: number; receiptCount: number; terms: Partial<FormState> }
 
-/** Change unit: the deal whose car the buyer gives up, and what they paid on it (centavos). */
-export interface ChangeDeal { id: string; dealNo: string; buyerName: string; contact: string; address: string; paid: number; from: string; terms: Partial<FormState> }
+/** Change unit: the deal whose car the buyer gives up, and its payments, which go on the new AR as they were (paid and opening in centavos). */
+export interface ChangeDeal { id: string; dealNo: string; buyerName: string; contact: string; address: string; paid: number; opening: number; cash: string; methods: MethodRow[]; from: string; terms: Partial<FormState> }
 
 const STEPS = ["Buyer", "Vehicle", "Deal", "Payment", "Finish"];
 const norm = (p: string) => p.replace(/[^A-Za-z0-9]/g, "").toUpperCase();
@@ -38,19 +38,15 @@ function initial(settings: AppSettings, today: string, cont: ContinueDeal | null
   if (change) {
     // the same buyer, terms and payments; the car, its price and the due date are new
     const t = change.terms;
-    return { form: { ...base, ...t, receiptNo, date: today, kind: "partial", receivedFrom: change.buyerName, contact: change.contact, address: change.address, units: (t.units?.length ?? 0) > 1 ? t.units! : base.units, price: "", dp: "", fee: "",
-      earlier: prettyMoney(String(change.paid / 100)), cash: "", cashProofs: [], methods: [], payout: "", payoutProofs: [], dueDate: "", dueText: "", hasRem: false, remarks: "", skipProofs: false, ti: { ...base.ti, ...t.ti }, notes: t.notes?.length ? t.notes : base.notes, changeFrom: change.from }, fin: emptyFin() };
+    return { form: { ...base, ...t, receiptNo, date: today, kind: "earnest", receivedFrom: change.buyerName, contact: change.contact, address: change.address, units: (t.units?.length ?? 0) > 1 ? t.units! : base.units, price: "", dp: "", fee: "",
+      earlier: prettyMoney(String(change.opening / 100)), cash: prettyMoney(change.cash), methods: change.methods, payout: "", dueDate: "", dueText: "", hasRem: false, remarks: "", ti: { ...base.ti, ...t.ti }, notes: t.notes?.length ? t.notes : base.notes, changeFrom: change.from }, fin: emptyFin() };
   }
   if (!cont) return { form: car ? { ...base, units: [{ makeType: car.makeType ?? "", plate: car.plate, color: car.color ?? "" }] } : base, fin: emptyFin() };
-  const t = cont.terms;
-  const form: FormState = {
-    ...base, ...t, changeFrom: undefined, receiptNo, date: today, kind: "partial", earlier: prettyMoney(String(cont.committed / 100)), cash: "", cashProofs: [], methods: [], payout: "", payoutProofs: [],
-    units: t.units?.length ? t.units : base.units, ti: { ...base.ti, ...t.ti }, notes: t.notes?.length ? t.notes : base.notes,
-  };
+  const form: FormState = { ...continuedForm(settings, today, cont), receiptNo };
   return { form, fin: { ...emptyFin(), dpIn: prettyMoney(form.dp), feeMode: "amount", feeIn: prettyMoney(form.fee), feeTouched: true } };
 }
 
-export function ReceiptForm({ receiptNo, userId, today, settings, inventory, liveDeals, continueDeal, changeDeal = null, firstCar, isAdmin, picksSeller, salespeople, voice = false }: { /** the number the app will give this receipt (shown; the server gives the real one on saving) */ receiptNo: string; /** the fill-it-by-voice panel (off unless VOICE_RECEIPT=on) */ voice?: boolean; isAdmin: boolean; /** not in Sales: chooses who sold the car */ picksSeller: boolean; salespeople: string[]; userId: string; today: string; settings: AppSettings; inventory: InvUnit[]; liveDeals: LiveDeal[]; continueDeal: ContinueDeal | null; changeDeal?: ChangeDeal | null; /** the car the sale starts with */ firstCar?: InvUnit }) {
+export function ReceiptForm({ receiptNo, today, settings, inventory, liveDeals, continueDeal, changeDeal = null, firstCar, seesSale, picksSeller, salespeople, voice = false }: { /** the number the app will give this receipt (shown; the server gives the real one on saving) */ receiptNo: string; /** the fill-it-by-voice panel (off unless VOICE_RECEIPT=on) */ voice?: boolean; /** opens a car's Sale and transfer tab, where the proofs go */ seesSale: boolean; /** not in Sales: chooses who sold the car */ picksSeller: boolean; salespeople: string[]; today: string; settings: AppSettings; inventory: InvUnit[]; liveDeals: LiveDeal[]; continueDeal: ContinueDeal | null; changeDeal?: ChangeDeal | null; /** the car the sale starts with */ firstCar?: InvUnit }) {
   const router = useRouter();
   const init = useMemo(() => initial(settings, today, continueDeal, receiptNo, firstCar, changeDeal), [settings, today, continueDeal, receiptNo, firstCar, changeDeal]);
   const [form, setForm] = useState(init.form);
@@ -90,7 +86,7 @@ export function ReceiptForm({ receiptNo, userId, today, settings, inventory, liv
     setTimeout(() => { const el = document.getElementById(target); if (el) { el.scrollIntoView({ block: "center" }); el.focus({ preventScroll: true }); } }, 80);
   }
   const revealed: ReadonlySet<number> = step === 5 ? new Set([1, 2, 3, 4, 5]) : passed;
-  const ctx: Ctx = { s, t, ledger, sources, set, fin, setFin: (f) => { setFin(f); setConfirmed(false); }, settings, userId, inventory, missing, warnings, linked: !!linked, changing: !!changeDeal, go, dpResolved: { dpC: resolved.dpC }, revealed, isAdmin, picksSeller, salespeople,
+  const ctx: Ctx = { s, t, ledger, sources, set, fin, setFin: (f) => { setFin(f); setConfirmed(false); }, settings, inventory, missing, warnings, linked: !!linked, changing: !!changeDeal, go, dpResolved: { dpC: resolved.dpC }, revealed, picksSeller, salespeople,
     earlierLocked, unlockEarlier: () => setEarlierUnlocked(true), cashAuto, unlockCash: () => { setForm((f) => ({ ...f, cash: leftText })); setCashUnlocked(true); setConfirmed(false); } };
 
   // What the voice reader heard goes into the form; what staff already typed stays (unless they ask otherwise).
@@ -134,6 +130,7 @@ export function ReceiptForm({ receiptNo, userId, today, settings, inventory, liv
     show(step + 1);
   }
   const canSend = missing.length === 0 && confirmed && !pending;
+  const marked = t.balance <= 0 && t.loan <= 0 ? "SOLD" : "RESERVED";
   const balanceText = t.balance < 0 ? `− ${formatPeso(-t.balance)}` : formatPeso(t.balance);
 
   return (
@@ -195,13 +192,13 @@ export function ReceiptForm({ receiptNo, userId, today, settings, inventory, liv
           <div className="space-y-4">
             <ul className="space-y-2 text-sm">
               <li className="flex justify-between rounded-lg bg-emerald-50 px-3 py-2 text-emerald-900"><span>Receipt saved</span><b>✓ Done</b></li>
-              <li className="flex justify-between rounded-lg bg-emerald-50 px-3 py-2 text-emerald-900"><span>Car marked Reserved (Sold when settled)</span><b>✓ Done</b></li>
-              <li className="flex justify-between rounded-lg bg-muted px-3 py-2 text-muted-foreground"><span>Drive audit copy and Telegram</span><b>On their way</b></li>
+              <li className="flex justify-between rounded-lg bg-muted px-3 py-2 text-muted-foreground"><span>Car marked {marked} on the price list</span><b>On its way</b></li>
             </ul>
+            {seesSale && <p className="text-sm">Print it and have the buyer sign. Then add the proof of payment and the signed copy.</p>}
             <div className="flex flex-wrap justify-end gap-2">
-              <Button variant="outline" nativeButton={false} render={<a href={`/print/${result.receiptId}`} target="_blank" rel="noreferrer" />}>Print copies</Button>
               <Button variant="outline" nativeButton={false} render={<Link href={`/deals/${result.dealId}`} />}>Open the deal</Button>
-              <Button nativeButton={false} render={<a href="/new" />}>Sell another car</Button>
+              {seesSale && <Button variant="outline" nativeButton={false} render={<Link href={`/documents/${norm(s.units[0].plate)}?tab=sale`} />}><Upload /> Add proof and signed copy</Button>}
+              <Button nativeButton={false} render={<a href={`/print/${result.receiptId}`} target="_blank" rel="noreferrer" />}><Printer /> Print</Button>
             </div>
           </div>
         )}

@@ -3,15 +3,24 @@ import type { FormState, MethodRow, UnitInput } from "@/lib/deal/types";
 import { fromCentavos, toCentavos } from "@/lib/rules/money";
 
 export const emptyUnit = (): UnitInput => ({ makeType: "", plate: "", color: "" });
-export const emptyMethod = (type: MethodRow["type"], name = ""): MethodRow => ({ type, name, amount: "", ref: "", checkNo: "", bank: "", branch: "", proofs: [] });
+export const emptyMethod = (type: MethodRow["type"], name = ""): MethodRow => ({ type, name, amount: "", ref: "", checkNo: "", bank: "", branch: "" });
 
 export function emptyForm(settings: AppSettings, today: string): FormState {
   return {
-    receiptNo: "", date: today, receivedFrom: "", contact: "", address: "", kind: "partial", units: [emptyUnit()],
+    receiptNo: "", date: today, receivedFrom: "", contact: "", address: "", kind: "earnest", units: [emptyUnit()],
     price: "", sale: "cash", institution: "", dp: "", fee: "", monthly: "", years: "",
     hasTi: false, ti: { year: "", unit: "", plate: "", mileage: "", value: "" }, hasLieu: false, lieuAmount: "", lieuUntil: "",
-    dueMode: "date", dueDate: "", dueText: "", earlier: "", cash: "", cashProofs: [], methods: [], payout: "", payoutProofs: [],
-    soldBy: "", skipProofs: false, hasRem: false, remarks: "", notes: settings.notes.map((n) => ({ text: n.text, on: n.on })),
+    dueMode: "date", dueDate: "", dueText: "", earlier: "", cash: "", methods: [], payout: "",
+    soldBy: "", hasRem: false, remarks: "", notes: settings.notes.map((n) => ({ text: n.text, on: n.on })),
+  };
+}
+
+/** A later payment on an open deal: its buyer, cars and terms, with what was paid so far (centavos) as earlier payments. */
+export function continuedForm(settings: AppSettings, today: string, deal: { committed: number; terms: Partial<FormState> }): FormState {
+  const base = emptyForm(settings, today), t = deal.terms;
+  return {
+    ...base, ...t, changeFrom: undefined, receiptNo: "", date: today, kind: "partial", earlier: prettyMoney(String(deal.committed / 100)), cash: "", methods: [], payout: "",
+    units: t.units?.length ? t.units : base.units, ti: { ...base.ti, ...t.ti }, notes: t.notes?.length ? t.notes : base.notes,
   };
 }
 
@@ -82,18 +91,18 @@ import { buildLedger, buildSources, mathInputFromForm, totals, type Ledger, type
 import { methodDetail, methodLabel } from "@/lib/deal/payments";
 import { formatDate } from "@/lib/dates";
 
-/** What the working-out needs besides the numbers: names, payment rows and proof counts. */
+/** What the working-out needs besides the numbers: names and payment rows. */
 export function ledgerInfoFromForm(s: FormState): LedgerInfo {
   const payRows: LedgerInfo["payRows"] = [];
-  if (peso(s.cash)) payRows.push({ label: "Cash", detail: "", amount: peso(s.cash), proofs: s.cashProofs.length });
+  if (peso(s.cash)) payRows.push({ label: "Cash", detail: "", amount: peso(s.cash) });
   for (const m of s.methods) {
     if (!peso(m.amount)) continue;
-    payRows.push({ label: methodLabel(m), detail: methodDetail(m), amount: peso(m.amount), proofs: m.proofs.length });
+    payRows.push({ label: methodLabel(m), detail: methodDetail(m), amount: peso(m.amount) });
   }
   return {
     units: s.units.length, institution: s.institution,
     tradeInText: [[s.ti.year, s.ti.unit].filter(Boolean).join(" "), s.ti.plate].filter(Boolean).join(" · "),
-    payRows, payoutProofs: s.payoutProofs.length, lieuUntilText: s.lieuUntil ? formatDate(s.lieuUntil) : "",
+    payRows, lieuUntilText: s.lieuUntil ? formatDate(s.lieuUntil) : "",
   };
 }
 

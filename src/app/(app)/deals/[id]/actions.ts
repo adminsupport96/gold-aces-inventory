@@ -42,11 +42,14 @@ export async function cancelDeal(dealId: string, reason: string, refundText: str
   if (refund === null) return { ok: false, error: "The refund is not a valid amount." };
   const { data, error } = await createAdminClient().rpc("cancel_deal", { p_actor: user.id, p_deal_id: dealId, p_reason: reason, p_refund: Number(fromCentavos(refund)) });
   if (error) return { ok: false, error: friendlyError(error.message) };
-  syncSoon();
   after(() => cancelSaleRecords(dealId).catch((e) => console.error(`[sales] cancel failed: ${e instanceof Error ? e.message : "unknown"}`)));
   after(() => voidedOrCancelled("cancel", user.id, { dealId, reason }));
   const out = data as { plates?: string[]; docs_given?: string[] } | null;
-  after(() => backOnSale(user.id, { dealId, plates: out?.plates ?? [], docsGiven: out?.docs_given ?? [], reason: `The sale was cancelled: ${reason}` }));
+  // the price list is cleared first, so the message says whether a manager still has something to do
+  after(async () => {
+    await processDueJobs().catch((e) => console.error(`[sync] after cancel failed: ${e instanceof Error ? e.message : "unknown"}`));
+    await backOnSale(user.id, { dealId, plates: out?.plates ?? [], docsGiven: out?.docs_given ?? [], reason: `The sale was cancelled: ${reason}` });
+  });
   revalidatePath("/", "layout"); // the car can be sold again on every screen
   return { ok: true };
 }
@@ -241,7 +244,7 @@ export async function editReceipt(receiptId: string, v: Record<string, string>):
   for (const r of (rs ?? []).filter((x) => x.status === "approved")) { paid += r.id === rc.id ? total : Number(r.amount); out += Number(r.payout ?? 0); after.set(r.id, Number(deal.amount_due) - paid + out); }
   const balance = Number(deal.amount_due) - paid + out;
   if (Number(deal.amount_due) >= 0 && balance < 0) return { ok: false, error: "That amount would leave the deal overpaid." };
-  const kind = /^par/i.test(clean(v.kind)) ? "partial" : /^full/i.test(clean(v.kind)) ? "full" : /^earn/i.test(clean(v.kind)) ? "earnest" : rc.kind;
+  const kind = /^par/i.test(clean(v.kind)) ? "partial" : /^full/i.test(clean(v.kind)) ? "full" : /^(earn|res)/i.test(clean(v.kind)) ? "earnest" : rc.kind;
   const u0 = await db.from("receipts").update({ receipt_no: no, receipt_date: date, amount: total, kind, remarks: clean(v.remarks) || null }).eq("id", rc.id);
   if (u0.error) return { ok: false, error: friendlyError(u0.error.message) };
   for (const a of amounts) if (a.now !== a.was * 100) await db.from("receipt_payments").update({ amount: (a.now as number) / 100 }).eq("id", a.id);

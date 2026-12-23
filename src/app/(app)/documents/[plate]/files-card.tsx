@@ -16,7 +16,7 @@ import { PaperList, PaperRow } from "./paper-list";
 import { PaperViewer, typeLabel } from "./paper-viewer";
 import { UploadButton } from "./upload-button";
 import { useEditConfirm } from "./edit-confirm";
-import { readNextAction, rescanAction, setCaseAction, setFileTypesAction, updateRegisterAction } from "../actions";
+import { readNextAction, relinkAction, rescanAction, setCaseAction, setFileTypesAction, updateRegisterAction } from "../actions";
 import { CardIcon } from "./card-icon";
 import type { CarViewData, FileView } from "./types";
 
@@ -81,7 +81,7 @@ export function PapersCard({ approved = false, data, rules, readOnly = false, co
           {data.files.length > 0 && <DownloadAll files={data.files.map((f) => ({ id: f.id }))} />}
           {!readOnly && <>
             <UploadButton plate={data.plate} className="max-lg:order-first max-lg:col-span-2 max-lg:h-11 max-lg:text-base" />
-            <Button size="sm" variant="outline" disabled={busy || !!reading || data.scanning} onClick={() => run(() => rescanAction(data.plate))}><RefreshCw /> Look for new files</Button>
+            <Button size="sm" variant="outline" disabled={busy || !!reading || data.scanning} onClick={() => run(() => (data.match === "none" ? relinkAction(data.plate) : rescanAction(data.plate)))}><RefreshCw /> {data.match === "none" ? "Find its folder" : "Look for new files"}</Button>
             {data.failed + data.stuck > 0 && <Button size="sm" disabled={busy || !!reading || !rules.scan.allowed} onClick={() => scan(true)}>{reading ? <Loader2 className="animate-spin" /> : <ScanText />}{label}</Button>}
           </>}
           </span>
@@ -146,7 +146,7 @@ export function PapersCard({ approved = false, data, rules, readOnly = false, co
         files={selectedFiles} busy={busy || data.scanning} readOnly={readOnly} run={run} runNow={runNow} replace={readOnly ? undefined : { plate: data.plate, screen: "in" }}
         onSetTypes={(id, types) => run(() => setFileTypesAction(id, types))}
         intro={<>
-          {selectedItem && !selectedItem.present && !readOnly && <p className="text-sm text-muted-foreground">Add it with <b>Upload documents</b> at the top of the Papers card. Already in the folder? Change its type in <b>Other photos</b>.</p>}
+          {selectedItem && !selectedItem.present && !readOnly && <div className="space-y-3"><UploadButton plate={data.plate} />{others.length > 0 && <p className="text-sm text-muted-foreground">Already in the folder? Change its type in <b>Other photos</b>.</p>}</div>}
           {register && col && (
             <div className="space-y-2 rounded-lg bg-muted p-3 text-sm">
               <p className="font-medium">Documents says</p>

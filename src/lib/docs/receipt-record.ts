@@ -22,16 +22,16 @@ export function receiptPageHtml(r: { receiptNo: string; receiptDate: string; amo
 }
 
 /**
- * A plain, printable record of one receipt, filed in Drive next to its proof files. It lists what
+ * A plain, printable record of one receipt, filed in Drive. It lists what
  * the receipt says and the money line by line; the layout copies on paper come from the print page.
  */
 export function receiptRecordHtml(s: FormState, company: AppSettings["company"], banner: string = UNSIGNED_BANNER): string {
   const t = totalsFromForm(s);
   const payRows = [
-    ...(peso(s.cash) ? [{ label: "Cash", detail: "", amount: peso(s.cash), proofs: s.cashProofs.length }] : []),
-    ...s.methods.filter((m) => peso(m.amount)).map((m) => ({ label: methodLabel(m), detail: methodDetail(m), amount: peso(m.amount), proofs: m.proofs.length })),
+    ...(peso(s.cash) ? [{ label: "Cash", detail: "", amount: peso(s.cash) }] : []),
+    ...s.methods.filter((m) => peso(m.amount)).map((m) => ({ label: methodLabel(m), detail: methodDetail(m), amount: peso(m.amount) })),
   ];
-  const ledger = buildLedger(t, { units: s.units.length, institution: s.institution, tradeInText: [[s.ti.year, s.ti.unit].filter(Boolean).join(" "), s.ti.plate].filter(Boolean).join(" · "), payRows, payoutProofs: s.payoutProofs.length, lieuUntilText: s.lieuUntil ? formatDate(s.lieuUntil) : "" });
+  const ledger = buildLedger(t, { units: s.units.length, institution: s.institution, tradeInText: [[s.ti.year, s.ti.unit].filter(Boolean).join(" "), s.ti.plate].filter(Boolean).join(" · "), payRows, lieuUntilText: s.lieuUntil ? formatDate(s.lieuUntil) : "" });
   const kv = (k: string, v: string) => `<tr><th>${esc(k)}</th><td>${esc(v)}</td></tr>`;
   const dueText = s.dueMode === "date" ? (s.dueDate ? formatDate(s.dueDate) : "") : s.dueText;
   return `<!doctype html><html lang="en"><head><meta charset="utf-8"><title>Receipt ${esc(s.receiptNo)}</title><style>

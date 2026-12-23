@@ -5,20 +5,10 @@ export type PaymentKind = "earnest" | "partial" | "full";
 export type LoanStatus = "none" | "waiting" | "released";
 
 export const KIND_LABELS: Record<PaymentKind, string> = {
-  earnest: "Earnest money",
+  earnest: "Reservation",
   partial: "Partial payment",
   full: "Full payment",
 };
-
-/** A proof file already uploaded to storage (a photo of the cash, a bank receipt, a screenshot). */
-export interface ProofFile {
-  path: string;
-  filename: string;
-  mime: string;
-  size: number;
-  /** Only in the browser, to show a thumbnail. */
-  previewUrl?: string;
-}
 
 export interface UnitInput {
   makeType: string;
@@ -34,7 +24,6 @@ export interface MethodRow {
   checkNo: string;
   bank: string;
   branch: string;
-  proofs: ProofFile[];
   /** paid in foreign money: its code (USD), how much of it, and the pesos for one. `amount` is then worked out (payments.ts). Blank: pesos. */
   currency?: string;
   foreign?: string;
@@ -82,16 +71,12 @@ export interface FormState {
   /** Pesos received on this deal before this receipt (filled in from the deal). */
   earlier: string;
   cash: string;
-  cashProofs: ProofFile[];
   methods: MethodRow[];
   payout: string;
-  payoutProofs: ProofFile[];
   hasRem: boolean;
   remarks: string;
   /** who sold the car (a person with the Sales role): the name the car's Reserved/Sold and the sale record carry. An Admin chooses it; Sales are themselves. */
   soldBy: string;
-  /** an Admin saves without the proof photos (for example when ARs of the past are entered) */
-  skipProofs: boolean;
   notes: NoteRow[];
   /** a change unit AR: the car(s) the buyer had before ("2023 TOYOTA VIOS (ABC1234)"). Set by the server, never by the form. */
   changeFrom?: string;

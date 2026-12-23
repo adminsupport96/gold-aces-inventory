@@ -64,11 +64,22 @@ async function dealInfo(admin: Admin, dealId: string | null, plate?: string): Pr
   return { buyerName: deal?.buyer_name ?? null, hasReceipt: (count ?? 0) > 0 };
 }
 
+/** The car's folder row. A car of the app with no Drive folder yet (it came from the price list sheet) gets an empty one, not saved: its page works
+ *  like any other car's, and its first photo makes the folder (ensureCarFolder). Null: no such car. */
+export async function folderRowOf(admin: Admin, key: string): Promise<FolderRow | null> {
+  const { data, error } = await admin.from("unit_folders").select("*").eq("plate_no", key).maybeSingle();
+  if (error) throw new Error(`Could not read the car's folder: ${error.message}`); // never taken for a car with no folder
+  if (data) return data;
+  const { data: unit } = await (admin as unknown as SupabaseClient).from("docs_units_current").select("plate_display, created_at, updated_at").eq("plate_no", key).maybeSingle();
+  if (!unit) return null;
+  return { plate_no: key, plate_display: unit.plate_display ?? key, folder_id: null, folder_name: null, folder_url: null, location: "available", match_status: "none", candidates: [], case_type: null, case_source: "auto", deal_id: null, scanned_at: null, moved_at: null, moved_by: null, created_at: unit.created_at, updated_at: unit.updated_at };
+}
+
 export async function loadCar(plate: string, deps: Pick<DocsDeps, "admin"> = { admin: createAdminClient() }): Promise<Car | null> {
   const key = normalizePlate(plate);
   // the folder, its photos and the car's record are asked together; only the deal waits for the folder (it needs the folder's deal id)
-  const [{ data: folder }, { data: files }, unit] = await Promise.all([
-    deps.admin.from("unit_folders").select("*").eq("plate_no", key).maybeSingle(),
+  const [folder, { data: files }, unit] = await Promise.all([
+    folderRowOf(deps.admin, key),
     deps.admin.from("folder_files").select("*").eq("plate_no", key).order("created_at").order("filename"),
     carRecordOf(deps.admin, key).catch(() => null), // the car's Car Inventory boxes, to compare a checked OR/CR with
   ]);
@@ -189,7 +200,7 @@ export async function refreshFolders(deps: DocsDeps = defaultDocsDeps()): Promis
   const { data: rows } = await register.from("docs_units").select("plate_no, archived_at").in("plate_no", [...byPlate.keys()].slice(0, 2000));
   const alive = new Set((rows ?? []).filter((r) => !r.archived_at).map((r) => r.plate_no));
   for (const r of rows ?? []) if (r.archived_at && !alive.has(r.plate_no)) byPlate.delete(r.plate_no);
-  const { data: units } = await deps.admin.from("deal_units").select("plate_no, deal_id").in("plate_no", [...byPlate.keys()].slice(0, 2000));
+  const { data: units } = await deps.admin.from("deal_units").select("plate_no, deal_id").eq("active", true).in("plate_no", [...byPlate.keys()].slice(0, 2000));
   const dealOf = new Map((units ?? []).map((u) => [u.plate_no, u.deal_id]));
   let duplicates = 0;
   for (const [plate, list] of byPlate) {
@@ -420,7 +431,16 @@ export async function replaceFile(oldId: string, newId: string, actor: string, d
 
 export async function setCase(plate: string, caseType: CaseType | null, actor: string, deps: DocsDeps = defaultDocsDeps()): Promise<void> {
   const key = normalizePlate(plate);
-  await deps.admin.from("unit_folders").update(caseType ? { case_type: caseType, case_source: "manual" } : { case_source: "auto" }).eq("plate_no", key);
+  const choice = caseType ? { case_type: caseType, case_source: "manual" } : { case_source: "auto" };
+  const saved = await deps.admin.from("unit_folders").update(choice).eq("plate_no", key).select("plate_no");
+  if (saved.error) throw new Error(`Could not save the seller type: ${saved.error.message}`);
+  if (!saved.data?.length) {
+    // a car with no Drive folder yet has no row to keep the choice in
+    const folder = await folderRowOf(deps.admin, key);
+    if (!folder) throw new Error("This car is not in the app.");
+    const { error } = await deps.admin.from("unit_folders").insert({ plate_no: key, plate_display: folder.plate_display, match_status: "none", ...choice });
+    if (error) throw new Error("Could not save the seller type. Try again.");
+  }
   await recompute(key, deps);
   await log(deps.admin, actor, "docs.set_case", key, { case: caseType ?? "auto" });
 }
@@ -464,6 +484,7 @@ export async function uploadPhoto(input: {
   /** the uploader's tick for an OR or CR */ copy?: "original" | "photocopy" | null;
   /** why it was uploaded although the photo check warned */ photoNote?: string | null;
   /** IN: the papers the car came with; OUT: after the sale. Kept in the car's activity history. */ area?: "in" | "out";
+  /** the saved receipt this is the signed copy of */ receiptId?: string;
 }, deps: DocsDeps = defaultDocsDeps()): Promise<UploadResult> {
   const key = normalizePlate(input.plate);
   const { data: folder } = await deps.admin.from("unit_folders").select("folder_id, match_status").eq("plate_no", key).maybeSingle();
@@ -477,6 +498,7 @@ export async function uploadPhoto(input: {
   const record = {
     plate_no: key, drive_file_id: uploaded.id, filename, mime_type: input.mime, size_bytes: input.bytes.length, drive_url: uploaded.url, source: "upload", uploaded_by: input.actor, stage: input.area === "out" ? "out" : "in",
     doc_types: input.type ? [input.type] : [], doc_types_source: input.type ? "manual" : "auto", read_status: read || !input.type ? "pending" : "done", copy_chosen: input.type ? input.copy ?? null : null, photo_note: input.photoNote ?? null,
+    ...(input.receiptId ? { receipt_id: input.receiptId } : {}), // newer than the generated types
   };
   // the folder check may have listed this very file a moment ago: then that row is the one (marked as an upload), never a second one
   let saved = await deps.admin.from("folder_files").upsert(record, { onConflict: "plate_no,drive_file_id" }).select("*").single();

@@ -2,7 +2,7 @@
 
 The server and code names (`mad-receipts`, `/opt/mad-receipts`, `mad.dryveph.io`) still say MAD.
 
-Staff fill in an **Acknowledgement of Payment** by hand, attach proofs, and save it. A saved receipt is final: nobody approves it. The car's status is set in the database at once, the AR goes to the receipts audit folder in Drive and Telegram is told. Google Sheets are not written.
+Staff fill in an **Acknowledgement of Payment** by hand, save it and print it; the proofs and the signed copy are added on the car's page after the buyer pays. A saved receipt is final: nobody approves it. The car's status is set in the database at once, the AR goes to the receipts audit folder in Drive and Telegram is told. Google Sheets are not written.
 
 ## Setup
 
@@ -91,7 +91,7 @@ Caddyfile (backed up first, checked before it is applied, undone automatically i
    DOMAIN=mad.dryveph.io bash deploy/vps-install.sh
    ```
 4. **Supabase** → Authentication → URL Configuration: set **Site URL** to `https://mad.dryveph.io` (and add it under Redirect URLs).
-5. **Smoke test:** log in, create a receipt with a proof, approve it, check the Drive file, Telegram message and the
+5. **Smoke test:** log in, create a receipt, add its proof on the car's Sale and transfer tab, check the Drive file, Telegram message and the
    REMARKS cell. On a phone use **Add to Home Screen** (HTTPS is required).
 6. **Updates:** `bash /opt/mad-receipts/deploy/update.sh` (pulls, rebuilds and restarts only this app).
    The OR and CR photos are read by **OCR.space** (`OCR_SPACE_KEY` in `.env`, a free key: about 25,000 reads a month, photos shrunk under 1 MB first).

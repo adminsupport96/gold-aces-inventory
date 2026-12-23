@@ -75,8 +75,12 @@ describe("filling the form from what was heard", () => {
     expect([o.form.receivedFrom, o.form.price]).toEqual(["Maria Santos", "720,000"]);
   });
   it("on a deal that is being continued only the payment is touched", () => {
-    const r = run({ buyer_name: "Someone Else", price: 1, cash_today: 40000, wallets: [{ name: "Maya", amount: 5000 }], kind: "full" }, emptyForm(settings, today), emptyFin(), { linked: true });
+    const r = run({ buyer_name: "Someone Else", price: 1, cash_today: 40000, wallets: [{ name: "Maya", amount: 5000 }], kind: "full" }, { ...emptyForm(settings, today), kind: "partial" }, emptyFin(), { linked: true });
     expect([r.form.receivedFrom, r.form.price, r.form.cash, r.form.kind, r.form.methods[0]?.name]).toEqual(["", "", "40,000", "full", "Maya"]);
+  });
+  it("a down payment on a new receipt is a reservation; on an open deal it is a partial payment", () => {
+    expect(run({ kind: "partial" }).form.kind).toBe("earnest");
+    expect(run({ kind: "earnest" }, { ...emptyForm(settings, today), kind: "full" }, emptyFin(), { linked: true, overwrite: true }).form.kind).toBe("partial");
   });
   it("hearing the same thing twice changes nothing", () => {
     const o = { buyer_name: "Maria Santos", price: 720000, sale: "financing", institution: "BDO", down_payment: 150000, cash_today: 120000, wallets: [{ name: "GCash", amount: 5000 }] };

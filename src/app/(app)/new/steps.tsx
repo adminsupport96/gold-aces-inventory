@@ -27,18 +27,17 @@ import { brandOf, emptyMethod, emptyUnit, prettyPhone, switchDpMode, switchFeeMo
 import { Chip, PickCards, Seg, Switch } from "./form-parts";
 import { InventoryPicker, type InvUnit } from "./inventory-picker";
 import { MoneyInput, MoneyRate } from "./money-input";
-import { ProofBox } from "./proof-box";
 
 export interface Ctx {
   s: FormState; t: Totals; ledger: Ledger; sources: { rows: { label: string; note: string; amount: number }[]; total: number; proves: boolean };
-  set: (p: Partial<FormState>) => void; fin: FinUi; setFin: (f: FinUi) => void; settings: AppSettings; userId: string; inventory: InvUnit[];
+  set: (p: Partial<FormState>) => void; fin: FinUi; setFin: (f: FinUi) => void; settings: AppSettings; inventory: InvUnit[];
   missing: Missing[]; warnings: Warning[]; linked: boolean; /** a change unit AR: the buyer and what was paid come from the old deal */ changing: boolean; go: (target: string, step: number) => void; dpResolved: { dpC: number };
   /** earnest money: no earlier payments, shown as 0 until the user unlocks it */
   /** the steps whose missing fields are shown in colour: only after the person has been past them */
   revealed: ReadonlySet<number>;
   earlierLocked: boolean; unlockEarlier: () => void;
-  /** an Admin or the Super Admin: chooses who sold the car and may save without the proof photos */
-  isAdmin: boolean; picksSeller: boolean; salespeople: string[];
+  /** not in Sales: chooses who sold the car */
+  picksSeller: boolean; salespeople: string[];
   /** full payment: cash is exactly what is left, until the user unlocks it */
   cashAuto: boolean; unlockCash: () => void;
 }
@@ -258,26 +257,25 @@ export function StepDeal({ ctx }: { ctx: Ctx }) {
 
 // ======================= 4. Payment =======================
 export function StepPayment({ ctx }: { ctx: Ctx }) {
-  const { s, t, set, settings, userId } = ctx;
-  const proofs = settings.required.proofs && !s.skipProofs;
+  const { s, t, set, settings } = ctx;
   const setMethod = (i: number, p: Partial<MethodRow>) => set({ methods: s.methods.map((m, j) => (j === i ? withPesos({ ...m, ...p }) : m)) });
   const [bankOther, setBankOther] = useState<Record<number, boolean>>({});
   const b = ctx.ledger.balance;
   return (
     <>
-      {ctx.isAdmin && settings.required.proofs && <label className="flex items-center gap-2 rounded-xl bg-card p-3 text-sm ring-1 ring-foreground/10 lg:px-4"><input type="checkbox" className="size-4" checked={s.skipProofs} onChange={(e) => set({ skipProofs: e.target.checked })} /> Save without proof photos (Admin only, for example past ARs)</label>}
       <Card><Title icon={<HandCoins />} tint="bg-green-700" title="This payment" desc="What kind of payment, and how the money came in" />
         <CardContent className="space-y-5">
           <LieuNote s={s} />
-          <PickCards label="Kind of payment" value={s.kind} onChange={(kind: PaymentKind) => set({ kind })} options={[
-            { value: "earnest", title: KIND_LABELS.earnest, hint: "Reserves the unit", icon: <Coins className="size-5" /> },
-            { value: "partial", title: KIND_LABELS.partial, hint: "Part of the amount due", icon: <Banknote className="size-5" /> },
-            { value: "full", title: KIND_LABELS.full, hint: "Nothing is left", icon: <ShieldCheck className="size-5" /> }]} />
+          <PickCards label="Kind of payment" cols={2} value={s.kind} onChange={(kind: PaymentKind) => set({ kind })} options={[
+            // a new sale is a reservation or a full payment; a later payment of an open deal can also be a part of it
+            ctx.linked ? { value: "partial", title: KIND_LABELS.partial, hint: "Still reserved", icon: <Banknote className="size-5" /> } : { value: "earnest", title: KIND_LABELS.earnest, hint: "The car is marked RESERVED", icon: <Coins className="size-5" /> },
+            { value: "full", title: KIND_LABELS.full, hint: s.sale === "financing" ? "SOLD once the loan is released" : "The car is marked SOLD", icon: <ShieldCheck className="size-5" /> }]} />
+          {ctx.changing && <p className="rounded-lg bg-muted px-3 py-2 text-sm">What was paid on the first car is filled in. Add anything paid today.</p>}
+
           <div className="space-y-3">
             <div className="grid grid-cols-[7rem_1fr] items-center gap-3"><span className="flex items-center gap-2 font-medium"><Banknote className="size-4" aria-hidden /> Cash</span>
               <MoneyInput id="cash" aria-label="Cash amount" value={s.cash} onChange={(v) => set({ cash: v })} invalid={bad(ctx, "cash")} disabled={ctx.cashAuto} /></div>
             {ctx.cashAuto && <p className="flex flex-wrap items-center gap-2 text-sm text-muted-foreground sm:pl-[7.75rem]">Full payment: cash is exactly what is left to pay.<Button type="button" variant="outline" size="sm" onClick={ctx.unlockCash}><Pencil className="size-3.5" /> Edit</Button></p>}
-            <div className="sm:pl-[7.75rem]"><ProofBox id="cash-proof" userId={userId} files={s.cashProofs} onChange={(f) => set({ cashProofs: f })} label="Attach photo of the cash" hint="Required when cash is entered" need={proofs && !!t.today && !!s.cash && s.cashProofs.length === 0 || bad(ctx, "cash-proof")} /></div>
             {s.methods.map((m, i) => (
               <div key={i} className="relative space-y-2 border-t pt-3">
                 <div className="grid gap-2 sm:grid-cols-[7rem_1fr_1fr_auto] sm:items-center">
@@ -302,7 +300,6 @@ export function StepPayment({ ctx }: { ctx: Ctx }) {
                       {(bankOther[i] || (m.bank && !settings.banks.includes(m.bank))) && <Input className="mt-2" aria-label="Bank name" value={m.bank} onChange={(e) => setMethod(i, { bank: e.target.value })} placeholder="Type the bank" />}</div>
                     {m.type === "check" && <Input aria-label="Branch" value={m.branch} onChange={(e) => setMethod(i, { branch: e.target.value })} placeholder="Branch (Br.)" />}</div>
                 )}
-                <div className="sm:pl-[7.75rem]"><ProofBox id={`method-${i}-proof`} userId={userId} files={m.proofs} onChange={(f) => setMethod(i, { proofs: f })} label={m.type === "check" ? "Attach photo of the check" : m.name === CARD ? "Attach photo of the card slip" : m.name === FOREIGN_CASH ? "Attach photo of the cash" : "Attach screenshot or receipt"} hint={m.type === "check" ? "Front of the check" : m.name === CARD ? "Shows the amount" : m.name === FOREIGN_CASH ? "Show all the bills" : "Bank receipt or e-wallet screenshot"} need={proofs && !!m.amount.trim() && m.proofs.length === 0 || bad(ctx, `method-${i}-proof`)} /></div>
               </div>
             ))}
           </div>
@@ -319,13 +316,12 @@ export function StepPayment({ ctx }: { ctx: Ctx }) {
 
       <Card><Title icon={<Banknote />} tint="bg-amber-700" title="Balance" desc="What is left after everything received" />
         <CardContent className="space-y-5">
-          <div className="max-w-xs"><FormField id="earlier" label="Earlier payments" hint={ctx.linked ? "Every receipt already on this deal, counted for you." : ctx.changing ? "Paid on the first car, moved to this one." : ctx.earlierLocked ? "This is the first payment, so nothing was paid before. Press Edit if something was." : "Received before today, for example on a paper receipt."}><div className="flex gap-2"><MoneyInput id="earlier" value={s.earlier} onChange={(v) => set({ earlier: v })} disabled={ctx.linked || ctx.changing || ctx.earlierLocked} />{ctx.earlierLocked && <Button type="button" variant="outline" onClick={ctx.unlockEarlier}><Pencil className="size-4" /> Edit</Button>}</div></FormField></div>
+          <div className="max-w-xs"><FormField id="earlier" label="Earlier payments" hint={ctx.linked ? "Every receipt already on this deal, counted for you." : ctx.changing ? "Paid before the first car's receipt." : ctx.earlierLocked ? "This is the first payment, so nothing was paid before. Press Edit if something was." : "Received before today, for example on a paper receipt."}><div className="flex gap-2"><MoneyInput id="earlier" value={s.earlier} onChange={(v) => set({ earlier: v })} disabled={ctx.linked || ctx.changing || ctx.earlierLocked} />{ctx.earlierLocked && <Button type="button" variant="outline" onClick={ctx.unlockEarlier}><Pencil className="size-4" /> Edit</Button>}</div></FormField></div>
           {t.due < 0 && (
             <div className="space-y-3 rounded-lg bg-amber-50 p-4 text-amber-950 dark:bg-amber-500/10 dark:text-amber-100">
               <p className="font-medium">The buyer&apos;s car is worth more than their share</p>
               <p className="text-sm">The old car is worth {formatPeso(-t.due)} more than the buyer&apos;s share of the price, so we pay the buyer {formatPeso(-t.due)}. Record the cash we hand over.</p>
-              <div className="grid gap-3 sm:grid-cols-2"><FormField id="payout" label="Paid out to the buyer"><MoneyInput id="payout" value={s.payout} onChange={(v) => set({ payout: v })} /></FormField>
-                <div className="space-y-2"><Label>Proof of the payout</Label><ProofBox id="payout-proof" userId={userId} files={s.payoutProofs} onChange={(f) => set({ payoutProofs: f })} label="Attach proof" hint="Cash handed over, or the transfer receipt" need={proofs && t.payout > 0 && s.payoutProofs.length === 0} /></div></div>
+              <div className="max-w-xs"><FormField id="payout" label="Paid out to the buyer"><MoneyInput id="payout" value={s.payout} onChange={(v) => set({ payout: v })} /></FormField></div>
             </div>
           )}
           <LieuNote s={s} />

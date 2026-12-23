@@ -499,6 +499,8 @@ export type Database = {
           checked_at: string | null
           copy_chosen: string | null
           photo_note: string | null
+          payment_id: string | null
+          receipt_id: string | null
           created_at: string
           updated_at: string
         }
@@ -532,6 +534,8 @@ export type Database = {
           checked_at?: string | null
           copy_chosen?: string | null
           photo_note?: string | null
+          payment_id?: string | null
+          receipt_id?: string | null
           created_at?: string
           updated_at?: string
         }
@@ -565,6 +569,8 @@ export type Database = {
           checked_at?: string | null
           copy_chosen?: string | null
           photo_note?: string | null
+          payment_id?: string | null
+          receipt_id?: string | null
           created_at?: string
           updated_at?: string
         }

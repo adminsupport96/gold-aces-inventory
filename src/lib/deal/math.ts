@@ -109,14 +109,12 @@ export interface LedgerPayRow {
   label: string;
   detail: string;
   amount: number;
-  proofs: number;
 }
 export interface LedgerInfo {
   units: number;
   institution: string;
   tradeInText: string;
   payRows: LedgerPayRow[];
-  payoutProofs: number;
   lieuUntilText: string;
 }
 export interface Ledger {
@@ -128,8 +126,6 @@ export interface Ledger {
   proof: string;
   info: { label: string; text: string }[];
 }
-
-const proofText = (n: number) => (n ? `Proof: ${n} ${n === 1 ? "file" : "files"}` : "No proof attached yet");
 
 export function buildLedger(t: Totals, info: LedgerInfo): Ledger {
   const rows: LedgerRow[] = [];
@@ -148,9 +144,9 @@ export function buildLedger(t: Totals, info: LedgerInfo): Ledger {
   const firstPay = rows.length;
   const pay = (r: Omit<LedgerRow, "stage">) => rows.push({ ...r, stage: "pay" });
   if (t.earlier) pay({ kind: "less", label: "Earlier payments", note: "Received before this receipt", amount: t.earlier });
-  for (const r of info.payRows) pay({ kind: "less", label: `Paid today · ${r.label}`, detail: [r.detail, proofText(r.proofs)].filter(Boolean).join(" · "), amount: r.amount });
+  for (const r of info.payRows) pay({ kind: "less", label: `Paid today · ${r.label}`, detail: r.detail, amount: r.amount });
   if (t.earlier || t.today) pay({ kind: "sub", label: "Total received", note: t.earlier && t.today ? `Earlier ${formatPeso(t.earlier)} + today ${formatPeso(t.today)}` : "", amount: t.paid });
-  if (t.payout) pay({ kind: "plus", label: "Paid out to the buyer", detail: proofText(info.payoutProofs), note: "Cash we handed to the buyer, because the trade-in is worth more than their share. It settles what we owe.", amount: t.payout });
+  if (t.payout) pay({ kind: "plus", label: "Paid out to the buyer", note: "Cash we handed to the buyer, because the trade-in is worth more than their share. It settles what we owe.", amount: t.payout });
   const b = balanceInfo(t);
   pay({ kind: "total", label: b.label, note: b.note, amount: b.amount, tone: b.tone });
   void firstPay;

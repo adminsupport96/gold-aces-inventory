@@ -2,7 +2,7 @@ import "server-only";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { buildCar, type Car, type FileRow, type FolderRow } from "./car";
 import type { SupabaseClient } from "@supabase/supabase-js";
-import { saleOfPlate } from "./service";
+import { folderRowOf, saleOfPlate } from "./service";
 import { normalizePlate } from "@/lib/rules/plate";
 import { CASE_LABELS } from "./types";
 import { selectAll, allRows } from "@/lib/supabase/select-all";
@@ -77,8 +77,8 @@ export async function getCarDetail(plate: string): Promise<CarDetail | null> {
   const admin = createAdminClient();
   const key = normalizePlate(plate);
   // the folder, its files and the plate's sale are asked together; the deal is one step after the folder (it needs the folder's deal id)
-  const [{ data: folder }, { data: files }, sale, { data: owner }] = await Promise.all([
-    admin.from("unit_folders").select("*").eq("plate_no", key).maybeSingle(),
+  const [folder, { data: files }, sale, { data: owner }] = await Promise.all([
+    folderRowOf(admin, key),
     admin.from("folder_files").select("*").eq("plate_no", key).order("created_at").order("filename"),
     saleOfPlate(admin, key).catch(() => null), // no AR: a sale recorded by hand stands in for it
     (admin as unknown as SupabaseClient).from("docs_units_current").select("owner_no").eq("plate_no", key).maybeSingle(),

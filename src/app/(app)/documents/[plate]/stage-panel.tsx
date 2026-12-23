@@ -4,13 +4,14 @@ import { useState, useTransition } from "react";
 import { useRouter } from "next/navigation";
 import { BadgeCheck, Camera, FolderInput, FolderOutput, Loader2, ScanText } from "lucide-react";
 import { toast } from "sonner";
+import { AskDialog } from "@/components/shared/ask-dialog";
 import { ResponsiveDialog } from "@/components/shared/responsive-dialog";
 import { Pill } from "@/components/shared/status-badge";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import type { Rule } from "@/lib/docs/stage";
 import { paperOfType } from "@/lib/docs/transfer-papers";
-import { approveOutAction, approveTransferAction, scanStageAction, setFileTypesAction, setStageFileTypeAction, withdrawStageAction } from "../actions";
+import { approveOutAction, approveTransferAction, clearOutAction, scanStageAction, setFileTypesAction, setStageFileTypeAction, withdrawStageAction } from "../actions";
 import { CardIcon } from "./card-icon";
 import { AdminFixButton } from "./admin-fix";
 import { PaperList, PaperRow } from "./paper-list";
@@ -42,6 +43,8 @@ export interface StagePanelProps {
   isAdmin: boolean;
   /** OUT: the car can be moved to Sold with the approval (its IN documents are approved and it is not in Sold yet) */
   canMoveToSold?: boolean;
+  /** OUT: the car is for sale again (neither reserved nor sold), so what is here is an old buyer's */
+  notSold?: boolean;
   /** the uploader of this stage (the box where photos are dropped), made by the page; it opens from the Upload documents button, like on the IN documents */
   uploader: React.ReactNode;
   uploadTitle: string; uploadDescription: string;
@@ -56,7 +59,7 @@ export function StagePanel(p: StagePanelProps) {
   const [busy, start] = useTransition();
   const { busy: stepBusy, step, dialog } = useStep();
   const [open, setOpen] = useState<string | null>(null); // an item's key, or "file:<id>"
-  const [uploadOpen, setUploadOpen] = useState(false);
+  const [uploadOpen, setUploadOpen] = useState(false), [clearing, setClearing] = useState(false);
   const have = p.items.filter((i) => i.present && !i.optional).length, needed = p.items.filter((i) => !i.optional).length;
   const unchecked = p.scanning || p.pending > 0;
   const label = `Read ${p.failed + p.stuck} again`; // only a new OR or CR is read (by OCR, then checked by a person)
@@ -90,6 +93,14 @@ export function StagePanel(p: StagePanelProps) {
         </CardTitle>
       </CardHeader>
       <CardContent className="space-y-4 text-sm">
+        {p.notSold && total > 0 && !readOnly && (
+          <div className="flex flex-wrap items-center gap-3 rounded-lg bg-amber-50 p-3 text-amber-950 dark:bg-amber-500/10 dark:text-amber-100">
+            <p className="min-w-0 flex-1">This car is not reserved or sold. Are these an old buyer&apos;s papers?</p>
+            <Button size="sm" variant="outline" onClick={() => setClearing(true)}>Clear them</Button>
+            <AskDialog open={clearing} onOpenChange={setClearing} title="Clear the OUT documents?" description="All of them go to the Drive trash for 30 days. The IN documents stay." fields={[]} confirm="Clear them" danger
+              onConfirm={async () => { const r = await clearOutAction(p.plate); router.refresh(); if (!r.ok) return r.message; toast.success(r.message); }} />
+          </div>
+        )}
         {p.approval && <p className="font-medium">Approved by {p.approval.byName ?? "someone"} on {stamp(p.approval.at)} (Manila time).</p>}
         {p.scanning && <p className="rounded-lg bg-muted p-3 text-muted-foreground" role="status">{p.botName} is reading the photos. You don&apos;t need to wait.</p>}
         <PaperList title={p.title} unchecked={unchecked} onOpen={setOpen} items={p.items.map((i) => ({ ...i, state: i.present ? "In" : unchecked ? "Not checked yet" : i.optional ? "Optional" : "Still needed" }))} />
@@ -118,7 +129,7 @@ export function StagePanel(p: StagePanelProps) {
         title={selectedItem ? selectedItem.label : selectedFiles[0]?.name ?? ""}
         description={selectedItem ? (selectedItem.present ? "The photo, what was read, and what you can change." : "This paper is not in the list yet.") : "The photo and what was read."}
         files={selectedFiles} busy={busy || p.scanning} readOnly={readOnly} run={runNow} runNow={runNow} onSetTypes={setTypes} replace={p.canEdit && p.stage === "out" ? { plate: p.plate, screen: "out" } : undefined}
-        intro={selectedItem && !selectedItem.present && !readOnly ? <p className="text-sm text-muted-foreground">Add it with the box above. Already in the list? Change its type in <b>Other photos</b>.</p> : undefined}
+        intro={selectedItem && !selectedItem.present && !readOnly ? <div className="space-y-3"><Button size="sm" onClick={() => { setOpen(null); setUploadOpen(true); }}><Camera /> Upload documents</Button>{p.loose.length > 0 && <p className="text-sm text-muted-foreground">Already in the list? Change its type in <b>Other photos</b>.</p>}</div> : undefined}
       />
     </Card>
   );

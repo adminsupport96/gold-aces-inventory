@@ -2,7 +2,8 @@ import "server-only";
 import { normalizePlate } from "@/lib/rules/plate";
 import { createAdminClient } from "@/lib/supabase/admin";
 import type { Car } from "./car";
-import { defaultDocsDeps, linkFolder, loadCar, saleOfPlate } from "./service";
+import { unitForFolder } from "@/lib/docsbible/unit-lookup";
+import { defaultDocsDeps, ensureCarFolder, linkFolder, loadCar, saleOfPlate } from "./service";
 
 /** What Sales is asked for: the buyer's ID, the signed deed and the signed AR. */
 export interface SalesView {
@@ -24,7 +25,8 @@ export type LookupResult = { ok: true; view: SalesView } | { ok: false; message:
 
 /**
  * The car for a plate, for Sales to confirm before uploading. Only a car that has an AR, so a photo can
- * never be filed under a plate nobody has sold. If the folder was not linked when the AR was made, it is tried again now.
+ * never be filed under a plate nobody has sold (`allowNoSale`: the car's own page). If the folder was not linked when the AR was made, it is tried
+ * again now; a car with none gets one.
  */
 export async function lookupForSales(plateInput: string, opts: { allowNoSale?: boolean } = {}): Promise<LookupResult> {
   const plate = normalizePlate(plateInput);
@@ -39,6 +41,8 @@ export async function lookupForSales(plateInput: string, opts: { allowNoSale?: b
     await linkFolder(unit.plate_display, unit.deal_id, defaultDocsDeps());
     car = await loadCar(plate);
   }
+  // a car of the app with no folder yet: its first photo makes one, like the IN documents
+  if (car?.folder.match_status === "none") { await ensureCarFolder(car.folder.plate_display, { ...defaultDocsDeps(), after: undefined }, unitForFolder); car = await loadCar(plate); }
   if (!car || car.folder.match_status !== "linked" || !car.folder.folder_id) {
     return { ok: false, message: car?.folder.match_status === "several" ? "More than one folder in Drive has this plate. Ask Documentation to choose the right one." : "There is no folder in Drive for this plate yet. Ask Documentation to create it." };
   }

@@ -96,13 +96,16 @@ async function loadContext(admin: Admin, receiptId: string): Promise<Omit<SyncCo
     admin.from("deals").select("terms").eq("id", receipt.deal_id).maybeSingle(),
   ]);
   if (!deal) throw new Error("Could not load the deal");
+  // a cancelled deal clears its cars, but never one that another live deal holds now (sold again, or kept when only one of two cars was changed)
+  const { data: taken } = deal.status === "cancelled" && units?.length ? await admin.from("deal_units").select("plate_no").in("plate_no", units.map((u) => u.plate_no)).eq("active", true) : { data: [] };
+  const held = new Set((taken ?? []).map((t) => t.plate_no));
   const ids = [receipt.submitted_by, receipt.reviewed_by, deal.created_by].filter((x): x is string => !!x);
   const { data: people } = await admin.from("profiles").select("id, full_name").in("id", ids);
   const name = (id: string | null) => (people ?? []).find((p) => p.id === id)?.full_name ?? "";
   let proofs: Promise<ProofBytes[]> | undefined;
 
   return {
-    receipt, deal, units: (units ?? []).map((u) => ({ make_type: u.make_type, plate: u.plate_display, plate_no: u.plate_no, color: u.color })), payments: payments ?? [],
+    receipt, deal, units: (units ?? []).filter((u) => !held.has(u.plate_no)).map((u) => ({ make_type: u.make_type, plate: u.plate_display, plate_no: u.plate_no, color: u.color })), payments: payments ?? [],
     settings: parseSettings(settingsRow?.config), filledInBy: name(receipt.submitted_by), salesperson: String((terms?.terms as { soldBy?: string } | null)?.soldBy ?? "").trim() || name(deal.created_by), // who sold it, as chosen on the receipt; else who opened the deal
     lastReceiptNo: last?.receipt_no ?? receipt.receipt_no, // the date written on the receipt (noon in Manila), not the day it was typed in: a past transaction keeps its own date
     lastReceiptAt: `${last?.receipt_date ?? receipt.receipt_date}T04:00:00Z`, today: manilaToday(),

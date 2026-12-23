@@ -57,7 +57,7 @@ async function readUnified(): Promise<{ rows: UnifiedRow[]; grid: GridRow[] }> {
     const f = folder.get(plate) ?? null, w = flow.get(plate) ?? null;
     const v = g?.values ?? {};
     const car = [v.year_model, v.make, v.model_variant, v.color].filter(Boolean).join(" ") || f?.name || (g?.values.plate_display ?? plate);
-    const stage = stageOf({ hasFolder: !!f, linked: f?.match === "linked", files: f?.files ?? 0, location: f?.location ?? null, folderStatus: f ? FOLDER_KEY[f.status.key] ?? null : null, approved: !!w?.docs_approved_at, handoffAt: hand.get(plate)?.handedOffAt ?? null, returnedAt: hand.get(plate)?.backAt ?? null });
+    const stage = stageOf({ hasFolder: !!f && (f.match !== "none" || f.files > 0), linked: f?.match === "linked", files: f?.files ?? 0, location: f?.location ?? null, folderStatus: f ? FOLDER_KEY[f.status.key] ?? null : null, approved: !!w?.docs_approved_at, handoffAt: hand.get(plate)?.handedOffAt ?? null, returnedAt: hand.get(plate)?.backAt ?? null });
     const caseLabel = v.classification && v.classification !== "Not classified (legacy)" ? v.classification : f?.caseLabel ?? "Not classified";
     return {
       unitId: g?.id ?? null, plate, plateDisplay: (v.plate_display as string | null) ?? f?.plateDisplay ?? plate, car, body: String(v.body_type ?? ""), caseLabel, stage, papers: g ? paperProgress(v) : null,

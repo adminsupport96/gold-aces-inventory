@@ -161,7 +161,6 @@ export function SettingsEditor({ initial, canDelete = false, today }: { initial:
               <Switch checked={cfg.required.contact} onChange={(v) => set("required", { ...cfg.required, contact: v })} label="Contact number" hint="11 digits starting with 09" />
               <Switch checked={cfg.required.address} onChange={(v) => set("required", { ...cfg.required, address: v })} label="Postal address" />
               <Switch checked={cfg.required.color} onChange={(v) => set("required", { ...cfg.required, color: v })} label="Color" />
-              <Switch checked={cfg.required.proofs} onChange={(v) => set("required", { ...cfg.required, proofs: v })} label="Proof of every payment" hint="Photo of the cash, check photo, receipt or screenshot" />
             </CardContent></Card>
           <div className="space-y-5">
             <Card><CardHeader><CardTitle>Parts of the form</CardTitle><p className="text-sm text-muted-foreground">Turn a part off to hide it from the form</p></CardHeader>

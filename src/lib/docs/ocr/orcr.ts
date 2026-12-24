@@ -1,6 +1,6 @@
 import type { OcrLine } from "./client";
 import { checkOrcrValue, type OrcrField, type OrcrKind } from "./fields";
-import { valueNear } from "./labels";
+import { lettersOff, mendLabels, valueNear } from "./labels";
 
 // The car details of an OR or CR, found in the OCR lines by their printed labels. One description per known layout; a layout this does not
 // know gives no values, and the person types them (Docs/OCR_READER_DESIGN.md). A person checks every value before it counts, so this fills
@@ -40,7 +40,7 @@ const LAYOUTS: Record<Exclude<OrcrLayout, "unknown">, Layout> = {
       chassisNo: { labels: ["CHASSIS NO"], fits: codeish },
       make: { labels: ["MAKE/BRAND", "MAKE"], fits: wordish },
       color: { labels: ["COLOR", "COLOUR"], fits: wordish },
-      series: { labels: ["SERIES"], fits: wordish },
+      series: { labels: ["SERIES"], fits: (v) => wordish(v) && v.trim().length > 1 },
       yearModel: { labels: ["YEAR MODEL"], fits: yearish },
       bodyType: { labels: ["BODY TYPE", "BODYTYPE"], fits: wordish },
       fuel: { labels: ["FUEL"], fits: wordish },
@@ -101,11 +101,35 @@ function fieldOffice(lines: OcrLine[], labelWords: string[]): { value: string; s
   return valueNear(lines, ["FIELD OFFICE"], officeish, labelWords);
 }
 
-export function readOrcr(kind: OrcrKind, lines: OcrLine[]): OrcrReading {
+/** The number of a CR on LTO Form No. 3, eight digits, a dash and one more, often read together with the DATE beside it ("No. 42856611= O DATE:").
+ *  Another count of digits means a stamp or a smudge was read as one, or hid one: `odd`. */
+function oldCrNumber(lines: OcrLine[]): { value: string; score: number; odd: boolean } | null {
+  for (const l of lines) {
+    const m = /^(?:CR\s*)?(?:NO\.?\s*)?(\d[\d ,.]{5,12})\s*[=~–—-]+\s*([\dO])(?!\d)/i.exec(l.text.trim());
+    const digits = m?.[1].replace(/\D/g, "") ?? "";
+    if (m && digits.length >= 6) return { value: `${digits}-${m[2].toUpperCase() === "O" ? "0" : m[2]}`, score: l.score, odd: digits.length !== 8 };
+  }
+  return null;
+}
+
+const MAKES = ["TOYOTA", "HONDA", "MITSUBISHI", "NISSAN", "FORD", "HYUNDAI", "KIA", "SUZUKI", "ISUZU", "MAZDA", "CHEVROLET", "SUBARU", "GEELY", "CHERY", "MG", "BYD", "GAC", "FOTON", "JAC", "JETOUR",
+  "CHANGAN", "HAVAL", "GWM", "MAXUS", "BAIC", "DONGFENG", "BMW", "MERCEDES-BENZ", "MERCEDES BENZ", "AUDI", "VOLKSWAGEN", "VOLVO", "LEXUS", "PEUGEOT", "PORSCHE", "JEEP", "DODGE", "CHRYSLER", "RAM", "GMC", "SSANGYONG",
+  "LAND ROVER", "JAGUAR", "MINI", "TESLA", "HINO", "DAIHATSU", "DAEWOO", "INFINITI", "CADILLAC", "LINCOLN", "HUMMER"];
+/** The make with a letter of a stamp or a misread one put right (HONDAS is HONDA); null when it is no make we know. */
+function knownMake(raw: string): string | null {
+  const v = raw.toUpperCase().trim();
+  return MAKES.find((m) => m === v) ?? MAKES.find((m) => m.length > 4 && lettersOff(v, m) === 1) ?? null;
+}
+
+const plain = (v: string) => v.normalize("NFD").replace(/[\u0300-\u0302\u0304-\u036f]/g, "").normalize("NFC"); // ÇITÝ is CITY; the Ñ stays
+
+export function readOrcr(kind: OrcrKind, read: OcrLine[]): OrcrReading {
+  let lines = read.map((l) => ({ ...l, text: plain(l.text) }));
   const all = lines.map((l) => l.text.toUpperCase()).join(" ");
   const name = (Object.keys(LAYOUTS) as (keyof typeof LAYOUTS)[]).find((k) => LAYOUTS[k].kind === kind && LAYOUTS[k].is(all));
   if (!name) return { layout: "unknown", values: {}, unsure: [] };
   const layout = LAYOUTS[name];
+  lines = mendLabels(lines, layout.labelWords);
   const values: OrcrReading["values"] = {};
   const unsure: OrcrField[] = [];
   const put = (field: OrcrField, found: { value: string; score: number } | null) => {
@@ -115,7 +139,13 @@ export function readOrcr(kind: OrcrKind, lines: OcrLine[]): OrcrReading {
     values[field] = checked.ok ? checked.value : raw.replace(/\s+/g, " ").trim().toUpperCase();
     if (!checked.ok || found.score < SURE) unsure.push(field);
   };
-  for (const [field, spec] of Object.entries(layout.fields) as [OrcrField, Spec][]) put(field, valueNear(lines, spec.labels, spec.fits, layout.labelWords));
+  for (const [field, spec] of Object.entries(layout.fields) as [OrcrField, Spec][]) put(field, valueNear(lines, spec.labels, spec.fits, layout.labelWords, kind === "cr"));
+  if (kind === "cr") {
+    const number = oldCrNumber(lines);
+    if (number) { put("documentNumber", number); if (number.odd) unsure.push("documentNumber"); }
+    const make = values.make && knownMake(values.make);
+    if (make) values.make = make; else if (values.make && !unsure.includes("make")) unsure.push("make");
+  }
   if (kind === "or") put("validUntil", validUntil(lines));
   put("fieldOffice", fieldOffice(lines, layout.labelWords));
   // one line given to two details (the chassis number also as the engine number, 2026-12-03): at least one is wrong, so both are marked

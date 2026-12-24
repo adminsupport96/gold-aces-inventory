@@ -1,6 +1,7 @@
 import { OcrUnavailable, readLines, type OcrLine } from "@/lib/docs/ocr/client";
 import { readOrcr, type OrcrReading } from "@/lib/docs/ocr/orcr";
 import type { OrcrKind } from "@/lib/docs/ocr/fields";
+import { lookAgain } from "@/lib/docs/ocr/second-look";
 import { type ScanKey } from "@/lib/cars/scan-keys";
 import { dateOf } from "@/lib/docsbible/normalize";
 import { checkBody, checkFuel, checkMileage, checkTrans, checkWords, checkYear, formatPlate, isStandardPlate } from "@/lib/cars/standards";
@@ -75,8 +76,8 @@ export function scanToForm(r: ScanReply): CarScan {
 export class CarScanError extends Error {}
 
 /** What an OR or CR photo says about the car, from the OCR lines (the same reader as the OR/CR check). Null: not an OR or CR the reader knows. */
-export function replyOfLines(lines: OcrLine[]): ScanReply | null {
-  const cr = readOrcr("cr", lines), or = readOrcr("or", lines);
+export const replyOfLines = (lines: OcrLine[]): ScanReply | null => replyOf(readOrcr("cr", lines), readOrcr("or", lines));
+function replyOf(cr: OrcrReading, or: OrcrReading): ScanReply | null {
   if (cr.layout === "unknown" && or.layout === "unknown") return null;
   const v = { ...or.values, ...cr.values }; // the CR's details win; the OR adds the colour
   return {
@@ -96,9 +97,9 @@ export async function scanCarPhoto(image: { base64: string; mime: string }, line
     if (err instanceof OcrUnavailable) throw new CarScanError("The photo reader is off just now. Type the details.");
     throw err;
   }
-  const reply = replyOfLines(got);
+  const cr = await lookAgain(readOrcr("cr", got), image, lines), or = readOrcr("or", got);
+  const reply = replyOf(cr, or);
   if (!reply) throw new CarScanError("This does not look like an OR or CR. Take it again with the whole paper in view, or type the details.");
-  const cr = readOrcr("cr", got), or = readOrcr("or", got);
   const known = cr.layout !== "unknown" ? { kind: "cr" as const, ...cr } : { kind: "or" as const, ...or };
   return { ...scanToForm(reply), paper: { kind: known.kind, values: known.values, unsure: known.unsure } };
 }

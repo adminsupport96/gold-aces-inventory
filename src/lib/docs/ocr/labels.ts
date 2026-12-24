@@ -11,6 +11,30 @@ const NOISE = 0.6;
 
 export const isLabel = (text: string, labelWords: string[]) => labelWords.some((w) => hasWord(text, w));
 
+/** How many letters differ (added, missing or changed). */
+export function lettersOff(a: string, b: string): number {
+  let row = Array.from({ length: b.length + 1 }, (_, j) => j);
+  for (let i = 1; i <= a.length; i++) {
+    const next = [i];
+    for (let j = 1; j <= b.length; j++) next[j] = Math.min(row[j] + 1, next[j - 1] + 1, row[j - 1] + (a[i - 1] === b[j - 1] ? 0 : 1));
+    row = next;
+  }
+  return row[b.length];
+}
+
+/** The lines with a misread label put right ("ENGWENO." is ENGINE NO, "OSERIES" is SERIES: a stamp over a photocopied CR, 24 Dec 2026). One letter in
+ *  three may be wrong; a label of 5 letters or fewer must be exact, and so must one beside digits. */
+export function mendLabels(lines: OcrLine[], labelWords: string[]): OcrLine[] {
+  const letters = (v: string) => v.toUpperCase().replace(/[^A-Z]/g, "");
+  const long = labelWords.map((word) => ({ word, bare: letters(word) })).filter((l) => l.bare.length > 5);
+  return lines.map((line) => {
+    if (/\d/.test(line.text) || isLabel(line.text, labelWords)) return line;
+    const bare = letters(line.text);
+    const near = long.map((l) => ({ ...l, off: lettersOff(bare, l.bare) })).filter((l) => l.off <= Math.floor(l.bare.length / 3)).sort((a, b) => a.off - b.off)[0];
+    return near ? { ...line, text: near.word } : line;
+  });
+}
+
 /** The label a value line belongs to: the nearest label that starts above or left of it (a line's height of slack: the CR owner's name starts left
  * of its label), measured from the label's end, where its value starts. A row counts three times a column, and a label starting below the value
  * six times: "Plate No:" on the value's own row wins over the "PAYMENT DETAILS" heading above it and the right-aligned "File No:" just below it,
@@ -38,7 +62,8 @@ function restOf(text: string, from: number, labelWords: string[]): string {
   return rest.replace(/^[\s:.\-/]+/, "").trim(); // "MAKE/BRAND": what follows MAKE starts with the slash
 }
 
-export function valueNear(lines: OcrLine[], labels: string[], fits: (v: string) => boolean, labelWords: string[]): { value: string; score: number } | null {
+/** `under`: the form prints every value under its label (the CRs), so a line higher than the label is something else (a stamp). */
+export function valueNear(lines: OcrLine[], labels: string[], fits: (v: string) => boolean, labelWords: string[], under = false): { value: string; score: number } | null {
   const labelLines = lines.filter((l) => isLabel(l.text, labelWords));
   for (const lab of lines) {
     const up = lab.text.toUpperCase();
@@ -50,7 +75,7 @@ export function valueNear(lines: OcrLine[], labels: string[], fits: (v: string) 
     const owners = labelLines.includes(lab) ? labelLines : [...labelLines, lab];
     const others = lines.filter((b) => b !== lab && b.score >= NOISE && !isLabel(b.text, labelWords) && ownerOf(b, owners) === lab);
     const dist = (b: OcrLine) => (b.x0 - lab.x0) ** 2 + (b.y0 - lab.y0) ** 2;
-    const right = others.filter((b) => Math.abs((b.y0 + b.y1) / 2 - cy) < h && b.x0 > lab.x0).sort((a, b) => dist(a) - dist(b));
+    const right = others.filter((b) => Math.abs((b.y0 + b.y1) / 2 - cy) < h && b.x0 > lab.x0 && (!under || (b.y0 + b.y1) / 2 > cy - h * 0.25)).sort((a, b) => dist(a) - dist(b));
     const below = others.filter((b) => {
       const by = (b.y0 + b.y1) / 2; // by its middle: the boxes are drawn wider than the text and overlap the label
       return by > lab.y1 - h * 0.5 && by < lab.y1 + h * 3 && b.x1 > lab.x0 - h * 2 && b.x0 < lab.x1 + h * 12;

@@ -43,7 +43,7 @@ export async function POST(request: Request) {
       return Response.json(scanToForm(fake));
     }
     const base64 = Buffer.from(await file.arrayBuffer()).toString("base64");
-    const result = await scanCarPhoto({ base64, mime: file.type }, async (img) => (seen = await readLines(img)));
+    const result = await scanCarPhoto({ base64, mime: file.type }, async (img) => { const got = await readLines(img); if (!seen.length) seen = got; return got; });
     await logScan(seen, result);
     return Response.json(result);
   } catch (err) {

@@ -6,6 +6,7 @@ import { DOCSBOT_ACTOR_ID } from "../bot-add";
 import { OcrUnavailable, readLines, type OcrLine } from "./client";
 import { kindOfFile, STUCK_MS } from "./fields";
 import { readOrcr, type OrcrReading } from "./orcr";
+import { lookAgain } from "./second-look";
 
 // The OCR queue (Docs/OCR_READER_DESIGN.md): one OR or CR at a time goes to the OCR container. What it read is kept in details.ocr and taken
 // as the uploader's check right away (`accept`, ./confirm.ts acceptReading, 21 Dec 2026): nobody is asked to check it again.
@@ -69,7 +70,8 @@ async function loop(deps: OcrDeps): Promise<{ read: number }> {
     let ocr: OrcrReading & { unavailable?: boolean };
     try {
       const picture = await deps.bridge.preview(next.drive_file_id, PREVIEW);
-      ocr = readOrcr(kind, await deps.lines({ base64: picture.base64, mime: picture.mimeType }));
+      const photo = { base64: picture.base64, mime: picture.mimeType };
+      ocr = await lookAgain(readOrcr(kind, await deps.lines(photo)), photo, deps.lines);
     } catch (err) {
       // OCR is off, down or slow, or Drive could not give the picture: the person types the details from the paper
       ocr = { layout: "unknown", values: {}, unsure: [], unavailable: true };

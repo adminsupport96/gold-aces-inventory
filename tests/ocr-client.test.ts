@@ -83,6 +83,49 @@ describe("OCR.space (OCR_SPACE_KEY)", () => {
     expect((await forOcrSpace(small, "image/jpeg")).bytes).toBe(small);
   }, 20_000);
 
+  describe("a photo that is not upright", () => {
+    const words = (x: number, y: number, dx: number, dy: number) => [0, 1, 2].map((i) => ({ Left: x + i * dx, Top: y + i * dy, Width: 10, Height: 10 }));
+    const page = (dx: number, dy: number, text: string) => ({ ParsedResults: [{ TextOverlay: { Lines: [{ LineText: text, Words: words(200, 200, dx, dy) }, { LineText: "1", Words: words(5, 5, 0, 0).slice(0, 1) }] } }] });
+    /** answers `first`, then `second`; keeps the size of each photo sent */
+    const reader = (first: unknown, second: unknown, status = 200) => {
+      const sent: string[] = [];
+      const fetchImpl = (async (_: string, init: RequestInit) => {
+        const m = await sharp(Buffer.from(await ((init.body as FormData).get("file") as Blob).arrayBuffer())).metadata();
+        sent.push(`${m.width}x${m.height}`);
+        return sent.length === 1 ? answer(200, first)() : answer(status, second)();
+      }) as unknown as typeof fetch;
+      return { sent, fetchImpl };
+    };
+    const photo = async (orientation?: number) => {
+      const img = sharp({ create: { width: 60, height: 40, channels: 3, background: "#888" } }).jpeg();
+      return { base64: (await (orientation ? img.withMetadata({ orientation }) : img).toBuffer()).toString("base64"), mime: "image/jpeg" };
+    };
+
+    it.each([["down", 0, 50, "40x60"], ["up", 0, -50, "40x60"], ["backwards", -50, 0, "60x40"]])("is turned and read again when its lines run %s", async (_, dx, dy, size) => {
+      const { sent, fetchImpl } = reader(page(dx, dy, "SIDEWAYS"), page(50, 0, "UPRIGHT"));
+      expect((await readLines(await photo(), { spaceKey: "k", fetchImpl })).map((l) => l.text)).toEqual(["UPRIGHT", "1"]);
+      expect(sent).toEqual(["60x40", size]);
+    });
+
+    it("is read once when upright", async () => {
+      const { sent, fetchImpl } = reader(page(50, 3, "UPRIGHT"), page(50, 0, "AGAIN"));
+      await readLines(await photo(), { spaceKey: "k", fetchImpl });
+      expect(sent).toEqual(["60x40"]);
+    });
+
+    it("keeps the first read when the second one fails", async () => {
+      const { sent, fetchImpl } = reader(page(0, 50, "SIDEWAYS"), {}, 500);
+      expect((await readLines(await photo(), { spaceKey: "k", fetchImpl }))[0].text).toBe("SIDEWAYS");
+      expect(sent).toHaveLength(2);
+    });
+
+    it("is sent upright from the start when the camera marked how it was held", async () => {
+      const { sent, fetchImpl } = reader(page(50, 0, "UPRIGHT"), page(50, 0, "AGAIN"));
+      await readLines(await photo(6), { spaceKey: "k", fetchImpl });
+      expect(sent).toEqual(["40x60"]);
+    });
+  });
+
   it("is unavailable for a file that is not a picture", async () => {
     await expect(forOcrSpace(Buffer.from("not an image"), "application/pdf")).rejects.toBeInstanceOf(OcrUnavailable);
   });

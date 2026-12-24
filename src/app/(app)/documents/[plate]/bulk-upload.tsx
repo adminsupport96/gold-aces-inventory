@@ -9,6 +9,7 @@ import { NativeSelect } from "@/components/ui/native-select";
 import { PHOTO_PROBLEM_TEXT, type PhotoProblem } from "@/lib/docs/photo-check";
 import { asksCopy, picksFor, readyToSend, sendsByItself, type Screen } from "@/lib/docs/picks";
 export { photoNoteOf } from "@/lib/docs/picks";
+import { turnPhoto } from "@/lib/docs/upright";
 import { checkPhoto } from "../photo-check-browser";
 import { PAPER_ACCEPT, prepareImage } from "../upload-photos";
 
@@ -79,11 +80,24 @@ export function useUploadQueue({ process, concurrency = 2, onFinished, screen }:
   // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [concurrency]);
 
+  /** The photo that will be sent, with its small picture: what is seen is what is saved. */
+  const replacePhoto = (id: number, prepared: File) => {
+    const was = queue.current.find((i) => i.id === id);
+    if (!was || !prepared.type.startsWith("image/")) return;
+    if (was.preview) URL.revokeObjectURL(was.preview);
+    update(id, { prepared, preview: URL.createObjectURL(prepared) });
+  };
+  const turn = useCallback(async (id: number) => {
+    const it = queue.current.find((i) => i.id === id);
+    if (it?.prepared && it.status === "needs_pick") replacePhoto(id, await turnPhoto(it.prepared, 90).catch(() => it.prepared!));
+  }, []); // eslint-disable-line react-hooks/exhaustive-deps
+
   /** Prepares and checks a photo before the uploader picks: a HEIC photo is made JPEG first, so it is checked like the others. */
   const prepare = useCallback(async (item: QueueItem) => {
     try {
       const prepared = await prepareImage(item.file);
       const problems = await checkPhoto(prepared);
+      replacePhoto(item.id, prepared);
       const now = queue.current.find((i) => i.id === item.id);
       if (now && screen && sendsByItself({ ...now, problems }, screen)) { update(item.id, { status: "queued", prepared, problems }); batch.current.active = true; pump(); return; }
       update(item.id, { status: "needs_pick", prepared, problems });
@@ -125,7 +139,7 @@ export function useUploadQueue({ process, concurrency = 2, onFinished, screen }:
   const retryOne = useCallback((id: number) => { update(id, { status: "queued", message: undefined }); batch.current.active = true; pump(); }, [pump]); // eslint-disable-line react-hooks/exhaustive-deps
   const clearFinished = useCallback(() => { queue.current.filter((i) => i.status === "done").forEach((i) => i.preview && URL.revokeObjectURL(i.preview)); queue.current = queue.current.filter((i) => i.status !== "done"); sync(); }, []);
   const busy = items.some((i) => i.status === "queued" || i.status === "working");
-  return { items, add, choose, remove, send, retry, retryOne, clearFinished, busy, max: MAX_FILES, screen };
+  return { items, add, choose, turn, remove, send, retry, retryOne, clearFinished, busy, max: MAX_FILES, screen };
 }
 
 /** For one photo waiting to be sent: what paper it is, Original or Photocopy for an OR or CR, and what the photo check found. */
@@ -157,7 +171,10 @@ function PickControls({ item, queue, onRetake }: { item: QueueItem; queue: Retur
         </div>
       )}
       {item.asIs && <p className="text-xs text-muted-foreground">Will be uploaded as it is ({item.problems?.join(", ")}).</p>}
-      <Button type="button" size="sm" disabled={!ready} onClick={() => queue.send([item.id])}><Send /> Send</Button>
+      <div className="flex flex-wrap gap-2">
+        <Button type="button" size="sm" disabled={!ready} onClick={() => queue.send([item.id])}><Send /> Send</Button>
+        {item.preview && <Button type="button" size="sm" variant="outline" aria-label={`Turn ${item.file.name}`} onClick={() => void queue.turn(item.id)}><RotateCw /> Turn</Button>}
+      </div>
     </div>
   );
 }

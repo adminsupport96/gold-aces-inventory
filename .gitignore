@@ -49,6 +49,8 @@ next-env.d.ts
 /Docs/*.jpeg
 /Docs/*.jpg
 /.next-e2e/
+# copied from node_modules by next.config.ts
+/public/osd/
 /Docs/sheets-private/
 
 # scans recorded while improving the reader (SCAN_LOG_DIR): they hold owners' names

@@ -1,4 +1,12 @@
+import { cpSync, existsSync, mkdirSync } from "node:fs";
+import { basename } from "node:path";
 import type { NextConfig } from "next";
+
+// The photo direction finder (src/lib/docs/upright.ts) runs in the browser from our own address: its files are copied out of node_modules here,
+// so they always match the installed version.
+const OSD = ["tesseract.js/dist/tesseract.esm.min.js", "tesseract.js/dist/worker.min.js", "@tesseract.js-data/osd/4.0.0/osd.traineddata.gz",
+  ...["", "-simd", "-relaxedsimd"].map((k) => `tesseract.js-core/tesseract-core${k}.wasm.js`)].map((f) => `node_modules/${f}`);
+if (OSD.every((f) => existsSync(f))) { mkdirSync("public/osd", { recursive: true }); for (const f of OSD) cpSync(f, `public/osd/${basename(f)}`); }
 
 const nextConfig: NextConfig = {
   distDir: process.env.NEXT_DIST_DIR || ".next", // the browser tests use their own folder so they can run beside `npm run dev`

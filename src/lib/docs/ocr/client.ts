@@ -46,10 +46,12 @@ const SPACE_URL = "https://api.ocr.space/parse/image";
 const SPACE_LIMIT = 1_000_000;
 const STEPS: [number, number][] = [[2400, 85], [2000, 80], [1600, 75], [1280, 70]]; // longest side in pixels, JPEG quality
 
-export async function forOcrSpace(bytes: Buffer, mime: string): Promise<{ bytes: Buffer; mime: string }> {
-  if ((mime === "image/jpeg" || mime === "image/png") && bytes.length <= SPACE_LIMIT) return { bytes, mime };
+/** `turn`: degrees clockwise to turn the photo, after the camera's own orientation mark. */
+export async function forOcrSpace(bytes: Buffer, mime: string, turn = 0): Promise<{ bytes: Buffer; mime: string }> {
+  const marked = ((await sharp(bytes).metadata().catch(() => null))?.orientation ?? 1) > 1;
+  if (!turn && !marked && (mime === "image/jpeg" || mime === "image/png") && bytes.length <= SPACE_LIMIT) return { bytes, mime };
   for (const [side, quality] of STEPS) {
-    const out = await sharp(bytes, { limitInputPixels: 100_000_000 }).rotate().resize(side, side, { fit: "inside", withoutEnlargement: true }).jpeg({ quality }).toBuffer()
+    const out = await sharp(bytes, { limitInputPixels: 100_000_000 }).autoOrient().rotate(turn).resize(side, side, { fit: "inside", withoutEnlargement: true }).jpeg({ quality }).toBuffer()
       .catch(() => { throw new OcrUnavailable("The photo could not be opened for OCR."); });
     if (out.length <= SPACE_LIMIT) return { bytes: out, mime: "image/jpeg" };
   }
@@ -57,10 +59,45 @@ export async function forOcrSpace(bytes: Buffer, mime: string): Promise<{ bytes:
 }
 
 type SpaceWord = { Left?: unknown; Top?: unknown; Width?: unknown; Height?: unknown };
-type SpaceAnswer = { IsErroredOnProcessing?: boolean; ErrorMessage?: unknown; ParsedResults?: { TextOverlay?: { Lines?: { LineText?: unknown; Words?: SpaceWord[] }[] } }[] };
+type SpaceLine = { LineText?: unknown; Words?: SpaceWord[] };
+type SpaceAnswer = { IsErroredOnProcessing?: boolean; ErrorMessage?: unknown; ParsedResults?: { TextOverlay?: { Lines?: SpaceLine[] } }[] };
 
+const num = (v: unknown): v is number => typeof v === "number" && Number.isFinite(v);
+const boxed = (line: SpaceLine) => (line.Words ?? []).filter((w) => num(w.Left) && num(w.Top) && num(w.Width) && num(w.Height)) as { Left: number; Top: number; Width: number; Height: number }[];
+
+/** Degrees clockwise that make a photo upright: the way most lines run, from their first word to their last (down the photo: it lies on its side). */
+function turnOf(lines: SpaceLine[]): 0 | 90 | 180 | 270 {
+  const votes = { 0: 0, 90: 0, 180: 0, 270: 0 };
+  for (const words of lines.map(boxed)) {
+    if (words.length < 2) continue;
+    const a = words[0], b = words[words.length - 1];
+    const dx = b.Left + b.Width / 2 - a.Left - a.Width / 2, dy = b.Top + b.Height / 2 - a.Top - a.Height / 2;
+    votes[Math.abs(dx) >= Math.abs(dy) ? (dx >= 0 ? 0 : 180) : dy > 0 ? 270 : 90]++;
+  }
+  const all = votes[0] + votes[90] + votes[180] + votes[270];
+  return ([90, 180, 270] as const).find((turn) => votes[turn] > all / 2) ?? 0;
+}
+
+/** Reads a photo; one that lies on its side or upside down is turned upright and read again (24 Dec 2026: a sideways CR lost most of its boxes). */
 async function readWithOcrSpace(image: { base64: string; mime: string }, key: string, opts: ReadOpts): Promise<OcrLine[]> {
-  const photo = await forOcrSpace(Buffer.from(image.base64, "base64"), image.mime);
+  const bytes = Buffer.from(image.base64, "base64");
+  let lines = await askOcrSpace(await forOcrSpace(bytes, image.mime), key, opts);
+  const turn = turnOf(lines);
+  if (turn) {
+    try { lines = await askOcrSpace(await forOcrSpace(bytes, image.mime, turn), key, opts); } catch (err) {
+      if (!(err instanceof OcrUnavailable)) throw err; // the second read failed: the first one still gives what it can
+    }
+  }
+  return lines.flatMap((line): OcrLine[] => {
+    const text = typeof line.LineText === "string" ? line.LineText.trim() : "";
+    const words = boxed(line);
+    if (!text || !words.length) return [];
+    // shortcut: OCR.space gives no confidence, so every line counts as sure; the person who checks the form is the safety net. Upgrade if a provider with scores is used.
+    return [{ text, score: 1, x0: Math.min(...words.map((w) => w.Left)), y0: Math.min(...words.map((w) => w.Top)), x1: Math.max(...words.map((w) => w.Left + w.Width)), y1: Math.max(...words.map((w) => w.Top + w.Height)) }];
+  });
+}
+
+async function askOcrSpace(photo: { bytes: Buffer; mime: string }, key: string, opts: ReadOpts): Promise<SpaceLine[]> {
   const form = new FormData();
   form.append("file", new Blob([new Uint8Array(photo.bytes)], { type: photo.mime }), photo.mime === "image/png" ? "photo.png" : "photo.jpg");
   for (const [k, v] of Object.entries({ language: "eng", OCREngine: "2", isOverlayRequired: "true", scale: "true", detectOrientation: "true" })) form.append(k, v);
@@ -76,12 +113,5 @@ async function readWithOcrSpace(image: { base64: string; mime: string }, key: st
     const why = Array.isArray(body?.ErrorMessage) ? body.ErrorMessage.join(" ") : String(body?.ErrorMessage ?? "an answer that could not be read");
     throw new OcrUnavailable(`OCR.space: ${why}`);
   }
-  const num = (v: unknown): v is number => typeof v === "number" && Number.isFinite(v);
-  return body.ParsedResults.flatMap((r) => r?.TextOverlay?.Lines ?? []).flatMap((line): OcrLine[] => {
-    const text = typeof line.LineText === "string" ? line.LineText.trim() : "";
-    const words = (line.Words ?? []).filter((w) => num(w.Left) && num(w.Top) && num(w.Width) && num(w.Height)) as { Left: number; Top: number; Width: number; Height: number }[];
-    if (!text || !words.length) return [];
-    // shortcut: OCR.space gives no confidence, so every line counts as sure; the person who checks the form is the safety net. Upgrade if a provider with scores is used.
-    return [{ text, score: 1, x0: Math.min(...words.map((w) => w.Left)), y0: Math.min(...words.map((w) => w.Top)), x1: Math.max(...words.map((w) => w.Left + w.Width)), y1: Math.max(...words.map((w) => w.Top + w.Height)) }];
-  });
+  return body.ParsedResults.flatMap((r) => r?.TextOverlay?.Lines ?? []);
 }

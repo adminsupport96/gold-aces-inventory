@@ -2,11 +2,12 @@
 
 import { useCallback, useEffect, useRef, useState } from "react";
 import { Dialog as DialogPrimitive } from "@base-ui/react/dialog";
-import { Camera, Check, Loader2, RotateCcw, SwitchCamera, X, Zap, ZapOff } from "lucide-react";
+import { Camera, Check, Loader2, RotateCcw, RotateCw, SwitchCamera, X, Zap, ZapOff } from "lucide-react";
 import { Button } from "@/components/ui/button";
+import { makeUpright, turnPhoto, warmUp } from "@/lib/docs/upright";
 
 type Facing = "environment" | "user";
-type Shot = { blob: Blob; url: string };
+type Shot = { file: File; url: string };
 
 /**
  * The camera inside the page: a live view with a frame to fit the paper in, a shutter, then Retake or Use photo. The back camera first; switch
@@ -26,6 +27,7 @@ export function CameraCapture({ open, onOpenChange, onPhoto, multiple = false, t
   const [cameras, setCameras] = useState(0);
   const [torch, setTorch] = useState<boolean | null>(null); // null: this camera has no flash
   const [taken, setTaken] = useState(0);
+  const current = useRef<Shot | null>(null); // the photo on screen: a turn that comes back late never replaces a newer one
   const [flash, setFlash] = useState(false);
 
   const stop = useCallback(() => { stream.current?.getTracks().forEach((t) => t.stop()); stream.current = null; }, []);
@@ -55,14 +57,24 @@ export function CameraCapture({ open, onOpenChange, onPhoto, multiple = false, t
     return () => { cancelled = true; };
   }, [open, facing, shot, stop]);
 
-  useEffect(() => { if (!open) stop(); }, [open, stop]);
+  useEffect(() => { if (!open) stop(); else void warmUp().catch(() => undefined); }, [open, stop]);
   useEffect(() => stop, [stop]);
+
+  function show(file: File | null) {
+    if (current.current) URL.revokeObjectURL(current.current.url);
+    current.current = file && { file, url: URL.createObjectURL(file) };
+    setShot(current.current);
+  }
+  /** The photo on screen, turned: by itself when it was taken, or with the Turn button. */
+  async function turned(from: File, work: Promise<File>) {
+    const to = await work.catch(() => from);
+    if (current.current?.file === from && to !== from) show(to);
+  }
 
   /** Closing turns the camera off and lets go of a photo still on screen. */
   function close() {
     stop();
-    if (shot) URL.revokeObjectURL(shot.url);
-    setShot(null); setTaken(0); setError(null);
+    show(null); setTaken(0); setError(null);
     onOpenChange(false);
   }
 
@@ -79,15 +91,20 @@ export function CameraCapture({ open, onOpenChange, onPhoto, multiple = false, t
     canvas.width = v.videoWidth; canvas.height = v.videoHeight;
     canvas.getContext("2d")!.drawImage(v, 0, 0);
     setFlash(true); setTimeout(() => setFlash(false), 150);
-    canvas.toBlob((blob) => { if (blob) { stop(); setShot({ blob, url: URL.createObjectURL(blob) }); } }, "image/jpeg", 0.92);
+    canvas.toBlob((blob) => {
+      if (!blob) return;
+      stop();
+      const file = new File([blob], `photo-${Date.now()}.jpg`, { type: "image/jpeg" });
+      show(file); void turned(file, makeUpright(file));
+    }, "image/jpeg", 0.92);
   }
 
-  function retake() { if (shot) URL.revokeObjectURL(shot.url); setShot(null); }
+  const retake = () => show(null);
 
   function use() {
     if (!shot) return;
-    onPhoto(new File([shot.blob], `photo-${Date.now()}.jpg`, { type: "image/jpeg" }));
-    URL.revokeObjectURL(shot.url); setShot(null);
+    onPhoto(shot.file);
+    show(null);
     if (multiple) setTaken((n) => n + 1); else close();
   }
 
@@ -123,10 +140,11 @@ export function CameraCapture({ open, onOpenChange, onPhoto, multiple = false, t
             {flash && <div aria-hidden className="absolute inset-0 bg-white/80" />}
           </div>
 
-          <div className="flex items-center justify-around gap-4 p-4 pb-[max(1rem,env(safe-area-inset-bottom))]">
+          <div className="flex items-center justify-around gap-2 p-3 pb-[max(1rem,env(safe-area-inset-bottom))]">
             {shot ? (
               <>
                 <Button type="button" size="lg" variant="secondary" onClick={retake}><RotateCcw /> Retake</Button>
+                <Button type="button" size="lg" variant="secondary" onClick={() => void turned(shot.file, turnPhoto(shot.file, 90))}><RotateCw /> Turn</Button>
                 <Button type="button" size="lg" onClick={use}><Check /> Use photo</Button>
               </>
             ) : (

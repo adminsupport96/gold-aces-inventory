@@ -1,5 +1,7 @@
 "use client";
 
+import { makeUpright, settled } from "@/lib/docs/upright";
+
 /**
  * What the "choose files" box accepts. These are named types on purpose: with the general "image/*" a phone (Android) opens the camera straight away,
  * with the named ones it opens the gallery and the files, where many photos can be picked at once. The camera has its own button.
@@ -23,8 +25,11 @@ export async function toJpeg(photo: File): Promise<File> {
 /** A file sent to the server is 4 MB at most: some hosts (Vercel) refuse a request over 4.5 MB. */
 export const MAX_UPLOAD_MB = 4;
 
-/** A photo ready to send: an iPhone photo (HEIC) becomes JPEG first, then it is made smaller in the browser. A PDF is sent as it is. */
+const prepared = new WeakSet<File>();
+
+/** A photo ready to send: an iPhone photo (HEIC) becomes JPEG first, then it is made smaller and turned upright in the browser. A PDF is sent as it is. */
 export async function prepareImage(original: File): Promise<File> {
+  if (prepared.has(original)) return original;
   if (original.type === "application/pdf") {
     if (original.size > MAX_UPLOAD_MB * 1024 * 1024) throw new Error(`This PDF is over ${MAX_UPLOAD_MB} MB: scan it at a lower quality, or send it in parts.`);
     return original;
@@ -32,5 +37,9 @@ export async function prepareImage(original: File): Promise<File> {
   const heic = isHeic(original);
   if (!heic && !original.type.startsWith("image/")) throw new Error("Send a photo (JPEG or PNG) or a PDF scan.");
   const { default: imageCompression } = await import("browser-image-compression"); // loaded on the first upload, not with every car page
-  return imageCompression(heic ? await toJpeg(original) : original, { maxWidthOrHeight: 2400, initialQuality: 0.85, maxSizeMB: 3, fileType: "image/jpeg", useWebWorker: true });
+  const small = await imageCompression(heic ? await toJpeg(original) : original, { maxWidthOrHeight: 2400, initialQuality: 0.85, maxSizeMB: 3, fileType: "image/jpeg", useWebWorker: true });
+  if (settled.has(original)) settled.add(small);
+  const ready = await makeUpright(small);
+  prepared.add(ready);
+  return ready;
 }

@@ -101,7 +101,7 @@ function fieldOffice(lines: OcrLine[], labelWords: string[]): { value: string; s
   return valueNear(lines, ["FIELD OFFICE"], officeish, labelWords);
 }
 
-/** The number of a CR on LTO Form No. 3, eight digits, a dash and one more, often read together with the DATE beside it ("No. 42856611= O DATE:").
+/** The number of a CR on LTO Form No. 3, eight digits, a dash and one more, often read together with the DATE beside it ("No. 12345678= O DATE:").
  *  Another count of digits means a stamp or a smudge was read as one, or hid one: `odd`. */
 function oldCrNumber(lines: OcrLine[]): { value: string; score: number; odd: boolean } | null {
   for (const l of lines) {

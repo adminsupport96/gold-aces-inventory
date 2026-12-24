@@ -13,6 +13,7 @@ import { friendlyError } from "@/lib/deal/errors";
 import { formStateSchema } from "@/lib/deal/form-schema";
 import { buildSubmitPayload } from "@/lib/deal/payload";
 import { withPesos } from "@/lib/deal/payments";
+import { saveNumbered } from "@/lib/deal/receipt-no";
 import { missingFields, totalsOf } from "@/lib/deal/validate";
 import type { FormState } from "@/lib/deal/types";
 import { createAdminClient } from "@/lib/supabase/admin";
@@ -57,15 +58,18 @@ export async function submitReceipt(input: unknown, dealId: string | null, /** C
   const settings = await getSettings();
 
   // the app gives the number (19 Dec 2026): whatever the form sent is replaced by the next free one
-  state.receiptNo = await upcomingReceiptNo(settings.print.firstReceiptNo);
+  const nextNo = () => upcomingReceiptNo(settings.print.firstReceiptNo);
+  state.receiptNo = await nextNo();
   // a new deal's buyer is registered first (19 Dec 2026): their mobile is the receipt's contact
   if (!dealId && !changes && (await isRegisteredBuyer(state.contact)) === false) return { ok: false, error: "Register the buyer first: search them or press New buyer." };
   const missing = missingFields(state, totalsOf(state), settings, { continuing: !!dealId, needsSoldBy: picksSeller && !dealId && !changes, changing: !!changes });
   if (missing.length) return { ok: false, error: "Fill in the missing fields first.", missing: missing.map((m) => m.label) };
 
-  const payload = { ...buildSubmitPayload(state, dealId), ...(changes ? { changes_deal: changes } : {}) };
-  const { data, error } = await createAdminClient().rpc(changes ? "change_unit" : "submit_receipt", {
-    p_actor: user.id, p_payload: payload as unknown as Json, p_require_proofs: false, // the proofs come after, on the car's Sale and transfer tab
+  const { data, error } = await saveNumbered(state.receiptNo, nextNo, (receiptNo) => {
+    const payload = { ...buildSubmitPayload({ ...state, receiptNo }, dealId), ...(changes ? { changes_deal: changes } : {}) };
+    return createAdminClient().rpc(changes ? "change_unit" : "submit_receipt", {
+      p_actor: user.id, p_payload: payload as unknown as Json, p_require_proofs: false, // the proofs come after, on the car's Sale and transfer tab
+    });
   });
   if (error) {
     console.warn(`[submit] refused: ${error.message.slice(0, 80)}`);

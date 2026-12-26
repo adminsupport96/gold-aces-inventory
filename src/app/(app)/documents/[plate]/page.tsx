@@ -218,7 +218,7 @@ async function Content({ params, searchParams }: { params: PageProps<"/documents
         <Suspense fallback={null}><SheetCard car={car} canAct={canAct} /></Suspense>
         {canAct && seesBuyingPrice(user.role) && <Suspense fallback={null}><BoughtPriceCard plate={key} /></Suspense>}
         {canAct && <Suspense fallback={null}><SellerCard car={car} readOnly={false} /></Suspense>}
-        {canAct && <Suspense fallback={null}><BuyingArCard car={car} /></Suspense>}
+        {canAct && seesBuyingPrice(user.role) && <Suspense fallback={null}><BuyingArCard car={car} /></Suspense>}
         {canAct && seesBuyingPrice(user.role) && <Suspense fallback={null}><AgreementCard car={car} /></Suspense>}
         <FoldCard id="approval" icon={<BadgeCheck />} tint="bg-green-700" title="Approval" end={inApproved ? <Pill tone="emerald">Approved</Pill> : <Pill tone="zinc">Not approved yet</Pill>}><CardContent className="space-y-3 text-sm"><p className="text-muted-foreground">{inApproved ? (flow.workflow.approvedByName ? `Approved by ${flow.workflow.approvedByName}.` : "Every needed paper is in.") : "Approval is automatic once every needed paper is in."}</p><div className="space-y-1 border-t pt-3"><p className="text-xs font-medium tracking-wide text-muted-foreground uppercase">Activity on this car</p><ActivityList entries={inActivity} /></div></CardContent></FoldCard>
       </div>) : <SeveralFolders data={data} canAct={canAct} /> },

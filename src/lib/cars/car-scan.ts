@@ -15,7 +15,7 @@ export interface ScanReply {
   body_type?: string | null; fuel?: string | null; odometer?: string | number | null; owner_name?: string | null; encumbered_to?: string | null;
   /** the OR's "valid until": the renewal date */
   valid_until?: string | null;
-  /** the "Field Office" of the OR or CR (MARIKINA DISTRICT OFFICE) */
+  /** the "Field Office" of the CR (MARIKINA DISTRICT OFFICE) */
   field_office?: string | null;
 }
 

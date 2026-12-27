@@ -7,7 +7,7 @@ export type OrcrKind = "or" | "cr";
 export type OrcrField =
   | "documentNumber" | "fileNo" | "plate" | "make" | "series" | "yearModel" | "bodyType" | "fuel" | "chassisNo" | "motorNo"
   | "ownerName" | "ownerAddress" | "lender" | "color" | "vehicleType" | "documentDate" | "validUntil"
-  /** the "Field Office" printed on both papers: read for Add a car's LTO office box only, never a box of the check (19 Dec 2026) */
+  /** the "Field Office" printed on the CR: read for Add a car's LTO office box only, never a box of the check (19 Dec 2026) */
   | "fieldOffice";
 
 export const CR_FIELDS: OrcrField[] = ["documentNumber", "fileNo", "plate", "make", "series", "yearModel", "bodyType", "fuel", "chassisNo", "motorNo", "ownerName", "ownerAddress", "lender"];

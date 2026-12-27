@@ -20,7 +20,7 @@ const nameish = (v: string) => /^[A-ZÑ][A-ZÑ .,'-]+$/i.test(v.trim());
 const dateish = (v: string) => /\b\d{1,2}\/\d{1,2}\/\d{4}\b/.test(v);
 // an address may hold brackets ("CEBU CITY (CAPITAL)", 19 Dec 2026), but a printed hint starts with one ("(No. Street, Barangay...)")
 const addressish = (v: string) => /[A-Z]/i.test(v) && !/^\s*\(/.test(v);
-const officeish = (v: string) => wordish(v) && /\b(OFFICE|CENTER|CENTRE|UNIT|REGION)\b/i.test(v); // MARIKINA DISTRICT OFFICE, LTO REGION 7 REGISTRATION UNIT
+const officeish = (v: string) => wordish(v) && /\b(OFFICE|CENTER|CENTRE|UNIT|REGION|NCR)\b/i.test(v); // MARIKINA DISTRICT OFFICE, LTO REGION 7 REGISTRATION UNIT, NCR
 
 interface Spec { labels: string[]; fits: (v: string) => boolean }
 interface Layout { kind: OrcrKind; is: (text: string) => boolean; fields: Partial<Record<OrcrField, Spec>>; labelWords: string[] }
@@ -91,11 +91,13 @@ function validUntil(lines: OcrLine[]): { value: string; score: number } | null {
   return m ? { value: `${m[2]}-${m[1].padStart(2, "0")}-01`, score: Math.min(...near.slice(0, 2).map((l) => l.score)) } : null;
 }
 
-/** The "Field Office" at the top of the OR and the CR. The OCR often glues it to its value ("Field OfficeLTO REGION 7 REGISTRATION UNIT") or misreads
- *  the label ("Freid Office ..."), so the label is any F-word of 4 or 5 letters before OFFICE; a label alone takes the value beside it. */
-function fieldOffice(lines: OcrLine[], labelWords: string[]): { value: string; score: number } | null {
-  for (const l of lines) {
+/** The "Field Office" at the top of the CR (the OR's is where it was last renewed, never the car's office: 26 Dec 2026). The OCR often glues it to its value ("Field OfficeLTO REGION 7 REGISTRATION UNIT") or misreads
+ *  the label ("Freid Office ..."), so the label is any F-word of 4 or 5 letters before OFFICE; a label alone takes the value beside it.
+ *  NCR printed against its label loses its N ("Field Office CR"). `asRead`: the lines before mendLabels, which takes "Field OfficeNCR" for the label alone. */
+function fieldOffice(asRead: OcrLine[], lines: OcrLine[], labelWords: string[]): { value: string; score: number } | null {
+  for (const l of asRead) {
     const m = /\bF[A-Z]{3,4}\s*OFFICE\s*:?\s*(.*)$/i.exec(l.text);
+    if (m && /^[^A-Z0-9]*N?CR[^A-Z0-9]*$/i.test(m[1])) return { value: "NCR", score: l.score };
     if (m && officeish(m[1])) return { value: m[1].trim(), score: l.score };
   }
   return valueNear(lines, ["FIELD OFFICE"], officeish, labelWords);
@@ -129,6 +131,7 @@ export function readOrcr(kind: OrcrKind, read: OcrLine[]): OrcrReading {
   const name = (Object.keys(LAYOUTS) as (keyof typeof LAYOUTS)[]).find((k) => LAYOUTS[k].kind === kind && LAYOUTS[k].is(all));
   if (!name) return { layout: "unknown", values: {}, unsure: [] };
   const layout = LAYOUTS[name];
+  const asRead = lines;
   lines = mendLabels(lines, layout.labelWords);
   const values: OrcrReading["values"] = {};
   const unsure: OrcrField[] = [];
@@ -141,13 +144,13 @@ export function readOrcr(kind: OrcrKind, read: OcrLine[]): OrcrReading {
   };
   for (const [field, spec] of Object.entries(layout.fields) as [OrcrField, Spec][]) put(field, valueNear(lines, spec.labels, spec.fits, layout.labelWords, kind === "cr"));
   if (kind === "cr") {
+    put("fieldOffice", fieldOffice(asRead, lines, layout.labelWords));
     const number = oldCrNumber(lines);
     if (number) { put("documentNumber", number); if (number.odd) unsure.push("documentNumber"); }
     const make = values.make && knownMake(values.make);
     if (make) values.make = make; else if (values.make && !unsure.includes("make")) unsure.push("make");
   }
   if (kind === "or") put("validUntil", validUntil(lines));
-  put("fieldOffice", fieldOffice(lines, layout.labelWords));
   // one line given to two details (the chassis number also as the engine number, 2026-12-03): at least one is wrong, so both are marked
   const fields = Object.keys(values) as OrcrField[];
   for (const f of fields) if (!unsure.includes(f) && fields.some((g) => g !== f && values[g] === values[f])) unsure.push(f);

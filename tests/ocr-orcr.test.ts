@@ -180,9 +180,8 @@ describe("the owner's address on the CR (16 Dec 2026)", () => {
   });
 });
 
-describe("the LTO office (the Field Office printed on both papers, 19 Dec 2026)", () => {
-  it("reads it from the real OR and both real CRs, even glued to its label or with the label misread", () => {
-    expect(readOrcr("or", or).values.fieldOffice).toBe("LAPU-LAPU CITY EXTENSION OFFICE");
+describe("the LTO office (the Field Office printed on the CR, 19 Dec 2026)", () => {
+  it("reads it from both real CRs, even glued to its label or with the label misread", () => {
     expect(readOrcr("cr", cr).values.fieldOffice).toBe("LTO REGION 7 REGISTRATION UNIT"); // "Field OfficeLTO REGION 7 ..."
     expect(readOrcr("cr", crLtms as OcrLine[]).values.fieldOffice).toBe("LAPU-LAPU CITY EXTENSION OFFICE"); // "Freid Office ..."
   });
@@ -192,7 +191,18 @@ describe("the LTO office (the Field Office printed on both papers, 19 Dec 2026)"
     expect(ltoOffice("LAPU-LAPU CITY EXTENSION OFFICE")).toBe("LAPU-LAPU");
     expect(ltoOffice("LTO REGION 7 REGISTRATION UNIT")).toBe("REG7");
     expect(ltoOffice("")).toBe("");
-    expect(scanToForm(replyOfLines(or)!).values.mo_file).toBe("LAPU-LAPU");
+  });
+  it("reads NCR, also glued to its label or with its N lost in it (a real CR, 26 Dec 2026)", () => {
+    for (const text of ["Field OfficeNCR", "Field Office NCR", "Field Office: NCR ....", "Field Office CR", "Field Office!CR"]) {
+      const lines = edit(cr, "Field OfficeLTO REGION 7 REGISTRATION UNIT", { text });
+      expect(readOrcr("cr", lines).values.fieldOffice, text).toBe("NCR");
+      expect(scanToForm(replyOfLines(lines)!).values.mo_file, text).toBe("NCR");
+    }
+  });
+  it("is never taken from the OR (where the car was last renewed), nor made up when the CR's is blank", () => {
+    expect(readOrcr("or", or).values.fieldOffice).toBeUndefined();
+    expect(scanToForm(replyOfLines(or)!).values.mo_file).toBeUndefined();
+    expect(readOrcr("cr", edit(cr, "Field OfficeLTO REGION 7 REGISTRATION UNIT", { text: "Field Office" })).values.fieldOffice).toBeUndefined();
   });
 });
 

@@ -1,19 +1,22 @@
 import { Suspense } from "react";
 import Link from "next/link";
-import { CircleCheck, Clock, FileText, Landmark, ShieldCheck, TriangleAlert, X } from "lucide-react";
+import { CircleCheck, Clock, FileText, ShieldCheck, TriangleAlert, X } from "lucide-react";
 import { PageHeader } from "@/components/layout/page-header";
 import { EmptyState } from "@/components/shared/empty-state";
 import { PageSkeleton } from "@/components/shared/page-skeleton";
 import { Button } from "@/components/ui/button";
 import { requireModule } from "@/lib/auth";
-import { isSuper } from "@/lib/roles";
+import { answersFinancing, cancelsDeals, isSuper } from "@/lib/roles";
 import { remindersFor } from "@/lib/data";
+import { manilaToday } from "@/lib/dates";
+import { loadFinancing } from "@/lib/deal/financing-server";
 import type { Notification } from "@/lib/deal/status";
 import { CardIcon } from "../documents/[plate]/card-icon";
+import { Financing } from "./financing";
 import { SendReminderButton } from "./send-buttons";
 
-const ICONS = { warn: TriangleAlert, clock: Clock, bank: Landmark, file: FileText, shield: ShieldCheck, x: X } as const;
-const TONE = { red: "bg-red-600", amber: "bg-orange-600", blue: "bg-teal-600", purple: "bg-violet-600" } as const;
+const ICONS = { warn: TriangleAlert, clock: Clock, file: FileText, shield: ShieldCheck, x: X } as const;
+const TONE = { red: "bg-red-600", amber: "bg-orange-600" } as const;
 
 export default function RemindersPage() {
   return <Suspense fallback={<PageSkeleton />}><Content /></Suspense>;
@@ -42,16 +45,17 @@ function Group({ title, items }: { title: string; items: Notification[] }) {
 
 async function Content() {
   const user = await requireModule("reminders");
-  const list = await remindersFor();
+  const [list, financing] = await Promise.all([remindersFor(), answersFinancing(user.role) && cancelsDeals(user.role) && user.modules.includes("deals") ? loadFinancing() : []]);
   return (
     <div className="space-y-6">
       <PageHeader title="Reminders" description="What needs a follow-up. Also sent to your Telegram at 8:00 every morning."
         actions={list.length > 0 ? <SendReminderButton label="Send all to my Telegram" /> : undefined} />
       <div className="space-y-6">
-        {list.length === 0 ? <EmptyState icon={CircleCheck} title="Nothing needs attention" description="Overdue balances, balances due soon and slow loans show here." /> : (
+        <Financing rows={financing} today={manilaToday()} />
+        {list.length === 0 ? !financing.length && <EmptyState icon={CircleCheck} title="Nothing needs attention" description="Overdue balances, balances due soon and sales waiting for financing show here." /> : (
           <>
             <Group title="Needs action now" items={list.filter((n) => n.level === "red")} />
-            <Group title="Coming up" items={list.filter((n) => n.level === "amber" || n.level === "blue")} />
+            <Group title="Coming up" items={list.filter((n) => n.level === "amber")} />
           </>
         )}
         {isSuper(user.role) && <p className="text-sm text-muted-foreground">The Super Admin sets when reminders go out in <Link href="/settings" className="underline">Settings</Link>.</p>}

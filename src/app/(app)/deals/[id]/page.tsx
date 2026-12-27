@@ -9,7 +9,7 @@ import { DealStatusBadge, Pill, ReceiptStatusBadge } from "@/components/shared/s
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { requireModule } from "@/lib/auth";
-import { cancelsDeals, changesUnits, isAdmin as isAdminRole, isSuper, seesSales } from "@/lib/roles";
+import { answersFinancing, cancelsDeals, changesUnits, isAdmin as isAdminRole, isSuper, seesSales } from "@/lib/roles";
 import { isFree, type SheetStatus } from "@/lib/pricelist/sheet-rows";
 import { sheetStatuses } from "@/lib/pricelist/status";
 import { AddEarlierReceipt, EditDeal, EditReceipt } from "./edit-transaction";
@@ -50,7 +50,7 @@ async function Content({ params }: { params: PageProps<"/deals/[id]">["params"] 
   const superAdmin = isSuper(user.role);
   // the car as the price list sheet has it now; without the sheet, what this deal makes of it
   const onSheet = (s: SheetStatus | undefined): [string, "zinc" | "amber" | "emerald"] => !s ? ["Not on PRICELIST", "zinc"] : !s.listed ? ["On the sold units sheet", "zinc"] : isFree(s) ? [s.state === "Onhand" ? "Available" : s.state, "emerald"] : [s.remarks, s.state === "Sold" ? "zinc" : "amber"];
-  const invStatus = deal.status === "cancelled" ? "Available" : status === "settled" ? "Sold" : "Reserved";
+  const invStatus = deal.status === "cancelled" ? "Available" : status === "settled" || deal.loanStatus === "released" ? "Sold" : "Reserved";
 
   return (
     <div className="space-y-6">
@@ -88,7 +88,7 @@ async function Content({ params }: { params: PageProps<"/deals/[id]">["params"] 
                         <td className="px-3 py-2.5"><ReceiptStatusBadge status={r.status} />{r.snapshot?.changeFrom && <p className="text-xs text-muted-foreground">Change unit request</p>}{r.status === "rejected" && <p className="text-xs text-muted-foreground">{r.rejectReason}</p>}{r.status === "void" && <p className="text-xs text-muted-foreground">{r.voidReason}</p>}{r.status === "approved" && r.reviewedByName && <p className="text-xs text-muted-foreground">by {r.reviewedByName}</p>}</td>
                         <td className="px-3 py-2.5"><div className="flex justify-end gap-1.5"><PrintReceiptButton receiptId={r.id} />
                           {superAdmin && r.status !== "void" && deal.status !== "cancelled" && <EditReceipt receipt={{ id: r.id, no: r.receiptNo, date: r.date, kind: r.kind, remarks: r.remarks ?? (r.snapshot?.hasRem ? r.snapshot.remarks : "") ?? "", payments: r.payments.map((p) => ({ id: p.id, label: p.label, amount: p.amount })) }} />}
-                          {isAdmin && r.status === "approved" && <DealAdminActions mode="receipt" dealId={deal.id} today={today} loanStatus={deal.loanStatus} institution="" loanAmount="" canCancel={false} receiptId={r.id} receiptNo={r.receiptNo} amountText={formatPeso(r.amount)} />}</div></td>
+                          {isAdmin && r.status === "approved" && <DealAdminActions mode="receipt" dealId={deal.id} receiptId={r.id} receiptNo={r.receiptNo} amountText={formatPeso(r.amount)} />}</div></td>
                       </tr>
                     ))}
                   </tbody>
@@ -120,9 +120,9 @@ async function Content({ params }: { params: PageProps<"/deals/[id]">["params"] 
             <Card size="sm">
               <CardHeader><CardTitle className="flex items-center gap-3"><CardIcon tint="bg-teal-600"><Landmark /></CardIcon>The lender · {deal.institution}</CardTitle></CardHeader>
               <CardContent className="space-y-3">
-                <Kv rows={[["Loan", formatPeso(deal.loan)], ["Processing fee", formatPeso(deal.fee)], ["Loan status", deal.loanStatus === "released" ? <Pill key="l" tone="emerald">Released {deal.loanReleasedOn ? formatDate(deal.loanReleasedOn) : ""}</Pill> : <Pill key="l" tone="teal">Waiting{deal.loanSince ? ` since ${formatDate(deal.loanSince)}` : ""}</Pill>]]} />
+                <Kv rows={[["Loan", formatPeso(deal.loan)], ["Processing fee", formatPeso(deal.fee)], ["Financing", deal.loanStatus === "released" ? <Pill key="l" tone="emerald">Approved {deal.loanReleasedOn ? formatDate(deal.loanReleasedOn) : ""}</Pill> : <Pill key="l" tone="teal">Waiting{deal.loanSince ? ` since ${formatDate(deal.loanSince)}` : ""}</Pill>]]} />
                 <p className="text-xs text-muted-foreground">The buyer owes the fee to the lender, not us. The lender pays us the loan, so it is not in the buyer&apos;s balance.</p>
-                {isAdmin && deal.status === "open" ? <DealAdminActions mode="deal" dealId={deal.id} today={today} loanStatus={deal.loanStatus} institution={deal.institution ?? ""} loanAmount={formatPeso(deal.loan)} canCancel={false} carFreed={deal.balance <= 0} /> : deal.status === "open" && <p className="text-xs text-muted-foreground">Only the Admin can mark the loan as released.</p>}
+                {deal.status === "open" && (answersFinancing(user.role) ? <DealAdminActions mode="deal" dealId={deal.id} loanStatus={deal.loanStatus} answers institution={deal.institution} /> : deal.loanStatus !== "released" && <p className="text-xs text-muted-foreground">The Sales Manager says when it is approved.</p>)}
               </CardContent>
             </Card>
           )}
@@ -131,7 +131,7 @@ async function Content({ params }: { params: PageProps<"/deals/[id]">["params"] 
             <CardHeader><CardTitle className="flex items-center gap-3"><CardIcon tint="bg-indigo-600"><CarFront /></CardIcon>In Car Inventory</CardTitle></CardHeader>
             <CardContent className="space-y-2">
               {deal.units.map((u) => { const [text, tone] = sheet ? onSheet(sheet.get(u.plate_no)) : [invStatus, invStatus === "Sold" ? "zinc" : invStatus === "Reserved" ? "amber" : "emerald"] as const; return <div key={u.plate_no} className="flex items-center justify-between gap-3 text-sm"><span><b className="font-medium">{u.make_type}</b><br /><span className="font-mono text-xs text-muted-foreground">{u.plate}</span></span><Pill tone={tone}>{text}</Pill></div>; })}
-              <p className="text-xs text-muted-foreground">Sold only when the buyer&apos;s part is paid{deal.saleType === "financing" ? " and the loan is released" : ""}. Reserved until then.{sheet ? " This is what the sheet says now." : " Cancelling frees the car."}</p>
+              <p className="text-xs text-muted-foreground">{deal.saleType === "financing" ? "Sold once the financing is approved." : "Sold once it is fully paid."} Reserved until then.{sheet ? " This is what the sheet says now." : " Cancelling frees the car."}</p>
             </CardContent>
           </Card>
 
@@ -141,7 +141,7 @@ async function Content({ params }: { params: PageProps<"/deals/[id]">["params"] 
 
           {deal.status === "open" && (changesUnits(user.role) || cancelsDeals(user.role)) && <div className="flex flex-wrap gap-2">
             {changesUnits(user.role) && deal.loanStatus !== "released" && <Button variant="outline" nativeButton={false} render={<Link href={`/new?change=${deal.id}`} />}><ArrowLeftRight /> Change unit</Button>}
-            {cancelsDeals(user.role) && <DealAdminActions mode="deal" dealId={deal.id} today={today} loanStatus="none" institution="" loanAmount="" canCancel tradeIn={tradeText} />}
+            {cancelsDeals(user.role) && <DealAdminActions mode="deal" dealId={deal.id} canCancel financed={deal.saleType === "financing"} tradeIn={tradeText} />}
           </div>}
           {superAdmin && deal.status !== "cancelled" && <div className="flex flex-wrap gap-2"><EditDeal deal={{ id: deal.id, dealNo: deal.dealNo, buyer: deal.buyerName, address: deal.buyerAddress ?? "", contact: deal.buyerContact ?? "", price: deal.price, sale: deal.saleType, institution: deal.institution ?? "", dp: deal.downPayment, fee: deal.fee, years: deal.years ? String(deal.years) : "", tradeIn: deal.tradeIn, tradeInUnit: deal.tradeInInfo?.unit ?? "", lieu: deal.lieu, lieuUntil: deal.lieuUntil ?? "", earlier: deal.openingPaid, due: deal.dueDate ?? "", dueText: deal.dueText ?? "", units: deal.units.map((u) => ({ make: u.make_type, plate: u.plate, color: u.color ?? "" })) }} /><AddEarlierReceipt dealId={deal.id} earlier={deal.openingPaid} /></div>}
           {isAdmin && <DeleteDeal dealId={deal.id} dealNo={deal.dealNo} receipts={receipts.length} />}

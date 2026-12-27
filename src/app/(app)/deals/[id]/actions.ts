@@ -3,7 +3,7 @@
 import { revalidatePath } from "next/cache";
 import { after } from "next/server";
 import { requireAdmin, requireModule, requireModuleFor, requireSuper } from "@/lib/auth";
-import { cancelsDeals } from "@/lib/roles";
+import { answersFinancing, cancelsDeals } from "@/lib/roles";
 import { totals } from "@/lib/deal/math";
 import type { SupabaseClient } from "@supabase/supabase-js";
 import type { Json } from "@/lib/supabase/database.types";
@@ -67,12 +67,13 @@ export async function deleteDeal(dealId: string, typedDealNo: string): Promise<{
   return { ok: true, message: `Deleted ${s.dealNo}: ${s.receipts} receipt${s.receipts === 1 ? "" : "s"}, ${s.storageRemoved} proof photo${s.storageRemoved === 1 ? "" : "s"}, ${s.driveTrashed} file${s.driveTrashed === 1 ? "" : "s"} in Drive.${s.warnings.length ? ` Not everything could be removed: ${s.warnings.join(" ")}` : ""}` };
 }
 
-export async function setLoanStatus(dealId: string, status: "waiting" | "released", on: string): Promise<AdminResult> {
-  const user = await requireAdmin();
-  await requireModule("deals");
+/** The financing was approved ("released"), or not after all: the Sales Manager and the Admins. */
+export async function setLoanStatus(dealId: string, status: "waiting" | "released"): Promise<AdminResult> {
+  const user = await requireModuleFor("deals", answersFinancing);
   if (!uuid(dealId)) return { ok: false, error: "That deal was not found." };
-  const { error } = await createAdminClient().rpc("set_loan_status", { p_actor: user.id, p_deal_id: dealId, p_status: status, p_on: status === "released" && /^\d{4}-\d{2}-\d{2}$/.test(on) ? on : undefined });
+  const { error } = await createAdminClient().rpc("set_loan_status", { p_actor: user.id, p_deal_id: dealId, p_status: status });
   if (error) return { ok: false, error: friendlyError(error.message) };
+  revalidatePath("/", "layout"); // the car's status and the list of sales to answer
   syncSoon();
   if (status === "released") after(() => loanReleased(dealId));
   return { ok: true };

@@ -12,8 +12,8 @@ import { cn } from "@/lib/utils";
 export interface AskField {
   id: string;
   label: string;
-  type?: "text" | "textarea" | "date" | "money" | "select";
-  /** the choices of a select */
+  type?: "text" | "textarea" | "date" | "money" | "select" | "choice";
+  /** the choices of a select, or of a choice (one tap each; its "Other" opens a box to type in) */
   options?: string[];
   value?: string;
   placeholder?: string;
@@ -37,7 +37,8 @@ export function AskDialog({
   const [values, setValues] = useState<Record<string, string>>({});
   const [error, setError] = useState<string | null>(null);
   const [pending, setPending] = useState(false);
-  const get = (f: AskField) => values[f.id] ?? f.value ?? "";
+  const picked = (f: AskField) => values[f.id] ?? f.value ?? "";
+  const get = (f: AskField) => (f.type === "choice" && picked(f) === "Other" ? values[`${f.id}-other`] ?? "" : picked(f));
 
   async function submit() {
     const missing = fields.find((f) => f.required && !get(f).trim());
@@ -55,8 +56,17 @@ export function AskDialog({
       <div className="space-y-3">
         {fields.map((f) => (
           <div key={f.id} className="space-y-1.5">
-            <Label htmlFor={`ask-${f.id}`}>{f.label}</Label>
-            {f.type === "textarea" ? (
+            {f.type === "choice" ? <p id={`ask-${f.id}-label`} className="text-sm font-medium">{f.label}</p> : <Label htmlFor={`ask-${f.id}`}>{f.label}</Label>}
+            {f.type === "choice" ? (
+              <div role="radiogroup" aria-labelledby={`ask-${f.id}-label`} className="space-y-2">
+                {f.options?.map((o) => (
+                  <label key={o} className="flex min-h-11 cursor-pointer items-center gap-2.5 rounded-lg border border-input px-3 text-sm has-checked:border-primary has-checked:bg-primary/10">
+                    <input type="radio" name={`ask-${f.id}`} value={o} checked={picked(f) === o} onChange={() => setValues({ ...values, [f.id]: o })} className="size-4 accent-primary" />{o}
+                  </label>
+                ))}
+                {picked(f) === "Other" && <Input autoFocus aria-label={`${f.label}: other`} placeholder="Type the reason" maxLength={200} value={get(f)} onChange={(e) => setValues({ ...values, [`${f.id}-other`]: e.target.value })} />}
+              </div>
+            ) : f.type === "textarea" ? (
               <textarea id={`ask-${f.id}`} value={get(f)} placeholder={f.placeholder} onChange={(e) => setValues({ ...values, [f.id]: e.target.value })}
                 className="min-h-20 w-full rounded-lg border border-input bg-transparent px-2.5 py-2 text-base outline-none focus-visible:border-ring focus-visible:ring-3 focus-visible:ring-ring/50 md:text-sm" />
             ) : f.type === "select" ? (

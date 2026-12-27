@@ -26,7 +26,7 @@ The details of every feature, moved out of the README so the README stays short.
 | When | Status |
 |---|---|
 | Deal open (reservation / partial) | `RESERVED - DAVID 11/2 10%` |
-| Fully paid | `SOLD - DAVID 11/2 100%` |
+| Fully paid, or financing approved | `SOLD - DAVID 11/2 100%` |
 | Deal cancelled | with the sheet: nothing is written, a manager frees the car by hand; without it: status removed, other notes stay |
 
 `DAVID` is the staff member who opened the deal (their **Full name** in the app, in capitals), `11/2` is the
@@ -209,7 +209,9 @@ marks it approved by itself, migration 44). Saving queues the Drive audit copy, 
 
 **Proofs come after printing** (23 Dec 2026, migration `20261223000200_receipt_void_and_proofs.sql`): the form asks for none. The receipt is printed, the buyer pays, and the photos are added on the car's page, **Sale and transfer** tab, card **Receipts of the sale** (`sale-receipts-card.tsx`, `POST /api/docs/receipt-file`): one place for each payment, one for the copy the buyer signed (it also counts as the OUT documents' AR), one for a payout. A missing one shows in amber and stops nothing. They are kept in the car's folder and linked to their receipt (`folder_files.receipt_id`, `payment_id`).
 
-**Status on the price list:** a reservation writes `RESERVED - NAME 12/22` in PRICELIST's REMARKS, a deal with nothing left to pay writes `SOLD - NAME 12/22`. On the same card, **Fully paid** saves a receipt for the balance (paid one way; use Add a payment for two) and the car becomes SOLD. With a loan, SOLD waits until an Admin marks the loan released.
+**Status on the price list:** a reservation writes `RESERVED - NAME 12/22` in PRICELIST's REMARKS, a deal with nothing left to pay writes `SOLD - NAME 12/22`. On the same card, **Fully paid** saves a receipt for the balance (paid one way; use Add a payment for two) and the car becomes SOLD. A financed sale stays RESERVED until its financing is approved (next paragraph).
+
+**Financed sales (28 Dec 2026, migration `20261228000100_financing_answer.sql`, `src/lib/deal/financing.ts` + `financing-server.ts`).** Every morning at 8:00 the Sales Manager gets one Telegram message (`financing_waiting`) naming each financed sale with no answer yet, buyer first, from the day after the sale. **Reminders** lists them with two buttons, for the Sales Manager and the Admins (`answersFinancing`): **Approved** makes the car SOLD at once, even while part of the down payment is unpaid (`unitStatusOf`; the balance still shows), and **Declined** cancels the sale. Approved is also on the car's Sale and transfer tab and on the deal's page, where it can be taken back. Nobody has to answer when the sale went on: asking for the releasing docs stops the reminder, and a car marked SOLD on the sold units sheet closes it by itself (`closeSoldFinancing`). The cancel reason is one tap: Financing declined, Buyer backed out or Other.
 
 **Trade-in:** the Buying team gets a Telegram message whose link opens Add a car with the plate and details filled in (`/documents/add?tradein=<deal>`). Cancelling such a deal warns that the traded car must be given back or bought.
 

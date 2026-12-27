@@ -2,7 +2,7 @@ import type { PaymentStatus } from "@/lib/docs/payments";
 
 // The payment status of a sale follows its transaction (the deal made by the receipts), so nobody has to set it by hand:
 //   no money yet = Unpaid; money in and a balance left = Partly paid; paid in full (cash) = Fully paid;
-//   financing whose buyer's part is paid waits for the lender (still Partly paid) until the loan is released = Loan released.
+//   financing whose buyer's part is paid waits for the lender (still Partly paid) until it is approved = Financing approved (loan_released).
 // A cancelled deal clears it. Pure.
 
 export interface DealMoney { status: string; balance: number | string | null; approved_paid: number | string | null; opening_paid: number | string | null; sale_type: string; loan_status: string }

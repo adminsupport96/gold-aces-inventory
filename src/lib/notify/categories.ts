@@ -9,11 +9,12 @@ export interface NotifyCategory { id: string; label: string; detail: string; whe
 
 export const NOTIFY_CATEGORIES: readonly NotifyCategory[] = [
   // Sales
-  { id: "money_digest", label: "My deals: due, overdue, loan waiting", detail: "Your own deals: due in 7 days, due today, late, slow loans, collateral dates.", when: "every morning at 8:00", roles: ["sales", "sales_manager"] },
+  { id: "money_digest", label: "My deals: due and overdue", detail: "Your own deals: due in 7 days, due today, late, collateral dates.", when: "every morning at 8:00", roles: ["sales", "sales_manager"] },
   { id: "sold_papers_missing", label: "Sold papers still missing on my deal", detail: "The signed AR, the buyer's ID or the deed is missing.", when: "every 3 days, from 2 days after the AR is saved", roles: ["sales", "sales_manager"] },
-  { id: "deal_settled", label: "My deal is settled or the loan was released", detail: "", when: "right away", roles: ["sales", "sales_manager"] },
+  { id: "deal_settled", label: "My deal is settled or its financing was approved", detail: "", when: "right away", roles: ["sales", "sales_manager"] },
   // Whoever has the Reminders module (the Super Admin and the people given it)
-  { id: "overdue_digest", label: "Every deal that is due or overdue", detail: "Every deal: due in 7 days, due today, late, slow loans, collateral dates.", when: "every morning at 8:00", roles: ["sales_manager"], module: "reminders" },
+  { id: "overdue_digest", label: "Every deal that is due or overdue", detail: "Every deal: due in 7 days, due today, late, collateral dates.", when: "every morning at 8:00", roles: ["sales_manager"], module: "reminders" },
+  { id: "financing_waiting", label: "Financed sales waiting for an answer", detail: "Say if the financing was approved or declined.", when: "every morning at 8:00, until each is answered", roles: ["sales_manager"] },
   // Repairs
   { id: "for_repair", label: "A car is now for repair", detail: "", when: "within minutes, once per car", roles: ["super_admin", "admin", "sales_manager", "marketing_manager"] },
   // Buying and Documentation

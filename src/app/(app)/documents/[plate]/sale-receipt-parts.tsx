@@ -78,7 +78,7 @@ export function FullyPaid({ dealId, balance, methods, today, loan }: { dealId: s
   return (
     <>
       <Button onClick={() => setOpen(true)}><Check /> Fully paid</Button>
-      <AskDialog open={open} onOpenChange={setOpen} title={`Received ${balance}?`} description={`This saves a receipt for it. ${loan ? "The car becomes SOLD once the loan is released." : "The car becomes SOLD on the price list."} Paid in two ways? Use Add a payment.`}
+      <AskDialog open={open} onOpenChange={setOpen} title={`Received ${balance}?`} description={`This saves a receipt for it. ${loan ? "The car becomes SOLD once the financing is approved." : "The car becomes SOLD on the price list."} Paid in two ways? Use Add a payment.`}
         fields={[{ id: "how", label: "Paid by", type: "select", options: methods, value: methods[0] }, { id: "ref", label: "Reference or check number (if any)" }, { id: "on", label: "Date", type: "date", value: today, required: true }]} confirm="Fully paid"
         onConfirm={async (v) => {
           const r = await markFullyPaid(dealId, { how: v.how, ref: v.ref, on: v.on });

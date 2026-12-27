@@ -10,7 +10,7 @@ import { dealsOfCar, type CarDeal } from "@/lib/deal/car-deals";
 import { CARD } from "@/lib/deal/payments";
 import { KIND_LABELS } from "@/lib/deal/types";
 import { sheetStatuses } from "@/lib/pricelist/status";
-import { cancelsDeals, changesUnits, isAdmin } from "@/lib/roles";
+import { answersFinancing, cancelsDeals, changesUnits, isAdmin } from "@/lib/roles";
 import { formatPeso } from "@/lib/rules/money";
 import { cn } from "@/lib/utils";
 import { DealAdminActions } from "../../deals/[id]/deal-actions";
@@ -53,7 +53,7 @@ export async function SaleReceiptsCard({ plate, user }: { plate: string; user: C
     <Card id="sale-receipts">
       <CardHeader><CardTitle className="flex items-center gap-2 max-lg:gap-3"><CardIcon tint="bg-orange-600"><ReceiptText /></CardIcon><span className="flex-1">Receipts of the sale</span>{live[0] && <DealStatusBadge status={live[0].status} />}</CardTitle></CardHeader>
       <CardContent className="space-y-4 text-sm">
-        {live.map((d) => (
+        {live.map((d) => { const waits = d.deal.saleType === "financing" && d.deal.loanStatus !== "released"; return (
           <div key={d.deal.id} className="space-y-3">
             <div className="flex flex-wrap items-center gap-x-6 gap-y-1">
               <p>Buyer <b>{d.deal.buyerName}</b></p>
@@ -62,15 +62,16 @@ export async function SaleReceiptsCard({ plate, user }: { plate: string; user: C
             </div>
             {d.sheetProblem && <p role="alert" className="rounded-lg bg-amber-50 p-3 text-amber-950 dark:bg-amber-500/10 dark:text-amber-100">The price list was not updated. {d.sheetProblem}</p>}
             {receiptsOf(d)}
-            {d.deal.balance <= 0 && d.deal.loanStatus === "waiting" && <p className="text-muted-foreground">The buyer&apos;s part is paid. The car becomes SOLD once an Admin marks the loan as released, on <Link href={`/deals/${d.deal.id}`} className="underline underline-offset-2">the deal&apos;s page</Link>.</p>}
+            {waits && <p className="text-muted-foreground">Waiting for {d.deal.institution}. The car becomes SOLD once it is approved.</p>}
             <div className="flex flex-wrap gap-2">
-              {makes && d.deal.balance > 0 && <FullyPaid dealId={d.deal.id} balance={formatPeso(d.deal.balance)} methods={methods} today={manilaToday()} loan={d.deal.loanStatus === "waiting"} />}
+              {waits && opens && answersFinancing(user.role) && <DealAdminActions mode="deal" dealId={d.deal.id} loanStatus={d.deal.loanStatus} answers institution={d.deal.institution} />}
+              {makes && d.deal.balance > 0 && <FullyPaid dealId={d.deal.id} balance={formatPeso(d.deal.balance)} methods={methods} today={manilaToday()} loan={waits} />}
               {makes && d.deal.balance > 0 && <Button variant="outline" nativeButton={false} render={<Link href={`/new?deal=${d.deal.id}`} />}>Add a payment</Button>}
               {opens && changesUnits(user.role) && d.deal.loanStatus !== "released" && <Button variant="outline" nativeButton={false} render={<Link href={`/new?change=${d.deal.id}`} />}><ArrowLeftRight /> Change unit</Button>}
-              {opens && cancelsDeals(user.role) && <DealAdminActions mode="deal" dealId={d.deal.id} today={manilaToday()} loanStatus="none" institution="" loanAmount="" canCancel tradeIn={[d.deal.tradeInInfo?.year, d.deal.tradeInInfo?.unit, d.deal.tradeInInfo?.plate].filter(Boolean).join(" ")} />}
+              {opens && cancelsDeals(user.role) && <DealAdminActions mode="deal" dealId={d.deal.id} canCancel financed={d.deal.saleType === "financing"} tradeIn={[d.deal.tradeInInfo?.year, d.deal.tradeInInfo?.unit, d.deal.tradeInInfo?.plate].filter(Boolean).join(" ")} />}
             </div>
           </div>
-        ))}
+        ); })}
         {ended.length > 0 && (
           <details className="rounded-xl ring-1 ring-foreground/10" open={!live.length}>
             <summary className="cursor-pointer px-3 py-2.5 font-medium">Void receipts <span className="font-normal text-muted-foreground">· {ended.length} {ended.length === 1 ? "deal" : "deals"} not continued</span></summary>

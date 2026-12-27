@@ -44,7 +44,7 @@ async function Content() {
       <div className="grid grid-cols-2 gap-3 lg:grid-cols-3">
         <StatCard icon={<Wallet />} tint="bg-blue-600" label="Still to collect" value={formatPeso(owe.reduce((n, r) => n + r.balance, 0))} sub={`${owe.length} open ${owe.length === 1 ? "deal" : "deals"}`} />
         <StatCard icon={<Clock />} tint="bg-red-600" label="Overdue" value={formatPeso(overdue.reduce((n, r) => n + r.balance, 0))} tone={overdue.length ? "text-destructive" : ""} sub={!overdue.length ? "Nobody is late" : `${overdue.length} ${overdue.length === 1 ? "deal" : "deals"} · 1–30 days ${formatPeso(late(1, 30))} · 31–60 ${formatPeso(late(31, 60))} · 60+ ${formatPeso(late(61, 99999))}`} />
-        <StatCard icon={<Landmark />} tint="bg-teal-600" label="Waiting for the lender" value={waiting.length} sub={`${formatPeso(waiting.reduce((n, r) => n + r.loan, 0))} in loans not released`} />
+        <StatCard icon={<Landmark />} tint="bg-teal-600" label="Waiting for the lender" value={waiting.length} sub={`${formatPeso(waiting.reduce((n, r) => n + r.loan, 0))} in loans not approved`} />
       </div>
       <DealsBoard deals={rows} today={today} />
     </>

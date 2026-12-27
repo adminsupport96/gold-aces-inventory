@@ -209,9 +209,18 @@ describe("deleting a transaction", () => {
 describe("admin controls", () => {
   it("void, loan and cancel are for the Admins; settings for the Super Admin", async () => {
     const r = await submit(sales, payload(sales, { sale_type: "financing", institution: "BDO", down_payment: "150000", payments: [cash(sales, "150000")] }));
-    await fails(db.query("select public.set_loan_status($1, $2, 'released', null)", [sales, r.deal_id]), "not_admin");
+    await fails(db.query("select public.set_loan_status($1, $2, 'released', null)", [sales, r.deal_id]), "not_allowed");
     await db.query("select public.set_loan_status($1, $2, 'released', '2026-11-05')", [admin, r.deal_id]);
+    const manager = await user("mgr@example.test", "sales_manager");
+    await db.query("select public.set_loan_status($1, $2, 'waiting', null)", [manager, r.deal_id]); // the Sales Manager answers too (28 Dec 2026)
+    await db.query("select public.set_loan_status($1, $2, 'released', null)", [manager, r.deal_id]);
+    await fails(db.query("select public.set_loan_status($1, $2, 'released', null)", [await user("mkt@example.test", "marketing_manager"), r.deal_id]), "not_allowed");
     expect((await one<{ loan_status: string }>("select loan_status from public.deals where id = $1", [r.deal_id])).loan_status).toBe("released");
+    const early = await submit(sales, payload(sales, { sale_type: "financing", institution: "BDO", payments: [cash(sales, "20000")] })); // reserved before the down payment is known
+    await db.query("select public.set_loan_status($1, $2, 'released', null)", [manager, early.deal_id]);
+    expect((await one<{ loan_status: string }>("select loan_status from public.deals where id = $1", [early.deal_id])).loan_status).toBe("released");
+    const paidCash = await submit(sales, payload(sales));
+    await fails(db.query("select public.set_loan_status($1, $2, 'released', null)", [manager, paidCash.deal_id]), "no_loan");
     await fails(db.query("select public.void_receipt($1, $2, 'oops')", [sales, r.receipt_id]), "not_admin");
     await fails(db.query("select public.void_receipt($1, $2, '')", [admin, r.receipt_id]), "reason_required");
     await db.query("select public.void_receipt($1, $2, 'Wrong amount')", [admin, r.receipt_id]);

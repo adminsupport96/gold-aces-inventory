@@ -33,9 +33,12 @@ export async function runScheduled(now = new Date()): Promise<Record<string, unk
   if (isQuiet(now)) return out; // the morning messages wait for 7:00; they go at their own hour
   await part("forRepair", async () => (await import("./car-digests")).newForRepair(today));
 
+  await part("financingSold", async () => (await import("@/lib/deal/financing-server")).closeSoldFinancing(today));
+
   if (hour >= 8) {
     await part("money", () => moneyDigests(today));
     await part("overdue", () => overdueDigest(today));
+    await part("financing", async () => (await import("@/lib/deal/financing-server")).financingDigest(today));
     await part("soldPapers", () => soldPapersMissing(now, today));
     if (monday) await part("weekly", () => weekly(now, today));
   }
@@ -57,7 +60,7 @@ export async function runScheduledFromPage(now = Date.now()): Promise<void> {
   await runScheduled(new Date(now));
 }
 
-/** Sales: their own deals that are due, late, waiting for a lender or near a collateral date (what the Reminders page shows them). */
+/** Sales: their own deals that are due, late or near a collateral date (what the Reminders page shows them). */
 async function moneyDigests(today: string) {
   const { list } = await allReminders();
   const owners = new Map<string, DigestItem[]>();
@@ -70,7 +73,7 @@ async function moneyDigests(today: string) {
   return { people: owners.size, sent };
 }
 
-/** Everyone who has the Reminders module: every deal on the Reminders page that is due, late or waiting (not only their own). */
+/** Everyone who has the Reminders module: every deal on the Reminders page that is due or late (not only their own). */
 async function overdueDigest(today: string) {
   const { list } = await allReminders();
   const items: DigestItem[] = list.filter((n) => n.icon !== "x" && n.icon !== "shield").map((n) => ({ title: n.title, detail: n.detail }));

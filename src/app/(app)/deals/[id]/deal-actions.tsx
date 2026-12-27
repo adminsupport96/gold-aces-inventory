@@ -5,16 +5,18 @@ import { useRouter } from "next/navigation";
 import { Check, Printer } from "lucide-react";
 import { AskDialog } from "@/components/shared/ask-dialog";
 import { Button } from "@/components/ui/button";
+import { cancelReasons, DECLINED } from "@/lib/deal/financing";
 import { cancelDeal, setLoanStatus, voidReceipt } from "./actions";
 
 type Dialog = null | { kind: "cancel" } | { kind: "void"; receiptId: string; receiptNo: string; amount: string } | { kind: "loan" };
 
-/** The buttons on a deal: release the loan and void a receipt (Admins), cancel the deal (Sales and the Admins). */
+/** The buttons on a deal: say if its financing was approved (the Sales Manager and the Admins), void a receipt (Admins), cancel the deal (Sales and the Admins). */
 export function DealAdminActions({
-  dealId, today, loanStatus, institution, loanAmount, canCancel, mode, receiptId, receiptNo, amountText, carFreed, tradeIn,
+  dealId, loanStatus, answers, institution, canCancel, declined, financed, mode, receiptId, receiptNo, amountText, tradeIn,
 }: {
-  dealId: string; today: string; loanStatus: string; institution: string; loanAmount: string; canCancel: boolean;
-  mode: "deal" | "receipt"; receiptId?: string; receiptNo?: string; amountText?: string; carFreed?: boolean; /** the car the buyer traded in, to give back on a cancel */ tradeIn?: string;
+  dealId: string; mode: "deal" | "receipt"; loanStatus?: string; /** may say if the financing was approved */ answers?: boolean; institution?: string | null;
+  canCancel?: boolean; /** the cancel button is the financing's No: "Declined" */ declined?: boolean; financed?: boolean;
+  receiptId?: string; receiptNo?: string; amountText?: string; /** the car the buyer traded in, to give back on a cancel */ tradeIn?: string;
 }) {
   const router = useRouter();
   const [dialog, setDialog] = useState<Dialog>(null);
@@ -31,24 +33,20 @@ export function DealAdminActions({
     );
   }
   return (
-    <div className="space-y-3">
-      {loanStatus !== "none" && (
+    <div className="flex flex-wrap gap-2">
+      {answers && (
         <>
-          {loanStatus === "released" ? (
-            <Button variant="outline" onClick={async () => { const r = await setLoanStatus(dealId, "waiting", ""); if (r.ok) done(); }}>Mark the loan as waiting again</Button>
-          ) : (
-            <Button onClick={() => setDialog({ kind: "loan" })}><Check /> Mark the loan as released</Button>
-          )}
-          <AskDialog open={dialog?.kind === "loan"} onOpenChange={(o) => !o && setDialog(null)} title="Mark the loan as released?" description={`${institution} paid ${loanAmount}. ${carFreed ? "" : "The car shows as Sold in Car Inventory once the buyer's part is also paid."}`}
-            fields={[{ id: "on", label: "Release date", type: "date", value: today, required: true }]} confirm="Mark as released"
-            onConfirm={async (v) => { const r = await setLoanStatus(dealId, "released", v.on); if (r.ok) done(); else return r.error; }} />
+          {loanStatus === "released" ? <Button variant="outline" onClick={() => setDialog({ kind: "loan" })}>Not approved after all</Button> : <Button onClick={() => setDialog({ kind: "loan" })}><Check /> Approved</Button>}
+          <AskDialog open={dialog?.kind === "loan"} onOpenChange={(o) => !o && setDialog(null)} fields={[]}
+            title={loanStatus === "released" ? "Take back the approval?" : `${institution || "Financing"} approved?`} description={loanStatus === "released" ? "The car goes back to Reserved." : "The car becomes SOLD on the price list."} confirm={loanStatus === "released" ? "Take it back" : "Approved"}
+            onConfirm={async () => { const r = await setLoanStatus(dealId, loanStatus === "released" ? "waiting" : "released"); if (r.ok) done(); else return r.error; }} />
         </>
       )}
       {canCancel && (
         <>
-          <Button variant="outline" className="text-destructive" onClick={() => setDialog({ kind: "cancel" })}>Cancel this deal</Button>
-          <AskDialog open={dialog?.kind === "cancel"} onOpenChange={(o) => !o && setDialog(null)} title="Cancel this deal?" description={`Its receipts become VOID and the car is free again on the price list.${tradeIn ? ` The buyer traded in ${tradeIn}: give it back, or buy it as a normal purchase.` : ""}`}
-            fields={[{ id: "reason", label: "Reason", type: "textarea", required: true }, { id: "refund", label: "Refunded to the buyer (0 if the payment is kept)", type: "money", value: "0" }]} confirm="Cancel the deal" danger
+          <Button variant="outline" className="text-destructive" onClick={() => setDialog({ kind: "cancel" })}>{declined ? "Declined" : "Cancel this deal"}</Button>
+          <AskDialog open={dialog?.kind === "cancel"} onOpenChange={(o) => !o && setDialog(null)} title={declined ? "Financing declined?" : "Cancel this deal?"} description={`Its receipts become VOID and the car is free again on the price list.${tradeIn ? ` The buyer traded in ${tradeIn}: give it back, or buy it as a normal purchase.` : ""}`}
+            fields={[{ id: "reason", label: "Reason", type: "choice", options: cancelReasons(!!financed), value: declined ? DECLINED : undefined, required: true }, { id: "refund", label: "Refunded to the buyer (0 if the payment is kept)", type: "money", value: "0" }]} confirm="Cancel the deal" danger
             onConfirm={async (v) => { const r = await cancelDeal(dealId, v.reason, v.refund); if (r.ok) done(); else return r.error; }} />
         </>
       )}

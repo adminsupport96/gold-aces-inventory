@@ -18,7 +18,7 @@ test("each role sees the messages meant for it, and only the Admin sees the bot 
   const sales = await as(browser, "sales");
   await sales.goto("/telegram");
   await expect(sales.getByRole("heading", { name: "My Telegram" })).toBeVisible();
-  await expect(sales.getByText("My deals: due, overdue, loan waiting")).toBeVisible();
+  await expect(sales.getByText("My deals: due and overdue")).toBeVisible();
   await expect(sales.getByText("Admin: the bot")).toHaveCount(0);
   await sales.close();
 

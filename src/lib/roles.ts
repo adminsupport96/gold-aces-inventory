@@ -30,6 +30,8 @@ export const addsCars = (r: Role): boolean => r === "buying" || isAdmin(r);
 export const reportsSold = (r: Role): boolean => isSalesRole(r) || isMarketingRole(r) || isAdmin(r);
 /** Cancels a deal on its page, directly (23 Dec 2026): the Sales team and the Admins. */
 export const cancelsDeals = (r: Role): boolean => isSalesRole(r) || isAdmin(r);
+/** Says whether a financed sale was approved (28 Dec 2026): the Sales Manager, who gets the 8:00 message about it, and the Admins. */
+export const answersFinancing = (r: Role): boolean => r === "sales_manager" || isAdmin(r);
 /** Changes a deal's car for another one, with a new AR (23 Dec 2026): the Marketing Manager, the Sales Manager and the Admins. */
 export const changesUnits = (r: Role): boolean => r === "sales_manager" || r === "marketing_manager" || isAdmin(r);
 /** Takes sold cars off PRICELIST and puts them on the sold units sheet: sees the list of what is left (the Sales Manager, and the Admins). */

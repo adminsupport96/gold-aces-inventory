@@ -44,7 +44,7 @@ export function saleMoney(s: SaleInput, balanceDays: number): SaleMoney {
     loan: cents(payout.reduce((n, p) => n + p.amount, 0)), firstPaid,
     // a financed sale whose lender has not paid out yet is waiting for the lender, not late: its balance has no due date
     dueDate: balance > 0 && firstPaid && !(financed && payout.length === 0) ? addDays(firstPaid, balanceDays) : null,
-    loanReleased: payout.length > 0, cancelled: s.stage === "cancelled" || s.sheetState === "cancelled",
+    loanReleased: payout.length > 0 || s.paymentStatus === "loan_released", cancelled: s.stage === "cancelled" || s.sheetState === "cancelled",
     arNos: [...new Set(s.payments.map((p) => p.arNo).filter((a): a is string => !!a))], paymentCount: s.payments.filter((p) => p.stage !== "split" && p.stage !== "trade_in").length,
   };
 }
@@ -56,8 +56,8 @@ export const saleStatus = (m: SaleMoney, today: string): DealStatusKey =>
 export function notifyDealOf(m: SaleMoney): NotifyDeal {
   return {
     id: m.plate, status: m.cancelled ? "cancelled" : "open", balance: m.balance, due_date: m.dueDate, sale_type: m.financed ? "financing" : "cash",
-    loan_status: m.loanReleased ? "released" : m.financed ? "waiting" : "none", buyer_name: m.buyer || "No buyer", institution: m.lender, loan_amount: m.loan / 100, lieu_amount: m.lieuOpen / 100, lieu_until: null,
-    loan_since: m.firstPaid, created_by: "", unit_name: m.carName,
+    loan_status: m.loanReleased ? "released" : m.financed ? "waiting" : "none", buyer_name: m.buyer || "No buyer", lieu_amount: m.lieuOpen / 100, lieu_until: null,
+    created_by: "", unit_name: m.carName,
   };
 }
 

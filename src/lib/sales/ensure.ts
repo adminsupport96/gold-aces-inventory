@@ -56,7 +56,7 @@ export async function ensureSaleRecords(ctx: SyncContext): Promise<void> {
 }
 
 /** The sale record of each car follows the deal's money: its payment status is worked out from the receipts, so it never has to be set by hand. Safe to run again. */
-export async function syncSalePayment(ctx: SyncContext): Promise<void> {
+export async function syncSalePayment(ctx: Pick<SyncContext, "deal">): Promise<void> {
   const status = paymentStatusOfDeal(ctx.deal as unknown as Parameters<typeof paymentStatusOfDeal>[0]);
   await db().from("car_sales").update({ payment_status: status, payment_status_at: new Date().toISOString() }).eq("deal_id", ctx.deal.id);
 }

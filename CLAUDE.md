@@ -40,6 +40,7 @@ Allowed on the server without asking, and only for `mad-receipts`: read its logs
 - Every amount box shows commas while typing: `typedNumber` in `src/lib/rules/commas.ts` (use it for a new one).
 - Payments of a receipt (split, Card, foreign currency and its rate): `src/lib/deal/payments.ts`; `amount` is always pesos, the currency is in the snapshot and in the payment's label.
 - Cancel, change unit, back on sale (on the deal's page): `cancelsDeals`/`changesUnits` in `roles.ts`, database `cancel_deal` and `change_unit` (new deal linked by `deals.changed_from`), `/new?change=<deal>`; with the sheet connected a car's status is what the sheet says (`src/lib/pricelist/status.ts`), a cancel voids the receipts, clears the car's status there and tells both managers (`backOnSale`). No proof is asked on `/new`: proofs and the signed AR are added on the car's Sale and transfer tab, with Fully paid (`[plate]/sale-receipts-card.tsx`, `src/lib/deal/{car-deals,proofs}.ts`, `/api/docs/receipt-file`); a trade-in prefills Add a car (`src/lib/deal/trade-in.ts`).
+- Financed sales: RESERVED until the Sales Manager or an Admin taps Approved (SOLD) or Declined (cancelled) on Reminders; the 8:00 message and the closing by the sold units sheet in `src/lib/deal/financing.ts` + `financing-server.ts` (`answersFinancing`).
 - Docs: `README.md` (setup, deploy, tests), `Docs/FEATURES.md` (how each part works), `Docs/GO_LIVE.md`, `Docs/archive/` (finished plans).
 
 ## Running things (this Mac has 8 GB and another project's tests may run at the same time)

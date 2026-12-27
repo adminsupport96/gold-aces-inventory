@@ -28,7 +28,7 @@ const EVENT_LABEL: Record<string, string> = {
   confirm: "receipt saved",
   void: "receipt voided",
   cancel: "deal cancelled",
-  edit: "deal changed (loan released)",
+  edit: "deal changed (financing approved)",
 };
 const MAX_ATTEMPTS = 5;
 

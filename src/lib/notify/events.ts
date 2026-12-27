@@ -49,12 +49,12 @@ export async function transactionDeleted(actorId: string, what: { dealNo: string
   } catch (e) { console.warn(`[notify] transaction deleted: ${e instanceof Error ? e.message : "unknown"}`); }
 }
 
-/** The loan was marked released: the salesperson is told (and when that settles the deal, it says so). */
+/** The financing was approved: the salesperson is told (and when that settles the deal, it says so). */
 export async function loanReleased(dealId: string): Promise<void> {
   try {
     const deal = await dealLine(dealId);
     if (!deal) return;
-    await tell({ category: "deal_settled", userIds: await salespersonOf(deal), dedupe: `released:${deal.id}`, text: `🏦 Loan released\n${deal.dealNo} · ${deal.buyer}${deal.units ? ` · ${deal.units}` : ""}${deal.settled ? "\nThe deal is settled." : ""}\n${appUrl(`/deals/${deal.id}`)}` });
+    await tell({ category: "deal_settled", userIds: await salespersonOf(deal), dedupe: `released:${deal.id}`, text: `🏦 Financing approved\n${deal.dealNo} · ${deal.buyer}${deal.units ? ` · ${deal.units}` : ""}${deal.settled ? "\nThe deal is settled." : ""}\n${appUrl(`/deals/${deal.id}`)}` });
   } catch (e) { console.warn(`[notify] loan released: ${e instanceof Error ? e.message : "unknown"}`); }
 }
 

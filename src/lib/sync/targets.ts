@@ -13,7 +13,7 @@ export class SyncConflict extends Error {}
 
 export type SyncTarget = "drive" | "sheets" | "telegram" | "inventory" | "docs";
 
-/** Why a job runs: an AR was created ("submit"), a receipt was approved, a receipt was voided, a deal was cancelled or changed (loan released). */
+/** Why a job runs: an AR was created ("submit"), a receipt was approved, a receipt was voided, a deal was cancelled or changed (financing approved). */
 export type SyncEvent = "submit" | "confirm" | "void" | "cancel" | "edit";
 
 /** Drive runs first. ("sheets" is no longer written: old queued jobs of that kind just end.) */
@@ -65,6 +65,10 @@ export function unitStatusFor(status: DealStatusKey): "Available" | "Reserved" |
   return status === "settled" ? "Sold" : status === "cancelled" ? "Available" : "Reserved";
 }
 
+/** The car of a deal: financing approved is good as sold (28 Dec 2026), whatever the buyer still owes. */
+export const unitStatusOf = (deal: Tables<"deal_summaries">, today: string): "Available" | "Reserved" | "Sold" =>
+  deal.status === "open" && deal.sale_type === "financing" && deal.loan_status === "released" ? "Sold" : unitStatusFor(dealStatusOf(deal, today));
+
 /** Receipts, voids and cancelled deals are posted in the shared Telegram group. Off since the group was deleted; set `on` to true (with TELEGRAM_RECEIPTS_CHAT_ID, a chat of their own: TELEGRAM_CHAT_ID is the repairs group) to bring it back. */
 export const groupFeed = { on: false };
 
@@ -104,13 +108,13 @@ export const syncTargets: Record<SyncTarget, (ctx: SyncContext, deps: SyncDeps) 
       else await deps.telegram().sendMessage(telegramCaption(ctx));
     } else if (ctx.event === "void") await deps.telegram().sendMessage(voidMessage(ctx));
     else if (ctx.event === "cancel") await deps.telegram().sendMessage(cancelMessage(ctx));
-    // Other changes (a loan released) are not announced.
+    // Other changes (financing approved) are not announced.
   },
 
   async inventory(ctx, deps) {
-    if (deps.salePayment) await deps.salePayment(ctx).catch(() => undefined); // every event (a receipt, a void, a cancel, the loan released) keeps the sale's payment status true
+    if (deps.salePayment) await deps.salePayment(ctx).catch(() => undefined); // every event (a receipt, a void, a cancel, the financing approved) keeps the sale's payment status true
     // The deal's current status, so a late or repeated job still writes the right word.
-    const status = unitStatusFor(dealStatusOf(ctx.deal, ctx.today));
+    const status = unitStatusOf(ctx.deal, ctx.today);
     const ref = { receiptNo: ctx.lastReceiptNo, people: [{ name: ctx.salesperson, percent: null }], date: sheetDate(ctx.lastReceiptAt) };
     for (const u of ctx.units) {
       // Staff change Car Inventory too: look at what it says now before writing, and stop if it disagrees with this deal.
@@ -129,7 +133,7 @@ const saleText = (ctx: SyncContext) => (ctx.deal.sale_type === "financing" ? `Fi
 export function voidMessage(ctx: SyncContext): string {
   return [
     `⚠️ Receipt #${ctx.receipt.receipt_no} VOIDED`, ctx.deal.buyer_name, [makes(ctx), plates(ctx)].filter(Boolean).join(" · "),
-    `Reason: ${ctx.receipt.void_reason ?? "—"}`, `Balance now ${formatPeso(centsOf(ctx.deal.balance))}`, `Unit: ${unitStatusFor(dealStatusOf(ctx.deal, ctx.today))}`,
+    `Reason: ${ctx.receipt.void_reason ?? "—"}`, `Balance now ${formatPeso(centsOf(ctx.deal.balance))}`, `Unit: ${unitStatusOf(ctx.deal, ctx.today)}`,
   ].join("\n");
 }
 
@@ -148,6 +152,6 @@ export function telegramCaption(ctx: SyncContext): string {
   if (balance > 0 && deal.due_date) money.push(`Due ${formatDate(deal.due_date)}`);
   return [
     `🧾 Receipt #${receipt.receipt_no} · ${receipt.kind.toUpperCase()}`, deal.buyer_name, [makes(ctx), plates(ctx)].filter(Boolean).join(" · "), money.join(" · "),
-    saleText(ctx), `Filled in by ${ctx.filledInBy}`, `Unit: ${unitStatusFor(dealStatusOf(deal, ctx.today))}`,
+    saleText(ctx), `Filled in by ${ctx.filledInBy}`, `Unit: ${unitStatusOf(deal, ctx.today)}`,
   ].join("\n");
 }

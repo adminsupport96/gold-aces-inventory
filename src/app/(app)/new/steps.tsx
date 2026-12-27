@@ -269,7 +269,7 @@ export function StepPayment({ ctx }: { ctx: Ctx }) {
           <PickCards label="Kind of payment" cols={2} value={s.kind} onChange={(kind: PaymentKind) => set({ kind })} options={[
             // a new sale is a reservation or a full payment; a later payment of an open deal can also be a part of it
             ctx.linked ? { value: "partial", title: KIND_LABELS.partial, hint: "Still reserved", icon: <Banknote className="size-5" /> } : { value: "earnest", title: KIND_LABELS.earnest, hint: "The car is marked RESERVED", icon: <Coins className="size-5" /> },
-            { value: "full", title: KIND_LABELS.full, hint: s.sale === "financing" ? "SOLD once the loan is released" : "The car is marked SOLD", icon: <ShieldCheck className="size-5" /> }]} />
+            { value: "full", title: KIND_LABELS.full, hint: s.sale === "financing" ? "SOLD once the financing is approved" : "The car is marked SOLD", icon: <ShieldCheck className="size-5" /> }]} />
           {ctx.changing && <p className="rounded-lg bg-muted px-3 py-2 text-sm">What was paid on the first car is filled in. Add anything paid today.</p>}
 
           <div className="space-y-3">

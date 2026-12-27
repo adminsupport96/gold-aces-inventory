@@ -53,19 +53,16 @@ export function relativeDay(date: string, today: string): string {
 export interface NotifyDeal extends StatusInput {
   id: string;
   buyer_name: string;
-  institution: string | null;
-  loan_amount: number | string;
   lieu_amount: number | string;
   lieu_until: string | null;
-  loan_since: string | null;
   created_by: string;
   unit_name: string;
 }
-export type NotifyLevel = "red" | "amber" | "blue" | "purple";
+export type NotifyLevel = "red" | "amber";
 export interface Notification {
   key: string;
   level: NotifyLevel;
-  icon: "warn" | "clock" | "bank" | "file" | "shield" | "x";
+  icon: "warn" | "clock" | "file" | "shield" | "x";
   title: string;
   detail: string;
   dealId: string;
@@ -87,10 +84,6 @@ export function buildNotifications(
       out.push({ key: `od-${d.id}`, level: "red", icon: "warn", title: `Overdue: ${name}`, detail: `${formatPeso(d.balance)} was due ${formatDate(d.due_date)}, ${-left} ${-left === 1 ? "day" : "days"} late.`, dealId: d.id, audience: owner, rank: left / 1000 });
     } else if (d.balance > 0 && left !== null && left >= 0 && ((left === 0 && settings.dueDay) || (left > 0 && left <= 3 && settings.before3) || (left > 3 && left <= 7 && settings.before7))) {
       out.push({ key: `due-${d.id}`, level: "amber", icon: "clock", title: `${left === 0 ? "Due today" : `Due in ${left} ${left === 1 ? "day" : "days"}`}: ${name}`, detail: `${formatPeso(d.balance)} is still to be paid by ${formatDate(d.due_date!)}.`, dealId: d.id, audience: owner, rank: 10 + left });
-    }
-    if (st === "lender" && d.loan_since) {
-      const waited = daysBetween(d.loan_since, today);
-      if (waited >= settings.lenderDays) out.push({ key: `ln-${d.id}`, level: "blue", icon: "bank", title: `Waiting for ${d.institution}: ${name}`, detail: `The buyer's part is paid. The ${formatPeso(centsOf(d.loan_amount))} loan has been pending for ${waited} days.`, dealId: d.id, audience: owner, rank: 30 - waited / 100 });
     }
     const lieu = centsOf(d.lieu_amount);
     if (lieu > 0 && d.balance > 0 && d.lieu_until) {

@@ -2,7 +2,7 @@
 
 export const PAYMENT_STATUSES = ["unpaid", "partial", "paid", "loan_released"] as const;
 export type PaymentStatus = (typeof PAYMENT_STATUSES)[number];
-export const PAYMENT_LABEL: Record<PaymentStatus, string> = { unpaid: "Unpaid", partial: "Partly paid", paid: "Fully paid", loan_released: "Loan released" };
+export const PAYMENT_LABEL: Record<PaymentStatus, string> = { unpaid: "Unpaid", partial: "Partly paid", paid: "Fully paid", loan_released: "Financing approved" };
 export const isPaymentStatus = (v: unknown): v is PaymentStatus => typeof v === "string" && (PAYMENT_STATUSES as readonly string[]).includes(v);
 
 /** What a payment paper is, chosen when it is added (the signed AR has its own button and is read by the bot). */

@@ -130,21 +130,21 @@ describe("deal status", () => {
 describe("reminders", () => {
   const today = "2026-11-04", settings = DEFAULT_SETTINGS.reminders;
   const deal = (over: Record<string, unknown>) => ({
-    id: "d1", status: "open", balance: 5000000, due_date: null as string | null, sale_type: "cash", loan_status: "none", buyer_name: "Juan", institution: null,
-    loan_amount: 0, lieu_amount: 0, lieu_until: null as string | null, loan_since: null as string | null, created_by: "u1", unit_name: "Vios", ...over,
+    id: "d1", status: "open", balance: 5000000, due_date: null as string | null, sale_type: "cash", loan_status: "none", buyer_name: "Juan",
+    lieu_amount: 0, lieu_until: null as string | null, created_by: "u1", unit_name: "Vios", ...over,
   });
-  it("overdue, due soon, lender and collateral (receipts are final when saved: nothing waits for approval)", () => {
+  it("overdue, due soon and collateral; a sale waiting for its lender has its own list (receipts are final when saved: nothing waits for approval)", () => {
     const list = buildNotifications([
       deal({ id: "a", due_date: "2026-10-30" }), deal({ id: "b", due_date: "2026-11-07" }), deal({ id: "c", due_date: "2026-12-20" }),
-      deal({ id: "d", balance: 0, sale_type: "financing", loan_status: "waiting", institution: "BDO", loan_since: "2026-10-01", loan_amount: 100000 }),
+      deal({ id: "d", balance: 0, sale_type: "financing", loan_status: "waiting" }),
       deal({ id: "e", due_date: "2026-12-20", lieu_amount: 25000, lieu_until: "2026-11-06" }),
     ], settings, today);
-    expect(list.map((n) => n.key).sort()).toEqual(["due-b", "li-e", "ln-d", "od-a"]);
-    expect(notificationsFor(list, { id: "u1", role: "sales" }).map((n) => n.key).sort()).toEqual(["due-b", "li-e", "ln-d", "od-a"]);
+    expect(list.map((n) => n.key).sort()).toEqual(["due-b", "li-e", "od-a"]);
+    expect(notificationsFor(list, { id: "u1", role: "sales" }).map((n) => n.key).sort()).toEqual(["due-b", "li-e", "od-a"]);
     expect(notificationsFor(list, { id: "u2", role: "sales" })).toEqual([]);
     expect(notificationsFor(list, { id: "x", role: "buying" })).toEqual([]);
-    expect(notificationsFor(list, { id: "x", role: "admin" })).toHaveLength(4);
-    expect(notificationsFor(list, { id: "x", role: "super_admin" })).toHaveLength(4);
+    expect(notificationsFor(list, { id: "x", role: "admin" })).toHaveLength(3);
+    expect(notificationsFor(list, { id: "x", role: "super_admin" })).toHaveLength(3);
   });
   it("respects the settings", () => {
     const off = { ...settings, before7: false, before3: false, dueDay: false };

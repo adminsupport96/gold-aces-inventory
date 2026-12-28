@@ -1,6 +1,6 @@
 # UI/UX: Sales and Marketing team
 
-Started 29 Dec 2026. Status: the Sales Manager's is built, the other three wait for the owner's list.
+Started 29 Dec 2026. Status: the Sales Manager's and Sales' are built, the other two wait for the owner's list.
 
 ## Who it is for
 - Sales
@@ -16,9 +16,12 @@ Each of the four roles gets its own dashboard. The look: the app's own phone loo
 ### 1. Sales Manager (Miss Jade): built 29 Dec 2026
 Design: https://claude.ai/artifact/R3WYQRZeXq61NFk6WgPRJQ (made-up data). How it works: `Docs/FEATURES.md`, "The Sales Manager's dashboard".
 
-Still open:
-- **Client calls** (shown as "Work in progress"): the owner clarifies on 30 Dec 2026 which client bank sheets to read. Each client bank has its own format. The rule: Missed = follow-up date blank or before today; Due today = today.
-- What the purple highlight on December's financing amounts means (10 rows; not counted for now).
+Client calls come from the marketing team's sheet (the tabs "<MONTH> GA PASULOD & DEALS").
 
-### 2. Sales, 3. Online Marketing, 4. Marketing Manager
+### 2. Sales: built 29 Dec 2026
+Each salesperson sees only their own: Pending units, Missed clients, Sold units with the batting average, Due today, To collect. How it works: `Docs/FEATURES.md`, "A salesperson's dashboard".
+
+The remark after a call goes on the marketing team's sheet, not on the agents' Client Banks. No in lieu papers: only the financing still to collect (the owner, 29 Dec 2026).
+
+### 3. Online Marketing, 4. Marketing Manager
 (waiting for the owner's list)

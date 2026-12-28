@@ -1,6 +1,6 @@
 import "server-only";
 import { cells, sharedFor, sheetsCall } from "@/lib/google/sheets";
-import { isGreen, rowKey } from "@/lib/home/sales-manager";
+import { isUncollected, rowKey } from "@/lib/home/sales-manager";
 import { salesTab, soldRows, type SoldRow } from "./rows";
 import { saleOf, type Sale } from "./to-move";
 
@@ -19,8 +19,8 @@ export const loadSoldRows = sharedFor(10_000, async (): Promise<SoldRow[]> => {
   return rows.sort((a, b) => b.monthKey.localeCompare(a.monthKey) || b.no - a.no);
 });
 
-/** The rows (rowKey) of every sales tab whose financing amount (column U) is highlighted green: not collected yet. The colors only, kept 10 seconds. */
-export const loadGreenFinancing = sharedFor(10_000, async (): Promise<Set<string>> => {
+/** The rows (rowKey) of every sales tab whose financing amount (column U) is highlighted green or purple: not collected yet. The colors only, kept 10 seconds. */
+export const loadUncollected = sharedFor(10_000, async (): Promise<Set<string>> => {
   const id = process.env.SOLD_SHEET_ID!.trim();
   const tabs = ((await sheetsCall(id, "?fields=sheets.properties.title")).sheets ?? []).map((s) => s.properties.title).filter((title) => salesTab(title));
   if (!tabs.length) return new Set();
@@ -28,7 +28,7 @@ export const loadGreenFinancing = sharedFor(10_000, async (): Promise<Set<string
     { sheets?: { properties: { title: string }; data?: { rowData?: { values?: { effectiveFormat?: { backgroundColor?: { red?: number; green?: number; blue?: number } } }[] }[] }[] }[] };
   return new Set((got.sheets ?? []).flatMap((s) => {
     const { year, month } = salesTab(s.properties.title)!;
-    return (s.data?.[0]?.rowData ?? []).flatMap((r, i) => isGreen(r.values?.[0]?.effectiveFormat?.backgroundColor) ? [rowKey(`${year}-${String(month).padStart(2, "0")}`, i + 1)] : []);
+    return (s.data?.[0]?.rowData ?? []).flatMap((r, i) => isUncollected(r.values?.[0]?.effectiveFormat?.backgroundColor) ? [rowKey(`${year}-${String(month).padStart(2, "0")}`, i + 1)] : []);
   }));
 });
 

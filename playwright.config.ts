@@ -31,6 +31,7 @@ export default defineConfig({
         APPS_SCRIPT_SECRET: "",
         TELEGRAM_BOT_TOKEN: "",
         TELEGRAM_CHAT_ID: "",
+        PASULOD_SHEET_ID: "", // the marketing team's live sheet, which the Sales dashboard writes remarks on
         DOCS_BIBLE_SHEET_ID: "1wxJhP3LHAFd2LsPUcJjs7wPxwPzgiBjLJA8iVRtJ-hs", // the Docs Bible copy (read only here)
         DOCS_MOCK: "1", // a stand-in Drive with a few car folders
         DOCS_FAKE_READER: "1", // the picture reader decides from the file name: nothing is sent to Groq

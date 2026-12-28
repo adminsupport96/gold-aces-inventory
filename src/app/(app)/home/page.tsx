@@ -7,9 +7,11 @@ import { requireUser } from "@/lib/auth";
 import { loadAttention, type Tile } from "@/lib/home/attention";
 import { sortWork } from "@/lib/home/work";
 import { loadMyWork } from "@/lib/home/work-server";
+import { loadAgent } from "@/lib/home/agent-server";
 import { loadSalesManager } from "@/lib/home/sales-manager-server";
-import { hasDashboard } from "@/lib/roles";
+import { hasDashboard, seesOwnOnly } from "@/lib/roles";
 import { ROLE_LABELS } from "@/lib/navigation";
+import { AgentDashboard } from "./agent-dashboard";
 import { SalesDashboard } from "./sales-dashboard";
 import { WorkBoard } from "./work-board";
 
@@ -29,6 +31,7 @@ async function Content() {
   const user = await requireUser();
   if (!user.modules.includes("home")) redirect("/"); // Home is off for this person (features.ts): an old bookmark
   const first = (user.fullName ?? user.email).split(/\s+/)[0];
+  if (seesOwnOnly(user.role)) return <AgentDashboard name={first} data={await loadAgent(user.fullName)} />;
   if (hasDashboard(user.role)) return <SalesDashboard name={first} data={await loadSalesManager(user.modules)} />;
   const now = new Date();
   const [work, tiles] = await Promise.all([loadMyWork(user.id, now).catch(() => []), loadAttention(user.role, user.modules, now).catch(() => [])]);

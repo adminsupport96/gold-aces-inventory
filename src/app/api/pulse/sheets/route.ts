@@ -13,7 +13,7 @@ import { createClient } from "@/lib/supabase/server";
  * "Has anything changed?" for the pages that show the Google Sheets (Car Inventory, Car documents, Sold units, New cars to price): when each
  * sheet was last edited (any tab, by anyone) and where the app's car data stands. The browser asks every few seconds and reloads on a change.
  */
-export async function GET() {
+export async function GET(request: Request) {
   const supabase = await createClient();
   const { data: claims } = await supabase.auth.getClaims();
   if (!claims?.claims?.sub) return Response.json({ error: "Not logged in" }, { status: 401 });
@@ -24,6 +24,8 @@ export async function GET() {
   after(() => bibleSheetCatchUp(cars && [cars, ...sheets].join("|"))); // the 2027 masterfile
   after(saveDailyCopyOnce); // the cars' daily backup (Car documents → Saved copies), once a day
   after(() => runScheduledFromPage()); // the Telegram messages that are due
-  const v = createHash("sha1").update([cars, ...sheets].join("|")).digest("hex").slice(0, 16);
+  const marketing = new URL(request.url).searchParams.has("home") ? process.env.PASULOD_SHEET_ID?.trim() : undefined; // the Sales dashboards only
+  const calls = marketing ? await sheetModified(marketing).catch(() => null) : "";
+  const v = createHash("sha1").update([cars, ...sheets, calls].join("|")).digest("hex").slice(0, 16);
   return Response.json({ v }, { headers: { "Cache-Control": "no-store" } });
 }

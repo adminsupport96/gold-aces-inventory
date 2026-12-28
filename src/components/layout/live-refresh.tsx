@@ -21,7 +21,7 @@ export function LiveRefresh() {
   const busy = useRef(false);
   const sheets = SHEET_PAGES.includes(pathname);
   const watched = sheets || WATCHED.some((p) => pathname === p || pathname.startsWith(`${p}/`));
-  const url = sheets ? "/api/pulse/sheets" : "/api/pulse";
+  const url = sheets ? `/api/pulse/sheets${pathname === "/home" ? "?home" : ""}` : "/api/pulse"; // the dashboard also follows the marketing sheet
 
   useEffect(() => {
     if (!watched) return;

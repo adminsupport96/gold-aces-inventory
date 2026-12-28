@@ -23,7 +23,6 @@ import { NativeSelect } from "@/components/ui/native-select";
 import { StepBar } from "@/components/shared/step-bar";
 import { LeaveGuard } from "@/components/shared/leave-guard";
 import { uploadProgress, whyStay, type UploadStatus } from "@/lib/docs/upload-progress";
-import { UploadBar } from "./upload-bar";
 import { CameraCapture } from "@/components/shared/camera-capture";
 import { RepairsChecklist } from "./repairs-checklist";
 import { BuyingCase, PaperFacts, type BoughtAs } from "./buying-case";
@@ -163,7 +162,7 @@ function AddOneCar({ suggestions, initialPlate = "", fromSheet = null, tradeIn =
   const batchPlate = useRef(plate);
   /** The photos go into the car's Drive folder (made if needed), two at a time, and the scan starts when the last one is in. */
   const queue = useUploadQueue({
-    concurrency: 2, screen: "in",
+    concurrency: 2, screen: "in", follow: () => batchPlate.current,
     process: async (file, item) => {
       const body = new FormData();
       body.set("plate", batchPlate.current);
@@ -333,8 +332,8 @@ function AddOneCar({ suggestions, initialPlate = "", fromSheet = null, tradeIn =
         : <>Filled from the price list sheet&apos;s {sheetRow.tab ?? "new units tab"}, row {sheetRow.row}{sheetRow.remarks ? ` (remarks: ${sheetRow.remarks})` : ""}. Check every box against the OR/CR. {sheetRow.arrived ? <>The date it arrived is not later than that row&apos;s ({sheetRow.arrived}), so the car keeps that row. Bought again? Type the new date it arrived and it gets a new row.</> : "That row has no date it arrived, so the car keeps that row."}</>}</p>}
     </>
   );
-  // the photos on their way; one chosen with a saved car whose folder is not found yet waits for "Check again"
-  const uploads = uploadProgress([...queue.items.map((i) => i.status), ...Array<UploadStatus>(saved ? waiting : 0).fill(looking ? "queued" : "needs_pick")]);
+  // the photos of this page; one chosen with a saved car whose folder is not found yet waits for "Check again"
+  const uploads = uploadProgress([...queue.items.map((i) => i.status), ...Array<UploadStatus>(saved ? waiting : 0).fill(looking ? "checking" : "needs_pick")]);
   const draft = sellerTyped ? "The seller's details are not saved yet. Press Save under them."
     : saved ? null : known ? (waiting ? "The photos you chose are not uploaded yet. Press Next to upload them." : null)
     : waiting || reached > 1 || plate !== initialPlate ? "This car is not saved yet. Finish the steps and press Save the car." : null;
@@ -533,11 +532,10 @@ function AddOneCar({ suggestions, initialPlate = "", fromSheet = null, tradeIn =
           {buyingPrices && (saved || ready) && <SellerPapers plate={saved ?? plate} uploading={queue.busy} sellerSaved={sellerSaved} />}
           <div className="flex flex-wrap gap-2 max-sm:[&>button]:h-12 max-sm:[&>button]:flex-1">
             {known && <Button type="button" variant="outline" size="lg" disabled={queue.busy} data-leaves onClick={() => go(1)}><ChevronLeft /> Back</Button>}
-            <Button type="button" variant="outline" size="lg" disabled={queue.busy} data-leaves onClick={onAnother}><CarFront /> Add another car</Button>
+            <Button type="button" variant="outline" size="lg" data-leaves onClick={onAnother}><CarFront /> Add another car</Button>
           </div>
         </>
       )}
-      {at === FINISH_STEP && <UploadBar progress={uploads} onSee={() => (document.getElementById("add-papers") ?? document.getElementById("add-car"))?.scrollIntoView({ behavior: "smooth" })} />}
     </div>
   );
 }

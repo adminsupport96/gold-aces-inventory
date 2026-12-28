@@ -10,6 +10,7 @@ import { PHOTO_PROBLEM_TEXT, type PhotoProblem } from "@/lib/docs/photo-check";
 import { asksCopy, picksFor, readyToSend, sendsByItself, type Screen } from "@/lib/docs/picks";
 export { photoNoteOf } from "@/lib/docs/picks";
 import { turnPhoto } from "@/lib/docs/upright";
+import { followUploads, showUploadsOf } from "@/lib/docs/upload-follow";
 import { checkPhoto } from "../photo-check-browser";
 import { PAPER_ACCEPT, prepareImage } from "../upload-photos";
 
@@ -30,15 +31,16 @@ export interface QueueItem {
 }
 
 const MAX_FILES = 60;
-let counter = 0;
+let counter = 0, queues = 0;
 const kb = (n: number) => (n >= 1_048_576 ? `${(n / 1_048_576).toFixed(1)} MB` : `${Math.max(1, Math.round(n / 1024))} KB`);
 
 /**
  * A queue of files sent one or two at a time: any number of files can be added (a whole folder of photos), each is prepared and sent in turn, and
  * every file says how it went. A failed one can be sent again; nothing is lost when one fails. `process` sends one file and says what came of it.
  * With a `screen`, each photo first waits for the uploader to say what paper it is (and the photo check runs): nothing reads it to find out.
+ * With `follow` (the car's plate), the app's floating bar shows this queue on every page: it goes on after its page is left.
  */
-export function useUploadQueue({ process, concurrency = 2, onFinished, screen }: { process: (file: File, item: QueueItem) => Promise<QueueResult>; concurrency?: number; onFinished?: (saved: number, failed: number) => void; screen?: Screen }) {
+export function useUploadQueue({ process, concurrency = 2, onFinished, screen, follow }: { process: (file: File, item: QueueItem) => Promise<QueueResult>; concurrency?: number; onFinished?: (saved: number, failed: number) => void; screen?: Screen; follow?: () => string }) {
   // the queue lives in a ref (one truth, no surprises when React renders twice); the state is a copy for the screen
   const queue = useRef<QueueItem[]>([]);
   const [items, setItems] = useState<QueueItem[]>([]);
@@ -46,11 +48,21 @@ export function useUploadQueue({ process, concurrency = 2, onFinished, screen }:
   const batch = useRef({ active: false, saved: 0 });
   const processRef = useRef(process);
   const finishedRef = useRef(onFinished);
-  useEffect(() => { processRef.current = process; finishedRef.current = onFinished; });
-  const sync = () => setItems(queue.current.slice());
+  const followRef = useRef(follow);
+  const [queueId] = useState(() => ++queues);
+  useEffect(() => { processRef.current = process; finishedRef.current = onFinished; followRef.current = follow; });
+  const sync = () => {
+    setItems(queue.current.slice());
+    if (followRef.current) followUploads({ id: queueId, plate: followRef.current(), statuses: queue.current.map((i) => i.status), retry });
+  };
   const update = (id: number, p: Partial<QueueItem>) => { queue.current = queue.current.map((x) => (x.id === id ? { ...x, ...p } : x)); sync(); };
-  // the pictures made for the small previews are released when the screen closes
-  useEffect(() => () => queue.current.forEach((i) => i.preview && URL.revokeObjectURL(i.preview)), []);
+  // the pictures made for the small previews are released when the page is left, and made again when it is opened again (Next keeps it, hidden)
+  useEffect(() => {
+    if (queue.current.length) { queue.current = queue.current.map((i) => (i.preview ? { ...i, preview: URL.createObjectURL(i.prepared ?? i.file) } : i)); setItems(queue.current.slice()); }
+    return () => queue.current.forEach((i) => i.preview && URL.revokeObjectURL(i.preview));
+  }, []);
+  const followed = !!follow;
+  useEffect(() => { if (!followed) return; showUploadsOf(queueId); return () => showUploadsOf(null); }, [followed, queueId]);
 
   const pump = useCallback(() => {
     while (running.current < concurrency) {
@@ -123,10 +135,10 @@ export function useUploadQueue({ process, concurrency = 2, onFinished, screen }:
     if (screen) { fresh.forEach((i) => void prepare(i)); return; }
     batch.current.active = true;
     pump();
-  }, [pump, prepare, screen]);
+  }, [pump, prepare, screen]); // eslint-disable-line react-hooks/exhaustive-deps
 
   const choose = useCallback((id: number, p: Pick<QueueItem, "pick" | "copy" | "asIs">) => update(id, p), []); // eslint-disable-line react-hooks/exhaustive-deps
-  const remove = useCallback((id: number) => { const it = queue.current.find((i) => i.id === id); if (it?.preview) URL.revokeObjectURL(it.preview); queue.current = queue.current.filter((i) => i.id !== id); sync(); }, []);
+  const remove = useCallback((id: number) => { const it = queue.current.find((i) => i.id === id); if (it?.preview) URL.revokeObjectURL(it.preview); queue.current = queue.current.filter((i) => i.id !== id); sync(); }, []); // eslint-disable-line react-hooks/exhaustive-deps
   const send = useCallback((ids?: number[]) => {
     const go = queue.current.filter((i) => i.status === "needs_pick" && (!ids || ids.includes(i.id)) && (!screen || readyToSend(i, screen)));
     if (!go.length) return;
@@ -134,10 +146,10 @@ export function useUploadQueue({ process, concurrency = 2, onFinished, screen }:
     batch.current.active = true;
     sync();
     pump();
-  }, [pump, screen]);
-  const retry = useCallback(() => { queue.current = queue.current.map((i) => (i.status === "error" ? { ...i, status: "queued" as const, message: undefined } : i)); batch.current.active = true; sync(); pump(); }, [pump]);
+  }, [pump, screen]); // eslint-disable-line react-hooks/exhaustive-deps
+  function retry() { queue.current = queue.current.map((i) => (i.status === "error" ? { ...i, status: "queued" as const, message: undefined } : i)); batch.current.active = true; sync(); pump(); }
   const retryOne = useCallback((id: number) => { update(id, { status: "queued", message: undefined }); batch.current.active = true; pump(); }, [pump]); // eslint-disable-line react-hooks/exhaustive-deps
-  const clearFinished = useCallback(() => { queue.current.filter((i) => i.status === "done").forEach((i) => i.preview && URL.revokeObjectURL(i.preview)); queue.current = queue.current.filter((i) => i.status !== "done"); sync(); }, []);
+  const clearFinished = useCallback(() => { queue.current.filter((i) => i.status === "done").forEach((i) => i.preview && URL.revokeObjectURL(i.preview)); queue.current = queue.current.filter((i) => i.status !== "done"); sync(); }, []); // eslint-disable-line react-hooks/exhaustive-deps
   const busy = items.some((i) => i.status === "queued" || i.status === "working");
   return { items, add, choose, turn, remove, send, retry, retryOne, clearFinished, busy, max: MAX_FILES, screen };
 }

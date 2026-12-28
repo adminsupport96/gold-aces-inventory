@@ -4,6 +4,7 @@ import { AddCarButton } from "@/components/layout/add-car-button";
 import { BottomTabBar } from "@/components/layout/bottom-tab-bar";
 import { SidebarNav } from "@/components/layout/sidebar-nav";
 import { TestModeNotice } from "@/components/layout/test-mode-notice";
+import { UploadBar } from "@/components/layout/upload-bar";
 import type { CurrentUser } from "@/lib/auth";
 import { countAwaitingPrice } from "@/lib/cars/read";
 import type { ModuleId } from "@/lib/navigation";
@@ -34,6 +35,7 @@ export async function AppShell({ user, children }: { user: CurrentUser; children
 
         <main className="mx-auto w-full max-w-6xl px-4 pt-2 pb-safe-bar sm:px-6 lg:px-8 lg:pt-10 lg:pb-10 lg:has-[.wide-page:not([style*=none])]:max-w-none lg:has-[.wide-page:not([style*=none])]:p-0 print:max-w-none print:p-0">
           <LiveRefresh />
+          <UploadBar />
           {priceListTestMode() && <TestModeNotice />}
           {children}
         </main>

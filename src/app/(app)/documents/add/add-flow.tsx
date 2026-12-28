@@ -20,6 +20,9 @@ import { ADD_STEPS, addErrors, errorsOfStep, FINISH_STEP, firstBadStep, SAVE_STE
 import { cn } from "@/lib/utils";
 import { NativeSelect } from "@/components/ui/native-select";
 import { StepBar } from "@/components/shared/step-bar";
+import { LeaveGuard } from "@/components/shared/leave-guard";
+import { uploadProgress, whyStay, type UploadStatus } from "@/lib/docs/upload-progress";
+import { UploadBar } from "./upload-bar";
 import { CameraCapture } from "@/components/shared/camera-capture";
 import { RepairsChecklist } from "./repairs-checklist";
 import { BuyingCase, PaperFacts, type BoughtAs } from "./buying-case";
@@ -29,7 +32,9 @@ import { CarSoFar } from "./car-so-far";
 import { CARD, LEGEND, LONG, PAIR, ROW, ROWS, Title } from "./phone";
 import { PhotoSlot } from "./photo-slot";
 import type { RepairTicks } from "@/lib/repairs/checklist";
-import { addUnitAction, buyingFormsAction, finishAddAction, previewAddAction, sellerLinkAction, unitStatusAction } from "../actions";
+import { addUnitAction, buyingFormsAction, fillSellerFormAction, finishAddAction, previewAddAction, sellerFormAction, sellerLinkAction, unitStatusAction } from "../actions";
+import { SellerAnswersForm } from "@/app/f/[token]/form";
+import type { SellerFormStart } from "@/lib/docs/seller-form-server";
 import { PAPER_ACCEPT, prepareImage } from "../upload-photos";
 import { photoNoteOf, UploadDropzone, useUploadQueue } from "../[plate]/bulk-upload";
 import { OrcrCheck } from "../[plate]/orcr-check";
@@ -187,6 +192,7 @@ function AddOneCar({ suggestions, initialPlate = "", fromSheet = null, tradeIn =
     if (coIds.length) queue.add(coIds, "co_owner_id");
     return true;
   }
+  const [sellerTyped, setSellerTyped] = useState(false), [sellerSaved, setSellerSaved] = useState(0); // the seller's form filled in here: typed and not saved yet, and how often it was saved
   const [sentFirst, setSentFirst] = useState<string[]>([]); // the papers added with the car: Finish does not ask for them again
   const sendWaiting = () => {
     const first = [orcr.certificate_of_registration && "CR", orcr.official_receipt && "OR", (idPhotos.front || idPhotos.back) && "ID", (coPhotos.front || coPhotos.back) && "CO"].filter((x): x is string => !!x);
@@ -259,7 +265,7 @@ function AddOneCar({ suggestions, initialPlate = "", fromSheet = null, tradeIn =
   const [toldUnchecked, setToldUnchecked] = useState("");
   function next() {
     if (Date.now() - movedAt.current < 500) return; // a double tap on Next never presses the next step's button (Save)
-    if (known) { go(FINISH_STEP); return; }
+    if (known) { go(FINISH_STEP); sendWaiting(); return; } // a photo chosen before the app knew the car goes too
     if (at === SAVE_STEP) { void saveUnit(); return; }
     if (at === 1) {
       const why = papersProblem();
@@ -300,11 +306,13 @@ function AddOneCar({ suggestions, initialPlate = "", fromSheet = null, tradeIn =
     const list = LISTS[k];
     return (
       <div className={cn("space-y-1.5", k === "reg_owner_name" || k === "buying_source" ? LONG : ROW, k === "reg_owner_name" && "lg:col-span-2")}>
-        <Label htmlFor={`u-${k}`}>{(std?.label ?? PLAIN[k] ?? k)}{required ? " *" : ""}</Label>
+        <Label htmlFor={`u-${k}`}>{(std?.label ?? PLAIN[k] ?? k)}{required ? " *" : ""}{k === "arrival_date" && <span className="font-normal text-muted-foreground"> (today if empty)</span>}</Label>
         {std?.options ? (
           <NativeSelect id={`u-${k}`} value={value} onChange={(e) => set(k, e.target.value)}><option value="">Choose…</option>{std.options.map((o) => <option key={o} value={o}>{k === "spare_key" ? std.show(o) : o}</option>)}</NativeSelect>
+        ) : k === "arrival_date" ? (
+          <Input id={`u-${k}`} type="date" value={dateOf(value).value ?? ""} aria-invalid={!!error || undefined} onChange={(e) => set(k, e.target.value)} />
         ) : (
-          <Input id={`u-${k}`} value={value} list={list && list.items.length ? list.id : undefined} placeholder={std ? `e.g. ${std.hint}` : k === "arrival_date" ? "today if empty" : MONEY.has(k) ? "e.g. 450,000" : undefined} autoComplete="off" inputMode={k === "year_model" || k === "mileage" || MONEY.has(k) ? "numeric" : undefined} onChange={(e) => set(k, MONEY.has(k) ? typedNumber(e.target, { decimals: 0 }) : k === "mileage" ? typedNumber(e.target, { decimals: 0, words: true }) : e.target.value)} aria-invalid={!!error} />
+          <Input id={`u-${k}`} value={value} list={list && list.items.length ? list.id : undefined} placeholder={std ? `e.g. ${std.hint}` : MONEY.has(k) ? "e.g. 450,000" : undefined} autoComplete="off" inputMode={k === "year_model" || k === "mileage" || MONEY.has(k) ? "numeric" : undefined} onChange={(e) => set(k, MONEY.has(k) ? typedNumber(e.target, { decimals: 0 }) : k === "mileage" ? typedNumber(e.target, { decimals: 0, words: true }) : e.target.value)} aria-invalid={!!error} />
         )}
         {list && list.items.length > 0 && <datalist id={list.id}>{list.items.map((o) => <option key={o} value={o} />)}</datalist>}
         {error ? <p className="text-xs text-destructive">{error}</p> : saveAs ? <p className="text-xs text-muted-foreground">Will be saved as <b className="text-foreground">{std?.show(saveAs)}</b></p> : null}
@@ -320,8 +328,14 @@ function AddOneCar({ suggestions, initialPlate = "", fromSheet = null, tradeIn =
         : <>Filled from the price list sheet&apos;s {sheetRow.tab ?? "new units tab"}, row {sheetRow.row}{sheetRow.remarks ? ` (remarks: ${sheetRow.remarks})` : ""}. Check every box against the OR/CR. {sheetRow.arrived ? <>The date it arrived is not later than that row&apos;s ({sheetRow.arrived}), so the car keeps that row. Bought again? Type the new date it arrived and it gets a new row.</> : "That row has no date it arrived, so the car keeps that row."}</>}</p>}
     </>
   );
+  // the photos on their way; one chosen with a saved car whose folder is not found yet waits for "Check again"
+  const uploads = uploadProgress([...queue.items.map((i) => i.status), ...Array<UploadStatus>(saved ? waiting : 0).fill(looking ? "queued" : "needs_pick")]);
+  const draft = sellerTyped ? "The seller's details are not saved yet. Press Save under them."
+    : saved ? null : known ? (waiting ? "The photos you chose are not uploaded yet. Press Next to upload them." : null)
+    : waiting || reached > 1 || plate !== initialPlate ? "This car is not saved yet. Finish the steps and press Save the car." : null;
   return (
     <div className="space-y-5" id="add-car">
+      <LeaveGuard why={whyStay(uploads, draft)} />
       <CameraCapture open={camera !== null} onOpenChange={(o) => { if (!o) setCamera(null); }} multiple={camera === "papers"}
         title={camera === "papers" ? "Photos of the papers" : camera === "official_receipt" ? "Photo of the OR" : "Photo of the CR"}
         hint={camera === "papers" ? "One paper per photo, flat and well lit." : "The whole paper in the frame, flat and well lit."}
@@ -493,7 +507,7 @@ function AddOneCar({ suggestions, initialPlate = "", fromSheet = null, tradeIn =
           {saved && waiting > 0 && !ready && <p className="flex gap-2 rounded-lg bg-amber-50 p-3 text-sm text-amber-900 dark:bg-amber-500/10 dark:text-amber-200"><CircleAlert className="mt-0.5 size-4 shrink-0" aria-hidden /> {waiting} {waiting === 1 ? "photo is" : "photos are"} waiting to upload. <button type="button" className="underline underline-offset-2" onClick={() => void check(saved)}>Check again</button></p>}
           {preview && (preview.state === "invalid" || preview.state === "several") && <p className="flex gap-2 rounded-lg bg-amber-50 p-3 text-sm text-amber-900 dark:bg-amber-500/10 dark:text-amber-200"><CircleAlert className="mt-0.5 size-4 shrink-0" aria-hidden />{preview.message}</p>}
           {ready && inBible && (
-            <Card className="lg:py-4">
+            <Card id="add-papers" className="scroll-mt-20 lg:py-4">
               <CardHeader><CardTitle><Title tint="bg-blue-600" icon={<Files />}>The documents</Title></CardTitle></CardHeader>
               <CardContent className="space-y-4">
                 <UploadDropzone queue={queue} label="photos of the documents" inputId="add-photos" lines={(i) => (
@@ -510,41 +524,54 @@ function AddOneCar({ suggestions, initialPlate = "", fromSheet = null, tradeIn =
             </Card>
           )}
           {/* right after saving (the folder is made with the car), even while the photos upload */}
-          {(saved || ready) && <SellerStep plate={saved ?? plate} />}
-          {buyingPrices && (saved || ready) && <SellerPapers plate={saved ?? plate} uploading={queue.busy} />}
+          {(saved || ready) && <SellerStep plate={saved ?? plate} onTyped={setSellerTyped} onSaved={() => setSellerSaved((n) => n + 1)} />}
+          {buyingPrices && (saved || ready) && <SellerPapers plate={saved ?? plate} uploading={queue.busy} sellerSaved={sellerSaved} />}
           <div className="flex flex-wrap gap-2 max-sm:[&>button]:h-12 max-sm:[&>button]:flex-1">
-            {known && <Button type="button" variant="outline" size="lg" disabled={queue.busy} onClick={() => go(1)}><ChevronLeft /> Back</Button>}
-            <Button type="button" variant="outline" size="lg" disabled={queue.busy} onClick={onAnother}><CarFront /> Add another car</Button>
+            {known && <Button type="button" variant="outline" size="lg" disabled={queue.busy} data-leaves onClick={() => go(1)}><ChevronLeft /> Back</Button>}
+            <Button type="button" variant="outline" size="lg" disabled={queue.busy} data-leaves onClick={onAnother}><CarFront /> Add another car</Button>
           </div>
         </>
       )}
+      {at === FINISH_STEP && <UploadBar progress={uploads} onSee={() => (document.getElementById("add-papers") ?? document.getElementById("add-car"))?.scrollIntoView({ behavior: "smooth" })} />}
     </div>
   );
 }
 
-/** The last step (18 Dec 2026): the seller checks and fills their details on this phone or tablet, on a plain page; then Buying checks and saves. */
-function SellerStep({ plate }: { plate: string }) {
+/** The last step (18 Dec 2026): the seller's form, filled in right here by Buying (28 Dec 2026) or by the seller on a plain page (the link). */
+function SellerStep({ plate, onTyped, onSaved }: { plate: string; onTyped: (typed: boolean) => void; onSaved: () => void }) {
+  const [form, setForm] = useState<SellerFormStart | "loading" | "failed" | "saved" | null>(null);
+  useEffect(() => () => onTyped(false), [onTyped]); // the form goes with this step
+  const fill = () => { setForm("loading"); void sellerFormAction(plate).then((f) => setForm(f ?? "failed"), () => setForm("failed")); };
   const [link, setLink] = useState<{ url: string | null; why: string | null } | null>(null);
   useEffect(() => { void sellerLinkAction(plate).then(setLink, () => setLink({ url: null, why: "Could not open the seller's form. Use the Seller card on the car's page." })); }, [plate]);
   return (
     <Card>
       <CardHeader><CardTitle><Title tint="bg-indigo-600" icon={<UserRound />}>The seller&apos;s details</Title></CardTitle></CardHeader>
       <CardContent className="space-y-3 text-sm">
-        <p className="text-muted-foreground">Hand this device to the seller to fill in their details. The form shows no company name.</p>
+        <p className="text-muted-foreground">Fill it in here, or hand this device to the seller. Their form shows no company name.</p>
         <div className="flex flex-wrap gap-2">
-          {link?.url ? <Button nativeButton={false} render={<a href={link.url} target="_blank" rel="noopener noreferrer" />}>Open the seller&apos;s form</Button>
-            : <Button disabled>{link ? "Open the seller's form" : <><Loader2 className="animate-spin" /> Getting the form ready</>}</Button>}
+          {(form === null || typeof form === "string") && <Button type="button" disabled={form === "loading"} onClick={fill}>{form === "loading" ? <Loader2 className="animate-spin" /> : <ClipboardList />} {form === "saved" ? "Change the details" : "Fill it in here"}</Button>}
+          {link?.url ? <Button variant="outline" nativeButton={false} render={<a href={link.url} target="_blank" rel="noopener noreferrer" />}>Open the seller&apos;s form</Button>
+            : <Button variant="outline" disabled>{link ? "Open the seller's form" : <><Loader2 className="animate-spin" /> Getting the form ready</>}</Button>}
           <Button variant="outline" nativeButton={false} render={<Link href={`/documents/${plate}?tab=documents#seller`} />}>Open the Seller card</Button>
         </div>
         {link?.why && <p className="text-amber-800 dark:text-amber-200">{link.why}</p>}
+        {form === "failed" && <p className="text-destructive" role="alert">The form could not be opened. Check the internet, then try again.</p>}
+        {form === "saved" && <p className="flex items-center gap-1.5 text-emerald-800 dark:text-emerald-300" role="status"><Check className="size-4" aria-hidden /> The seller&apos;s details are saved.</p>}
+        {form !== null && typeof form !== "string" && (
+          <div className="max-w-xl space-y-4 border-t pt-4" onChange={() => onTyped(true)}>
+            {form.owner && <p>Registered owner: <b>{form.owner}</b></p>}
+            <SellerAnswersForm {...form} send={(answers) => fillSellerFormAction(plate, answers)} onSaved={() => { onTyped(false); setForm("saved"); onSaved(); }} />
+          </div>
+        )}
       </CardContent>
     </Card>
   );
 }
 
 /** The papers the seller signs, filled from the car as it was saved (22 Dec 2026). Read again when photos finish uploading (the engine and chassis
- *  numbers come from the checked CR) and on coming back from the seller's form. What someone typed stays. */
-function SellerPapers({ plate, uploading }: { plate: string; uploading: boolean }) {
+ *  numbers come from the checked CR), when the seller's form is saved here, and on coming back from the seller's form. What someone typed stays. */
+function SellerPapers({ plate, uploading, sellerSaved }: { plate: string; uploading: boolean; sellerSaved: number }) {
   const [forms, setForms] = useState<BuyingForms | null | "failed">(null);
   const [tries, setTries] = useState(0);
   // back from the seller's form (it opens in its own tab): the address and ID the seller gave are filled in
@@ -558,7 +585,7 @@ function SellerPapers({ plate, uploading }: { plate: string; uploading: boolean 
     let gone = false;
     void buyingFormsAction(plate).then((f) => { if (!gone) setForms(f ?? "failed"); }, () => { if (!gone) setForms((was) => was ?? "failed"); });
     return () => { gone = true; };
-  }, [plate, uploading, tries]);
+  }, [plate, uploading, tries, sellerSaved]);
   if (forms === "failed") return <p className="rounded-lg bg-amber-50 p-3 text-sm text-amber-900 dark:bg-amber-500/10 dark:text-amber-200">The acknowledgment receipt and the agreement could not be filled in. <button type="button" className="underline underline-offset-2" onClick={() => { setForms(null); setTries((n) => n + 1); }}>Try again</button>, or open them on the car&apos;s page.</p>;
   if (!forms) return <p className="flex items-center gap-2 text-sm text-muted-foreground" role="status"><Loader2 className="size-4 animate-spin" aria-hidden /> {uploading ? "The acknowledgment receipt and the agreement show here once the photos are uploaded." : "Filling in the acknowledgment receipt and the agreement..."}</p>;
   const ar = <FoldCard icon={<FileSignature />} tint="bg-yellow-700" key="ar" id="buying-ar" title="Acknowledgment receipt" hint="the seller signs when paid"><CardContent><BuyingArForm plate={plate} initial={forms.ar} receivers={forms.receivers} /></CardContent></FoldCard>;

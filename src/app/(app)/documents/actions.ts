@@ -47,6 +47,7 @@ import { featureOn } from "@/lib/features";
 import { loadSeller, saveSeller } from "@/lib/docs/seller-server";
 import { fixConcern, raiseConcern } from "@/lib/docs/concerns";
 import { sellerLinkFor } from "@/lib/docs/seller-link";
+import { sellerFormOf, takeSellerAnswers, type SellerFormStart, type SendResult } from "@/lib/docs/seller-form-server";
 import { cleanWho, type SellerKey } from "@/lib/docs/seller";
 import { isBuyingPayment } from "@/lib/cars/buying-payment";
 import { loadBuyingForms, type BuyingForms } from "@/lib/deed/buying-forms";
@@ -845,6 +846,26 @@ export async function sellerLinkAction(plate: string): Promise<{ url: string | n
   const car = await loadCar(key).catch(() => null);
   if (!car) return { url: null, why: "This car is not in the app yet." };
   return sellerLinkFor(key, (await loadSeller(car)).hasRecord);
+}
+
+/** The seller's form filled in on Add a car itself (28 Dec 2026), instead of through the link: the same questions, kept the same way. */
+export async function sellerFormAction(plate: string): Promise<SellerFormStart | null> {
+  const user = await requireModule("documents");
+  const p = plateSchema.safeParse(plate);
+  if (!p.success || !editsPapers(user.role)) return null;
+  const car = await loadCar(normalizePlate(p.data));
+  return (car && (await sellerFormOf(car))?.form) || null;
+}
+export async function fillSellerFormAction(plate: string, input: unknown): Promise<SendResult> {
+  const user = await requireModule("documents");
+  const p = plateSchema.safeParse(plate);
+  if (!p.success || !editsPapers(user.role)) return { ok: false, message: "Buying and Documentation keep the seller's details." };
+  const key = normalizePlate(p.data);
+  return guard<SendResult>(async () => {
+    const r = await takeSellerAnswers(key, input, user.id);
+    revalidatePath(`/documents/${key}`);
+    return r ?? { ok: false, message: "This car is not in Car Inventory yet." };
+  }, (message) => ({ ok: false, message }));
 }
 
 /** The end of Add a car: what the seller's acknowledgment receipt and the reservation agreement start with. */

@@ -108,7 +108,7 @@ function View({ role, modules, name, badges = {}, pathname }: Props & { pathname
             <button type="button" className={cn(mine, focus)} onClick={toggleBrand}>{brandHidden ? <><Eye aria-hidden />Show brand</> : <><EyeOff aria-hidden />Hide brand</>}</button>
             <Link href="/telegram" className={cn(mine, focus)}><Send aria-hidden />My Telegram</Link>
             <ChangePasswordButton trigger={(show) => <button type="button" className={cn(mine, focus)} onClick={show}><KeyRound aria-hidden />Change my password</button>} />
-            <form action={logout}><button type="submit" className={cn(mine, focus)}><LogOut aria-hidden />Log out</button></form>
+            <form action={logout}><button type="submit" data-leaves className={cn(mine, focus)}><LogOut aria-hidden />Log out</button></form>
           </div>
         )}
         <InstallButton className="mb-1.5 w-full" />

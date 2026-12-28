@@ -9,7 +9,7 @@ import { NativeSelect } from "@/components/ui/native-select";
 import { CO_KEYS, type CoAnswers, type CoKey, NAME, needsName, needsPayee, PAYEE, WHO, WHO_KEYS, type AboutAnswers, type SellerKey, type WhoAnswers } from "@/lib/docs/seller";
 import { idExpires } from "@/lib/docs/seller-id";
 import { IdTypeField } from "@/app/(app)/documents/add/seller-id";
-import { sendSellerAnswersAction } from "./actions";
+import type { SellerFormStart, SendResult } from "@/lib/docs/seller-form-server";
 
 // the seller's own words for each box (the Seller card's labels are for staff)
 const BOX: Record<SellerKey, [string, React.InputHTMLAttributes<HTMLInputElement>]> = {
@@ -25,7 +25,8 @@ const CO_BOX = { ...BOX, name: ["Full name", { maxLength: NAME.max, autoCapitali
 
 type YesNoKey = "casaMaintained"; // the EV questions are for staff only (About the car), not the seller (21 Dec 2026)
 
-export function SellerAnswersForm({ token, asked, start, about: aboutStart, who: whoStart, co: coStart, coKnown }: { token: string; asked: SellerKey[]; start: Partial<Record<SellerKey, string>>; about: AboutAnswers; who: WhoAnswers; co: CoAnswers | null; /** saved already: only Buying removes them */ coKnown: boolean }) {
+/** `onSaved`: Buying fills it in on Add a car, so it says Save; without it the seller has the device, and is thanked. */
+export function SellerAnswersForm({ asked, start, about: aboutStart, who: whoStart, co: coStart, coKnown, send, onSaved }: Omit<SellerFormStart, "owner"> & { send: (answers: unknown) => Promise<SendResult>; onSaved?: () => void }) {
   const [d, setD] = useState<Partial<Record<SellerKey, string>>>(Object.fromEntries(asked.map((k) => [k, start[k] ?? ""])));
   const [about, setAbout] = useState<AboutAnswers>(aboutStart);
   const [who, setWho] = useState<WhoAnswers>(whoStart);
@@ -52,13 +53,13 @@ export function SellerAnswersForm({ token, asked, start, about: aboutStart, who:
   const [sent, setSent] = useState(false);
   const [busy, go] = useTransition();
   if (sent) return <p className="rounded-lg bg-muted p-4 text-sm" role="status">Thank you. We received your details. You can hand the device back now.</p>;
-  const send = () => go(async () => {
-    const r = await sendSellerAnswersAction(token, { ...d, about, who, co });
-    if (r.ok) { setSent(true); return; }
+  const submit = () => go(async () => {
+    const r = await send({ ...d, about, who, co }).catch(() => ({ ok: false, message: "Could not save. Check the connection, then try again." } as SendResult));
+    if (r.ok) { if (onSaved) onSaved(); else setSent(true); return; }
     setErrors(r.errors ?? {}); setCoErrors(r.coErrors ?? {}); setMessage(r.message);
   });
   return (
-    <form className="space-y-5" onSubmit={(e) => { e.preventDefault(); send(); }}>
+    <form className="space-y-5" onSubmit={(e) => { e.preventDefault(); submit(); }}>
       <fieldset disabled={busy} className="space-y-5">
         {WHO_KEYS.map((k) => (
           <fieldset key={k} className="space-y-2">
@@ -103,7 +104,7 @@ export function SellerAnswersForm({ token, asked, start, about: aboutStart, who:
         {txt("note", "Anything else about the car?", 300)}
       </fieldset>
       {message && <p className="text-sm text-destructive" role="alert">{message}</p>}
-      <Button type="submit" className="w-full" disabled={busy}>{busy && <Loader2 className="size-4 animate-spin" aria-hidden />} Send</Button>
+      <Button type="submit" className="w-full" disabled={busy}>{busy && <Loader2 className="size-4 animate-spin" aria-hidden />} {onSaved ? "Save" : "Send"}</Button>
     </form>
   );
 }

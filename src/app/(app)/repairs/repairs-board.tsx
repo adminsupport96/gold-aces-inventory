@@ -2,14 +2,14 @@
 
 import { useMemo, useState, useTransition } from "react";
 import { toast } from "sonner";
-import { Clock, EyeOff, Loader2, Search, Store, Wrench } from "lucide-react";
+import { Check, Clock, EyeOff, Loader2, Search, Store, Wrench } from "lucide-react";
 import { CarName } from "@/components/shared/car-name";
 import { StatCard } from "@/components/shared/stat-card";
 import { Pill } from "@/components/shared/status-badge";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { CLOSED_STATUSES, displayText, isOverdue, OPEN_STATUSES, stageOf, type Repair } from "@/lib/repairs/model";
-import { updateRepairAction } from "./actions";
+import { repairedAction, updateRepairAction } from "./actions";
 
 type Tab = "open" | "closed";
 const TABS: [Tab, string][] = [["open", "Open"], ["closed", "Done and closed"]];
@@ -61,12 +61,18 @@ function Job({ r, today, canEdit }: { r: Repair; today: string; canEdit: boolean
 function Report({ plate, body, jobs, today, canEdit }: { plate: string; body: string; jobs: Repair[]; today: string; canEdit: boolean }) {
   const first = jobs[0];
   const car = [first.ym, first.vehicle ?? first.brand].filter(Boolean).join(" ");
+  const [busy, start] = useTransition();
+  const repaired = () => start(async () => {
+    const r = await repairedAction(plate).catch(() => ({ ok: false as const, error: "Could not save. Check the connection, then try again." }));
+    if (r.ok) toast.success(r.message); else toast.error(r.error);
+  });
   return (
     <section className="rounded-xl ring-1 ring-foreground/10">
       <header className="flex flex-wrap items-center gap-x-3 gap-y-1 border-b px-4 py-3 text-sm">
         <CarName body={body} name={car || plate} plate={plate} href={first.unitId ? `/documents/${plate}` : undefined} />
         {!first.unitId && <Pill tone="zinc">Not in Documents</Pill>}
         {first.reportedBy && <span className="text-muted-foreground">Reported by {first.reportedBy}</span>}
+        {canEdit && jobs.some((j) => stageOf(j) === "open") && <Button size="sm" className="ml-auto" disabled={busy} aria-label={`${plate} is repaired`} onClick={repaired}>{busy ? <Loader2 className="animate-spin" /> : <Check />} Repaired</Button>}
       </header>
       <ul className="divide-y">{jobs.map((j) => <Job key={j.id} r={j} today={today} canEdit={canEdit} />)}</ul>
     </section>

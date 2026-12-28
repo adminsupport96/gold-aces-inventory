@@ -15,7 +15,7 @@ import { LONG, ROW, ROWS } from "../add/phone";
 type Submit = (input: ConfirmInput) => Promise<{ ok: true; message: string } | { ok: false; message: string; fields?: Partial<Record<OrcrField, string>> }>;
 
 /** What each box expects, under it, while it is empty. */
-const HINT: Partial<Record<OrcrField, string>> = { plate: "Like NKF4771 (blank on many CRs)", yearModel: "Four digits, like 2017", chassisNo: "17 letters and digits", validUntil: "Like 2027-05-01", documentDate: "Like 2026-05-13", lender: "The bank, if any" };
+const HINT: Partial<Record<OrcrField, string>> = { plate: "Like NKF4771 (blank on many CRs)", yearModel: "Four digits, like 2017", chassisNo: "17 letters and digits", lender: "The bank, if any" };
 
 /**
  * The OR/CR check (Docs/OCR_READER_DESIGN.md): every detail OCR read, in a box the person checks against the paper in their hand. A box OCR was
@@ -65,13 +65,14 @@ export function OrcrCheck({ fileId, kind, values: read, unsure, unavailable, cop
           const marked = unsure.includes(f) || (required.includes(f) && !read[f]);
           const error = errors[f];
           const id = `orcr-${fileId}-${f}`;
+          const picker = (f === "validUntil" || f === "documentDate") && (!v || /^\d{4}-\d{2}-\d{2}$/.test(v)); // a date read wrong stays as text, to be seen
           return (
             <div key={f} className={cn("space-y-1", f === "ownerName" || f === "ownerAddress" ? LONG : ROW, "min-[22rem]:max-sm:[&>div]:col-span-2")}>
               <label htmlFor={id} className="flex items-center gap-2 text-sm font-medium max-sm:block max-sm:leading-tight">
                 {orcrLabel(kind, f)}{" "}{required.includes(f) && <span className="text-destructive" aria-hidden>*</span>}{" "}
                 {marked && !error && <span className="inline-flex items-center gap-1 text-xs font-normal text-amber-800 dark:text-amber-300"><CircleAlert className="size-3.5" aria-hidden />Check this one</span>}
               </label>
-              <Input id={id} value={v} maxLength={f === "ownerAddress" ? 300 : 80} aria-invalid={!!error || undefined} aria-describedby={error || odd ? `${id}-why` : undefined}
+              <Input id={id} type={picker ? "date" : undefined} value={v} maxLength={f === "ownerAddress" ? 300 : 80} aria-invalid={!!error || undefined} aria-describedby={error || odd ? `${id}-why` : undefined}
                 className={marked && !error ? "border-amber-500 focus-visible:border-amber-500" : undefined} placeholder={HINT[f]} onChange={(e) => set(f, e.target.value)} />
               {(error || odd) && (
                 <div id={`${id}-why`} className="space-y-1 text-xs">

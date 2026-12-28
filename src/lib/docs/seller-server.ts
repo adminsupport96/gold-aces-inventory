@@ -84,10 +84,10 @@ export async function saveSeller(plate: string, input: Partial<Record<SellerKey,
 }
 
 /** What the seller sent through the seller's link: kept apart first, so nothing is lost when saving it on the car record fails (saveSeller). */
-export async function saveSellerAnswers(plate: string, answers: Answers, admin: Admin = createAdminClient()): Promise<boolean> {
+export async function saveSellerAnswers(plate: string, answers: Answers, admin: Admin = createAdminClient(), /** who of Gold Aces typed them; null: the seller */ actor: string | null = null): Promise<boolean> {
   const record = await carRecordOf(admin, plate);
   if (!record) return false;
-  const { error } = await carRecords(admin).update({ seller_answers: answers, seller_answered_at: new Date().toISOString(), updated_by: null, last_change_source: "seller link" }).eq("id", record.id);
+  const { error } = await carRecords(admin).update({ seller_answers: answers, seller_answered_at: new Date().toISOString(), updated_by: actor, last_change_source: actor ? "app" : "seller link" }).eq("id", record.id);
   if (error) throw new Error(error.message);
   return true;
 }

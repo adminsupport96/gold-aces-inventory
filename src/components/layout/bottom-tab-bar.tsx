@@ -136,7 +136,7 @@ function View({ role, modules, name, badges = {}, pathname }: Props & { pathname
             <li className={item}><SwitchRow icon={Moon} tint="bg-indigo-600" label="Dark mode" on={resolvedTheme === "dark"} onToggle={() => setTheme(resolvedTheme === "dark" ? "light" : "dark")} /></li>
             <li className={item}><Link href="/telegram" onClick={close} className={row}><Row icon={Send} tint="bg-sky-600" label="My Telegram" end={<Chevron />} /></Link></li>
             <li className={item}><ChangePasswordButton trigger={(open) => <button type="button" onClick={open} className={row}><Row icon={KeyRound} tint="bg-zinc-500" label="Change my password" end={<Chevron />} /></button>} /></li>
-            <li className={item}><form action={logout}><button type="submit" className={row}><Row icon={LogOut} tint="bg-rose-600" label="Log out" /></button></form></li>
+            <li className={item}><form action={logout}><button type="submit" data-leaves className={row}><Row icon={LogOut} tint="bg-rose-600" label="Log out" /></button></form></li>
           </Group>
         </div>
       </ResponsiveDialog>

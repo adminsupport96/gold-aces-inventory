@@ -3,7 +3,7 @@
 import { revalidatePath } from "next/cache";
 import { z } from "zod";
 import { requireModuleFor } from "@/lib/auth";
-import { updateRepair } from "@/lib/repairs/server";
+import { repairedCar, updateRepair } from "@/lib/repairs/server";
 import { editsCars } from "@/lib/roles";
 
 export type RepairResult = { ok: true; message: string } | { ok: false; error: string };
@@ -18,4 +18,15 @@ export async function updateRepairAction(id: string, raw: z.input<typeof update>
   if (!r.ok) return r;
   revalidatePath("/repairs"); revalidatePath("/cars");
   return { ok: true, message: r.note ? `Saved. ${r.note}` : "Saved." };
+}
+
+/** One click (28 Dec 2026): every open repair of the car is done, the same as /repaired in the Telegram group. */
+export async function repairedAction(plate: string): Promise<RepairResult> {
+  const user = await requireModuleFor("repairs", editsCars);
+  if (!z.string().min(2).max(20).safeParse(plate).success) return { ok: false, error: "That car was not found." };
+  try {
+    const r = await repairedCar(plate, { name: user.fullName ?? "Staff", userId: user.id });
+    revalidatePath("/repairs"); revalidatePath("/cars");
+    return r.result === "repaired" ? { ok: true, message: `${r.plate} is repaired.` } : { ok: false, error: r.message };
+  } catch (e) { return { ok: false, error: e instanceof Error ? e.message : "Could not save. Try again." }; }
 }

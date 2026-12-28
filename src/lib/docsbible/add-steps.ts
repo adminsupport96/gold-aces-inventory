@@ -6,7 +6,7 @@ export const ADD_STEPS = [["Papers", "Plate, CR, OR and ID"], ["Car", "Make, col
 export const SAVE_STEP = 3, FINISH_STEP = 4;
 
 const ID = ["seller_id_type", "seller_id_no", "seller_id_expiry", "co_owner_name", "co_owner_id_type", "co_owner_id_no", "co_owner_id_expiry"];
-const BUYING = ["bought_as", "owner_no", "buying_price", "buying_below_price", "buying_payment", "buying_source", "arrival_date", "cs_no", "awarded_to", "category"];
+const BUYING = ["bought_as", "company_rep_name", "owner_no", "buying_price", "buying_below_price", "buying_payment", "buying_source", "arrival_date", "cs_no", "awarded_to", "category"];
 /** The step a box is on (every box not of the ID or Buying is on Car). */
 export const stepOfField = (k: string) => (ID.includes(k) ? 1 : BUYING.includes(k) ? 3 : 2);
 

@@ -36,6 +36,7 @@ export async function DeedCard({ car, sale }: { car: Car; sale: Transfer | null 
   const initial: DeedInput = {
     place: "", vendor_name: owner, vendor_address: bothAddresses(s?.address ?? "", co?.address), vendor_cei: s ? idLine(s) : "",
     ...(second ? { vendor2_name: second } : {}), ...(co ? { vendor2_cei: idLine(co) } : {}),
+    ...(seller && seller.rep !== null ? { vendor_rep: seller.rep } : {}),
     vendee_name: sale?.buyer ?? "", vendee_address: sale?.address || buyer?.address || "",
     vendee_cei: id ? join(id.idType, "No.", id.documentNumber) : buyer ? buyerIdLine(buyer) : "",
     price: sale?.agreedPrice ? String(sale.agreedPrice) : "",

@@ -3,7 +3,8 @@
 import { FileText, HandCoins } from "lucide-react";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
-import { DOC_LABELS, REQUIRED_BY_CASE, secondOrs } from "@/lib/docs/types";
+import { REP } from "@/lib/docs/seller";
+import { DOC_LABELS, isCompanyCase, REQUIRED_BY_CASE, secondOrs } from "@/lib/docs/types";
 import { cn } from "@/lib/utils";
 import { CARD, LEGEND, LONG, ROW, ROWS, Title } from "./phone";
 
@@ -17,7 +18,7 @@ const OWNERS: [string, string][] = [["1", "First owner"], ["2", "Second owner"],
 export interface BuyingAnswers { boughtAs: BoughtAs | ""; owner_no: string; mo_file: string; or_expiry: string; encumbrance: string }
 
 /** How Gold Aces buys the car (the owner's rules, 15 Dec 2026): it decides the papers to ask the seller for, shown as they are chosen. */
-export function BuyingCase({ value, errors, onChange }: { value: BuyingAnswers; errors: Record<string, string>; onChange: (next: BuyingAnswers) => void }) {
+export function BuyingCase({ value, errors, onChange, company, rep, onNames }: { value: BuyingAnswers; errors: Record<string, string>; onChange: (next: BuyingAnswers) => void; /** the CR's owner, when a company, and who signs for it */ company: string; rep: string; onNames: (k: "reg_owner_name" | "company_rep_name", v: string) => void }) {
   const set = (k: keyof BuyingAnswers, v: string) => onChange({ ...value, [k]: v });
   const papers = value.boughtAs ? [...REQUIRED_BY_CASE[value.boughtAs], ...secondOrs(value.boughtAs, value.owner_no ? Number(value.owner_no) : null)] : [];
   const financed = value.boughtAs === "encumbered" || value.boughtAs === "company_encumbered";
@@ -37,6 +38,12 @@ export function BuyingCase({ value, errors, onChange }: { value: BuyingAnswers; 
         </div>
         {err("bought_as")}
       </div>
+      {isCompanyCase(value.boughtAs) && (
+        <div className={cn("grid gap-4 sm:grid-cols-2", ROWS)}>
+          <div className={cn("space-y-1.5", LONG)}><Label htmlFor="u-company">Company name <span className="font-normal text-muted-foreground">(as on the CR)</span></Label><Input id="u-company" autoComplete="off" autoCapitalize="characters" maxLength={160} value={company} onChange={(e) => onNames("reg_owner_name", e.target.value)} /></div>
+          <div className={cn("space-y-1.5", LONG)}><Label htmlFor="u-company_rep_name">{REP.label} * <span className="font-normal text-muted-foreground">(who signs for it)</span></Label><Input id="u-company_rep_name" autoComplete="off" autoCapitalize="characters" maxLength={REP.max} value={rep} aria-invalid={!!errors.company_rep_name || undefined} onChange={(e) => onNames("company_rep_name", e.target.value)} />{err("company_rep_name")}</div>
+        </div>
+      )}
       <div className="space-y-2" role="radiogroup" aria-label="Which owner sells it">
         <p className="text-xs text-muted-foreground">Which owner sells it?</p>
         <div className="flex flex-wrap gap-2 max-sm:grid max-sm:grid-cols-3">

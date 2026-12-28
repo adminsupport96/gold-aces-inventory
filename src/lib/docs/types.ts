@@ -81,6 +81,7 @@ export type CaseType = (typeof CASES)[number];
 export const CASE_LABELS: Record<CaseType, string> = { clean: "Clean (no loan on the car)", encumbered: "Has a loan", encumbered_bank: "Has a bank loan", encumbered_financing: "Has a financing loan", repo_bank: "Bank repo", company: "Owned by a company", company_encumbered: "Company, with a loan" };
 /** What staff may choose: the plain "Encumbered" stays only for cars that already have it, until Buying picks the bank or the financing kind. */
 export const CHOOSABLE_CASES: CaseType[] = ["clean", "encumbered_bank", "encumbered_financing", "repo_bank", "company", "company_encumbered"];
+export const isCompanyCase = (c: string | null | undefined): boolean => c === "company" || c === "company_encumbered";
 export const isEncumbered = (c: CaseType): boolean => c === "encumbered" || c === "encumbered_bank" || c === "encumbered_financing" || c === "company_encumbered";
 
 /** The only papers Buying must collect (the owner, 16 Dec 2026): the OR, the CR and the registered owner's ID (a company's representative's),

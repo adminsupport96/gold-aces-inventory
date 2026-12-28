@@ -7,7 +7,7 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { NativeSelect } from "@/components/ui/native-select";
-import { checkCo, checkSeller, CO_KEYS, type CoAnswers, type CoKey, NAME, ownersOnCr, needsName, needsPayee, PAYEE, WHO, WHO_KEYS, type AboutAnswers, type AboutKey, type Seller, type SellerKey, type WhoAnswers, withAnswers } from "@/lib/docs/seller";
+import { checkCo, checkSeller, CO_KEYS, type CoAnswers, type CoKey, NAME, ownersOnCr, needsName, needsPayee, PAYEE, REP, WHO, WHO_KEYS, type AboutAnswers, type AboutKey, type Seller, type SellerKey, type WhoAnswers, withAnswers } from "@/lib/docs/seller";
 import type { CarLines } from "@/lib/docs/seller-server";
 import { sellerSheet, sellerSheetFileName } from "@/lib/deed/seller-sheet";
 import { formatPlate } from "@/lib/cars/standards";
@@ -32,7 +32,7 @@ const aboutValue = (v: string | undefined) => ({ yes: "Yes", no: "No" } as Recor
 
 /** The seller's details, saved by themselves (22 Dec 2026): what the papers and the seller give when the card opens, and each box when it is left.
  *  `saved`: what is saved (the PDF prints it); `start`: what the boxes begin with (the ID's reading until the ID is saved once). */
-export function SellerForm({ plate, saved, start: begin, car, readOnly, link, answers, answeredAt, who, co }: { plate: string; saved: Seller; start: Seller; car: CarLines; readOnly: boolean; link: { url: string | null; why: string | null } | null; answers: (Partial<Record<SellerKey, string>> & { about?: AboutAnswers; co?: CoAnswers }) | null; answeredAt: string | null; who: WhoAnswers; co: Seller | null }) {
+export function SellerForm({ plate, saved, start: begin, car, readOnly, link, answers, answeredAt, who, co, rep }: { plate: string; saved: Seller; start: Seller; car: CarLines; readOnly: boolean; link: { url: string | null; why: string | null } | null; answers: (Partial<Record<SellerKey, string>> & { about?: AboutAnswers; co?: CoAnswers }) | null; answeredAt: string | null; who: WhoAnswers; co: Seller | null; /** who signs for the company; null: not a company's car */ rep: string | null }) {
   const router = useRouter();
   const [busy, start] = useTransition();
   const incoming = withAnswers(begin, answers);
@@ -58,6 +58,16 @@ export function SellerForm({ plate, saved, start: begin, car, readOnly, link, an
     <div className="space-y-1.5"><Label htmlFor={`seller-${k}`}>{label}</Label>
       <Input id={`seller-${k}`} value={w[k] ?? ""} maxLength={NAME.max} autoComplete="off" onChange={(e) => setW({ ...w, [k]: e.target.value })} onBlur={() => { if ((w[k] ?? "").trim() !== (who[k] ?? "")) saveWho(w); }} /></div>
   );
+  // a company's car (28 Dec 2026): who signs for it
+  const [r, setR] = useState(rep ?? ""), [repBase, setRepBase] = useState(rep);
+  if (rep !== repBase) { setRepBase(rep); if (r === (repBase ?? "")) setR(rep ?? ""); }
+  const saveRep = () => start(async () => {
+    const done = await saveSellerAction(plate, {}, undefined, undefined, r).catch(() => ({ ok: false as const, message: "Could not save. Check the connection, then try again." }));
+    setFailed(done.ok ? null : done.message);
+    if (done.ok) router.refresh();
+  });
+  const repChanged = rep !== null && r.trim().toUpperCase() !== rep;
+  const labelOf = (k: SellerKey, label: string) => (rep === null ? label : k === "address" ? "Company's address" : k === "idType" ? "Representative's ID" : label);
   // the co-owner (28 Dec 2026): null when the car has one owner; their other boxes open once the name is saved
   const [c, setC] = useState<CoAnswers | null>(co), [coBase, setCoBase] = useState(co);
   if (JSON.stringify(co) !== JSON.stringify(coBase)) { setCoBase(co); setC(co && Object.fromEntries(CO_KEYS.map((k) => [k, c && coBase && c[k] !== coBase[k] ? c[k] : co[k]]))); }
@@ -100,7 +110,7 @@ export function SellerForm({ plate, saved, start: begin, car, readOnly, link, an
   // the sheet shows what is saved
   const download = async () => {
     try {
-      const bytes = await sellerSheetPdf(sellerSheet(saved, car, co));
+      const bytes = await sellerSheetPdf(sellerSheet(saved, car, co, rep));
       const url = URL.createObjectURL(new Blob([new Uint8Array(bytes)], { type: "application/pdf" }));
       const a = document.createElement("a");
       a.href = url; a.download = sellerSheetFileName(formatPlate(plate));
@@ -126,9 +136,11 @@ export function SellerForm({ plate, saved, start: begin, car, readOnly, link, an
         </div>
       )}
       <div className="space-y-1">
-        <p className="text-xs text-muted-foreground">Registered owner <span className="text-muted-foreground">(from the checked CR)</span></p>
+        <p className="text-xs text-muted-foreground">{rep === null ? "Registered owner" : "Company"} <span className="text-muted-foreground">(from the checked CR)</span></p>
         <p className="font-medium">{d.name || <span className="text-muted-foreground">Not yet: check the CR first.</span>}</p>
       </div>
+      {rep !== null && <div className="space-y-1.5"><Label htmlFor="seller-rep">{REP.label}<span className="font-normal text-muted-foreground"> · who signs for the company</span></Label>
+        <Input id="seller-rep" value={r} maxLength={REP.max} autoComplete="off" autoCapitalize="characters" onChange={(e) => setR(e.target.value)} onBlur={() => { if (!readOnly && repChanged) saveRep(); }} /></div>}
       <div className="grid gap-4 sm:grid-cols-2">
         {WHO_KEYS.map((k) => (
           <div key={k} className="space-y-1.5"><Label htmlFor={`seller-${k}`}>{WHO[k].label}</Label>
@@ -140,7 +152,7 @@ export function SellerForm({ plate, saved, start: begin, car, readOnly, link, an
       <div className="grid gap-4 sm:grid-cols-2">
         {BOXES.map(([k, label, hint, attrs]) => (
           <div key={k} className={`space-y-1.5 ${k === "address" ? "sm:col-span-2" : ""}`}>
-            <Label htmlFor={`seller-${k}`}>{label}{hint && <span className="font-normal text-muted-foreground"> · {hint}</span>}</Label>
+            <Label htmlFor={`seller-${k}`}>{labelOf(k, label)}{hint && <span className="font-normal text-muted-foreground"> · {rep !== null && k === "address" ? "as on the CR" : hint}</span>}</Label>
             <Input id={`seller-${k}`} value={d[k]} onChange={(e) => setD({ ...d, [k]: e.target.value })} onBlur={() => { if (!readOnly && d[k].trim() !== saved[k]) save({ [k]: d[k] }); }} aria-invalid={!!errors[k] || undefined} aria-describedby={errors[k] ? `seller-${k}-err` : undefined} {...attrs} />
             {errors[k] && <p id={`seller-${k}-err`} className="text-xs text-destructive">{errors[k]}</p>}
           </div>
@@ -162,14 +174,14 @@ export function SellerForm({ plate, saved, start: begin, car, readOnly, link, an
         </fieldset>
       ) : !readOnly && <Button type="button" variant="outline" size="sm" onClick={() => { const second = ownersOnCr(d.name)[1]; setC({ name: second }); if (second) saveCo({ name: second }); }}><UserPlus className="size-4" aria-hidden /> Add a co-owner</Button>}
       {!readOnly && <p className="flex flex-wrap items-center gap-1.5 text-xs" role="status" aria-live="polite">{busy ? <><Loader2 className="size-3.5 animate-spin" aria-hidden /> Saving…</>
-        : failed ? <span className="text-destructive">Not saved: {failed} <button type="button" className="underline underline-offset-2" onClick={() => { if (JSON.stringify(w) !== JSON.stringify(who)) saveWho(w); else if (Object.keys(changedCo()).length) saveCo(changedCo()); else save(toSave()); }}>Try again</button></span>
+        : failed ? <span className="text-destructive">Not saved: {failed} <button type="button" className="underline underline-offset-2" onClick={() => { if (JSON.stringify(w) !== JSON.stringify(who)) saveWho(w); else if (repChanged) saveRep(); else if (Object.keys(changedCo()).length) saveCo(changedCo()); else save(toSave()); }}>Try again</button></span>
           : unsaved ? <span className="text-muted-foreground">Saved when you leave the box.</span> : <span className="flex items-center gap-1.5 text-emerald-800 dark:text-emerald-300"><Check className="size-3.5" aria-hidden /> Saved</span>}</p>}
       <div className="flex flex-wrap items-center gap-2">
         <Button type="button" variant="outline" onClick={download} disabled={unsaved}><FileDown className="size-4" aria-hidden /> Download details for the seller</Button>
         {link && <Button type="button" variant="outline" onClick={copyLink} disabled={!link.url}><Copy className="size-4" aria-hidden /> Copy link for the seller</Button>}
       </div>
       {link && <p className="text-xs text-muted-foreground">{link.why ?? "Send the link, or open it and hand your phone to the seller. No company name is shown, and their answers are saved here."}</p>}
-      <p className="text-xs text-muted-foreground">{"A PDF of the seller's and the car's details. No company name, buyer or price."}</p>
+      <p className="text-xs text-muted-foreground">{"A PDF of the seller's and the car's details. It never names Gold Aces, the buyer or the price."}</p>
     </fieldset>
   );
 }

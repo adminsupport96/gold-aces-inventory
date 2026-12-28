@@ -8,7 +8,8 @@ import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
-import { DOC_LABELS, type DocType } from "@/lib/docs/types";
+import { DOC_LABELS, isCompanyCase, type DocType } from "@/lib/docs/types";
+import { looksLikeCompany } from "@/lib/docs/names";
 import type { FolderPreview } from "@/lib/docs/service";
 import { SCAN_LABEL, type ScanKey } from "@/lib/cars/scan-keys";
 import { FIELD_BY_KEY, formatPlate, type FieldKey } from "@/lib/cars/standards";
@@ -53,7 +54,7 @@ const ORCR: [OrcrPick, string, string][] = [["certificate_of_registration", "CR"
 const KIND = { certificate_of_registration: "cr", official_receipt: "or" } as const;
 const EVERY_CAR: [string, string][] = [["OR", "the official receipt (OR)"], ["CR", "the certificate of registration (CR)"], ["ID", "the seller's ID"], ["stencil", "the stencil"]];
 /** What the panel beside the form calls the boxes that are not a detail of the car itself. */
-const ASKED: Record<string, string> = { ...Object.fromEntries(REQUIRED_DETAILS.map((r) => [r.key, r.label])), bought_as: "How the car is held", owner_no: "Which owner", buying_payment: "Payment to the seller", co_owner_name: "Co-owner's name" };
+const ASKED: Record<string, string> = { ...Object.fromEntries(REQUIRED_DETAILS.map((r) => [r.key, r.label])), bought_as: "How the car is held", owner_no: "Which owner", buying_payment: "Payment to the seller", co_owner_name: "Co-owner's name", company_rep_name: "Representative's name" };
 type Reading = { values: Partial<Record<OrcrField, string>>; unsure: OrcrField[] };
 
 type AddFlowProps = { suggestions: { makes: string[]; colors: string[]; models: string[] }; initialPlate?: string; /** the car's row on the new units tab, to start the form from */ fromSheet?: { row: number; details: Record<string, string>; remarks: string; arrived: string | null } | null; /** a car a buyer trades in: what the receipt says of it, and who from */ tradeIn?: { details: Record<string, string>; from: string } | null; /** the roles that may see what Gold Aces paid */ buyingPrices?: boolean };
@@ -91,6 +92,7 @@ function AddOneCar({ suggestions, initialPlate = "", fromSheet = null, tradeIn =
   const [orcrCopy, setOrcrCopy] = useState<Partial<Record<OrcrPick, "original" | "photocopy">>>({}); // said with the photo, so it uploads by itself after saving
   const [idPhotos, setIdPhotos] = useState<Partial<Record<IdSide, File>>>({}); // the seller's ID, front and back: filed as the owner's ID with the car
   const [coPhotos, setCoPhotos] = useState<Partial<Record<IdSide, File>>>({}); // the co-owner's, filed as theirs
+  const [idName, setIdName] = useState(""); // the name on the seller's ID
   const waiting = staged.length + Object.keys(orcr).length + Object.keys(idPhotos).length + Object.keys(coPhotos).length;
   const [camera, setCamera] = useState<OrcrPick | "papers" | null>(null);
   const [scan, setScan] = useState<{ busy: boolean; filled: ScanKey[]; unread: ScanKey[]; error: string | null; undo: (() => void) | null }>({ busy: false, filled: [], unread: [], error: null, undo: null });
@@ -188,7 +190,7 @@ function AddOneCar({ suggestions, initialPlate = "", fromSheet = null, tradeIn =
     setFinished(null);
     if (files.length) queue.add(files);
     for (const [pick, f] of known) queue.add([f], pick, copies[pick]);
-    if (ids.length) queue.add(ids, "owner_id");
+    if (ids.length) queue.add(ids, isCompanyCase(boughtAs) ? "representative_id" : "owner_id");
     if (coIds.length) queue.add(coIds, "co_owner_id");
     return true;
   }
@@ -249,7 +251,10 @@ function AddOneCar({ suggestions, initialPlate = "", fromSheet = null, tradeIn =
     const unsaid = ORCR.filter(([pick]) => orcr[pick] && !orcrCopy[pick]).map(([, short]) => short);
     return unsaid.length ? `Say whether the ${unsaid.join(" and ")} photo is the original or a photocopy.` : null;
   }
-  const allErrors = addErrors(details, boughtAs, manilaToday());
+  // a company's car (28 Dec 2026): who signs for it, the name on the ID until someone types another
+  const company = isCompanyCase(boughtAs), rep = details.company_rep_name ?? idName;
+  const typed: UnitDetailsInput = { ...details, company_rep_name: company ? rep : undefined };
+  const allErrors = addErrors(typed, boughtAs, manilaToday());
   const stepDone = (n: number) => (n > 1 || !papersProblem()) && !Object.keys(errorsOfStep(allErrors, n)).length;
   /** The cursor on the first box in red, its folded group opened. */
   const [wrongAt, setWrongAt] = useState(0);
@@ -285,7 +290,7 @@ function AddOneCar({ suggestions, initialPlate = "", fromSheet = null, tradeIn =
     setSaving(true); setFormError(null);
     // the ID's address only when the checked CR gives none: the CR's fills only an empty box, so it must not find the ID's there
     const crAddress = !!checks.certificate_of_registration?.values.ownerAddress?.trim();
-    const r = await addUnitAction(plate, { ...details, reg_owner_address: crAddress ? undefined : details.reg_owner_address || undefined, bought_as: boughtAs || undefined }, repairs, again);
+    const r = await addUnitAction(plate, { ...typed, reg_owner_address: crAddress || company ? undefined : details.reg_owner_address || undefined, bought_as: boughtAs || undefined }, repairs, again);
     setSaving(false);
     if (r.ok) { setRepairNote(r.repairNote ?? null); setSheetNote(r.sheetNote ?? null); setBoughtBackNote(r.boughtBackNote ?? null); if (r.boughtBackNote) void check(r.plate); /* the new folder, not the first one */ setRepairs({ keys: [], other: {}, typed: "" }); setSaved(r.plate); go(FINISH_STEP); sendWaiting(); return; } // photos that cannot go yet (the folder is not settled) stay chosen, and go once it is
     const wrong = r.errors ? firstBadStep(r.errors) : null;
@@ -293,7 +298,7 @@ function AddOneCar({ suggestions, initialPlate = "", fromSheet = null, tradeIn =
     setErrors(r.errors ?? {}); setFormError(r.message); focusWrong();
   }
   // every detail follows its standard format: the pick lists, the capitals, and what will be saved is shown while typing
-  const PLAIN: Record<string, string> = { reg_owner_name: "Registered owner (on the CR)", arrival_date: "Date it arrived", cs_no: "CS no", awarded_to: "Awarded to", encumbrance: "Encumbrance (bank)", category: "Category", buying_price: "Buying price", buying_below_price: "Below price" };
+  const PLAIN: Record<string, string> = { reg_owner_name: company ? "Company name (as on the CR)" : "Registered owner (on the CR)", arrival_date: "Date it arrived", cs_no: "CS no", awarded_to: "Awarded to", encumbrance: "Encumbrance (bank)", category: "Category", buying_price: "Buying price", buying_below_price: "Below price" };
   const LISTS: Record<string, { id: string; items: string[] }> = { make: { id: "dl-make", items: suggestions.makes }, model_variant: { id: "dl-model", items: suggestions.models }, color: { id: "dl-color", items: suggestions.colors } };
   const MONEY = new Set<string>(["buying_price", "buying_below_price"]);
   const field = (k: keyof UnitDetailsInput) => {
@@ -413,7 +418,7 @@ function AddOneCar({ suggestions, initialPlate = "", fromSheet = null, tradeIn =
                         <p role="status" className="text-xs">{scan.filled.length ? <>Filled from the photo: {scan.filled.map((k) => SCAN_LABEL[k]).join(", ")}. Please check them.</> : "Nothing new to fill: those boxes already have values."}{scan.unread.length > 0 && <> Could not read: {scan.unread.map((k) => SCAN_LABEL[k]).join(", ")}.</>}</p>
                       )}
                     </div>
-                    <SellerId crOwner={firstOnCr} photos={idPhotos} onPhotos={setIdPhotos} onOwnerName={(n, onlyIfEmpty) => setDetails((d) => (onlyIfEmpty && d.reg_owner_name ? d : { ...d, reg_owner_name: n }))} address={details.reg_owner_address ?? ""} onAddress={(a) => setDetails((d) => ({ ...d, reg_owner_address: a }))}
+                    <SellerId company={company || looksLikeCompany(firstOnCr)} onHolder={setIdName} crOwner={firstOnCr} photos={idPhotos} onPhotos={setIdPhotos} onOwnerName={(n, onlyIfEmpty) => setDetails((d) => (onlyIfEmpty && d.reg_owner_name ? d : { ...d, reg_owner_name: n }))} address={details.reg_owner_address ?? ""} onAddress={(a) => setDetails((d) => ({ ...d, reg_owner_address: a }))}
                       value={{ seller_id_type: details.seller_id_type ?? "", seller_id_no: details.seller_id_no ?? "", seller_id_expiry: details.seller_id_expiry ?? "" }}
                       onChange={(v) => setDetails((d) => ({ ...d, ...v }))} />
                     {["seller_id_type", "seller_id_no", "seller_id_expiry"].filter((k) => errors[k]).map((k) => <p key={k} className="text-xs text-destructive max-lg:px-3">{errors[k]}</p>)}
@@ -449,7 +454,7 @@ function AddOneCar({ suggestions, initialPlate = "", fromSheet = null, tradeIn =
               </div>
               <div hidden={at !== SAVE_STEP} className="space-y-4">
                 {sheetNotice}
-                <BuyingCase errors={errors}
+                <BuyingCase errors={errors} company={details.reg_owner_name ?? ""} rep={rep} onNames={set}
                   value={{ boughtAs, owner_no: details.owner_no ?? "", mo_file: details.mo_file ?? "", or_expiry: details.or_expiry ?? "", encumbrance: details.encumbrance ?? "" }}
                   onChange={(n) => { setBoughtAs(n.boughtAs); setDetails({ ...details, owner_no: n.owner_no }); answered(n.boughtAs !== boughtAs ? "bought_as" : "owner_no"); }} />
                 {buyingPrices && (

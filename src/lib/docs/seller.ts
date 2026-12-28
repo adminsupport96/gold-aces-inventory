@@ -1,10 +1,10 @@
 // The seller on the deed to the buyer and on the seller's sheet: the registered owner named on the CR (the owner, 16 Dec 2026), with the ID of that
 // owner (a company's representative's), and the contact and email of the person Buying deals with. Pure: the page loads, this decides.
 import { contactOk, CONTACT_ERROR, emailOk } from "@/lib/docsbible/add-unit";
-import type { CaseType, Detection } from "./types";
+import { isCompanyCase, type CaseType, type Detection } from "./types";
 import { noLeadMark } from "./ocr/fields";
 import { cleanDetails, type UnitDetails } from "./details";
-import { looksLikeCompany } from "./names";
+import { looksLikeCompany, sameName } from "./names";
 import { nameOnCard } from "./seller-id";
 
 export interface Seller { name: string; address: string; idType: string; idNo: string; idExpiry: string; contact: string; email: string }
@@ -13,16 +13,15 @@ export const SELLER_COLUMN = { address: "reg_owner_address", idType: "seller_id_
 export type SellerKey = keyof typeof SELLER_COLUMN;
 
 const s = (v: string | null | undefined) => (v ?? "").trim();
-const isCompany = (c: CaseType) => c === "company" || c === "company_encumbered";
 
 /** Saved columns win; a blank one takes the papers' reading: the address from the CR, else the owner's ID; the ID line from that ID. */
 export function sellerOf(unit: Record<string, string | null | undefined>, ids: { type: string; detection: Detection }[], caseType: CaseType): Seller {
-  const whose = isCompany(caseType) ? "representative_id" : "owner_id";
+  const whose = isCompanyCase(caseType) ? "representative_id" : "owner_id";
   const id = ids.find((i) => i.type === whose && s(i.detection.documentNumber))?.detection ?? ids.find((i) => i.type === whose)?.detection;
   const col = (k: SellerKey) => s(unit[SELLER_COLUMN[k]]);
   return {
     name: s(unit.reg_owner_name),
-    address: noLeadMark(col("address") || s(id?.address)),
+    address: noLeadMark(col("address") || (isCompanyCase(caseType) ? "" : s(id?.address))), // a representative's home is not the company's address
     idType: col("idType") || s(id?.idType).toUpperCase(),
     idNo: col("idNo") || s(id?.documentNumber).toUpperCase(),
     idExpiry: col("idExpiry").slice(0, 10) || s(id?.idExpiry),
@@ -59,9 +58,9 @@ export const needsName = (who: WhoAnswers): boolean => WHO_KEYS.every((k) => who
 export const needsPayee = (who: WhoAnswers): boolean => WHO_KEYS.some((k) => who[k] === "no");
 export const WHO_KEYS = Object.keys(WHO) as WhoKey[];
 /** Whose name the seller's agreement and acknowledgment receipt carry: who receives the money (the owner's rule, 23 Dec 2026), when it is not the registered owner. Null: the owner. */
-export function payeeOf(who: WhoAnswers, owner: string): string | null {
+export function payeeOf(who: WhoAnswers, owner: string, /** who signs for the company that owns it: paid as the company */ rep = ""): string | null {
   const same = (x: string) => x.toUpperCase().replace(/[^A-Z0-9]/g, "");
-  return needsPayee(who) && who.payee && same(who.payee) !== same(owner) ? who.payee : null;
+  return needsPayee(who) && who.payee && same(who.payee) !== same(owner) && !sameName(who.payee, rep) ? who.payee : null;
 }
 /** Who sold the car, for the list of sellers: the owner on the CR, or the person who sold it for them (a son selling his mother's car). Blank: someone else sold it, not named yet. */
 export const soldBy = (who: WhoAnswers, owner: string): string => (who.isOwner !== "no" ? owner : (needsName(who) ? who.name : who.payee) ?? "");
@@ -72,6 +71,14 @@ export function cleanWho(raw: unknown): WhoAnswers {
   const payee = named(r.payee), name = named(r.name);
   return { ...who, ...(payee && needsPayee(who) ? { payee } : {}), ...(name && needsName(who) ? { name } : {}) };
 }
+
+// ---------------- a company's representative (28 Dec 2026) ----------------
+
+/** Who signs for the company: the CR's owner stays exactly as printed, and this name goes beside it on the papers. */
+export const REP = { column: "company_rep_name", label: "Representative's full name", max: 160 } as const;
+export const cleanRep = (v: string) => s(v).replace(/\s+/g, " ").toUpperCase().slice(0, REP.max);
+/** "ABC TRADING CORP., REPRESENTED BY JUAN CRUZ"; the owner alone when nobody is named. */
+export const represented = (owner: string, rep: string | null | undefined) => (s(rep) ? [owner, `REPRESENTED BY ${s(rep)}`].filter(Boolean).join(", ") : owner);
 
 // ---------------- the co-owner (28 Dec 2026): a car with two registered owners ----------------
 
@@ -114,8 +121,9 @@ export const bothNames = (owner: string, co: string | null | undefined) => vendo
 /** One address when they live together (or only one is known). */
 export const bothAddresses = (a: string, b: string | null | undefined) => [...new Set([a, s(b)].filter(Boolean))].join(" AND ");
 
-export function sellerWarnings(seller: Seller, today: string, who: WhoAnswers = {}, co: Seller | null = null): string[] {
+export function sellerWarnings(seller: Seller, today: string, who: WhoAnswers = {}, co: Seller | null = null, /** the company's representative; null: not a company's car */ rep: string | null = null): string[] {
   return [
+    ...(rep === "" ? ["No name yet for who signs for the company."] : []),
     ...WHO_KEYS.filter((k) => who[k] === "no").map((k) => WHO[k].no),
     ...(!needsPayee(who) ? [] : [who.payee ? `The payment goes to ${who.payee}.` : "No name yet for the person receiving the payment."]),
     ...(seller.idExpiry && seller.idExpiry < today ? [`The owner's ID expired on ${seller.idExpiry}.`] : []),

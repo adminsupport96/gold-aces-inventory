@@ -15,10 +15,10 @@ export async function sellerFormOf(car: Car): Promise<{ form: SellerFormStart; c
   const [view, about] = await Promise.all([loadSeller(car), loadAbout(car.folder.plate_no)]);
   if (!view.hasRecord) return null;
   const second = ownersOnCr(view.start.name)[1]; // the CR names two owners: the second is offered
-  return {
+  return { // a company's representative is not asked for an address: theirs would replace the company's
     carLine: [view.car.make_type, view.car.plate_no].filter(Boolean).join(" · "),
     form: {
-      owner: view.start.name, asked: SELLER_KEYS, who: view.who, co: view.co ?? (second ? { name: second } : null), coKnown: !!view.co, start: { ...view.start, ...(view.answers ?? {}) },
+      owner: view.start.name, asked: SELLER_KEYS.filter((k) => k !== "address" || view.rep === null), who: view.who, co: view.co ?? (second ? { name: second } : null), coKnown: !!view.co, start: { ...view.start, ...(view.answers ?? {}) },
       about: { ...about, note: "", ...(view.answers?.about ?? {}) }, // the staff's own note is never shown to the seller
     },
   };

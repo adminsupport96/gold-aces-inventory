@@ -48,7 +48,7 @@ import { loadSeller, saveSeller } from "@/lib/docs/seller-server";
 import { fixConcern, raiseConcern } from "@/lib/docs/concerns";
 import { sellerLinkFor } from "@/lib/docs/seller-link";
 import { sellerFormOf, takeSellerAnswers, type SellerFormStart, type SendResult } from "@/lib/docs/seller-form-server";
-import { cleanWho, type SellerKey } from "@/lib/docs/seller";
+import { cleanWho, REP, type SellerKey } from "@/lib/docs/seller";
 import { isBuyingPayment } from "@/lib/cars/buying-payment";
 import { loadBuyingForms, type BuyingForms } from "@/lib/deed/buying-forms";
 import { carRecordOf, carRecords } from "@/lib/docs/ocr/car-record";
@@ -290,15 +290,15 @@ const sellerSchema = z.object({ address: z.string().max(400), idType: z.string()
 const coSchema = sellerSchema.extend({ name: z.string().max(200).optional() }).nullable().optional();
 
 /** The seller's details on the car record: the owner's address and ID, the contact and email (Buying, Documentation). */
-export async function saveSellerAction(plate: string, input: unknown, /** who is selling, when that is what changed */ who?: unknown, /** the co-owner's boxes that changed; null removes them */ co?: unknown): Promise<Done & { errors?: Partial<Record<SellerKey, string>> }> {
+export async function saveSellerAction(plate: string, input: unknown, /** who is selling, when that is what changed */ who?: unknown, /** the co-owner's boxes that changed; null removes them */ co?: unknown, /** who signs for the company, when that changed */ rep?: unknown): Promise<Done & { errors?: Partial<Record<SellerKey, string>> }> {
   const user = await requireModule("documents");
   const p = plateSchema.safeParse(plate);
-  const body = sellerSchema.safeParse(input), second = coSchema.safeParse(co);
-  if (!p.success || !body.success || !second.success) return { ok: false, message: "Bad request." };
+  const body = sellerSchema.safeParse(input), second = coSchema.safeParse(co), signs = z.string().max(REP.max).optional().safeParse(rep);
+  if (!p.success || !body.success || !second.success || !signs.success) return { ok: false, message: "Bad request." };
   if (!editsPapers(user.role)) return { ok: false, message: "Buying and Documentation keep the seller's details." };
   const key = normalizePlate(p.data);
   return guard<Done & { errors?: Partial<Record<SellerKey, string>> }>(async () => {
-    const r = await saveSeller(key, body.data, user.id, undefined, who === undefined ? undefined : cleanWho(who), second.data);
+    const r = await saveSeller(key, body.data, user.id, undefined, who === undefined ? undefined : cleanWho(who), second.data, signs.data);
     if (!r.ok) return { ok: false as const, message: r.message, errors: r.errors };
     revalidatePath(`/documents/${key}`);
     refreshClientsSheet();
@@ -479,6 +479,7 @@ const detailsSchema = z.object({
   seller_contact: z.string().max(60).optional(), seller_email: z.string().max(120).optional(), or_expiry: z.string().max(20).optional(), owner_no: z.string().max(2).optional(),
   seller_id_type: z.string().max(60).optional(), seller_id_no: z.string().max(60).optional(), seller_id_expiry: z.string().max(20).optional(),
   co_owner_name: z.string().max(160).optional(), co_owner_address: z.string().max(300).optional(), co_owner_id_type: z.string().max(60).optional(), co_owner_id_no: z.string().max(60).optional(), co_owner_id_expiry: z.string().max(20).optional(),
+  company_rep_name: z.string().max(160).optional(),
   /** how Gold Aces buys it: the car's case (Regular = clean), saved on its folder */
   bought_as: z.enum(["clean", "encumbered", "company", "company_encumbered"]).optional(),
 }).strict();

@@ -29,10 +29,12 @@ export interface DeedInput {
   make_type: string; motor_no: string; serial_no: string; color: string; plate_no: string;
   /** the co-owner, when the car has two owners; left out otherwise, and then never counted as blank */
   vendor2_name?: string; vendor2_cei?: string;
+  /** who signs for the company, when the seller is one; left out otherwise */
+  vendor_rep?: string;
 }
 export const DEED_LABELS: Record<keyof DeedInput, string> = {
   place: "Place", vendor_name: "Seller name", vendor_address: "Seller address", vendor_cei: "Seller ID", vendee_name: "Buyer name", vendee_address: "Buyer address",
-  vendor2_name: "Co-owner name", vendor2_cei: "Co-owner ID", vendee_cei: "Buyer ID", price: "Price", make_type: "Make / Type", motor_no: "Motor No.", serial_no: "Serial No.", color: "Color", plate_no: "Plate No.",
+  vendor_rep: "Representative name", vendor2_name: "Co-owner name", vendor2_cei: "Co-owner ID", vendee_cei: "Buyer ID", price: "Price", make_type: "Make / Type", motor_no: "Motor No.", serial_no: "Serial No.", color: "Color", plate_no: "Plate No.",
 };
 
 const words = (...xs: (string | null | undefined)[]) => xs.map((x) => (x ?? "").trim()).filter(Boolean).join(" ");
@@ -88,6 +90,9 @@ export function deedValues(d: DeedInput): Record<string, string> {
   v.ack_name_1 = v.vendor_name; v.ack_name_2 = v.vendee_name;
   v.ack_name_1b = up(d.vendor2_name); v.ack_cei_1b = up(d.vendor2_cei);
   v.vendor2_name = v.ack_name_1b && `${v.ack_name_1b} AND`; // read down: the co-owner AND the owner
+  const rep = up(d.vendor_rep);
+  if (rep && v.vendor2_name) v.vendor_name = v.ack_name_1 = `${v.vendor_name}, REP. BY ${rep}`; // no room above: a co-owner is there
+  else if (rep) { v.vendor2_name = v.ack_name_1b = `${v.vendor_name},`; v.vendor_name = v.ack_name_1 = `REP. BY ${rep}`; } // read down: the company, then who signs for it
   return v;
 }
 

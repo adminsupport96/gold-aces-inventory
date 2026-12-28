@@ -11,6 +11,8 @@ export interface AgreementInput {
   make_type: string; motor_no: string; serial_no: string; plate_no: string; date: string; place: string; papers: string[];
   /** the co-owner, when the car has two owners */
   seller2_name?: string;
+  /** who signs for the company, when the seller is one */
+  seller_rep?: string;
 }
 /** The papers of the form, its two columns in its own words. */
 const LEFT_PAPERS = [["cr", "Original Certificate of Registration"], ["or", "Original/Updated Official/Annual Registration."], ["deed", "5 copies of Deed of Sale"], ["owner_id", "2 photocopies of 2 primary ID w/ 3 specimen signature."],
@@ -53,19 +55,22 @@ export function agreementLayout(d: AgreementInput, w: ArWidth = roughArWidth): {
   const up = (s: string) => clean(s).toUpperCase();
   const money = (s: string) => { const n = parsePrice(s); return n ? `PHP ${pesos(n)}` : ""; };
   const m = /^(\d{4})-(\d{2})-(\d{2})$/.exec(d.date.trim());
-  const price = parsePrice(d.price), second = up(d.seller2_name ?? "");
+  const price = parsePrice(d.price), second = up(d.seller2_name ?? ""), rep = up(d.seller_rep ?? "");
+  // a company: its name in the room above the seller's line, who signs for it on the line (with a co-owner there, both on one line)
+  const above = second ? `${second} AND` : rep ? `${up(d.seller_name)},` : "";
+  const seller = !rep ? d.seller_name : second ? `${d.seller_name}, REP. BY ${rep}` : `REP. BY ${rep}`, signs = rep || d.seller_name;
 
   centered("AGREEMENT", 64.5, 16);
   text("KNOWN ALL MEN BY THESE PRESENT:", L, 98, 12, "serifBold");
-  for (const [who, name, status, address, y] of [["SELLER, and", d.seller_name, d.seller_status, d.seller_address, 124.5], ["BUYER, and,", d.buyer_name, d.buyer_status, d.buyer_address, 180]] as const) {
-    const key = who.startsWith("SELLER") ? "seller" : "buyer", rest = `Philippines, hereinafter referred to as the ${who}`;
-    line([{ v: up(name), w: 181, key: `${key}_name` }, `, of legal age, ${status || "single/married"}, and a resident of`], L, y, 12);
+  for (const [who, name, status, address, y] of [["SELLER, and", seller, d.seller_status, d.seller_address, 124.5], ["BUYER, and,", d.buyer_name, d.buyer_status, d.buyer_address, 180]] as const) {
+    const key = who.startsWith("SELLER") ? "seller" : "buyer", nameKey = key === "seller" && rep ? "seller_rep" : `${key}_name`, rest = `Philippines, hereinafter referred to as the ${who}`;
+    line([{ v: up(name), w: 181, key: nameKey }, `, of legal age, ${status || "single/married"}, and a resident of`], L, y, 12);
     // an address too long for the form's own blank takes a line of its own, in the room under the paragraph
     if (w(up(address), 9, "fill") <= 177) line([{ v: up(address), w: 181 }, `, ${rest}`], L, y + 13.7, 12);
     else { line([{ v: up(address), w: R - L - 4, key: `${key}_address` }, ","], L, y + 13.7, 12); text(rest, L, y + 27.4, 12); }
   }
 
-  if (second) line([{ v: `${second} AND`, w: 181, key: "seller2_name" }], L, 112, 12); // above the owner's line: the co-owner AND the owner
+  if (above) line([{ v: above, w: 181, key: second ? "seller2_name" : "seller_name" }], L, 112, 12); // above the owner's line: the co-owner AND the owner
   line(["Received the amount of ", { v: money(d.reservation), w: 97 }, " reservation for one (1) unit with the following details:"], L, 221);
   ([["Make / Type", d.make_type, "make_type"], ["Engine #", d.motor_no, "motor_no"], ["Chassis #", d.serial_no, "serial_no"], ["Plate Number", d.plate_no, "plate_no"]] as const).forEach(([label, v, key], i) => {
     const y = 234.3 + i * 12.6;
@@ -91,10 +96,11 @@ export function agreementLayout(d: AgreementInput, w: ArWidth = roughArWidth): {
   line(["IN WITNESS WHEREOF, the parties have signed these presents this ", { v: m ? ordinal(+m[3]) : "", w: 40 }, " day of ", { v: m ? MONTHS[+m[2] - 1] : "", w: 60 }, m ? ` ${m[1]} at` : " 202__ at"], L, 475.8);
   line([{ v: up(d.place), w: 200, key: "place" }, "."], L, 488.8);
 
-  for (const [x1, x2, name, label] of [[L, 230, d.buyer_name, "BUYER to be"], [366, 538.4, d.seller_name, "VENDOR to be"]] as const) {
+  for (const [x1, x2, name, label] of [[L, 230, d.buyer_name, "BUYER to be"], [366, 538.4, signs, "VENDOR to be"]] as const) {
     rule(x1, x2, 540.6); put(up(name), x1, 537.5, x2 - x1, 10); centered(label, 552.5, BODY, (x1 + x2) / 2, "serif");
   }
   if (second) { rule(366, 538.4, 512); put(second, 366, 509, 172.4, 10); } // two owners: a line each
+  else if (rep) put(up(d.seller_name), 366, 509, 172.4, 10); // the company, over its representative's signature
   centered("SIGNED IN THE PRESENCE OF", 590, BODY);
   rule(94, 276, 616.7); rule(364.5, 547, 616.7);
 
@@ -102,7 +108,7 @@ export function agreementLayout(d: AgreementInput, w: ArWidth = roughArWidth): {
   text("REPUBLIC OF THE PHILIPPINES", L, 641); text(") s.s", 179, 653.4); centered("ACKNOWLEDGEMENT", 666.5, BODY);
   line(["BEFORE ME, a Notary Public in and for this ", { v: "", w: 122 }, ", personally appeared"], L, 692);
   for (const [t, x] of [["Res. Cert. No.", 257.5], ["Issued on", 367.5], ["At", 466.5]] as const) centered(t, 704.5, BODY, x, "serif");
-  (second ? [second, d.seller_name, d.buyer_name] : [d.seller_name, d.buyer_name, ""]).forEach((name, i) => {
+  (second ? [second, signs, d.buyer_name] : [signs, d.buyer_name, ""]).forEach((name, i) => {
     const y = 718.5 + i * 13.5;
     for (const [a, b] of [[L, 202], [215, 304], [323, 412], [422, 511]]) rule(a, b, y);
     put(up(name), L, y - 2.5, 202 - L, 9);

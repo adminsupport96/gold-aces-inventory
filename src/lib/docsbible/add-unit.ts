@@ -3,6 +3,7 @@
 import { checkBody, checkBuyingSource, checkFuel, checkMileage, checkSpareKey, checkTrans } from "@/lib/cars/standards";
 import { isBuyingPayment } from "@/lib/cars/buying-payment";
 import { parseMoney } from "@/lib/cars/model";
+import { isCompanyCase } from "@/lib/docs/types";
 import { dateOf, text } from "./normalize";
 
 /** A phone number as the seller gives it (0917 123 4567, +63 917 ...). */
@@ -14,11 +15,12 @@ export const emailOk = (v: string) => v.length <= 120 && /^[^\s@]+@[^\s@]+$/.tes
 /** What the Add a car form must have besides the details (the DocsBot upload does not ask these): how the car is held, which owner sells it and what
  *  the seller was paid (every role that adds cars sees the buying price: addsCars, seesBuyingPrice).
  *  The seller's contact and email are the seller's to give, on the seller's form (19 Dec 2026): Buying does not know them. */
-export function askedOnAddACar(boughtAs: string | undefined, fields: Pick<UnitDetailsInput, "owner_no" | "buying_payment">): Record<string, string> {
+export function askedOnAddACar(boughtAs: string | undefined, fields: Pick<UnitDetailsInput, "owner_no" | "buying_payment" | "company_rep_name">): Record<string, string> {
   return {
     ...(boughtAs ? {} : { bought_as: "Choose how the car is held: Regular, Encumbered, Company, or Company + financed." }),
     ...(fields.owner_no?.trim() ? {} : { owner_no: "Choose the owner: first, second, third or later." }),
     ...(fields.buying_payment ? {} : { buying_payment: "Choose what the seller was paid: Fully paid, Initial payment or Reserved." }),
+    ...(!isCompanyCase(boughtAs) || fields.company_rep_name?.trim() ? {} : { company_rep_name: "Type the full name of who signs for the company." }),
   };
 }
 
@@ -36,6 +38,8 @@ export interface UnitDetailsInput {
   reg_owner_address?: string;
   /** the second registered owner (28 Dec 2026): undefined when the car has one owner; once added, the name is needed */
   co_owner_name?: string; co_owner_address?: string; co_owner_id_type?: string; co_owner_id_no?: string; co_owner_id_expiry?: string;
+  /** who signs for the company that owns the car (28 Dec 2026): sent only when it is under a company */
+  company_rep_name?: string;
   /** the buying side's prices, whole pesos: never the selling prices (the caller drops them for a role that may not see them) */
   buying_price?: string; buying_below_price?: string;
   /** whether the seller is fully paid or the car only reserved (buying-payment.ts), kept to the same roles as the prices */
@@ -107,6 +111,7 @@ export function checkNewUnit(input: UnitDetailsInput, today: string, required: r
       ...(text(input.reg_owner_address) !== null ? { reg_owner_address: upper(input.reg_owner_address, 300) } : {}),
       ...(text(input.seller_id_type) !== null || text(input.seller_id_no) !== null ? { seller_id_type: text(input.seller_id_type)?.slice(0, 60) ?? null, seller_id_no: upper(input.seller_id_no, 60), seller_id_expiry: idExpiry.value ?? null } : {}),
       ...(hasCo ? { co_owner_name: coName, co_owner_address: upper(input.co_owner_address, 300), co_owner_id_type: text(input.co_owner_id_type)?.slice(0, 60) ?? null, co_owner_id_no: upper(input.co_owner_id_no, 60), co_owner_id_expiry: coExpiry.value ?? null } : {}),
+      ...(text(input.company_rep_name) !== null ? { company_rep_name: upper(input.company_rep_name, 160) } : {}),
     },
     prices: { buying_price: pesos.buying_price, buying_below_price: pesos.buying_below_price, buying_payment: payment },
   };

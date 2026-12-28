@@ -1,4 +1,5 @@
 import "server-only";
+import { after } from "next/server";
 import { mobileOf } from "@/lib/buyers/model";
 import { manilaToday } from "@/lib/dates";
 import { PAPER_COLUMNS } from "@/lib/docsbible/marks";
@@ -137,6 +138,12 @@ async function fill(until: number): Promise<BibleResult> {
     await sheetsCall(id(), ":batchUpdate", { method: "POST", body: JSON.stringify({ requests }) });
   }
   return { added: plans.reduce((n, [, p]) => n + p.added, 0), changed: writes.length };
+}
+
+/** After the answer is sent: a car just saved, or its photos, goes on the masterfile at once. A run already going may have read the cars before it, so
+ *  this one comes after. A failure, or another server at it, is made good by the next catch-up. */
+export function refreshBibleSheet(): void {
+  if (bibleSheetOn()) after(async () => { await running?.catch(() => undefined); await writeBibleSheet().catch((e) => console.error(`[bible sheet] ${e instanceof Error ? e.message : "unknown"}`)); });
 }
 
 const EVERY_MS = 60_000;

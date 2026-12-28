@@ -3,6 +3,8 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 // One run of the 2027 masterfile, with Google and the database standing in: what is asked, and above all when nothing is written.
 type Row = Record<string, unknown>;
 const h = vi.hoisted(() => ({ tables: {} as Record<string, Row[]>, broken: "", held: false, freed: 0, today: "2027-01-05", sold: [] as Row[] | Error, posts: [] as { requests: Record<string, unknown>[] }[], sheets: [] as { sheetId: number; title: string }[], values: {} as Record<string, unknown[][]>, calls: 0 }));
+const later = vi.hoisted(() => ({ jobs: [] as (() => Promise<void>)[] }));
+vi.mock("next/server", () => ({ after: (job: () => Promise<void>) => { later.jobs.push(job); } }));
 vi.mock("@/lib/docsbible/review-server", () => ({ docsDb: () => ({ from: (table: string) => {
   let update = false, release = false;
   const q: Record<string, unknown> = { then: (ok: (v: unknown) => unknown) => {
@@ -76,6 +78,17 @@ describe("one run", () => {
     await writeBibleSheet().catch(() => undefined);
     expect(h.posts).toEqual([]);
   });
+});
+
+it("a car saved while a run is going is written right after it, not left for later", async () => {
+  const { refreshBibleSheet, writeBibleSheet } = await fresh();
+  const first = writeBibleSheet(); // reads the cars as they are now
+  await Promise.resolve(); refreshBibleSheet();
+  const job = later.jobs.pop()!();
+  await first; h.tables.docs_units.push({ id: "u2", plate_no: "NEW2222", arrival_date: "2027-01-05", created_at: "2027-01-05", stock_state: "Onhand" });
+  await job;
+  expect(h.posts).toHaveLength(2); expect(JSON.stringify(h.posts[1])).toContain('"stringValue":"NEW2222"');
+  h.today = "2026-12-31"; refreshBibleSheet(); expect(later.jobs).toEqual([]);
 });
 
 it("follows a change at most once a minute, and tries a failure again", async () => {

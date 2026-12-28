@@ -1,5 +1,6 @@
 "use server";
 
+import { refreshBibleSheet } from "@/lib/bible/sheet";
 import { refreshClientsSheet } from "@/lib/clients/sheet";
 import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
@@ -552,6 +553,7 @@ export async function addUnitAction(plate: string, details: unknown, repairs?: u
   const r = { ...added, sheetNote: [sheetNote, listNote, caseNote].filter(Boolean).join(" ") || undefined, boughtBackNote };
   revalidatePath("/documents", "layout");
   refreshClientsSheet(); // the car's seller (CR owner, ID) on the Sellers tab
+  refreshBibleSheet(); // the new car on the 2027 masterfile
   after(() => carAdded(r.plate, [d.data.year_model, d.data.make, d.data.model_variant].filter(Boolean).join(" "), user.id));
   // came back with its OR and CR already checked: nothing else would start its new row on the new units tab
   if (cameBack) after(() => sendWhenReady(r.plate).then(() => undefined, (e) => console.error("new units row:", e instanceof Error ? e.message : e)));
@@ -577,6 +579,7 @@ export async function finishAddAction(plate: string): Promise<Done> {
     const key = normalizePlate(p.data);
     await createAdminClient().from("unit_workflow").update({ scan_notified_at: null }).eq("plate_no", key); // a new batch is announced again
     await afterReading(key).catch(() => undefined);
+    refreshBibleSheet(); // its papers' marks
     revalidatePath(`/documents/${key}`);
     revalidatePath("/documents");
     return { ok: true as const, message: "Done." };

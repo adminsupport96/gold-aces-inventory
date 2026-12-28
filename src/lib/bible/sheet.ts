@@ -1,7 +1,6 @@
 import "server-only";
 import { after } from "next/server";
 import { mobileOf } from "@/lib/buyers/model";
-import { manilaToday } from "@/lib/dates";
 import { PAPER_COLUMNS } from "@/lib/docsbible/marks";
 import { docsDb } from "@/lib/docsbible/review-server";
 import { cells, sheetsCall } from "@/lib/google/sheets";
@@ -11,7 +10,7 @@ import { normalizePlate } from "@/lib/rules/plate";
 import type { SoldRow } from "@/lib/sold/rows";
 import { loadSoldRows, soldSheetOn } from "@/lib/sold/sheet";
 import { allRows } from "@/lib/supabase/select-all";
-import { BIBLE_YEAR, DOCS_COLUMNS, growRequests, headerProblem, letter, MONTH_COLUMNS, MONTH_TABS, setupRequests, TAB, TABS, writeRequest, type Names, type Request } from "./layout";
+import { DOCS_COLUMNS, growRequests, headerProblem, letter, MONTH_COLUMNS, MONTH_TABS, setupRequests, TAB, TABS, writeRequest, type Names, type Request } from "./layout";
 import { docsRows, linkedSales, planDocs, planMonth, type Plan, type Purchase } from "./rows";
 
 // The 2027 masterfile (28 Dec 2026): tabs of the clients sheet (CLIENTS_SHEET_ID, beside Buyers and Sellers, which src/lib/clients/sheet.ts writes)
@@ -21,8 +20,7 @@ import { docsRows, linkedSales, planDocs, planMonth, type Plan, type Purchase } 
 // sold units sheet (read only) for the sales.
 
 const id = () => process.env.CLIENTS_SHEET_ID?.trim() || "";
-/** On from the year's first day: a car sold in the last days of the year before must not be on it. */
-export const bibleSheetOn = () => Boolean(id()) && manilaToday() >= `${BIBLE_YEAR}-01-01`;
+export const bibleSheetOn = () => Boolean(id());
 
 const LOCK = "bible_sheet", HOLD_MS = 120_000;
 /** One run at a time across servers (table app_locks, migration 20261228000400). Null: another server is at it, or there is no lock table yet. */

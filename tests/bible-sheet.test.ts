@@ -2,7 +2,7 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 
 // One run of the 2027 masterfile, with Google and the database standing in: what is asked, and above all when nothing is written.
 type Row = Record<string, unknown>;
-const h = vi.hoisted(() => ({ tables: {} as Record<string, Row[]>, broken: "", held: false, freed: 0, today: "2027-01-05", sold: [] as Row[] | Error, posts: [] as { requests: Record<string, unknown>[] }[], sheets: [] as { sheetId: number; title: string }[], values: {} as Record<string, unknown[][]>, calls: 0 }));
+const h = vi.hoisted(() => ({ tables: {} as Record<string, Row[]>, broken: "", held: false, freed: 0, sold: [] as Row[] | Error, posts: [] as { requests: Record<string, unknown>[] }[], sheets: [] as { sheetId: number; title: string }[], values: {} as Record<string, unknown[][]>, calls: 0 }));
 const later = vi.hoisted(() => ({ jobs: [] as (() => Promise<void>)[] }));
 vi.mock("next/server", () => ({ after: (job: () => Promise<void>) => { later.jobs.push(job); } }));
 vi.mock("@/lib/docsbible/review-server", () => ({ docsDb: () => ({ from: (table: string) => {
@@ -16,7 +16,6 @@ vi.mock("@/lib/docsbible/review-server", () => ({ docsDb: () => ({ from: (table:
   q.eq = () => q; q.lt = () => { release = false; return q; };
   return q;
 } }) }));
-vi.mock("@/lib/dates", () => ({ manilaToday: () => h.today }));
 vi.mock("@/lib/pricelist/status", () => ({ sheetStatuses: async () => null }));
 vi.mock("@/lib/pricelist/sheet", () => ({ readPriceListValues: { clear: () => undefined } }));
 vi.mock("@/lib/sold/sheet", () => ({ soldSheetOn: () => true, loadSoldRows: Object.assign(async () => { if (h.sold instanceof Error) throw h.sold; return h.sold; }, { clear: () => undefined }) }));
@@ -33,7 +32,7 @@ const fresh = async () => { vi.resetModules(); return import("@/lib/bible/sheet"
 const written = () => h.posts.flatMap((p) => p.requests).filter((r) => r.updateCells);
 beforeEach(() => {
   process.env.CLIENTS_SHEET_ID = "clients"; process.env.SOLD_SHEET_ID = "sold"; process.env.PRICELIST_SHEET_ID = "prices";
-  Object.assign(h, { broken: "", held: false, freed: 0, today: "2027-01-05", posts: [], sheets: [], values: {}, calls: 0, sold: [sale({}), sale({ monthKey: "2026-12", plate: "OLD1111" })],
+  Object.assign(h, { broken: "", held: false, freed: 0, posts: [], sheets: [], values: {}, calls: 0, sold: [sale({}), sale({ monthKey: "2026-12", plate: "OLD1111" })],
     tables: { docs_units: [{ id: "u1", plate_no: "ABC1234", arrival_date: "2026-12-20", created_at: "2026-12-20", stock_state: "Reserved" }], docs_units_current: [{ id: "u1" }], folder_files: [], car_earlier_arrivals: [], car_sales: [], buyers: [{ full_name: "JUAN CRUZ", mobile: "09170000001", address: "MANDAUE CITY" }] } });
   vi.spyOn(console, "error").mockImplementation(() => undefined); vi.spyOn(console, "info").mockImplementation(() => undefined);
 });
@@ -68,7 +67,6 @@ describe("one run", () => {
     ["no car was read", () => { h.tables.docs_units = []; }],
     ["the sold units sheet failed", () => { h.sold = new Error("quota"); }],
     ["the sold units sheet came back empty", () => { h.sold = []; }],
-    ["the year has not started", () => { h.today = "2026-12-31"; }],
     ["no sheet is set", () => { process.env.CLIENTS_SHEET_ID = ""; }],
     ["it is the price list", () => { process.env.CLIENTS_SHEET_ID = "prices"; }],
     ["a column was moved", () => { h.sheets = TABS.map((t) => ({ sheetId: t.sheetId, title: t.title })); h.values = { "DOCS 2027": [[], ["", ...DOCS_COLUMNS.map((c) => c.header)]], "JAN 2027": [MONTH_COLUMNS.map((c) => c.header)] }; }],
@@ -88,7 +86,7 @@ it("a car saved while a run is going is written right after it, not left for lat
   await first; h.tables.docs_units.push({ id: "u2", plate_no: "NEW2222", arrival_date: "2027-01-05", created_at: "2027-01-05", stock_state: "Onhand" });
   await job;
   expect(h.posts).toHaveLength(2); expect(JSON.stringify(h.posts[1])).toContain('"stringValue":"NEW2222"');
-  h.today = "2026-12-31"; refreshBibleSheet(); expect(later.jobs).toEqual([]);
+  process.env.CLIENTS_SHEET_ID = ""; refreshBibleSheet(); expect(later.jobs).toEqual([]);
 });
 
 it("follows a change at most once a minute, and tries a failure again", async () => {

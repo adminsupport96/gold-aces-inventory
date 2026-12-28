@@ -35,7 +35,7 @@ async function takeLock(): Promise<{ until: number; release: () => Promise<void>
 
 // ---------------- the app's data ----------------
 
-const UNIT_COLS = ["id", "plate_no", "arrival_date", "created_at", "year_model", "make", "model_variant", "color", "mileage", "trans", "cs_no", "engine_no", "chassis_no", "fuel", "owner_no", "mo_file", "reg_owner_name", "co_owner_name",
+const UNIT_COLS = ["id", "plate_no", "arrival_date", "created_at", "archived_at", "year_model", "make", "model_variant", "color", "mileage", "trans", "cs_no", "engine_no", "chassis_no", "fuel", "owner_no", "mo_file", "reg_owner_name", "co_owner_name",
   "encumbrance", "spare_key", "stock_state", "classification", "bank_source", "buying_source", "or_expiry", ...PAPER_COLUMNS].join(", ");
 type Page = PromiseLike<{ data: Record<string, unknown>[] | null; error: { message: string } | null }>;
 async function read(what: string, page: (from: number, to: number) => unknown): Promise<Record<string, unknown>[]> {
@@ -44,11 +44,12 @@ async function read(what: string, page: (from: number, to: number) => unknown): 
   return data;
 }
 
-/** Every purchase, with its own papers: the car's folder for the latest, the papers kept with it for an earlier one (bought back: the folder starts empty). */
+/** Every purchase, with its own papers: the car's folder for the latest, the papers kept with it for an earlier one (bought back: the folder starts empty).
+ *  A record that left the app counts too, the last one of a plate that has no other. */
 async function loadPurchases(): Promise<Purchase[]> {
   const db = docsDb();
   const [units, files, kept, current] = await Promise.all([
-    read("the cars", (from, to) => db.from("docs_units").select(UNIT_COLS).is("archived_at", null).order("id").range(from, to)),
+    read("the cars", (from, to) => db.from("docs_units").select(UNIT_COLS).order("id").range(from, to)),
     read("the papers", (from, to) => db.from("folder_files").select("plate_no, doc_types").is("archive", null).order("id").range(from, to)),
     read("the earlier papers", (from, to) => db.from("car_earlier_arrivals").select("unit_id, files").not("unit_id", "is", null).order("id").range(from, to)),
     read("the latest arrivals", (from, to) => db.from("docs_units_current").select("id").order("id").range(from, to)),
@@ -56,8 +57,10 @@ async function loadPurchases(): Promise<Purchase[]> {
   const now = new Map<string, string[]>(), before = new Map<string, string[]>(), latest = new Set(current.map((c) => String(c.id)));
   for (const f of files) now.set(String(f.plate_no), [...(now.get(String(f.plate_no)) ?? []), ...((f.doc_types as string[] | null) ?? [])]);
   for (const k of kept) before.set(String(k.unit_id), ((k.files as { doc_types?: string[] | null; archive?: unknown }[] | null) ?? []).filter((f) => !f.archive).flatMap((f) => f.doc_types ?? []));
-  return units.map((u) => ({
-    id: String(u.id), plate: normalizePlate(String(u.plate_no)), arrived: u.arrival_date ? String(u.arrival_date).slice(0, 10) : null, createdAt: String(u.created_at ?? ""),
+  const live = new Set(units.filter((u) => !u.archived_at).map((u) => String(u.plate_no))), left = new Map<string, Record<string, unknown>>();
+  for (const u of units) if (u.archived_at && !live.has(String(u.plate_no)) && !(String(left.get(String(u.plate_no))?.archived_at ?? "") >= String(u.archived_at))) left.set(String(u.plate_no), u);
+  return units.filter((u) => !u.archived_at || left.get(String(u.plate_no)) === u).map((u) => ({
+    gone: !!u.archived_at, id: String(u.id), plate: normalizePlate(String(u.plate_no)), arrived: u.arrival_date ? String(u.arrival_date).slice(0, 10) : null, createdAt: String(u.created_at ?? ""),
     values: u as Record<string, string | null>, types: (latest.has(String(u.id)) ? now.get(String(u.plate_no)) : before.get(String(u.id))) ?? [],
   }));
 }
@@ -97,7 +100,7 @@ async function fill(until: number): Promise<BibleResult> {
   // read again, not from the few seconds these reads are shared for: the change that started this run must be in them
   loadSoldRows.clear(); readPriceListValues.clear();
   const [purchases, sold, statuses, address] = await Promise.all([loadPurchases(), soldSheetOn() ? loadSoldRows() : null, sheetStatuses(), addressFinder()]);
-  if (!purchases.length) throw new Error("no cars were read: nothing written");
+  if (!purchases.some((p) => !p.gone)) throw new Error("no cars were read: nothing written");
   if (sold && !sold.length) throw new Error("no sales were read: nothing written");
 
   // the tabs: the missing ones are made; one the officer renamed is known by its id

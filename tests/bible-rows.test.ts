@@ -52,6 +52,14 @@ describe("DOCS 2027", () => {
     const cars = [car("old", "INN1111", "2026-05-01"), car("new", "NEW1111", "2027-01-02")];
     for (const sales of [null, [sale("X", "2027-01", "Y")]]) expect(docsRows(cars, sales, null).filter((r) => r.belongs).map((r) => r.id)).toEqual(["new"]);
   });
+  it("a car that sold and left the app turns SOLD on its row, one that left with no sale REMOVED; neither is added", () => {
+    const cars = [car("a", "AAA1111", "2026-12-01"), car("b", "BBB1111", "2026-12-02")], sheet = put(DOCS_HEAD, planDocs(DOCS_HEAD, docsRows(cars, [OLD], null), names).writes);
+    const left = cars.map((c) => ({ ...c, gone: true, values: {} })), sales = [OLD, sale("AAA1111", "2027-01", "JUAN")];
+    expect(planDocs(sheet, docsRows(left, sales, null), names).writes).toEqual([{ tab: "docs", row: 2, col: DOCS.status, values: ["SOLD"] }, { tab: "docs", row: 3, col: DOCS.status, values: ["REMOVED"] }]);
+    expect([...linkedSales(sales.slice(1), left).values()]).toEqual(["a"]); // PAPER STATUS still follows its transfer
+    expect(planDocs(DOCS_HEAD, docsRows(left, sales, null), names).added).toBe(0);
+    expect(planDocs(sheet, docsRows(left, null, null), names).writes).toEqual([]);
+  });
   it("names both owners, and only the company of a company's car; text stays text", () => {
     const [two, firm] = docsRows([car("a", "AAA1111", "2027-01-01", { reg_owner_name: "=JUAN CRUZ", co_owner_name: "MARIA SANTOS", engine_no: "1E5", mileage: "62,000", or_expiry: "2027-08-01" }), car("b", "BBB1111", "2027-01-02", { reg_owner_name: "ABC TRADING CORP.", company_rep_name: "BEN" })], [OLD], null).map((r) => r.cells);
     expect(two[d("OWNER")]).toBe("=JUAN CRUZ / MARIA SANTOS"); expect(firm[d("OWNER")]).toBe("ABC TRADING CORP.");

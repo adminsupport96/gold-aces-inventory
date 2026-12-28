@@ -64,7 +64,7 @@ function viewFormula(kind: Tab["kind"], names: Names): string {
   if (kind === "link") return `=IFERROR(FILTER(${stacked(names, [MONTH.link, MONTH.transfer])},${stacked(names, [MONTH.link])}<>""),"")`;
   if (kind === "done") return `=IFERROR(FILTER(${stacked(names, DONE_FROM.map((h) => at(MONTH_COLUMNS, h)))},${stacked(names, [MONTH.transfer])}="TRANSFERRED"),"")`;
   const d = q(names.docs), last = letter(DOCS_COLUMNS.length - 1), status = letter(DOCS.status);
-  return `=IFERROR(FILTER(${d}B3:${last},${d}A3:A<>"",${d}${status}3:${status}<>"SOLD",${d}${status}3:${status}<>"SHIPPED"),"")`;
+  return `=IFERROR(FILTER(${d}B3:${last},${d}A3:A<>"",${d}${status}3:${status}<>"SOLD",${d}${status}3:${status}<>"SHIPPED",${d}${status}3:${status}<>"REMOVED"),"")`;
 }
 
 // ---------------- the requests ----------------

@@ -15,9 +15,12 @@ const day = (v: unknown) => /^\d{4}-\d{2}-\d{2}/.exec(text(v))?.[0] ?? null;
 /** A date as Google Sheets counts it: days since 30 December 1899. */
 export const serial = (v: unknown): Cell => { const d = day(v); return d ? Math.round(Date.parse(`${d}T00:00:00Z`) / 86_400_000) + 25_569 : ""; };
 
-/** One purchase: a car record that is not archived (docs_units), with the paper types of ITS OWN folder. */
-export interface Purchase { id: string; plate: string; arrived: string | null; createdAt: string; values: Record<string, string | null>; types: string[] }
+/** One purchase: a car record (docs_units), with the paper types of ITS OWN folder. `gone`: its record left the app (the price list mirror takes out a
+ *  sold car with no papers): never added, but a row it already has still turns SOLD. */
+export interface Purchase { id: string; plate: string; arrived: string | null; createdAt: string; gone?: boolean; values: Record<string, string | null>; types: string[] }
 type Wanted = (Cell | undefined)[];
+/** What left: a sale off the sold units sheet, a car off the app with no sale. */
+const REMOVED = "REMOVED";
 
 /** Each plate's purchases, the first one first (no date: before the dated ones). */
 export function byPlate(purchases: Purchase[]): Map<string, Purchase[]> {
@@ -44,6 +47,11 @@ export function docsRows(purchases: Purchase[], sales: SoldRow[] | null, statuse
   const knowsBefore = !!sales?.some((s) => s.monthKey < START.slice(0, 7));
   const ordered = [...plates.values()].flat().sort((a, b) => (a.arrived ?? "").localeCompare(b.arrived ?? "") || a.createdAt.localeCompare(b.createdAt));
   return ordered.map((p) => {
+    if (p.gone) { // only its status: the rest of the row stays as it was
+      const cells: Wanted = Array.from({ length: DOCS_COLUMNS.length });
+      cells[DOCS.status] = sales ? (sold.has(p.id) ? "SOLD" : REMOVED) : undefined;
+      return { id: p.id, belongs: false, cells };
+    }
     const latest = plates.get(p.plate)!.at(-1) === p, mine = sold.get(p.id) ?? [], state = p.values.stock_state;
     const status = latest ? statuses?.get(p.plate)?.state ?? state : mine.length ? "Sold" : state;
     const soldThisYear = mine.some((s) => s.monthKey >= START.slice(0, 7));
@@ -82,7 +90,6 @@ export function linkedSales(sales: SoldRow[], purchases: Purchase[]): Map<SoldRo
 }
 
 const buyerKey = (v: unknown) => text(v).toUpperCase();
-const REMOVED = "REMOVED";
 
 function monthCells({ sale: s, address, link }: MonthSale): Wanted {
   const out: Wanted = Array.from({ length: MONTH_COLUMNS.length });

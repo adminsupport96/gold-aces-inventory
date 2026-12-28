@@ -20,10 +20,11 @@ export const requiredFor = (classification: string | null | undefined): string[]
 
 type Values = Record<string, string | null>;
 
-/** The row with every paper box filled in by the rule above. `types` are the paper types found in the car's folder. */
-export function finishMarks(values: Values, types: Iterable<string>): Values {
-  const found = new Set<string>();
-  for (const t of types) { const c = TYPE_COLUMN[t]; if (c) found.add(c); }
+/** The row with every paper box filled in by the rule above. `types` are the paper types found in the car's folder. `coOwner`: two owners, so the ID box needs both IDs. */
+export function finishMarks(values: Values, types: Iterable<string>, coOwner = false): Values {
+  const all = new Set(types), found = new Set<string>();
+  for (const t of all) { const c = TYPE_COLUMN[t]; if (c) found.add(c); }
+  if (coOwner && !all.has("co_owner_id")) found.delete("sellers_id");
   const need = requiredFor(values.classification);
   const out = { ...values };
   for (const col of PAPER_COLUMNS) {

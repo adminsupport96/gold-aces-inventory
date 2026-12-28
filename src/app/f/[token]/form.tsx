@@ -6,7 +6,7 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { NativeSelect } from "@/components/ui/native-select";
-import { NAME, needsName, needsPayee, PAYEE, WHO, WHO_KEYS, type AboutAnswers, type SellerKey, type WhoAnswers } from "@/lib/docs/seller";
+import { CO_KEYS, type CoAnswers, type CoKey, NAME, needsName, needsPayee, PAYEE, WHO, WHO_KEYS, type AboutAnswers, type SellerKey, type WhoAnswers } from "@/lib/docs/seller";
 import { idExpires } from "@/lib/docs/seller-id";
 import { IdTypeField } from "@/app/(app)/documents/add/seller-id";
 import { sendSellerAnswersAction } from "./actions";
@@ -21,12 +21,16 @@ const BOX: Record<SellerKey, [string, React.InputHTMLAttributes<HTMLInputElement
   email: ["Email address", { type: "email", inputMode: "email", maxLength: 120, autoComplete: "email" }],
 };
 
+const CO_BOX = { ...BOX, name: ["Full name", { maxLength: NAME.max, autoCapitalize: "characters" }], address: ["Home address", { maxLength: 300 }] } as Record<CoKey, (typeof BOX)[SellerKey]>;
+
 type YesNoKey = "casaMaintained"; // the EV questions are for staff only (About the car), not the seller (21 Dec 2026)
 
-export function SellerAnswersForm({ token, asked, start, about: aboutStart, who: whoStart }: { token: string; asked: SellerKey[]; start: Partial<Record<SellerKey, string>>; about: AboutAnswers; who: WhoAnswers }) {
+export function SellerAnswersForm({ token, asked, start, about: aboutStart, who: whoStart, co: coStart, coKnown }: { token: string; asked: SellerKey[]; start: Partial<Record<SellerKey, string>>; about: AboutAnswers; who: WhoAnswers; co: CoAnswers | null; /** saved already: only Buying removes them */ coKnown: boolean }) {
   const [d, setD] = useState<Partial<Record<SellerKey, string>>>(Object.fromEntries(asked.map((k) => [k, start[k] ?? ""])));
   const [about, setAbout] = useState<AboutAnswers>(aboutStart);
   const [who, setWho] = useState<WhoAnswers>(whoStart);
+  const [co, setCo] = useState<CoAnswers | null>(coStart); // the second registered owner, when there is one
+  const [coErrors, setCoErrors] = useState<Partial<Record<CoKey, string>>>({});
   const set = (patch: AboutAnswers) => setAbout((a) => ({ ...a, ...patch }));
   // yes / no questions about the car
   const yn = (k: YesNoKey, label: string) => (
@@ -49,9 +53,9 @@ export function SellerAnswersForm({ token, asked, start, about: aboutStart, who:
   const [busy, go] = useTransition();
   if (sent) return <p className="rounded-lg bg-muted p-4 text-sm" role="status">Thank you. We received your details. You can hand the device back now.</p>;
   const send = () => go(async () => {
-    const r = await sendSellerAnswersAction(token, { ...d, about, who });
+    const r = await sendSellerAnswersAction(token, { ...d, about, who, co });
     if (r.ok) { setSent(true); return; }
-    setErrors(r.errors ?? {}); setMessage(r.message);
+    setErrors(r.errors ?? {}); setCoErrors(r.coErrors ?? {}); setMessage(r.message);
   });
   return (
     <form className="space-y-5" onSubmit={(e) => { e.preventDefault(); send(); }}>
@@ -77,6 +81,21 @@ export function SellerAnswersForm({ token, asked, start, about: aboutStart, who:
             {errors[k] && <p id={`f-${k}-err`} className="text-xs text-destructive">{errors[k]}</p>}
           </div>
         ))}
+        <label className="flex cursor-pointer items-center gap-2 text-sm font-medium">
+          <input type="checkbox" checked={!!co} disabled={coKnown} onChange={(e) => setCo(e.target.checked ? {} : null)} className="size-4 accent-primary" /> The car has a second registered owner
+        </label>
+        {co && <>
+          <h2 className="pt-2 text-base font-semibold">The second owner</h2>
+          {CO_KEYS.map((k) => k === "idType" ? (
+            <IdTypeField key={k} idPrefix="f-co" label={CO_BOX[k][0]} value={co[k] ?? ""} error={coErrors[k]} onChange={(t) => setCo({ ...co, idType: t })} />
+          ) : k === "idExpiry" && !idExpires(co.idType || "Others") ? null : (
+            <div key={k} className="space-y-1.5">
+              <Label htmlFor={`f-co-${k}`}>{CO_BOX[k][0]}</Label>
+              <Input id={`f-co-${k}`} value={co[k] ?? ""} required={k === "name"} onChange={(e) => setCo({ ...co, [k]: e.target.value })} aria-invalid={!!coErrors[k] || undefined} aria-describedby={coErrors[k] ? `f-co-${k}-err` : undefined} {...CO_BOX[k][1]} autoComplete="off" />
+              {coErrors[k] && <p id={`f-co-${k}-err`} className="text-xs text-destructive">{coErrors[k]}</p>}
+            </div>
+          ))}
+        </>}
         <h2 className="pt-4 text-base font-semibold">About the car</h2>
         {yn("casaMaintained", "Was it maintained at the casa (the dealer)?")}
         {about.casaMaintained === "yes" && <>{txt("casaWhen", "When was the last casa maintenance?", 60, "e.g. March 2026, 45,000 km")}{txt("casaWhere", "At which casa?", 100, "e.g. Toyota Quezon Ave")}</>}

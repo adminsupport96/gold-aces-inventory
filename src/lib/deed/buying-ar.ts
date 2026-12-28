@@ -68,16 +68,16 @@ export function fit(t: string, x: number, y: number, max: number, size: number, 
   ops.push({ t: v, x: center ? x + Math.max(0, max - w(v, s, "fill")) / 2 : x, y, size: s, font: "fill" });
 }
 
-/** The form's ops, and `dropped`: breakdown lines that did not fit in the box (not printed). */
-export function arLayout(d: ArInput, w: ArWidth = roughArWidth): { ops: ArOp[]; dropped: number } {
+/** The form's ops, and `dropped`: breakdown lines that did not fit in the box (not printed). `two`: both owners sign, each on their own line. */
+export function arLayout(d: ArInput, w: ArWidth = roughArWidth, two = false): { ops: ArOp[]; dropped: number } {
   const ops: ArOp[] = [];
   const title = "ACKNOWLEDGMENT RECEIPT";
   ops.push({ t: title, x: (AR_PAGE.width - w(title, 12, "serifBold")) / 2, y: 100, size: 12, font: "serifBold" });
 
-  let y = paragraph(["This is to acknowledge that I,", { v: d.received_by, min: 190 }, "received a total amount of", { v: amountLine(d.amount, d.method), min: 330 },
+  let y = paragraph([`This is to acknowledge that ${two ? "we" : "I"},`, { v: d.received_by, min: 190 }, "received a total amount of", { v: amountLine(d.amount, d.method), min: 330 },
     "payment from", { v: d.from, min: 190 }, "as proof for paying the", { v: d.paying_for, min: 120 }, "for the unit with the following details:"], 145, 36, w, ops);
 
-  y += 45;
+  y += two ? 34 : 45; // the second signature's room
   const rows: [string, string][] = [["Make / Type", d.make_type], ["Motor No.", d.motor_no], ["Serial No.", d.serial_no], ["Color", d.color], ["Plate No.", d.plate_no]];
   for (const [label, v] of rows) {
     ops.push({ t: label, x: 180, y, size: 11, font: "sansBold" }, { t: ":", x: 318, y, size: 11, font: "sansBold" }, { x1: 324, y1: y + 2.5, x2: 500, y2: y + 2.5 });
@@ -88,13 +88,14 @@ export function arLayout(d: ArInput, w: ArWidth = roughArWidth): { ops: ArOp[]; 
   const m = /^(\d{4})-(\d{2})-(\d{2})$/.exec(d.date.trim());
   y = paragraph(["Received this", { v: m ? ordinal(+m[3]) : "", min: 40 }, "day of", { v: m ? MONTHS[+m[2] - 1] : "", min: 110 }, ",", { v: m ? m[1] : "", min: 36 }, `in ${clean(d.place) || "____________"}`], y + 20, 0, w, ops);
 
-  y += 52;
+  y += two ? 38 : 52;
   ops.push({ t: "RECEIVED BY:", x: LEFT, y, size: 11, font: "serif" }, { t: "RELEASED BY:", x: 340, y, size: 11, font: "serif" });
-  y += 48;
+  y += two ? 38 : 48;
+  if (two) { ops.push({ x1: LEFT, y1: y, x2: LEFT + 182, y2: y }); y += 34; }
   for (const x of [LEFT, 340]) ops.push({ x1: x, y1: y, x2: x + 182, y2: y }, { t: "Signature over Printed Name/Date", x: x + 14, y: y + 14, size: 11, font: "serif" });
 
-  y += 58;
-  const mid = 310, bottom = Math.max(y + 130, 740);
+  y += two ? 40 : 58;
+  const mid = 310, bottom = two ? 756 : Math.max(y + 130, 740);
   ops.push({ t: "BREAKDOWN:", x: LEFT, y, size: 11, font: "sansBold" }, { x1: LEFT, y1: y + 6, x2: RIGHT, y2: y + 6 }, { x1: mid, y1: y - 6, x2: mid, y2: bottom + 6 },
     { x1: LEFT, y1: bottom - 14, x2: RIGHT, y2: bottom - 14 }, { t: "TOTAL", x: LEFT, y: bottom, size: 11, font: "sansBold" });
   const lines = d.breakdown.split("\n").map((l) => l.trim()).filter(Boolean);

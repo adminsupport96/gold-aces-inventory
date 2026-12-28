@@ -14,6 +14,8 @@ export const FIELDS: Record<string, [number, number, number, number, number?]> =
   make_type: [288.0, 433.4, 382.5, 10.7], motor_no: [288.0, 433.4, 397.2, 10.7],
   serial_no: [288.0, 433.4, 411.8, 10.7], color: [288.0, 433.4, 425.0, 10.7], plate_no: [288.0, 433.4, 437.7, 10.7],
   ack_name_1: [67.0, 215.5, 851.6, 9.0, 288.0], ack_cei_1: [292.5, 529.0, 851.6, 9.0, 566.0],
+  // a co-owner goes in the room above the vendor's line, and above their row of the notary's part (28 Dec 2026)
+  vendor2_name: [67.0, 281.5, 151.2, 10.7], ack_name_1b: [67.0, 215.5, 840.2, 9.0, 288.0], ack_cei_1b: [292.5, 529.0, 840.2, 9.0, 566.0],
   ack_name_2: [67.0, 215.5, 863.8, 9.0, 288.0], ack_cei_2: [292.5, 529.0, 863.8, 9.0, 566.0],
 };
 /** The price runs over two blanks: after "PESOS:", then the line below, each part centered on its blank (22 Dec 2026). */
@@ -25,10 +27,12 @@ export interface DeedInput {
   place: string; vendor_name: string; vendor_address: string; vendor_cei: string;
   vendee_name: string; vendee_address: string; vendee_cei: string; price: string;
   make_type: string; motor_no: string; serial_no: string; color: string; plate_no: string;
+  /** the co-owner, when the car has two owners; left out otherwise, and then never counted as blank */
+  vendor2_name?: string; vendor2_cei?: string;
 }
 export const DEED_LABELS: Record<keyof DeedInput, string> = {
   place: "Place", vendor_name: "Seller name", vendor_address: "Seller address", vendor_cei: "Seller ID", vendee_name: "Buyer name", vendee_address: "Buyer address",
-  vendee_cei: "Buyer ID", price: "Price", make_type: "Make / Type", motor_no: "Motor No.", serial_no: "Serial No.", color: "Color", plate_no: "Plate No.",
+  vendor2_name: "Co-owner name", vendor2_cei: "Co-owner ID", vendee_cei: "Buyer ID", price: "Price", make_type: "Make / Type", motor_no: "Motor No.", serial_no: "Serial No.", color: "Color", plate_no: "Plate No.",
 };
 
 const words = (...xs: (string | null | undefined)[]) => xs.map((x) => (x ?? "").trim()).filter(Boolean).join(" ");
@@ -73,7 +77,7 @@ export const clean = (s: string) => (s || "").replace(/[‘’]/g, "'").replace(
 
 /** The text of each blank, in capitals as it prints. */
 export function deedValues(d: DeedInput): Record<string, string> {
-  const up = (s: string) => clean(s).toUpperCase();
+  const up = (s: string | undefined) => clean(s ?? "").toUpperCase();
   const a = parsePrice(d.price);
   const v: Record<string, string> = {
     place: up(d.place), vendor_name: up(d.vendor_name), vendor_address: up(d.vendor_address), vendee_name: up(d.vendee_name), vendee_address: up(d.vendee_address),
@@ -82,6 +86,8 @@ export function deedValues(d: DeedInput): Record<string, string> {
     ack_cei_1: up(d.vendor_cei), ack_cei_2: up(d.vendee_cei),
   };
   v.ack_name_1 = v.vendor_name; v.ack_name_2 = v.vendee_name;
+  v.ack_name_1b = up(d.vendor2_name); v.ack_cei_1b = up(d.vendor2_cei);
+  v.vendor2_name = v.ack_name_1b && `${v.ack_name_1b} AND`; // read down: the co-owner AND the owner
   return v;
 }
 
@@ -128,6 +134,6 @@ export function deedLayout(d: DeedInput, width: Width = roughWidth, open: (keyof
   const texts: DeedLayout["texts"] = [], fits: DeedLayout["fits"] = {};
   for (const key of Object.keys(FIELDS)) { const t = v[key]; if (!t) continue; const L = layout(key, t, width); fits[key] = L; texts.push({ t, x: L.x, y: L.y, size: L.size }); }
   if (v.price) { const P = priceLayout(v.price, width); fits.price = P; for (const p of P.parts) texts.push({ t: p.t, x: p.x, y: p.y, size: P.size }); }
-  const missing = (Object.keys(DEED_LABELS) as (keyof DeedInput)[]).filter((k) => !open.includes(k)).filter((k) => !clean(d[k]) || (k === "price" && !parsePrice(d.price)));
+  const missing = (Object.keys(DEED_LABELS) as (keyof DeedInput)[]).filter((k) => !open.includes(k)).filter((k) => d[k] !== undefined && !clean(d[k]) || (k === "price" && !parsePrice(d.price)));
   return { texts, fits, missing, tooLong: Object.keys(fits).filter((k) => fits[k].over) };
 }

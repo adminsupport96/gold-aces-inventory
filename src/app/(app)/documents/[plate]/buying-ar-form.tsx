@@ -24,7 +24,8 @@ export function BuyingArForm({ plate, initial, receivers }: { plate: string; ini
   const width = usePaperWidth();
   const [status, setStatus] = useState<{ ok: boolean; text: string } | null>(null);
 
-  const L = useMemo(() => arLayout(d, width), [d, width]);
+  const two = named === "owner" && receivers.two;
+  const L = useMemo(() => arLayout(d, width, two), [d, width, two]);
   const set = (k: keyof ArInput, v: string) => setEdits((e) => ({ ...e, [k]: v }));
 
   // the name of the one picked, over what was typed for the other
@@ -33,7 +34,7 @@ export function BuyingArForm({ plate, initial, receivers }: { plate: string; ini
   async function download() {
     setStatus({ ok: true, text: "Preparing the file…" });
     try {
-      await downloadPaper(AR_PAGE, (w) => arLayout(d, w).ops, "Acknowledgment Receipt", arFileName(plate, d.date || new Date().toISOString().slice(0, 10)));
+      await downloadPaper(AR_PAGE, (w) => arLayout(d, w, two).ops, "Acknowledgment Receipt", arFileName(plate, d.date || new Date().toISOString().slice(0, 10)));
       setStatus({ ok: true, text: "Saved. Print it on short bond (Letter) at Actual size / 100%." });
     } catch (e) { setStatus({ ok: false, text: `Could not make the file. ${e instanceof Error ? e.message : ""}` }); }
   }
@@ -52,7 +53,7 @@ export function BuyingArForm({ plate, initial, receivers }: { plate: string; ini
         <fieldset className="space-y-3"><legend className="mb-2 text-xs font-medium tracking-wide text-muted-foreground uppercase">The payment</legend>
           <div className="grid gap-3 sm:grid-cols-2"><div className="space-y-1">
             <Label htmlFor="ar-named">Who receives the money</Label>
-            <NativeSelect id="ar-named" value={named} onChange={(e) => pick(e.target.value as "owner" | "other")}><option value="owner">The owner{receivers.owner && `: ${receivers.owner}`}</option><option value="other">Someone else{receivers.payee && `: ${receivers.payee}`}</option></NativeSelect>
+            <NativeSelect id="ar-named" value={named} onChange={(e) => pick(e.target.value as "owner" | "other")}><option value="owner">{receivers.two ? "Both owners" : "The owner"}{receivers.owner && `: ${receivers.owner}`}</option><option value="other">Someone else{receivers.payee && `: ${receivers.payee}`}</option></NativeSelect>
           </div>{box("received_by")}</div>
           <div className="grid gap-3 sm:grid-cols-2">{box("amount", "pesos")}<div className="space-y-1">
             <Label htmlFor="ar-method">{LABELS.method}</Label>

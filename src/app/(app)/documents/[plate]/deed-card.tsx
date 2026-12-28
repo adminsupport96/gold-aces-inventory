@@ -7,7 +7,7 @@ import type { Transfer } from "@/lib/transfers/model";
 import { formatPlate } from "@/lib/cars/standards";
 import { deedCarLines, type DeedInput } from "@/lib/deed/layout";
 import { loadSeller } from "@/lib/docs/seller-server";
-import { withAnswers } from "@/lib/docs/seller";
+import { bothAddresses, vendorNames, withAnswers } from "@/lib/docs/seller";
 import { idLine } from "@/lib/deed/seller-sheet";
 import { buyerByName } from "@/lib/buyers/server";
 import { buyerIdLine } from "@/lib/buyers/model";
@@ -29,16 +29,19 @@ export async function DeedCard({ car, sale }: { car: Car; sale: Transfer | null 
   ]);
   const unit = record?.values ?? {};
   const s = seller ? withAnswers(seller.start, seller.answers) : null;
+  // two owners (28 Dec 2026): both names and both IDs on the vendor's side
+  const co = seller?.co ?? null, [owner, second] = vendorNames(s?.name ?? "", co?.name);
   // the buyer's ID as read from its photo in the OUT documents (a person checks it against the ID before printing)
   const id = car.files.filter((f) => f.doc_types.includes("buyer_id")).flatMap((f) => detectionsOf(f.details) ?? []).find((d) => d.documentNumber);
   const initial: DeedInput = {
-    place: "", vendor_name: s?.name ?? "", vendor_address: s?.address ?? "", vendor_cei: s ? idLine(s) : "",
+    place: "", vendor_name: owner, vendor_address: bothAddresses(s?.address ?? "", co?.address), vendor_cei: s ? idLine(s) : "",
+    ...(second ? { vendor2_name: second } : {}), ...(co ? { vendor2_cei: idLine(co) } : {}),
     vendee_name: sale?.buyer ?? "", vendee_address: sale?.address || buyer?.address || "",
     vendee_cei: id ? join(id.idType, "No.", id.documentNumber) : buyer ? buyerIdLine(buyer) : "",
     price: sale?.agreedPrice ? String(sale.agreedPrice) : "",
     ...deedCarLines(unit, formatPlate(car.folder.plate_no), sale ?? {}),
   };
-  const noSeller = !s?.name;
+  const noSeller = !owner;
   return (
     <FoldCard id="deed" icon={<FileText />} tint="bg-violet-600" title="Deed of sale to the buyer" wide>
       <CardContent className="space-y-4">

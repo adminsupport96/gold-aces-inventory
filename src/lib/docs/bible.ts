@@ -35,6 +35,8 @@ export interface BibleInput {
   present: ReadonlySet<string>;
   /** what the sheet shows now for this unit, by field (blank when empty) */
   current: Partial<Record<DocsField, string>>;
+  /** the car has two registered owners */
+  coOwner?: boolean;
 }
 
 const has = (i: BibleInput, ...types: string[]) => types.some((t) => i.present.has(t));
@@ -48,7 +50,7 @@ export function desiredValues(i: BibleInput): Partial<Record<Exclude<DocsField, 
     cr: want(has(i, "certificate_of_registration"), true),
     or: want(has(i, "official_receipt"), true),
     deed: want(has(i, "deed_owner_to_dealer", "deed_company"), true), // never N/A by itself: that would overwrite a Yes the staff typed
-    sellers_id: want(has(i, "owner_id", "representative_id"), true),
+    sellers_id: want(has(i, "owner_id", "representative_id") && (!i.coOwner || has(i, "co_owner_id")), true), // two owners: both IDs
     sec_cert: want(has(i, "secretary_certificate"), secretary),
     sec_ids: want(has(i, "secretary_id"), secretary),
     boards_reso: want(has(i, "board_resolution"), c === "company"),

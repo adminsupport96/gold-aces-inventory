@@ -40,9 +40,10 @@ export function IdTypeField({ idPrefix, value, onChange, label = "ID type", erro
 /**
  * The seller's ID (the owner, 21 Dec 2026): its type is chosen first, then a photo of its front, and of its back when it has one; its number and
  * its expiry. The front's photo is read for that type to fill the empty boxes, to give the holder's name (into the CR owner's box when empty)
- * and to say whether it names the CR's owner.
+ * and to say whether it names the CR's owner. `co`: the co-owner's, with their name to type (`crOwner` is then that name).
  */
-export function SellerId({ value, onChange, photos, onPhotos, crOwner, onOwnerName, address, onAddress }: { value: SellerIdValue; onChange: (v: SellerIdValue) => void; photos: Partial<Record<IdSide, File>>; onPhotos: (p: Partial<Record<IdSide, File>>) => void; crOwner: string; onOwnerName: (name: string, /** the CR may have filled the box while the ID was read: it stays */ onlyIfEmpty?: boolean) => void; address: string; onAddress: (address: string) => void }) {
+export function SellerId({ co, value, onChange, photos, onPhotos, crOwner, onOwnerName, address, onAddress }: { co?: { error?: string; onRemove: () => void }; value: SellerIdValue; onChange: (v: SellerIdValue) => void; photos: Partial<Record<IdSide, File>>; onPhotos: (p: Partial<Record<IdSide, File>>) => void; crOwner: string; onOwnerName: (name: string, /** the CR may have filled the box while the ID was read: it stays */ onlyIfEmpty?: boolean) => void; address: string; onAddress: (address: string) => void }) {
+  const p = co ? "co-" : "", whose = co ? "the co-owner" : "the CR's owner";
   const [camera, setCamera] = useState<IdSide | null>(null);
   const [chosen, setChosen] = useState(!!value.seller_id_type); // Others with its name not typed yet still counts as chosen
   const [read, setRead] = useState<{ busy: boolean; note: string | null; name: string | null; /** the CR owner's box holds this name: it was empty, and follows a correction here */ ownerFilled?: boolean; nameCut?: boolean; nameMatches: boolean | null }>({ busy: false, note: null, name: null, nameMatches: null });
@@ -84,28 +85,32 @@ export function SellerId({ value, onChange, photos, onPhotos, crOwner, onOwnerNa
   return (
     <div className={cn("space-y-3 text-sm", CARD)}>
       <CameraCapture open={camera !== null} onOpenChange={(o) => { if (!o) setCamera(null); }} title={camera === "back" ? "Back of the ID" : "Front of the ID"} hint="The whole ID in the frame, flat and well lit." onPhoto={(f) => { if (camera) choose(camera, f); }} />
-      <p className="font-medium"><Title tint="bg-indigo-600" icon={<IdCard />}>Seller&apos;s ID</Title></p>
+      <p className="font-medium"><Title tint="bg-indigo-600" icon={<IdCard />}>{co ? "Co-owner" : "Seller's ID"}</Title></p>
+      {co && <div className="space-y-1.5"><Label htmlFor="u-co_owner_name">Co-owner&apos;s full name *</Label>
+        <Input id="u-co_owner_name" maxLength={160} autoComplete="off" autoCapitalize="characters" value={crOwner} aria-invalid={!!co.error || undefined} onChange={(e) => { const v = e.target.value; onOwnerName(v); setRead((r) => ({ ...r, nameMatches: r.name && v.trim() ? sameName(r.name, v) : null })); }} />
+        {co.error && <p className="text-xs text-destructive">{co.error}</p>}
+        <button type="button" className="text-xs underline underline-offset-2" onClick={co.onRemove}>Remove the co-owner</button></div>}
       <p className="text-xs text-muted-foreground">Choose the ID type, then add the front, and the back if it has one.</p>
-      <div className="grid gap-4 sm:grid-cols-2"><IdTypeField idPrefix="u-seller" value={value.seller_id_type} onChange={(t, picked) => { setChosen(picked); set("seller_id_type", t); }} /></div>
+      <div className="grid gap-4 sm:grid-cols-2"><IdTypeField idPrefix={`${p}u-seller`} value={value.seller_id_type} onChange={(t, picked) => { setChosen(picked); set("seller_id_type", t); }} /></div>
       {chosen && <>
       <div className="grid min-w-0 gap-3 sm:grid-cols-2">
         {SIDES.map(([side, label]) => (
-          <PhotoSlot key={side} id={`id-${side}`} title={label} what={`photo of the ID's ${side}`} file={photos[side]} busy={read.busy} first={side === "front"} onFile={(f) => choose(side, f)} onCamera={() => setCamera(side)}
+          <PhotoSlot key={side} id={`${p}id-${side}`} title={label} what={`photo of the ${co ? "co-owner's " : ""}ID's ${side}`} file={photos[side]} busy={read.busy} first={side === "front"} onFile={(f) => choose(side, f)} onCamera={() => setCamera(side)}
             onRemove={() => { const { [side]: _gone, ...rest } = photos; void _gone; onPhotos(rest); }} />
         ))}
       </div>
       {read.busy && <p className="flex items-center gap-2 text-xs text-muted-foreground" role="status"><Loader2 className="size-3.5 animate-spin" aria-hidden /> Reading the ID...</p>}
       {read.note && !read.busy && <p className="text-xs" role="status">{read.note}</p>}
       {read.note && !read.busy && <div className="grid gap-4 sm:grid-cols-2">
-        <div className="space-y-1.5"><Label htmlFor="u-id_name">Name on the ID</Label><Input id="u-id_name" maxLength={160} autoComplete="off" autoCapitalize="characters" value={read.name ?? ""} onChange={(e) => editName(e.target.value)} /></div>
-        <div className="space-y-1.5"><Label htmlFor="u-id_address">Address on the ID</Label><Input id="u-id_address" maxLength={300} autoComplete="off" autoCapitalize="characters" value={address} onChange={(e) => onAddress(e.target.value)} /><p className="text-xs text-muted-foreground">Saved as the owner&apos;s address when the CR gives none.</p></div>
+        {!co && <div className="space-y-1.5"><Label htmlFor="u-id_name">Name on the ID</Label><Input id="u-id_name" maxLength={160} autoComplete="off" autoCapitalize="characters" value={read.name ?? ""} onChange={(e) => editName(e.target.value)} /></div>}
+        <div className="space-y-1.5"><Label htmlFor={`${p}u-id_address`}>Address on the ID</Label><Input id={`${p}u-id_address`} maxLength={300} autoComplete="off" autoCapitalize="characters" value={address} onChange={(e) => onAddress(e.target.value)} /><p className="text-xs text-muted-foreground">{co ? "Saved as the co-owner's address." : "Saved as the owner's address when the CR gives none."}</p></div>
       </div>}
       {read.nameCut && !read.busy && <p className="flex gap-1.5 rounded-md bg-amber-50 p-2 text-xs text-amber-900 dark:bg-amber-500/10 dark:text-amber-200" role="alert"><CircleAlert className="mt-0.5 size-3.5 shrink-0" aria-hidden /> Glare hides part of the name. Take the front again away from the light, or check the name against the ID.</p>}
-      {read.nameMatches === true && <p className="flex items-center gap-1.5 text-xs text-emerald-800 dark:text-emerald-300"><Check className="size-3.5" aria-hidden /> The ID names the CR&apos;s owner ({crOwner}).</p>}
-      {read.nameMatches === false && <p className="flex gap-1.5 rounded-md bg-amber-50 p-2 text-xs text-amber-900 dark:bg-amber-500/10 dark:text-amber-200" role="alert"><CircleAlert className="mt-0.5 size-3.5 shrink-0" aria-hidden /> This ID may not be the CR owner&apos;s ({crOwner}). The seller must be the registered owner: check the name.</p>}
+      {read.nameMatches === true && <p className="flex items-center gap-1.5 text-xs text-emerald-800 dark:text-emerald-300"><Check className="size-3.5" aria-hidden /> The ID names {whose} ({crOwner}).</p>}
+      {read.nameMatches === false && <p className="flex gap-1.5 rounded-md bg-amber-50 p-2 text-xs text-amber-900 dark:bg-amber-500/10 dark:text-amber-200" role="alert"><CircleAlert className="mt-0.5 size-3.5 shrink-0" aria-hidden /> This ID may not name {whose} ({crOwner}).{co ? "" : " The seller must be the registered owner."} Check the name.</p>}
       <div className="grid gap-4 sm:grid-cols-2">
-        <div className="space-y-1.5"><Label htmlFor="u-seller_id_no">ID number</Label><Input id="u-seller_id_no" maxLength={60} autoComplete="off" autoCapitalize="characters" value={value.seller_id_no} onChange={(e) => set("seller_id_no", e.target.value)} /></div>
-        {idExpires(value.seller_id_type || OTHER_ID) && <div className="space-y-1.5"><Label htmlFor="u-seller_id_expiry">Expires</Label><Input id="u-seller_id_expiry" type="date" value={value.seller_id_expiry} onChange={(e) => set("seller_id_expiry", e.target.value)} /></div>}
+        <div className="space-y-1.5"><Label htmlFor={`${p}u-seller_id_no`}>ID number</Label><Input id={`${p}u-seller_id_no`} maxLength={60} autoComplete="off" autoCapitalize="characters" value={value.seller_id_no} onChange={(e) => set("seller_id_no", e.target.value)} /></div>
+        {idExpires(value.seller_id_type || OTHER_ID) && <div className="space-y-1.5"><Label htmlFor={`${p}u-seller_id_expiry`}>Expires</Label><Input id={`${p}u-seller_id_expiry`} type="date" value={value.seller_id_expiry} onChange={(e) => set("seller_id_expiry", e.target.value)} /></div>}
       </div>
       </>}
     </div>

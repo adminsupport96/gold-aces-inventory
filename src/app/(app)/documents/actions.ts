@@ -286,17 +286,18 @@ export async function applyPaperValueAction(fileId: string, field: string): Prom
 }
 
 const sellerSchema = z.object({ address: z.string().max(400), idType: z.string().max(100), idNo: z.string().max(100), idExpiry: z.string().max(20), contact: z.string().max(100), email: z.string().max(200) }).partial().strict();
+const coSchema = sellerSchema.extend({ name: z.string().max(200).optional() }).nullable().optional();
 
 /** The seller's details on the car record: the owner's address and ID, the contact and email (Buying, Documentation). */
-export async function saveSellerAction(plate: string, input: unknown, /** who is selling, when that is what changed */ who?: unknown): Promise<Done & { errors?: Partial<Record<SellerKey, string>> }> {
+export async function saveSellerAction(plate: string, input: unknown, /** who is selling, when that is what changed */ who?: unknown, /** the co-owner's boxes that changed; null removes them */ co?: unknown): Promise<Done & { errors?: Partial<Record<SellerKey, string>> }> {
   const user = await requireModule("documents");
   const p = plateSchema.safeParse(plate);
-  const body = sellerSchema.safeParse(input);
-  if (!p.success || !body.success) return { ok: false, message: "Bad request." };
+  const body = sellerSchema.safeParse(input), second = coSchema.safeParse(co);
+  if (!p.success || !body.success || !second.success) return { ok: false, message: "Bad request." };
   if (!editsPapers(user.role)) return { ok: false, message: "Buying and Documentation keep the seller's details." };
   const key = normalizePlate(p.data);
   return guard<Done & { errors?: Partial<Record<SellerKey, string>> }>(async () => {
-    const r = await saveSeller(key, body.data, user.id, undefined, who === undefined ? undefined : cleanWho(who));
+    const r = await saveSeller(key, body.data, user.id, undefined, who === undefined ? undefined : cleanWho(who), second.data);
     if (!r.ok) return { ok: false as const, message: r.message, errors: r.errors };
     revalidatePath(`/documents/${key}`);
     refreshClientsSheet();
@@ -476,6 +477,7 @@ const detailsSchema = z.object({
   buying_price: z.string().max(30).optional(), buying_below_price: z.string().max(30).optional(), buying_payment: z.enum(["paid", "initial", "reserved"]).optional(),
   seller_contact: z.string().max(60).optional(), seller_email: z.string().max(120).optional(), or_expiry: z.string().max(20).optional(), owner_no: z.string().max(2).optional(),
   seller_id_type: z.string().max(60).optional(), seller_id_no: z.string().max(60).optional(), seller_id_expiry: z.string().max(20).optional(),
+  co_owner_name: z.string().max(160).optional(), co_owner_address: z.string().max(300).optional(), co_owner_id_type: z.string().max(60).optional(), co_owner_id_no: z.string().max(60).optional(), co_owner_id_expiry: z.string().max(20).optional(),
   /** how Gold Aces buys it: the car's case (Regular = clean), saved on its folder */
   bought_as: z.enum(["clean", "encumbered", "company", "company_encumbered"]).optional(),
 }).strict();

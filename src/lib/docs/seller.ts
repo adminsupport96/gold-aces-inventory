@@ -4,6 +4,8 @@ import { contactOk, CONTACT_ERROR, emailOk } from "@/lib/docsbible/add-unit";
 import type { CaseType, Detection } from "./types";
 import { noLeadMark } from "./ocr/fields";
 import { cleanDetails, type UnitDetails } from "./details";
+import { looksLikeCompany } from "./names";
+import { nameOnCard } from "./seller-id";
 
 export interface Seller { name: string; address: string; idType: string; idNo: string; idExpiry: string; contact: string; email: string }
 /** The car record's columns the Seller card saves (the name comes from the checked CR only). */
@@ -71,13 +73,59 @@ export function cleanWho(raw: unknown): WhoAnswers {
   return { ...who, ...(payee && needsPayee(who) ? { payee } : {}), ...(name && needsName(who) ? { name } : {}) };
 }
 
-export function sellerWarnings(seller: Seller, today: string, who: WhoAnswers = {}): string[] {
+// ---------------- the co-owner (28 Dec 2026): a car with two registered owners ----------------
+
+/** The co-owner's columns: the owner's details once more, their name typed (the CR is read as one name). */
+export const CO_COLUMN = { name: "co_owner_name", address: "co_owner_address", idType: "co_owner_id_type", idNo: "co_owner_id_no", idExpiry: "co_owner_id_expiry", contact: "co_owner_contact", email: "co_owner_email" } as const;
+export type CoKey = keyof typeof CO_COLUMN;
+export const CO_KEYS = Object.keys(CO_COLUMN) as CoKey[];
+export type CoAnswers = Partial<Record<CoKey, string>>;
+
+/** The car's co-owner, what the seller sent (not saved yet) over the saved details. Null: one owner. */
+export function coOwnerOf(unit: Record<string, string | null | undefined>, sent?: CoAnswers | null): Seller | null {
+  const co = Object.fromEntries(CO_KEYS.map((k) => [k, s(sent?.[k]) || s(unit[CO_COLUMN[k]])])) as unknown as Seller;
+  return co.name ? { ...co, idExpiry: co.idExpiry.slice(0, 10) } : null;
+}
+
+/** The co-owner's boxes that were given, as the car record keeps them. The name can be changed, never blanked: the co-owner is removed instead. */
+export function checkCo(input: CoAnswers): { ok: true; value: Partial<Record<CoKey, string | null>> } | { ok: false; errors: Partial<Record<CoKey, string>> } {
+  const { name, ...rest } = input;
+  const checked = checkSeller(rest), typed = s(name).replace(/\s+/g, " ").toUpperCase();
+  const wrong = name === undefined ? null : !typed ? "Type the co-owner's full name." : typed.length > NAME.max ? `${NAME.max} characters at most.` : null;
+  if (!checked.ok || wrong) return { ok: false, errors: { ...(checked.ok ? {} : checked.errors), ...(wrong ? { name: wrong } : {}) } };
+  return { ok: true, value: { ...(name === undefined ? {} : { name: typed }), ...Object.fromEntries(SELLER_KEYS.filter((k) => rest[k] !== undefined).map((k) => [k, checked.value[k]])) } };
+}
+
+/** The two owners a CR names on one line ("JUAN CRUZ AND/OR MARIA CRUZ"); the second is blank when it names one, or a company. */
+export function ownersOnCr(name: string): [string, string] {
+  const parts = looksLikeCompany(name) ? [] : name.split(/\s+(?:AND\s*\/\s*OR|AND|OR)\s+|\s*&\s*/i).map(s);
+  return parts.length === 2 && parts.every((p) => p.split(" ").length >= 2) ? [parts[0], parts[1]] : [s(name), ""];
+}
+
+/** The names the papers print, the owner then the co-owner (blank: one line holds them all). A CR line that already names both is never printed with the co-owner twice. */
+export function vendorNames(owner: string, co: string | null | undefined): [string, string] {
+  if (!s(co)) return [owner, ""];
+  if (!s(owner)) return [s(co), ""];
+  const [a, b] = ownersOnCr(owner);
+  if (b) return [nameOnCard(a, co!) ? b : a, s(co)];
+  return nameOnCard(owner, co!) ? [owner, ""] : [owner, s(co)];
+}
+export const bothNames = (owner: string, co: string | null | undefined) => vendorNames(owner, co).filter(Boolean).join(" AND ");
+/** One address when they live together (or only one is known). */
+export const bothAddresses = (a: string, b: string | null | undefined) => [...new Set([a, s(b)].filter(Boolean))].join(" AND ");
+
+export function sellerWarnings(seller: Seller, today: string, who: WhoAnswers = {}, co: Seller | null = null): string[] {
   return [
     ...WHO_KEYS.filter((k) => who[k] === "no").map((k) => WHO[k].no),
     ...(!needsPayee(who) ? [] : [who.payee ? `The payment goes to ${who.payee}.` : "No name yet for the person receiving the payment."]),
     ...(seller.idExpiry && seller.idExpiry < today ? [`The owner's ID expired on ${seller.idExpiry}.`] : []),
     ...(seller.contact ? [] : ["No contact number for the seller yet."]),
     ...(seller.email ? [] : ["No email for the seller yet."]),
+    ...(!co ? (ownersOnCr(seller.name)[1] ? ["The CR names two owners: add the co-owner."] : []) : [
+      ...(co.idExpiry && co.idExpiry < today ? [`The co-owner's ID expired on ${co.idExpiry}.`] : []),
+      ...(co.contact ? [] : ["No contact number for the co-owner yet."]),
+      ...(co.email ? [] : ["No email for the co-owner yet."]),
+    ]),
   ];
 }
 

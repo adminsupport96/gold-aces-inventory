@@ -20,7 +20,7 @@ export const buyerRows = (rows: BuyerRow[]): string[][] => [BUYER_HEADER, ...row
   b.fullName, b.mobile, b.email, b.address, b.birthday ?? "", b.idType ?? "", b.idNo ?? "", b.promoOk ? "YES" : "NO", b.createdAt.slice(0, 10), b.createdByName ?? "", b.deals.map((d) => d.dealNo).join(", "),
 ])];
 
-/** The Sellers tab, header first, newest arrival first: one row per car. */
+/** The Sellers tab, header first, newest arrival first: one row per car, and one more for a co-owner. */
 export const sellerRows = (rows: SellerRow[]): string[][] => [SELLER_HEADER, ...rows.map((s) => [
   s.plate, s.car, s.name, s.owner, s.address ?? "", s.idType ?? "", s.idNo ?? "", s.idExpiry ?? "", s.contact ?? "", s.email ?? "", s.arrived ?? "",
 ])];

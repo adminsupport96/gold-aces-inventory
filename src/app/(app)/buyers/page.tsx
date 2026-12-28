@@ -94,7 +94,7 @@ async function Sellers() {
               <TableHead>Seller</TableHead><TableHead>Car</TableHead><TableHead>Owner&apos;s ID</TableHead><TableHead>Contact</TableHead><TableHead>Email</TableHead><TableHead>Owner&apos;s address</TableHead><TableHead>Arrived</TableHead>
             </TableRow></TableHeader>
             <TableBody>{rows.map((r) => (
-              <TableRow key={r.plate}>
+              <TableRow key={`${r.plate} ${r.name}`}>
                 <TableCell className="font-medium">{r.name || <span className="text-muted-foreground">Not named yet</span>}{r.owner && r.owner !== r.name && <span className="block text-xs font-normal text-muted-foreground">Owner on the CR: {r.owner}</span>}</TableCell>
                 <TableCell><Link href={`/documents/${r.plate}?tab=documents#seller`} className="hover:underline"><span className="font-mono">{r.plate}</span>{r.car && <span className="text-muted-foreground"> · {r.car}</span>}</Link></TableCell>
                 <TableCell className="whitespace-normal">{r.idType || r.idNo ? <>{r.idType}{r.idNo && <span className="font-mono"> {r.idNo}</span>}{r.idExpiry && <span className="block text-xs text-muted-foreground">expires {r.idExpiry}</span>}</> : <span className="text-muted-foreground">—</span>}</TableCell>

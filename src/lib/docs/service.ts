@@ -1,4 +1,5 @@
 import "server-only";
+import { coOwnedPlates } from "@/lib/docs/co-owner-server";
 import { isReceiptFile } from "./receipt-names";
 import { normalizePlate } from "@/lib/rules/plate";
 import type { SupabaseClient } from "@supabase/supabase-js";
@@ -78,13 +79,14 @@ export async function folderRowOf(admin: Admin, key: string): Promise<FolderRow 
 export async function loadCar(plate: string, deps: Pick<DocsDeps, "admin"> = { admin: createAdminClient() }): Promise<Car | null> {
   const key = normalizePlate(plate);
   // the folder, its photos and the car's record are asked together; only the deal waits for the folder (it needs the folder's deal id)
-  const [folder, { data: files }, unit] = await Promise.all([
+  const [folder, { data: files }, unit, coOwned] = await Promise.all([
     folderRowOf(deps.admin, key),
     deps.admin.from("folder_files").select("*").eq("plate_no", key).order("created_at").order("filename"),
     carRecordOf(deps.admin, key).catch(() => null), // the car's Car Inventory boxes, to compare a checked OR/CR with
+    coOwnedPlates(deps.admin, key),
   ]);
   if (!folder) return null;
-  return buildCar(folder, files ?? [], await dealInfo(deps.admin, folder.deal_id, key), unit?.values ?? null, unit?.ownerNo ?? null);
+  return buildCar(folder, files ?? [], await dealInfo(deps.admin, folder.deal_id, key), unit?.values ?? null, unit?.ownerNo ?? null, coOwned.has(key));
 }
 
 const folderFields = (f: DriveFolder) => ({ folder_id: f.id, folder_name: f.name, folder_url: f.url, location: f.root });

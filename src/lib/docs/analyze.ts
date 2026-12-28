@@ -211,9 +211,10 @@ export interface ChecklistItem { key: string; type: DocType; label: string; stag
   /** the tag on its card: an original is in, or only a photocopy; none when nobody said */ copy?: "original" | "photocopy" }
 export interface Checklist { items: ChecklistItem[]; missing: ChecklistItem[]; complete: boolean }
 
-export function checklist(caseType: CaseType, results: FileResult[], ownerNo: number | null = null): Checklist {
+export function checklist(caseType: CaseType, results: FileResult[], ownerNo: number | null = null, /** the car has two registered owners: both IDs are needed */ coOwner = false): Checklist {
+  const second: DocType[] = coOwner || presence("co_owner_id", results).present ? ["co_owner_id"] : [];
   const items: ChecklistItem[] = [
-    ...[...REQUIRED_BY_CASE[caseType], ...secondOrs(caseType, ownerNo)].map((type) => ({ key: type, type, label: DOC_LABELS[type], stage: "available" as const, ...(NEEDED_WHEN_BUYING.includes(type) ? {} : { optional: true }), ...presence(type, results) })),
+    ...[...REQUIRED_BY_CASE[caseType], ...second, ...secondOrs(caseType, ownerNo)].map((type) => ({ key: type, type, label: DOC_LABELS[type], stage: "available" as const, ...(NEEDED_WHEN_BUYING.includes(type) ? {} : { optional: true }), ...presence(type, results) })),
     ...EXTRA_DOCS.filter((type) => presence(type, results).present).map((type) => ({ key: type, type, label: DOC_LABELS[type], stage: "available" as const, optional: true, ...presence(type, results) })),
     ...OPTIONAL_DOCS.map((type) => ({ key: type, type, label: type === "stencil" ? "Stencil (if the car has one)" : DOC_LABELS[type], stage: "available" as const, optional: true, ...presence(type, results) })),
     // The three OUT papers are photos: the physical AR (the OUT scanner reads it as an acknowledgement of payment), the buyer's ID and the deed signed with the buyer.

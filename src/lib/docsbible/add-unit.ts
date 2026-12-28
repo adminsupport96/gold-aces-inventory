@@ -34,6 +34,8 @@ export interface UnitDetailsInput {
   seller_id_type?: string; seller_id_no?: string; seller_id_expiry?: string;
   /** the owner's address read from the seller's ID (21 Dec 2026): sent only when no checked CR gave one, as the CR's fills only an empty box */
   reg_owner_address?: string;
+  /** the second registered owner (28 Dec 2026): undefined when the car has one owner; once added, the name is needed */
+  co_owner_name?: string; co_owner_address?: string; co_owner_id_type?: string; co_owner_id_no?: string; co_owner_id_expiry?: string;
   /** the buying side's prices, whole pesos: never the selling prices (the caller drops them for a role that may not see them) */
   buying_price?: string; buying_below_price?: string;
   /** whether the seller is fully paid or the car only reserved (buying-payment.ts), kept to the same roles as the prices */
@@ -80,6 +82,10 @@ export function checkNewUnit(input: UnitDetailsInput, today: string, required: r
   if (text(input.or_expiry) !== null && !renewal.value) errors.or_expiry = "Type a real date, like 2027-05-31.";
   const idExpiry = text(input.seller_id_expiry) === null ? { value: null } : dateOf(input.seller_id_expiry);
   if (text(input.seller_id_expiry) !== null && !idExpiry.value) errors.seller_id_expiry = "Type a real date, like 2031-03-14.";
+  const hasCo = input.co_owner_name !== undefined, coName = upper(input.co_owner_name, 160);
+  if (hasCo && !coName) errors.co_owner_name = "Type the co-owner's full name, or remove them.";
+  const coExpiry = !hasCo || text(input.co_owner_id_expiry) === null ? { value: null } : dateOf(input.co_owner_id_expiry);
+  if (hasCo && text(input.co_owner_id_expiry) !== null && !coExpiry.value) errors.co_owner_id_expiry = "Type a real date, like 2031-03-14.";
   const owner = text(input.owner_no);
   if (owner !== null && !/^[1-9]$/.test(owner)) errors.owner_no = "Choose the owner: first, second, third or later.";
   const pesos: Record<string, number | null> = {};
@@ -100,6 +106,7 @@ export function checkNewUnit(input: UnitDetailsInput, today: string, required: r
       arrival_date: arrival.value, seller_contact: contact, seller_email: email, or_expiry: renewal.value ?? null, owner_no: owner,
       ...(text(input.reg_owner_address) !== null ? { reg_owner_address: upper(input.reg_owner_address, 300) } : {}),
       ...(text(input.seller_id_type) !== null || text(input.seller_id_no) !== null ? { seller_id_type: text(input.seller_id_type)?.slice(0, 60) ?? null, seller_id_no: upper(input.seller_id_no, 60), seller_id_expiry: idExpiry.value ?? null } : {}),
+      ...(hasCo ? { co_owner_name: coName, co_owner_address: upper(input.co_owner_address, 300), co_owner_id_type: text(input.co_owner_id_type)?.slice(0, 60) ?? null, co_owner_id_no: upper(input.co_owner_id_no, 60), co_owner_id_expiry: coExpiry.value ?? null } : {}),
     },
     prices: { buying_price: pesos.buying_price, buying_below_price: pesos.buying_below_price, buying_payment: payment },
   };

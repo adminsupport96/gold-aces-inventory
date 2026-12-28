@@ -9,12 +9,12 @@ import { DEED_LABELS, deedLayout, inFigures, inWords, MIN_SIZE, PAGE, parsePrice
 
 const FORM_URL = "/deed/doas-form.jpg";
 const PT_PER_MM = 72 / 25.4;
-const ack: Partial<Record<keyof DeedInput, string>> = { vendor_name: "ack_name_1", vendee_name: "ack_name_2", vendor_cei: "ack_cei_1", vendee_cei: "ack_cei_2" };
+const ack: Partial<Record<keyof DeedInput, string>> = { vendor_name: "ack_name_1", vendor2_name: "ack_name_1b", vendor2_cei: "ack_cei_1b", vendee_name: "ack_name_2", vendor_cei: "ack_cei_1", vendee_cei: "ack_cei_2" };
 /** This device's printer alignment, kept between visits. */
 function storedOffset(): { x: string; y: string } {
   try { return { x: localStorage.getItem("doas_offX") ?? "0", y: localStorage.getItem("doas_offY") ?? "0" }; } catch { return { x: "0", y: "0" }; }
 }
-const fitKey: Partial<Record<keyof DeedInput, string>> = { vendor_cei: "ack_cei_1", vendee_cei: "ack_cei_2" };
+const fitKey: Partial<Record<keyof DeedInput, string>> = { vendor_cei: "ack_cei_1", vendor2_cei: "ack_cei_1b", vendee_cei: "ack_cei_2" };
 
 /** The deed of absolute sale from Gold Aces to the buyer, on the pre-printed long bond form: filled from the sale, checked by a person, printed as a PDF. */
 const NONE: (keyof DeedInput)[] = [];
@@ -22,7 +22,7 @@ const NONE: (keyof DeedInput)[] = [];
 export function DeedForm({ plate, initial, open = NONE, vendorLegend = "Seller (vendor)" }: {
   plate: string; initial: DeedInput; /** blanks left empty on purpose (the place of signing) */ open?: (keyof DeedInput)[]; vendorLegend?: string;
 }) {
-  const shown = (k: keyof DeedInput) => !open.includes(k);
+  const shown = (k: keyof DeedInput) => !open.includes(k) && initial[k] !== undefined; // a car with one owner has no co-owner boxes
   const [d, setD] = useState(initial);
   const [verified, setVerified] = useState(false);
   const [width, setWidth] = useState<Width>(() => roughWidth);
@@ -83,7 +83,7 @@ export function DeedForm({ plate, initial, open = NONE, vendorLegend = "Seller (
     return (
       <div className="space-y-1">
         <Label htmlFor={`deed-${k}`}>{DEED_LABELS[k]}{hint && <span className="font-normal text-muted-foreground"> · {hint}</span>}</Label>
-        <Input id={`deed-${k}`} value={d[k]} onChange={(e) => set(k, k === "price" ? typedNumber(e.target, { words: true }) : e.target.value)} aria-invalid={n.bad || undefined} className={mono ? "font-mono" : undefined} />
+        <Input id={`deed-${k}`} value={d[k] ?? ""} onChange={(e) => set(k, k === "price" ? typedNumber(e.target, { words: true }) : e.target.value)} aria-invalid={n.bad || undefined} className={mono ? "font-mono" : undefined} />
         {n.text && <p className={`text-xs ${n.bad ? "text-destructive" : "text-muted-foreground"}`}>{n.text}</p>}
       </div>
     );
@@ -93,7 +93,8 @@ export function DeedForm({ plate, initial, open = NONE, vendorLegend = "Seller (
     <div className="grid gap-6 lg:grid-cols-[minmax(0,1fr)_minmax(0,420px)]">
       <div className="space-y-5 text-sm">
         {shown("place") && <fieldset className="space-y-3"><legend className="mb-2 text-xs font-medium tracking-wide text-muted-foreground uppercase">Signing</legend>{box("place", "the date stays blank: the notary fills it in")}</fieldset>}
-        <fieldset className="space-y-3"><legend className="mb-2 text-xs font-medium tracking-wide text-muted-foreground uppercase">{vendorLegend}</legend>{box("vendor_name")}{box("vendor_address")}{box("vendor_cei", "ID type, number, expiry")}</fieldset>
+        <fieldset className="space-y-3"><legend className="mb-2 text-xs font-medium tracking-wide text-muted-foreground uppercase">{vendorLegend}</legend>{box("vendor_name")}{box("vendor_address")}{box("vendor_cei", "ID type, number, expiry")}
+          {shown("vendor2_name") && box("vendor2_name")}{shown("vendor2_cei") && <>{box("vendor2_cei", "ID type, number, expiry")}<p className="text-muted-foreground">Both owners sign above VENDOR.</p></>}</fieldset>
         {shown("vendee_name") && <fieldset className="space-y-3"><legend className="mb-2 text-xs font-medium tracking-wide text-muted-foreground uppercase">Buyer (vendee)</legend>{box("vendee_name", "two or more buyers: join with \"and\"")}{box("vendee_address")}{box("vendee_cei", "ID type, number, expiry")}</fieldset>}
         {shown("price") && <fieldset className="space-y-2"><legend className="mb-2 text-xs font-medium tracking-wide text-muted-foreground uppercase">Price</legend>{box("price")}<p className="text-muted-foreground">{price ? <>Prints as <b className="text-foreground">{inWords(price).replace(/ PESOS/, "")} ({inFigures(price)})</b></> : "Enter the price to see it in words."}</p></fieldset>}
         <fieldset className="space-y-3"><legend className="mb-2 text-xs font-medium tracking-wide text-muted-foreground uppercase">The car, from the CR</legend>

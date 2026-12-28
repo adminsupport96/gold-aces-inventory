@@ -23,7 +23,7 @@ export async function fillFoundPapers(car: Car): Promise<string[]> {
   const current: Partial<Record<DocsField, string>> = {};
   for (const [field, col] of Object.entries(COLUMN) as [keyof typeof COLUMN, string][]) current[field] = row[col] ?? "";
   const patch: Record<string, string> = {};
-  for (const [field, after] of Object.entries(desiredValues({ caseType: car.caseType, present, current })) as [keyof typeof COLUMN, string][]) {
+  for (const [field, after] of Object.entries(desiredValues({ caseType: car.caseType, present, current, coOwner: car.coOwner })) as [keyof typeof COLUMN, string][]) {
     if (field !== "classification" && after === "Yes" && !(row[COLUMN[field]] ?? "").trim()) patch[COLUMN[field]] = "Yes";
   }
   if (!Object.keys(patch).length) return [];

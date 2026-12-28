@@ -3,6 +3,7 @@ import { after } from "next/server";
 import { mirrorIfSheetChanged } from "@/lib/pricelist/mirror";
 import { saveDailyCopyOnce } from "@/lib/docsbible/export-server";
 import { carDataVersion } from "@/lib/cars/read";
+import { bibleSheetCatchUp } from "@/lib/bible/sheet";
 import { clientsSheetCatchUp } from "@/lib/clients/sheet";
 import { sheetModified } from "@/lib/google/sheets";
 import { runScheduledFromPage } from "@/lib/notify/schedule";
@@ -20,6 +21,7 @@ export async function GET() {
   const [cars, ...sheets] = await Promise.all([carDataVersion().catch(() => null), ...ids.map((id) => sheetModified(id).catch(() => null))]);
   after(mirrorIfSheetChanged); // the sheet was edited: bring the app's copies of its details in line (the next ask then sees the change)
   after(() => clientsSheetCatchUp(cars)); // the Buyers and Sellers tabs of the clients sheet
+  after(() => bibleSheetCatchUp(cars && [cars, ...sheets].join("|"))); // the 2027 masterfile
   after(saveDailyCopyOnce); // the cars' daily backup (Car documents → Saved copies), once a day
   after(() => runScheduledFromPage()); // the Telegram messages that are due
   const v = createHash("sha1").update([cars, ...sheets].join("|")).digest("hex").slice(0, 16);

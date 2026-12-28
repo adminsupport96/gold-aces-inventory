@@ -5,6 +5,7 @@ import { dispatch } from "@/lib/grokbot/client";
 import { defaultGrokbotDeps } from "@/lib/grokbot/store";
 import { runScheduled } from "@/lib/notify/schedule";
 import { processDueJobs } from "@/lib/sync/process";
+import { writeBibleSheet } from "@/lib/bible/sheet";
 import { writeClientsSheet } from "@/lib/clients/sheet";
 
 // Called by the scheduler with CRON_SECRET (vercel.json: every 15 minutes from 7:00 to 21:59 Manila).
@@ -25,7 +26,8 @@ export async function POST(request: Request) {
     const notices = await part("notifications", () => runScheduled());
     // the clients sheet's Buyers and Sellers tabs, from the database (a seller's CR owner filled by the OCR, a change missed by a failed write)
     const clients = await part("clients sheet", () => writeClientsSheet());
-    return Response.json({ ...(summary ?? { error: "receipt jobs failed" }), ocr, bots, notices, clients });
+    const bible = await part("bible sheet", () => writeBibleSheet());
+    return Response.json({ ...(summary ?? { error: "receipt jobs failed" }), ocr, bots, notices, clients, bible });
   } catch (err) {
     console.error(`[sync] run failed: ${err instanceof Error ? err.message : "unknown error"}`);
     return Response.json({ error: "Sync run failed" }, { status: 500 });

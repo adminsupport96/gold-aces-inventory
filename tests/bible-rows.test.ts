@@ -1,0 +1,139 @@
+import { describe, expect, it } from "vitest";
+import { bodyRequests, DOCS, DOCS_COLUMNS, headerProblem, letter, MONTH, MONTH_COLUMNS, setupRequests, TAB, TABS, writeRequest, type Cell, type Column, type Names, type Write } from "@/lib/bible/layout";
+import { docsRows, linkedSales, planDocs, planMonth, serial, type MonthSale, type Purchase } from "@/lib/bible/rows";
+import type { SoldRow } from "@/lib/sold/rows";
+
+const names: Names = Object.fromEntries(TABS.map((t) => [t.key, t.title]));
+const car = (id: string, plate: string, arrived: string | null, values: Record<string, string | null> = {}, types: string[] = []): Purchase => ({ id, plate, arrived, createdAt: `${arrived ?? "2020-01-01"}T00:00:00Z`, types, values: { arrival_date: arrived, make: "TOYOTA", model_variant: "VIOS", year_model: "2021", color: "RED", stock_state: "Onhand", classification: "Clean", ...values } });
+const sale = (plate: string, monthKey: string, buyer: string, more: Partial<SoldRow> = {}): SoldRow => ({ month: "", monthKey, no: 1, plate, plateDisplay: plate, year: "21", make: "TOYOTA", model: "VIOS", trans: "AT", marketing: "ANA", sales: "BEN", source: "", status: "SOLD", sellingPrice: null, agreedPrice: 500000, balance: 0, reservation: null, partial: null, full: 500000, financingFirm: "", financing: null, tradeIn: "", tradeInAmount: null, reservedOn: `${monthKey}-10`, fullPaidOn: null, release: "", transfer: "", buyer, contact: "09170000001", ...more });
+const OLD = sale("OLD0001", "2026-11", "SOMEONE"); // the sold units sheet still shows 2026
+const month = (s: SoldRow, link = ""): MonthSale => ({ sale: s, address: "CEBU", link });
+
+/** The sheet as it stands after the writes: a formula shows as its text. */
+function put(have: unknown[][], writes: Write[]): unknown[][] {
+  const out = have.map((r) => [...r]);
+  for (const w of writes) { while (out.length <= w.row) out.push([]); w.values.forEach((v, i) => { const r = out[w.row]; while (r.length <= w.col + i) r.push(""); r[w.col + i] = typeof v === "object" ? v.formula : v; }); }
+  return out;
+}
+const DOCS_HEAD = [[], DOCS_COLUMNS.map((c) => c.header)], MONTH_HEAD = [MONTH_COLUMNS.map((c) => c.header)];
+const at = (cols: Column[], h: string) => cols.findIndex((c) => c.header === h);
+const d = (h: string) => at(DOCS_COLUMNS, h), m = (h: string) => at(MONTH_COLUMNS, h);
+const row = (sheet: unknown[][], id: string, col: number) => sheet.find((r) => r[col] === id)!;
+const officerCols = (cols: Column[]) => cols.flatMap((c, i) => (c.who === "officer" || c.who === "gap" ? [i] : []));
+const touchesOfficer = (writes: Write[]) => writes.some((w) => { const no = officerCols(w.tab === "docs" ? DOCS_COLUMNS : MONTH_COLUMNS); return w.values.some((_, i) => no.includes(w.col + i)); });
+
+describe("the columns stand where the plan puts them", () => {
+  it("DOCS A to AO, a month A to AJ", () => {
+    expect([d("CAR ID"), d("PLATE #"), d("COMPLETE DOCS?"), d("CR"), d("STENCIL"), d("OTHER DOCS ATTACHED"), DOCS.paper, DOCS_COLUMNS.length - 1].map(letter)).toEqual(["A", "J", "V", "W", "AG", "AH", "AI", "AO"]);
+    expect([m("PLATE NUMBER"), MONTH.status, m("ADDRESS"), m("DOCS DATE SUBMITTED"), MONTH.transfer, MONTH.batch, MONTH.id, MONTH.link].map(letter)).toEqual(["H", "L", "T", "U", "W", "X", "AI", "AJ"]);
+    expect(MONTH_COLUMNS).toHaveLength(36);
+  });
+  it("sees a column that moved; the officer may rename their own", () => {
+    expect(headerProblem(TAB.docs, DOCS_COLUMNS.map((c) => (c.who === "officer" ? "my notes" : c.header)))).toBeNull();
+    expect(headerProblem(TAB["2027-01"], ["", ...MONTH_COLUMNS.map((c) => c.header)])).toContain("column A");
+  });
+});
+
+describe("DOCS 2027", () => {
+  it("a car bought twice is two rows; the first one keeps its owner, date, SOLD and its papers", () => {
+    const cars = [car("a", "ABC1234", "2027-01-05", { reg_owner_name: "PEDRO REYES" }, ["official_receipt", "certificate_of_registration", "owner_id"]), car("b", "ABC1234", "2027-06-01", { reg_owner_name: "ANA CRUZ" })];
+    const sheet = put(DOCS_HEAD, planDocs(DOCS_HEAD, docsRows(cars, [OLD, sale("ABC1234", "2027-03", "JUAN")], new Map([["ABC1234", { state: "Onhand" }]])), names).writes);
+    expect(sheet).toHaveLength(4);
+    const [a, b] = [row(sheet, "a", 0), row(sheet, "b", 0)];
+    expect([a[d("OWNER")], a[d("Date Arrived")], a[d("VEHICLE STATUS")], a[d("CR")], a[d("COMPLETE DOCS?")]]).toEqual(["PEDRO REYES", serial("2027-01-05"), "SOLD", "Yes", "COMPLETE"]);
+    expect([b[d("OWNER")], b[d("VEHICLE STATUS")], b[d("CR")], b[d("COMPLETE DOCS?")]]).toEqual(["ANA CRUZ", "AVAILABLE", "No", "NOT YET"]);
+  });
+  it("takes a car of before still unsold, not one sold in 2026, nor one the app says is sold", () => {
+    const rows = docsRows([car("in", "INN1111", "2026-05-01"), car("none", "NOD1111", null), car("out", "OUT1111", "2026-05-01"), car("app", "APP1111", "2026-05-01", { stock_state: "Sold" }), car("late", "LAT1111", "2026-05-01", { stock_state: "Sold" })],
+      [sale("OUT1111", "2026-12", "X"), sale("LAT1111", "2027-01", "Y")], null);
+    expect(rows.filter((r) => r.belongs).map((r) => r.id).sort()).toEqual(["in", "late", "none"]);
+  });
+  it("adds no car of before when the sold units sheet does not show 2026: it could be sold", () => {
+    const cars = [car("old", "INN1111", "2026-05-01"), car("new", "NEW1111", "2027-01-02")];
+    for (const sales of [null, [sale("X", "2027-01", "Y")]]) expect(docsRows(cars, sales, null).filter((r) => r.belongs).map((r) => r.id)).toEqual(["new"]);
+  });
+  it("names both owners, and only the company of a company's car; text stays text", () => {
+    const [two, firm] = docsRows([car("a", "AAA1111", "2027-01-01", { reg_owner_name: "=JUAN CRUZ", co_owner_name: "MARIA SANTOS", engine_no: "1E5", mileage: "62,000", or_expiry: "2027-08-01" }), car("b", "BBB1111", "2027-01-02", { reg_owner_name: "ABC TRADING CORP.", company_rep_name: "BEN" })], [OLD], null).map((r) => r.cells);
+    expect(two[d("OWNER")]).toBe("=JUAN CRUZ / MARIA SANTOS"); expect(firm[d("OWNER")]).toBe("ABC TRADING CORP.");
+    expect([two[d("ENGINE#")], two[d("ODO")], two[d("RENEWAL")]]).toEqual(["1E5", 62, serial("2027-08-01")]);
+    expect(writeRequest({ tab: "docs", row: 2, col: 14, values: [two[14] as Cell] })).toMatchObject({ updateCells: { fields: "userEnteredValue", rows: [{ values: [{ userEnteredValue: { stringValue: "=JUAN CRUZ / MARIA SANTOS" } }] }] } });
+  });
+  it("finds a car by its id after the officer sorted, writes only what changed, never an officer's cell", () => {
+    const cars = [car("a", "AAA1111", "2027-01-01"), car("b", "BBB1111", "2027-01-02")];
+    let sheet = put(DOCS_HEAD, planDocs(DOCS_HEAD, docsRows(cars, [OLD], null), names).writes);
+    row(sheet, "a", 0)[d("REMARKS I")] = "note of A";
+    sheet = [...sheet.slice(0, 2), sheet[3], sheet[2]]; // sorted the other way
+    expect(planDocs(sheet, docsRows(cars, [OLD], null), names).writes).toEqual([]);
+    cars[0].values.color = "BLUE";
+    const { writes } = planDocs(sheet, docsRows(cars, [OLD], null), names);
+    expect(writes).toEqual([{ tab: "docs", row: 3, col: d("COLOR"), values: ["BLUE"] }]);
+    expect(row(put(sheet, writes), "a", 0)[d("REMARKS I")]).toBe("note of A");
+  });
+  it("leaves a typed row and a repeated id alone, and puts new cars under everything", () => {
+    const cars = [car("a", "AAA1111", "2027-01-01")], first = put(DOCS_HEAD, planDocs(DOCS_HEAD, docsRows(cars, [OLD], null), names).writes);
+    const typed: unknown[] = []; typed[d("REMARKS II")] = "typed by hand";
+    const plan = planDocs([...first, first[2].map((c, i) => (i === d("COLOR") ? "PINK" : c)), typed], docsRows([...cars, car("b", "BBB1111", "2027-01-02")], [OLD], null), names);
+    expect(plan.skipped).toBe(2); expect(new Set(plan.writes.map((w) => w.row))).toEqual(new Set([5])); expect(plan.rowsNeeded).toBe(6);
+  });
+});
+
+describe("a month tab", () => {
+  const start = (sales: MonthSale[]) => put(MONTH_HEAD, planMonth("2027-03", MONTH_HEAD, sales).writes);
+  it("links a March and a September sale of one plate to the right purchase, and two rows of one purchase only once", () => {
+    const cars = [car("a", "ABC1234", "2027-01-05"), car("b", "ABC1234", "2027-06-01")];
+    const mar = sale("ABC1234", "2027-03", "JUAN"), feb = sale("ABC1234", "2027-02", "JUAN", { status: "RESERVATION" }), sep = sale("ABC1234", "2027-09", "ANA"), oct = sale("ABC1234", "2027-10", "LEA", { status: "CANCELLED" });
+    expect([...linkedSales([mar, feb, sep, oct], cars)]).toEqual([[mar, "a"], [sep, "b"]]);
+    expect([...linkedSales([sale("ABC1234", "2027-01", "X", { reservedOn: "2027-01-02" })], cars)]).toEqual([]);
+    expect(linkedSales([mar], [car("c", "ABC1234", null)]).get(mar)).toBe("c");
+  });
+  it("a cancelled sale and a new one of the same car are two rows; a corrected buyer name keeps its row, also the next time", () => {
+    const a = month(sale("ABC1234", "2027-03", "JUAN CRUS", { status: "CANCELLED" })), b = month(sale("ABC1234", "2027-03", "ANA", { no: 2 }), "id1");
+    let sheet = start([a, b]);
+    expect(sheet).toHaveLength(3);
+    sheet[1][MONTH.batch] = "note of Juan"; sheet[2][MONTH.batch] = "note of Ana";
+    const fixed = month({ ...a.sale, buyer: "JUAN CRUZ" });
+    const plan = planMonth("2027-03", sheet, [fixed, b]);
+    expect(plan.writes).toEqual([{ tab: "2027-03", row: 1, col: MONTH.buyer, values: ["JUAN CRUZ"] }]);
+    sheet = put(sheet, plan.writes);
+    const again = planMonth("2027-03", sheet, [fixed, b, month(sale("ABC1234", "2027-03", "LEA", { no: 3 }))]); // a third sale: the corrected row is still Juan's
+    expect(again.added).toBe(1); expect(new Set(again.writes.map((w) => w.row))).toEqual(new Set([3]));
+  });
+  it("two names changed at once are not guessed: new rows, the old ones REMOVED with their notes", () => {
+    const sheet = start([month(sale("ABC1234", "2027-03", "A A")), month(sale("ABC1234", "2027-03", "B B", { no: 2 }))]);
+    const plan = planMonth("2027-03", sheet, [month(sale("ABC1234", "2027-03", "C C")), month(sale("ABC1234", "2027-03", "D D", { no: 2 }))]);
+    expect(plan.added).toBe(2);
+    expect(put(sheet, plan.writes).slice(1).map((r) => r[MONTH.status])).toEqual(["REMOVED", "REMOVED", "SOLD", "SOLD"]);
+  });
+  it("a sale that left is REMOVED with no link; a later sale of the car is a new row; a month with no sale read is left as it is", () => {
+    const keep = month(sale("KEP1111", "2027-03", "K K", { no: 2 }));
+    const sheet = start([month(sale("ABC1234", "2027-03", "JUAN"), "id1"), keep]);
+    const after = put(sheet, planMonth("2027-03", sheet, [keep]).writes);
+    expect([after[1][MONTH.status], after[1][MONTH.link], after[1][MONTH.buyer]]).toEqual(["REMOVED", "", "JUAN"]);
+    expect(planMonth("2027-03", after, [keep]).writes).toEqual([]);
+    expect(planMonth("2027-03", after, [keep, month(sale("ABC1234", "2027-03", "ANA", { no: 3 }))]).added).toBe(1);
+    expect(planMonth("2027-03", sheet, []).writes).toEqual([]);
+  });
+  it("the same buyer twice in a month is two rows with two keys; a mobile number keeps its 0", () => {
+    const two = [month(sale("ABC1234", "2027-03", "JUAN", { status: "CANCELLED" })), month(sale("ABC1234", "2027-03", "JUAN", { no: 2 }))], sheet = start(two);
+    expect(sheet.slice(1).map((r) => r[MONTH.id])).toEqual(["2027-03|ABC1234|JUAN", "2027-03|ABC1234|JUAN|2"]);
+    expect(sheet[1][m("CONTACT #")]).toBe("09170000001");
+    expect(planMonth("2027-03", [sheet[0], sheet[2], sheet[1]], two).writes).toEqual([]);
+  });
+});
+
+it("no write of any plan has an officer's column in it", () => {
+  const cars = [car("a", "AAA1111", "2027-01-01"), car("b", "BBB1111", "2027-01-02")], docs = put(DOCS_HEAD, planDocs(DOCS_HEAD, docsRows(cars, [OLD], null), names).writes);
+  const other = cars.map((c) => ({ ...c, arrived: "2027-02-02", values: Object.fromEntries(Object.keys(c.values).map((k) => [k, "9"])) }));
+  const months = put(MONTH_HEAD, planMonth("2027-03", MONTH_HEAD, [month(sale("ABC1234", "2027-03", "JUAN"))]).writes);
+  const all = [planDocs(DOCS_HEAD, docsRows(cars, [OLD], null), names), planDocs(docs, docsRows(other, [OLD], null), names, true), planMonth("2027-03", MONTH_HEAD, [month(sale("ABC1234", "2027-03", "JUAN"), "x")]),
+    planMonth("2027-03", months, [month(sale("ABC1234", "2027-03", "ANA", { no: 9, make: "KIA", model: "RIO", status: "CANCELLED", agreedPrice: 1, release: "R" }), "y")]), planMonth("2027-03", months, [month(sale("ZZZ1234", "2027-03", "LEA"))])].flatMap((p) => p.writes);
+  expect(all.length).toBeGreaterThan(20);
+  expect(touchesOfficer(all)).toBe(false);
+});
+
+it("the formats never write a value, and the dropdown is only on the officer's TRANSFER STATUS and dates", () => {
+  const body = bodyRequests(TAB["2027-01"], 1) as { repeatCell?: { fields: string }; setDataValidation?: { range: { startColumnIndex: number } } }[];
+  expect(body.every((r) => !r.repeatCell || r.repeatCell.fields === "userEnteredFormat(textFormat,numberFormat)")).toBe(true);
+  expect(body.flatMap((r) => (r.setDataValidation ? [letter(r.setDataValidation.range.startColumnIndex)] : []))).toEqual(["W", "U", "V"]);
+  expect(setupRequests([], names)).toEqual([]);
+});

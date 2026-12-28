@@ -98,8 +98,8 @@ export function originOf(ownerNo: unknown, office: unknown): string {
   return [order, t(office).toUpperCase()].filter(Boolean).join("/");
 }
 
-/** The car saved by Add a car (its record) as a row of the new units tab, A to N. */
-export function newUnitRow(plate: string, f: Record<string, string | number | null | undefined>): string[] {
+/** A car record's details in the new units tab's words, A to N, as plain text (the 2027 masterfile takes them too: src/lib/bible/rows.ts). */
+export function unitCells(plate: string, f: Record<string, string | number | null | undefined>): string[] {
   const [y, m, d] = t(f.arrival_date).split("-");
   const km = Number(t(f.mileage).replace(/\D/g, ""));
   const spare = f.spare_key === "W/SPAREKEY" ? "yes" : f.spare_key === "W/O SPAREKEY" ? "no" : "";
@@ -108,8 +108,10 @@ export function newUnitRow(plate: string, f: Record<string, string | number | nu
     y && m && d ? `${m}/${d}/${y}` : "", "1", f.year_model, [f.make, f.model_variant].map(t).filter(Boolean).join(" "), f.color,
     km ? String(Math.max(1, Math.round(km / 1000))) : "", f.trans === "CVT" ? "AT" : f.trans, f.cs_no, normalizePlate(String(plate)), FUEL_TO_SHEET[fuel] ?? fuel,
     originOf(f.owner_no, f.mo_file), f.reg_owner_name, f.encumbrance, spare,
-  ].map(cell);
+  ].map(t);
 }
+/** The car saved by Add a car (its record) as a row of the new units tab, A to N. */
+export const newUnitRow = (plate: string, f: Record<string, string | number | null | undefined>): string[] => unitCells(plate, f).map(cell);
 
 export { PRICELIST_SECTION } from "@/lib/cars/sheet-view";
 const sectionKey = (s: string) => heading(s).toUpperCase().replace(/[^A-Z0-9]/g, "");

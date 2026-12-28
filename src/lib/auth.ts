@@ -48,7 +48,7 @@ export const getCurrentUser = cache(async (): Promise<CurrentUser | null> => {
     fullName: profile?.full_name ?? null,
     // No profile row means no elevated rights.
     role,
-    modules: effectiveModules(role, grants, denies).filter((m) => !switchedOffModules().includes(m)), // a switched-off module (Repairs) is nobody's
+    modules: effectiveModules(role, grants, denies).filter((m) => !switchedOffModules(process.env, role).includes(m)), // a switched-off module (Repairs) is nobody's
     grants,
     denies,
   };

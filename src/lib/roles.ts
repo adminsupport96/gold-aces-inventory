@@ -34,6 +34,8 @@ export const cancelsDeals = (r: Role): boolean => isSalesRole(r) || isAdmin(r);
 export const answersFinancing = (r: Role): boolean => r === "sales_manager" || isAdmin(r);
 /** Changes a deal's car for another one, with a new AR (23 Dec 2026): the Marketing Manager, the Sales Manager and the Admins. */
 export const changesUnits = (r: Role): boolean => r === "sales_manager" || r === "marketing_manager" || isAdmin(r);
+/** Has a dashboard of their own on Home, and lands on it (29 Dec 2026): the Sales Manager. Home is off for everyone else (features.ts). */
+export const hasDashboard = (r: Role): boolean => r === "sales_manager";
 /** Takes sold cars off PRICELIST and puts them on the sold units sheet: sees the list of what is left (the Sales Manager, and the Admins). */
 export const movesSoldUnits = (r: Role): boolean => r === "sales_manager" || isAdmin(r);
 /** Changes the IN documents: uploads the papers the car came with, scans, checks, approves and moves the folders. Sales and Online Marketing only read them. */

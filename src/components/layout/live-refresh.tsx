@@ -9,7 +9,7 @@ import { Check } from "lucide-react";
 // Your typing is kept, and the form pages are left alone.
 const WATCHED = ["/deals", "/reminders", "/activity", "/admin"];
 // the pages that show the Google Sheets: they also reload when a sheet is edited (16 Dec 2026). Exact paths: a car's own page has its own check.
-const SHEET_PAGES = ["/cars", "/documents", "/sold", "/new-cars"];
+const SHEET_PAGES = ["/cars", "/documents", "/sold", "/new-cars", "/home"];
 const EVERY_MS = 15_000;
 
 export function LiveRefresh() {

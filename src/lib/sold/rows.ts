@@ -7,6 +7,7 @@ import { normalizePlate } from "@/lib/rules/plate";
 // Z SOURCE, AA STATUS (SOLD, RESERVATION, CANCELLED), AB NAME, AC CONTACT NUMBER, AD TRANSFER STATUS. Dates are month/day, no year.
 
 export interface SoldRow {
+  /** its row on the tab, counted from 1 */ row?: number;
   /** the tab, e.g. "DEC 2026" */ month: string; monthKey: string; no: number;
   plate: string; plateDisplay: string; year: string; make: string; model: string; trans: string;
   marketing: string; sales: string; source: string; status: string;
@@ -41,8 +42,8 @@ export function soldRows(title: string, values: string[][]): SoldRow[] {
   if (!tab) return [];
   const month = title.replace(/ SALES$/i, "").trim(), monthKey = `${tab.year}-${String(tab.month).padStart(2, "0")}`;
   const money = (v: unknown) => parseMoney(t(v));
-  return values.filter((r) => /^\d+$/.test(t(r[0])) && normalizePlate(r[7]).length >= 4).map((r) => ({
-    month, monthKey, no: Number(t(r[0])),
+  return values.map((r, i) => ({ r, row: i + 1 })).filter(({ r }) => /^\d+$/.test(t(r[0])) && normalizePlate(r[7]).length >= 4).map(({ r, row }) => ({
+    row, month, monthKey, no: Number(t(r[0])),
     plate: normalizePlate(r[7]), plateDisplay: t(r[7]).toUpperCase(), year: t(r[3]), make: t(r[4]).toUpperCase(), model: t(r[5]).toUpperCase(), trans: t(r[6]).toUpperCase(),
     marketing: t(r[1]), sales: t(r[2]), source: t(r[25]), status: t(r[26]).toUpperCase(),
     sellingPrice: money(r[8]), agreedPrice: money(r[9]), balance: parseMoney(t(r[23])) ?? (/^₱?\s*0(\.0+)?$/.test(t(r[23])) ? 0 : null),

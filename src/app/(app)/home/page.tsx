@@ -3,12 +3,14 @@ import Link from "next/link";
 import { redirect } from "next/navigation";
 import { PageHeader } from "@/components/layout/page-header";
 import { PageSkeleton } from "@/components/shared/page-skeleton";
-import { requireModule } from "@/lib/auth";
-import { SWITCHED_OFF } from "@/lib/features";
+import { requireUser } from "@/lib/auth";
 import { loadAttention, type Tile } from "@/lib/home/attention";
 import { sortWork } from "@/lib/home/work";
 import { loadMyWork } from "@/lib/home/work-server";
+import { loadSalesManager } from "@/lib/home/sales-manager-server";
+import { hasDashboard } from "@/lib/roles";
 import { ROLE_LABELS } from "@/lib/navigation";
+import { SalesDashboard } from "./sales-dashboard";
 import { WorkBoard } from "./work-board";
 
 export default function HomePage() {
@@ -24,12 +26,13 @@ const TONE: Record<Tile["tone"], string> = {
 };
 
 async function Content() {
-  if (SWITCHED_OFF.includes("home")) redirect("/"); // an old bookmark
-  const user = await requireModule("home");
+  const user = await requireUser();
+  if (!user.modules.includes("home")) redirect("/"); // Home is off for this person (features.ts): an old bookmark
+  const first = (user.fullName ?? user.email).split(/\s+/)[0];
+  if (hasDashboard(user.role)) return <SalesDashboard name={first} data={await loadSalesManager(user.modules)} />;
   const now = new Date();
   const [work, tiles] = await Promise.all([loadMyWork(user.id, now).catch(() => []), loadAttention(user.role, user.modules, now).catch(() => [])]);
   const { open, done } = sortWork(work);
-  const first = (user.fullName ?? user.email).split(/\s+/)[0];
   return (
     <>
       <PageHeader title={`Hi, ${first}`} description={`${ROLE_LABELS[user.role]} · what needs you now`} />

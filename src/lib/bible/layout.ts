@@ -193,8 +193,10 @@ export function growRequests(key: string, rowCounts: Record<string, number>, nee
   return [TAB[key], ...(key === "docs" ? [TAB.inventory] : [])].flatMap((t): Request[] => [{ appendDimension: { sheetId: t.sheetId, dimension: "ROWS", length } }, ...bodyRequests(t, rowCounts[t.key])]);
 }
 
-/** Null when the app's columns stand where it expects them; else what moved. The officer may rename their own headings. */
+/** Null when the app's columns stand where it expects them; else what moved. Any heading may be renamed (MAKE became MAKE & MODEL, 29 Dec 2026): a column
+ *  moved when its own heading now stands over another one. The hidden columns are never renamed: without theirs, someone else's column stands there. */
 export function headerProblem(t: Tab, header: unknown[]): string | null {
-  const i = columnsOf(t.kind).findIndex((c, n) => c.who !== "officer" && c.who !== "gap" && String(header[n] ?? "").trim().toUpperCase() !== c.header.toUpperCase());
+  const now = Array.from(header, (h) => String(h ?? "").trim().toUpperCase()), hidden = ["APP WROTE", "LINK ID"];
+  const i = columnsOf(t.kind).findIndex((c, n) => c.who !== "officer" && c.who !== "gap" && now[n] !== c.header.toUpperCase() && (c.who === "id" || hidden.includes(c.header) || now.includes(c.header.toUpperCase())));
   return i < 0 ? null : `the ${t.title} tab's columns moved: the app expects ${columnsOf(t.kind)[i].header} in column ${letter(i)}`;
 }

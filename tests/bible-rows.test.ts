@@ -28,7 +28,11 @@ describe("the columns stand where the plan puts them", () => {
     expect([m("PLATE NUMBER"), MONTH.status, m("ADDRESS"), m("DOCS DATE SUBMITTED"), MONTH.transfer, MONTH.batch, MONTH.id, MONTH.link].map(letter)).toEqual(["H", "L", "T", "U", "W", "X", "AI", "AJ"]);
     expect(MONTH_COLUMNS).toHaveLength(36);
   });
-  it("sees a column that moved; the officer may rename their own", () => {
+  it("sees a column that moved, was taken out or stands in a hidden one's place; any other heading may be renamed", () => {
+    const heads = DOCS_COLUMNS.map((c) => c.header), swap = (h: string, to: string) => heads.map((x) => (x === h ? to : x));
+    expect(headerProblem(TAB.docs, swap("MAKE", "MAKE & MODEL"))).toBeNull();
+    expect(headerProblem(TAB.docs, heads.filter((h) => h !== "COLOR"))).toContain("moved"); expect(headerProblem(TAB.docs, [])).toContain("CAR ID");
+    expect(headerProblem(TAB.docs, swap("APP WROTE", "MY NOTES"))).toContain("AP"); expect(headerProblem(TAB.docs, swap("CAR ID", ""))).toContain("column A");
     expect(headerProblem(TAB.docs, DOCS_COLUMNS.map((c) => (c.who === "officer" ? "my notes" : c.header)))).toBeNull();
     expect(headerProblem(TAB["2027-01"], ["", ...MONTH_COLUMNS.map((c) => c.header)])).toContain("column A");
   });

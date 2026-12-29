@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { bodyRequests, DOCS, DOCS_COLUMNS, headerProblem, letter, MONTH, MONTH_COLUMNS, setupRequests, TAB, TABS, upgradeRequests, writeRequest, type Cell, type Column, type Names, type Write } from "@/lib/bible/layout";
+import { bodyRequests, DOCS, DOCS_COLUMNS, followDocs, headerProblem, letter, MONTH, MONTH_COLUMNS, setupRequests, TAB, TABS, writeRequest, type Cell, type Column, type Names, type Write } from "@/lib/bible/layout";
 import { docsRows, linkedSales, picksOf, planDocs, planMonth, serial, type MonthSale, type Purchase } from "@/lib/bible/rows";
 import type { SoldRow } from "@/lib/sold/rows";
 
@@ -30,7 +30,7 @@ describe("the columns stand where the plan puts them", () => {
   });
   it("sees a column that moved, was taken out or stands in a hidden one's place; any other heading may be renamed", () => {
     const heads = DOCS_COLUMNS.map((c) => c.header), swap = (h: string, to: string) => heads.map((x) => (x === h ? to : x));
-    expect(headerProblem(TAB.docs, swap("MAKE", "MAKE & MODEL"))).toBeNull();
+    expect(headerProblem(TAB.docs, swap("MAKE & MODEL", "CAR"))).toBeNull();
     expect(headerProblem(TAB.docs, heads.filter((h) => h !== "COLOR"))).toContain("moved"); expect(headerProblem(TAB.docs, [])).toContain("CAR ID");
     expect(headerProblem(TAB.docs, swap("APP WROTE", "MY NOTES"))).toContain("AP"); expect(headerProblem(TAB.docs, swap("CAR ID", ""))).toContain("column A");
     expect(headerProblem(TAB.docs, DOCS_COLUMNS.map((c) => (c.who === "officer" ? "my notes" : c.header)))).toBeNull();
@@ -109,6 +109,27 @@ describe("a paper picked from its dropdown", () => {
   });
 });
 
+describe("DOCS as the owner arranged it", () => {
+  const cars = [car("a", "AAA1111", "2027-01-01")], first = put(DOCS_HEAD, planDocs(DOCS_HEAD, docsRows(cars, [OLD], null), names).writes);
+  /** Units taken out, PLATE # beside the date, a column of their own added. */
+  const order = [d("CAR ID"), d("Date Arrived"), d("PLATE #"), d("YM"), d("MAKE & MODEL"), -1, ...DOCS_COLUMNS.flatMap((c, i) => (["CAR ID", "Date Arrived", "Units", "PLATE #", "YM", "MAKE & MODEL"].includes(c.header) ? [] : [i]))];
+  const theirs = first.map((r, n) => order.map((i) => (i < 0 ? (n === 1 ? "MY NOTES" : n === 2 ? "call them" : "") : r[i] ?? "")));
+  it("reads and writes each column where it stands, and never the one they added or took out", () => {
+    const f = followDocs(theirs);
+    expect(planDocs(f.rows, docsRows(cars, [OLD], null), names).writes.flatMap(f.toSheet)).toEqual([]);
+    const changed = [{ ...cars[0], values: { ...cars[0].values, make: "KIA", cr: "Yes" } }], after = put(theirs, planDocs(f.rows, docsRows(changed, [OLD], null), names).writes.flatMap(f.toSheet));
+    expect(after[1]).toEqual(theirs[1]); expect(after[2][4]).toContain("KIA"); expect(after[2][order.indexOf(d("CR"))]).toBe("Yes"); expect(after[2][5]).toBe("call them");
+    after[2][order.indexOf(d("DEED OF SALE"))] = "Yes"; expect([...picksOf(followDocs(after).rows)]).toEqual([["a", { deed: "Yes" }]]);
+  });
+  it("never takes the officer's REMARKS for the app's; stops without the car's id, its plate or APP WROTE", () => {
+    const without = (h: string) => { const i = d(h); return first.map((r) => r.filter((_, n) => n !== i)); };
+    const f = followDocs(without("REMARKS")); // the first REMARKS, the app's
+    expect(f.toSheet({ tab: "docs", row: 2, col: d("REMARKS"), values: ["BDO"] })).toEqual([]);
+    for (const h of ["CAR ID", "PLATE #", "APP WROTE"]) expect(() => followDocs(without(h))).toThrow("nothing written");
+    expect(() => followDocs([])).toThrow("nothing written");
+  });
+});
+
 describe("a month tab", () => {
   const start = (sales: MonthSale[]) => put(MONTH_HEAD, planMonth("2027-03", MONTH_HEAD, sales).writes);
   it("links a March and a September sale of one plate to the right purchase, and two rows of one purchase only once", () => {
@@ -169,11 +190,8 @@ it("the formats never write a value, and the dropdown is only on the officer's T
   expect(body.flatMap((r) => (r.setDataValidation ? [letter(r.setDataValidation.range.startColumnIndex)] : []))).toEqual(["W", "U", "V"]);
   expect(setupRequests([], names)).toEqual([]);
 });
-it("DOCS has the bible's dropdowns, INVENTORY none (a pick would break its formula); a tab of before gets them without a value written over", () => {
+it("DOCS has the bible's dropdowns, INVENTORY none (a pick would break its formula)", () => {
   const lists = (t: string) => (bodyRequests(TAB[t], 2) as { setDataValidation?: { range: { startColumnIndex: number }; rule: { condition: { values: { userEnteredValue: string }[] } } } }[]).flatMap((r) => (r.setDataValidation ? [[letter(r.setDataValidation.range.startColumnIndex), r.setDataValidation.rule.condition.values.length]] : []));
   expect(lists("docs")).toEqual([["R", 8], ["S", 3], ["W", 4], ["X", 5], ...["Y", "Z", "AA", "AB", "AC", "AD", "AE", "AF", "AG"].map((l) => [l, 4])]);
   expect(lists("inventory")).toEqual([]);
-  const up = upgradeRequests(TABS, 41) as { appendDimension?: { length: number }; updateCells?: { range: { startRowIndex: number; startColumnIndex: number } } }[];
-  expect(up.flatMap((r) => (r.appendDimension ? [r.appendDimension.length] : []))).toEqual([1]);
-  expect(up.flatMap((r) => (r.updateCells ? [[r.updateCells.range.startRowIndex, letter(r.updateCells.range.startColumnIndex)]] : []))).toEqual([[1, "AP"]]);
 });

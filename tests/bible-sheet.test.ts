@@ -24,7 +24,7 @@ vi.mock("@/lib/google/sheets", () => ({ cells: (t: string, r: string) => `${t}!$
   h.calls++;
   if (path === ":batchUpdate") { h.posts.push(JSON.parse(String(init!.body))); return {}; }
   if (path.startsWith("/values:batchGet")) return { valueRanges: [...path.matchAll(/ranges=([^&]+)!/g)].map((m) => ({ range: m[1], values: h.values[m[1]] ?? [] })) };
-  return { sheets: h.sheets.map((p) => ({ properties: { ...p, gridProperties: { rowCount: 400 } } })) };
+  return { sheets: h.sheets.map((p) => ({ properties: { ...p, gridProperties: { rowCount: 400, columnCount: 42 } } })) };
 } }));
 import { DOCS_COLUMNS, MONTH_COLUMNS, TABS } from "@/lib/bible/layout";
 
@@ -60,7 +60,7 @@ describe("one run", () => {
     h.posts = []; ({ writeBibleSheet } = await fresh());
     expect(await writeBibleSheet()).toEqual({ added: 0, changed: 0 }); expect(h.posts).toEqual([]);
   });
-  it("saves a picked paper on the car and keeps it; a pick that cannot be saved stays on the sheet for the next run; an older tab gets the dropdowns first", async () => {
+  it("saves a picked paper on the car and keeps it; a pick that cannot be saved stays on the sheet for the next run", async () => {
     const col = (x: string) => DOCS_COLUMNS.findIndex((c) => c.header === x), wrote = col("APP WROTE");
     const tab = (cr: string) => { const r: unknown[] = DOCS_COLUMNS.map(() => ""); r[0] = "u1"; r[col("CR")] = cr; r[wrote] = "|No|No|N/A|No|N/A|N/A|N/A|N/A|N/A|N/A|N/A"; return [[], DOCS_COLUMNS.map((c) => c.header), r]; };
     const run = async (values: unknown[][]) => { h.posts = []; h.saved = []; h.sheets = TABS.map((t) => ({ sheetId: t.sheetId, title: t.title })); h.values = Object.fromEntries(TABS.map((t) => [t.title, t.key === "docs" ? values : [MONTH_COLUMNS.map((c) => c.header)]])); return (await fresh()).writeBibleSheet(); };
@@ -70,9 +70,6 @@ describe("one run", () => {
     expect(JSON.stringify(h.posts)).toContain("|Yes|No|N/A|No|"); // remembered
     h.tables.docs_units[0].cr = undefined; h.broken = "saving";
     await expect(run(tab("Yes"))).rejects.toThrow("not saved"); expect(crWritten()).toBe(false);
-    h.broken = ""; const older = tab("No"); older[1] = older[1].slice(0, wrote); older[2] = older[2].slice(0, wrote);
-    await run(older);
-    expect(h.saved).toEqual([]); expect(JSON.stringify(h.posts)).toContain('"stringValue":"APP WROTE"'); expect(JSON.stringify(h.posts)).toContain("FOR RENEWAL");
   });
   it.each([
     ["the lock is held by another server", () => { h.held = true; }],
@@ -84,7 +81,7 @@ describe("one run", () => {
     ["the sold units sheet came back empty", () => { h.sold = []; }],
     ["no sheet is set", () => { process.env.CLIENTS_SHEET_ID = ""; }],
     ["it is the price list", () => { process.env.CLIENTS_SHEET_ID = "prices"; }],
-    ["a column was moved", () => { h.sheets = TABS.map((t) => ({ sheetId: t.sheetId, title: t.title })); h.values = { "DOCS 2027": [[], ["", ...DOCS_COLUMNS.map((c) => c.header)]], "JAN 2027": [MONTH_COLUMNS.map((c) => c.header)] }; }],
+    ["a column was moved", () => { h.sheets = TABS.map((t) => ({ sheetId: t.sheetId, title: t.title })); h.values = { "DOCS 2027": [[], DOCS_COLUMNS.map((c) => c.header)], "JAN 2027": [["", ...MONTH_COLUMNS.map((c) => c.header)]] }; }],
   ])("writes nothing when %s", async (_what, set) => {
     set();
     const { writeBibleSheet } = await fresh();

@@ -3,6 +3,7 @@
 // belongs to both (29 Dec 2026): the app fills it, and what the officer picks from its dropdown is saved in the app (picksOf in rows.ts).
 import { CLASSIFICATIONS, OR_VALUES, PAPER_VALUES } from "@/lib/docsbible/normalize";
 import { OR_WINDOW_DAYS } from "@/lib/docsbible/or-expiry";
+import { locate } from "@/lib/google/headings";
 
 /** shortcut: one year per sheet; for 2028 change this and clear or replace the 2027 tabs (their ids carry the year). */
 export const BIBLE_YEAR = 2027;
@@ -20,7 +21,7 @@ const pick = (header: string, width: number, choices: readonly string[]): Column
 const VEHICLE_STATUSES = ["AVAILABLE", "RESERVED", "SOLD", "SHIPPED", "FOR REPAIR", "NOT FOR SALE", "SELL AS IS", "REMOVED"];
 
 export const DOCS_COLUMNS: Column[] = [
-  col("CAR ID", "id", "text", 100), app("Date Arrived", 80, "date"), app("Units", 45, "number"), app("YM", 60), app("MAKE", 240), app("COLOR", 210), app("ODO", 65, "number"), app("TRANS", 50),
+  col("CAR ID", "id", "text", 100), app("Date Arrived", 80, "date"), app("Units", 45, "number"), app("YM", 60), app("MAKE & MODEL", 240), app("COLOR", 210), app("ODO", 65, "number"), app("TRANS", 50),
   app("CONDUCTION", 65), app("PLATE #", 90), app("ENGINE#", 150), app("CHASSIS#", 150), app("FUEL", 100), app("ORIGIN", 135), app("OWNER", 175), app("REMARKS", 235), app("w/ spare key", 65),
   { ...app("VEHICLE STATUS", 150), choices: VEHICLE_STATUSES }, pick("CLASSIFICATION", 175, CLASSIFICATIONS), app("BANK/ SOURCE", 115), app("RENEWAL", 90, "month"), app("COMPLETE DOCS?", 100),
   ...["CR", "OR", "DEED OF SALE", "SELLER'S ID", "SEC CERT", "SEC ID'S", "BOARDS RESO", "ENCUMBERED", "CHATTEL", "PROMISSORY", "STENCIL"].map((h) => pick(h, 110, h === "OR" ? OR_VALUES : PAPER_VALUES)),
@@ -36,7 +37,7 @@ export const MONTH_COLUMNS: Column[] = [
 ];
 /** Where things are, by the names above (0-based). */
 const at = (cols: Column[], header: string) => cols.findIndex((c) => c.header === header);
-export const DOCS = { id: 0, status: at(DOCS_COLUMNS, "VEHICLE STATUS"), complete: at(DOCS_COLUMNS, "COMPLETE DOCS?"), paper: at(DOCS_COLUMNS, "PAPER STATUS"), renewal: at(DOCS_COLUMNS, "RENEWAL"), wrote: at(DOCS_COLUMNS, "APP WROTE"), firstRow: 2 } as const;
+export const DOCS = { id: 0, plate: at(DOCS_COLUMNS, "PLATE #"), status: at(DOCS_COLUMNS, "VEHICLE STATUS"), complete: at(DOCS_COLUMNS, "COMPLETE DOCS?"), paper: at(DOCS_COLUMNS, "PAPER STATUS"), renewal: at(DOCS_COLUMNS, "RENEWAL"), wrote: at(DOCS_COLUMNS, "APP WROTE"), firstRow: 2 } as const;
 export const MONTH = { id: at(MONTH_COLUMNS, "SALE KEY"), status: at(MONTH_COLUMNS, "STATUS"), buyer: at(MONTH_COLUMNS, "SOLD TO"), transfer: at(MONTH_COLUMNS, "TRANSFER STATUS"), batch: at(MONTH_COLUMNS, "BATCH / REMARKS"), link: at(MONTH_COLUMNS, "LINK ID"), firstRow: 1 } as const;
 
 export const TRANSFER_STATUSES = ["PENDING DOCS", "FOR SUBMISSION", "LTO", "FINANCING", "PENDING SALES", "C/O BUYER", "RESERVED", "TRANSFERRED"] as const;
@@ -88,7 +89,7 @@ export const writeRequest = (w: Write): Request => ({ updateCells: { range: rang
 const FORMAT: Partial<Record<Kind, { type: string; pattern?: string }>> = { text: { type: "TEXT" }, date: { type: "DATE", pattern: "mm/dd/yyyy" }, month: { type: "DATE", pattern: "mm/yyyy" }, money: { type: "NUMBER", pattern: '"₱"#,##0.00' }, number: { type: "NUMBER", pattern: "0" } };
 const FONT = { docs: "Garamond", inventory: "Garamond", month: "Times New Roman", done: "Times New Roman", summary: "Times New Roman", link: "Times New Roman" };
 const APP = "#A64D79", OFFICER = "#1C4587";
-const LEFT = /^(MAKE|COLOR|ENGINE#|CHASSIS#|OWNER|REMARKS.*)$/;
+const LEFT = /^(MAKE & MODEL|COLOR|ENGINE#|CHASSIS#|OWNER|REMARKS.*)$/;
 
 function columnsOf(kind: Tab["kind"]): Column[] {
   if (kind === "docs") return DOCS_COLUMNS;
@@ -146,17 +147,6 @@ function colorRequests(t: Tab): Request[] {
 const headerCell = (c: Column, kind: Tab["kind"]) => ({ ...valueOf(c.header), userEnteredFormat: { ...(c.who === "gap" ? {} : { backgroundColor: rgb(c.who === "officer" ? OFFICER : APP) }), horizontalAlignment: "CENTER", verticalAlignment: "MIDDLE", wrapStrategy: "WRAP", textFormat: { fontFamily: FONT[kind], fontSize: 9, bold: true, foregroundColor: rgb("#FFFFFF") } } });
 const widthRequest = (t: Tab, c: Column, i: number): Request => ({ updateDimensionProperties: { range: { sheetId: t.sheetId, dimension: "COLUMNS", startIndex: i, endIndex: i + 1 }, properties: { pixelSize: c.width, hiddenByUser: (t.kind === "docs" && (i === DOCS.id || i === DOCS.wrote)) || (t.kind === "month" && (i === MONTH.id || i === MONTH.link)) }, fields: "pixelSize,hiddenByUser" } });
 
-/** The DOCS and INVENTORY tabs made before 29 Dec 2026: the hidden APP WROTE column, the dropdowns, the placing of the text and the new colors, once
- *  (its heading says it is done). `columns`: how many columns DOCS has now. */
-export function upgradeRequests(there: Tab[], columns: number): Request[] {
-  const docs = TAB.docs, i = DOCS.wrote;
-  return [
-    ...(columns <= i ? [{ appendDimension: { sheetId: docs.sheetId, dimension: "COLUMNS", length: i + 1 - columns } }] : []),
-    { updateCells: { range: range(docs.sheetId, 1, 2, i, i + 1), rows: [{ values: [headerCell(DOCS_COLUMNS[i], "docs")] }], fields: "userEnteredValue,userEnteredFormat" } }, widthRequest(docs, DOCS_COLUMNS[i], i),
-    ...there.filter((t) => t.kind === "docs" || t.kind === "inventory").flatMap((t) => [...bodyRequests(t, headRows(t.kind)), ...addColors(t, addedColors(t))]),
-  ];
-}
-
 /** Makes the tabs that are missing, with their headers, formats, dropdowns and colors, then every formula that names a tab (a tab made again broke the old ones). */
 export function setupRequests(missing: Tab[], names: Names): Request[] {
   if (!missing.length) return [];
@@ -185,6 +175,18 @@ export function setupRequests(missing: Tab[], names: Names): Request[] {
   return [...make, ...look, ...views];
 }
 
+/** DOCS as the app counts its columns, found by their headings wherever the owner put them (cells of other columns come after), and its writes as the tab has
+ *  them. Throws when a column a row cannot do without is gone. shortcut: a tab made again or grown past 2000 rows has the app's own order of columns. */
+export function followDocs(have: unknown[][]): { rows: unknown[][]; toSheet: (w: Write) => Write[] } {
+  const at = locate(DOCS_COLUMNS.map((c) => c.header), have[1] ?? []);
+  const lost = at[DOCS.id] !== 0 ? DOCS.id : [DOCS.plate, DOCS.status, DOCS.wrote].find((i) => at[i] < 0);
+  if (lost !== undefined) throw new Error(`the ${TAB.docs.title} tab has no ${DOCS_COLUMNS[lost].header} column where the app can find it: nothing written`);
+  return {
+    rows: have.map((r) => [...at.map((n) => (n < 0 ? "" : r[n] ?? "")), ...r.filter((_, n) => !at.includes(n))]),
+    toSheet: (w) => w.values.flatMap((v, i) => (at[w.col + i] < 0 ? [] : [{ ...w, col: at[w.col + i], values: [v] }])),
+  };
+}
+
 /** More rows at the bottom of a full tab, with its formats and dropdowns. INVENTORY shows the DOCS rows, so it grows with it. */
 export function growRequests(key: string, rowCounts: Record<string, number>, needed: number): Request[] {
   const have = rowCounts[key];
@@ -193,7 +195,7 @@ export function growRequests(key: string, rowCounts: Record<string, number>, nee
   return [TAB[key], ...(key === "docs" ? [TAB.inventory] : [])].flatMap((t): Request[] => [{ appendDimension: { sheetId: t.sheetId, dimension: "ROWS", length } }, ...bodyRequests(t, rowCounts[t.key])]);
 }
 
-/** Null when the app's columns stand where it expects them; else what moved. Any heading may be renamed (MAKE became MAKE & MODEL, 29 Dec 2026): a column
+/** Null when the app's columns stand where it expects them; else what moved. Any heading may be renamed: a column
  *  moved when its own heading now stands over another one. The hidden columns are never renamed: without theirs, someone else's column stands there. */
 export function headerProblem(t: Tab, header: unknown[]): string | null {
   const now = Array.from(header, (h) => String(h ?? "").trim().toUpperCase()), hidden = ["APP WROTE", "LINK ID"];

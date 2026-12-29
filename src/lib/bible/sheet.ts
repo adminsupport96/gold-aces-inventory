@@ -10,7 +10,7 @@ import { normalizePlate } from "@/lib/rules/plate";
 import type { SoldRow } from "@/lib/sold/rows";
 import { loadSoldRows, soldSheetOn } from "@/lib/sold/sheet";
 import { allRows } from "@/lib/supabase/select-all";
-import { DOCS, DOCS_COLUMNS, growRequests, headerProblem, letter, MONTH_COLUMNS, MONTH_TABS, setupRequests, TAB, TABS, upgradeRequests, writeRequest, type Names, type Request } from "./layout";
+import { DOCS_COLUMNS, followDocs, growRequests, headerProblem, letter, MONTH_COLUMNS, MONTH_TABS, setupRequests, TAB, TABS, writeRequest, type Names, type Request, type Write } from "./layout";
 import { docsRows, linkedSales, picksOf, planDocs, planMonth, type Plan, type Purchase } from "./rows";
 
 // The 2027 masterfile (28 Dec 2026): tabs of the clients sheet (CLIENTS_SHEET_ID, beside Buyers and Sellers, which src/lib/clients/sheet.ts writes)
@@ -128,16 +128,15 @@ async function fill(until: number): Promise<BibleResult> {
 
   // what is on them now, formulas as their answers, dates as numbers
   const filled = [TAB.docs, ...MONTH_TABS], old = filled.filter((t) => there.has(t.sheetId)), have: Record<string, unknown[][]> = {};
+  let toSheet = (w: Write): Write[] => [w]; // DOCS stands as the owner arranged it
   if (old.length) {
-    const columns = there.get(TAB.docs.sheetId)?.gridProperties?.columnCount ?? DOCS_COLUMNS.length; // a DOCS tab from before APP WROTE has one less
-    const last = (kind: string) => (kind === "docs" ? letter(Math.min(columns, DOCS_COLUMNS.length) - 1) : letter(MONTH_COLUMNS.length - 1));
+    const last = (kind: string) => letter((kind === "docs" ? there.get(TAB.docs.sheetId)?.gridProperties?.columnCount ?? DOCS_COLUMNS.length : MONTH_COLUMNS.length) - 1);
     const got = await sheetsCall(id(), `/values:batchGet?valueRenderOption=UNFORMATTED_VALUE&dateTimeRenderOption=SERIAL_NUMBER&${old.map((t) => `ranges=${cells(names[t.key], `A1:${last(t.kind)}`)}`).join("&")}`);
     if (got.valueRanges?.length !== old.length) throw new Error("the sheet was not read whole: nothing written");
     old.forEach((t, i) => {
       have[t.key] = got.valueRanges![i].values ?? [];
-      const head = t.kind === "docs" ? have.docs[1] : undefined;
-      if (head?.length && !head[DOCS.wrote]) { requests.push(...upgradeRequests(TABS.filter((x) => there.has(x.sheetId)), columns)); head[DOCS.wrote] = DOCS_COLUMNS[DOCS.wrote].header; }
-      const moved = headerProblem(t, have[t.key][t.kind === "docs" ? 1 : 0] ?? []);
+      if (t.kind === "docs") { const f = followDocs(have.docs); have.docs = f.rows; toSheet = f.toSheet; return; }
+      const moved = headerProblem(t, have[t.key][0] ?? []);
       if (moved) throw new Error(`${moved}: nothing written`);
     });
   }
@@ -149,7 +148,7 @@ async function fill(until: number): Promise<BibleResult> {
     for (const t of MONTH_TABS) plans.push([t.key, planMonth(t.key, have[t.key] ?? [], ours.filter((s) => s.monthKey === t.key).map((sale) => ({ sale, address: address(sale), link: links.get(sale) ?? "" })))]);
   }
   for (const [key, plan] of plans) requests.push(...growRequests(key, rowCounts, plan.rowsNeeded));
-  const writes = plans.flatMap(([, p]) => p.writes), skipped = plans.reduce((n, [, p]) => n + p.skipped, 0);
+  const writes = plans.flatMap(([key, p]) => (key === "docs" ? p.writes.flatMap(toSheet) : p.writes)), skipped = plans.reduce((n, [, p]) => n + p.skipped, 0);
   requests.push(...writes.map(writeRequest));
   if (skipped) console.info(`[bible sheet] ${skipped} rows left alone: no id, or an id twice`);
   if (requests.length) {

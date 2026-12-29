@@ -10,13 +10,13 @@ import { normalizePlate } from "@/lib/rules/plate";
 import type { SoldRow } from "@/lib/sold/rows";
 import { loadSoldRows, soldSheetOn } from "@/lib/sold/sheet";
 import { allRows } from "@/lib/supabase/select-all";
-import { DOCS_COLUMNS, growRequests, headerProblem, letter, MONTH_COLUMNS, MONTH_TABS, setupRequests, TAB, TABS, writeRequest, type Names, type Request } from "./layout";
-import { docsRows, linkedSales, planDocs, planMonth, type Plan, type Purchase } from "./rows";
+import { DOCS, DOCS_COLUMNS, growRequests, headerProblem, letter, MONTH_COLUMNS, MONTH_TABS, setupRequests, TAB, TABS, upgradeRequests, writeRequest, type Names, type Request } from "./layout";
+import { docsRows, linkedSales, picksOf, planDocs, planMonth, type Plan, type Purchase } from "./rows";
 
 // The 2027 masterfile (28 Dec 2026): tabs of the clients sheet (CLIENTS_SHEET_ID, beside Buyers and Sellers, which src/lib/clients/sheet.ts writes)
 // with every car's papers and every sale's transfer. The app makes its tabs and keeps
 // its own columns filled; the docs officer types the others there, and the app never writes them (rows.ts has no value for them). Each run reads the
-// sheet first and writes only the cells that differ, in one call that goes through whole or not at all. The database is the truth for the cars, the
+// sheet first, saves what the officer picked from the paper dropdowns on the car (savePicks), and writes only the cells that differ, in one call that goes through whole or not at all. The database is the truth for the cars, the
 // sold units sheet (read only) for the sales.
 
 const id = () => process.env.CLIENTS_SHEET_ID?.trim() || "";
@@ -78,6 +78,23 @@ async function addressFinder(): Promise<(s: SoldRow) => string> {
   return (s) => bySale.get(`${s.plate}|${name(s.buyer)}`) || byMobile.get(mobileOf(s.contact) ?? "") || byName.get(name(s.buyer)) || "";
 }
 
+/** Saves the officer's picks on their cars and in `purchases`, so this run already follows them. Returns the cars whose pick could not be saved: their
+ *  rows are left as they are, for the next run. */
+async function savePicks(picks: Map<string, Record<string, string>>, purchases: Purchase[]): Promise<Set<string>> {
+  const failed = new Set<string>();
+  await Promise.all(purchases.map(async (p) => {
+    const mine = picks.get(p.id);
+    if (!mine || p.gone) return;
+    const patch = Object.fromEntries(Object.entries(mine).filter(([k, v]) => p.values[k] !== v));
+    if (Object.keys(patch).length) {
+      const { error } = await docsDb().from("docs_units").update({ ...patch, updated_by: null, last_change_source: "bible sheet" }).eq("id", p.id);
+      if (error) { failed.add(p.id); console.error(`[bible sheet] a pick was not saved: ${error.message}`); return; }
+    }
+    Object.assign(p.values, patch);
+  }));
+  return failed;
+}
+
 // ---------------- one run ----------------
 
 export interface BibleResult { added: number; changed: number }
@@ -103,7 +120,7 @@ async function fill(until: number): Promise<BibleResult> {
   if (sold && !sold.length) throw new Error("no sales were read: nothing written");
 
   // the tabs: the missing ones are made; one the officer renamed is known by its id
-  const meta = ((await sheetsCall(id(), "?fields=sheets.properties(sheetId,title,gridProperties(rowCount))")).sheets ?? []).map((s) => s.properties);
+  const meta = ((await sheetsCall(id(), "?fields=sheets.properties(sheetId,title,gridProperties(rowCount,columnCount))")).sheets ?? []).map((s) => s.properties);
   const there = new Map(meta.map((p) => [p.sheetId, p])), missing = TABS.filter((t) => !there.has(t.sheetId));
   const names: Names = Object.fromEntries(TABS.map((t) => [t.key, there.get(t.sheetId)?.title ?? t.title]));
   const rowCounts = Object.fromEntries(TABS.map((t) => [t.key, there.get(t.sheetId)?.gridProperties?.rowCount ?? t.rows]));
@@ -112,17 +129,21 @@ async function fill(until: number): Promise<BibleResult> {
   // what is on them now, formulas as their answers, dates as numbers
   const filled = [TAB.docs, ...MONTH_TABS], old = filled.filter((t) => there.has(t.sheetId)), have: Record<string, unknown[][]> = {};
   if (old.length) {
-    const width = (kind: string) => letter((kind === "docs" ? DOCS_COLUMNS : MONTH_COLUMNS).length - 1);
-    const got = await sheetsCall(id(), `/values:batchGet?valueRenderOption=UNFORMATTED_VALUE&dateTimeRenderOption=SERIAL_NUMBER&${old.map((t) => `ranges=${cells(names[t.key], `A1:${width(t.kind)}`)}`).join("&")}`);
+    const columns = there.get(TAB.docs.sheetId)?.gridProperties?.columnCount ?? DOCS_COLUMNS.length; // a DOCS tab from before APP WROTE has one less
+    const last = (kind: string) => (kind === "docs" ? letter(Math.min(columns, DOCS_COLUMNS.length) - 1) : letter(MONTH_COLUMNS.length - 1));
+    const got = await sheetsCall(id(), `/values:batchGet?valueRenderOption=UNFORMATTED_VALUE&dateTimeRenderOption=SERIAL_NUMBER&${old.map((t) => `ranges=${cells(names[t.key], `A1:${last(t.kind)}`)}`).join("&")}`);
     if (got.valueRanges?.length !== old.length) throw new Error("the sheet was not read whole: nothing written");
     old.forEach((t, i) => {
       have[t.key] = got.valueRanges![i].values ?? [];
+      const head = t.kind === "docs" ? have.docs[1] : undefined;
+      if (head?.length && !head[DOCS.wrote]) { requests.push(...upgradeRequests(TABS.filter((x) => there.has(x.sheetId)), columns)); head[DOCS.wrote] = DOCS_COLUMNS[DOCS.wrote].header; }
       const moved = headerProblem(t, have[t.key][t.kind === "docs" ? 1 : 0] ?? []);
       if (moved) throw new Error(`${moved}: nothing written`);
     });
   }
 
-  const plans: [string, Plan][] = [["docs", planDocs(have.docs ?? [], docsRows(purchases, sold, statuses), names, missing.some((t) => t.kind === "link"))]];
+  const failed = await savePicks(picksOf(have.docs ?? []), purchases);
+  const plans: [string, Plan][] = [["docs", planDocs(have.docs ?? [], docsRows(purchases, sold, statuses).filter((r) => !failed.has(r.id)), names, missing.some((t) => t.kind === "link"))]];
   if (sold) {
     const ours = sold.filter((s) => TAB[s.monthKey]?.kind === "month"), links = linkedSales(ours, purchases);
     for (const t of MONTH_TABS) plans.push([t.key, planMonth(t.key, have[t.key] ?? [], ours.filter((s) => s.monthKey === t.key).map((sale) => ({ sale, address: address(sale), link: links.get(sale) ?? "" })))]);
@@ -135,6 +156,7 @@ async function fill(until: number): Promise<BibleResult> {
     if (Date.now() > until) throw new Error("the run took too long: nothing written");
     await sheetsCall(id(), ":batchUpdate", { method: "POST", body: JSON.stringify({ requests }) });
   }
+  if (failed.size) throw new Error(`${failed.size} cars' picks were not saved: tried again next time`);
   return { added: plans.reduce((n, [, p]) => n + p.added, 0), changed: writes.length };
 }
 

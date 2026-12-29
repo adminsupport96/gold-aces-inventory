@@ -11,15 +11,13 @@ import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
 import { NativeSelect } from "@/components/ui/native-select";
 import { SECTIONS } from "@/lib/cars/sections";
-import { canEditColumn, COLUMNS, GRID_CLASSIFICATIONS, STOCK_STATE_VALUES, type Col, type GridRow } from "@/lib/docsbible/grid";
+import { canEditColumn, choicesOf, COLUMNS, type Col, type GridRow } from "@/lib/docsbible/grid";
 import { useDesktop } from "@/lib/use-desktop";
 import { editsPapers, isAdmin, type Role } from "@/lib/roles";
-import { PAPER_VALUES } from "@/lib/docsbible/normalize";
 import { saveCellAction } from "../../docs-bible/actions";
 import { updateRegisterAction } from "../actions";
 import { CardIcon, FoldMark } from "./card-icon";
 
-const choicesOf = (c: Col): readonly string[] | null => c.kind === "paper" ? PAPER_VALUES : c.kind === "classification" ? GRID_CLASSIFICATIONS : c.kind === "stock_state" ? STOCK_STATE_VALUES : null;
 /** The car's boxes in the order of the shared sections. The paper marks are on the Papers card, so only the other boxes are here. */
 const GROUPS: { title: string; keys: string[] }[] = SECTIONS.map((sec) => ({
   title: sec.title,

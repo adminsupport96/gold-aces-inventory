@@ -4,6 +4,8 @@
 import { normalizePlate } from "@/lib/rules/plate";
 
 export const PAPER_VALUES = ["Yes", "No", "To follow", "N/A"] as const;
+/** The OR can also be waiting for its renewal (the owner's bible, 29 Dec 2026; migration 20261229000100). */
+export const OR_VALUES = [...PAPER_VALUES, "FOR RENEWAL"] as const;
 export type Paper = (typeof PAPER_VALUES)[number];
 export const CLASSIFICATIONS = ["Clean", "Repo (bank)", "Encumbered (Indiv)"] as const;
 export const LEGACY_CLASS = "Not classified (legacy)";

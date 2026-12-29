@@ -21,7 +21,8 @@ export async function GET(request: Request) {
   const [cars, ...sheets] = await Promise.all([carDataVersion().catch(() => null), ...ids.map((id) => sheetModified(id).catch(() => null))]);
   after(mirrorIfSheetChanged); // the sheet was edited: bring the app's copies of its details in line (the next ask then sees the change)
   after(() => clientsSheetCatchUp(cars)); // the Buyers and Sellers tabs of the clients sheet
-  after(() => bibleSheetCatchUp(cars && [cars, ...sheets].join("|"))); // the 2027 masterfile
+  // the 2027 masterfile; its own sheet too: a paper picked there is saved on the car
+  after(async () => bibleSheetCatchUp(cars && [cars, ...sheets, process.env.CLIENTS_SHEET_ID?.trim() ? await sheetModified(process.env.CLIENTS_SHEET_ID.trim()).catch(() => null) : ""].join("|")));
   after(saveDailyCopyOnce); // the cars' daily backup (Car documents → Saved copies), once a day
   after(() => runScheduledFromPage()); // the Telegram messages that are due
   const marketing = new URL(request.url).searchParams.has("home") ? process.env.PASULOD_SHEET_ID?.trim() : undefined; // the Sales dashboards only

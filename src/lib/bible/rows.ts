@@ -1,6 +1,6 @@
 // The 2027 masterfile's rows (28 Dec 2026): which cars and sales belong on it, what each row says, and the difference with what is on the sheet now.
 // Pure. Rows are found by the ids the app wrote (CAR ID, SALE KEY), never by position, so the officer can sort. Officer columns stay `undefined`
-// here: nothing in this file has a value for them, so nothing can be written over them.
+// here: nothing in this file has a value for them, so nothing can be written over them. What the officer picks in a "pick" column is read first (picksOf).
 import type { StockState } from "@/lib/cars/state";
 import { completeOf, finishMarks, PAPER_COLUMNS } from "@/lib/docsbible/marks";
 import { vendorNames } from "@/lib/docs/seller";
@@ -69,7 +69,25 @@ function docsCells(p: Purchase, status: string): Wanted {
     vendorNames(owner, v.co_owner_name).filter(Boolean).join(" / "), remarks, spare, status, v.classification === "Not classified (legacy)" ? "" : text(v.classification),
     text(v.bank_source) || text(v.buying_source), serial(v.or_expiry), completeOf(marks) ?? "", ...PAPER_COLUMNS.map((c) => text(marks[c])),
   ];
-  return [p.id, ...cells];
+  const out: Wanted = [p.id, ...cells];
+  out[DOCS.wrote] = PICKED.map(([i]) => out[i]).join("|");
+  return out;
+}
+
+/** The pick columns of DOCS (0-based) and the car's column each is saved in. */
+const PICKED: [number, string][] = DOCS_COLUMNS.flatMap((c, i) => (c.who === "pick" ? [i] : [])).map((i, n) => [i, ["classification", ...PAPER_COLUMNS][n]]);
+
+/** What the officer picked on the DOCS tab since the app last wrote (APP WROTE), by CAR ID. The pick wins over the app; an emptied cell or a word that is
+ *  not in the dropdown is no pick: the app fills it again. */
+export function picksOf(have: unknown[][]): Map<string, Record<string, string>> {
+  const out = new Map<string, Record<string, string>>();
+  for (const [id, r] of readRows(have, DOCS.id, DOCS.firstRow).byId) {
+    const wrote = text(have[r][DOCS.wrote]).split("|");
+    if (wrote.length !== PICKED.length) continue; // a row the app has not filled since the dropdowns came
+    const mine = PICKED.flatMap(([i, column], n) => { const now = text(have[r][i]); return now !== wrote[n] && DOCS_COLUMNS[i].choices!.includes(now) ? [[column, now]] : []; });
+    if (mine.length) out.set(id, Object.fromEntries(mine));
+  }
+  return out;
 }
 
 // ---------------- the month tabs ----------------

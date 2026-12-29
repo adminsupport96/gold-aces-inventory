@@ -2,7 +2,7 @@
 import { FIELD_NAME } from "@/lib/cars/sections";
 import { FIELD_BY_KEY, type FieldKey } from "@/lib/cars/standards";
 import { editsPapers, isAdmin, type Role } from "@/lib/roles";
-import { dateOf, PAPER_VALUES, plateKey, text } from "./normalize";
+import { dateOf, OR_VALUES, PAPER_VALUES, plateKey, text } from "./normalize";
 
 export type ColKind = "plate" | "text" | "paper" | "classification" | "date" | "stock_state" | "complete" | "remarks";
 export interface Col {
@@ -69,6 +69,9 @@ export type ViewKey = keyof typeof VIEWS;
 export const STOCK_STATE_VALUES = ["Onhand", "Reserved", "Sold", "Not for sale", "For repair", "Sell as is", "Shipped to Cebu"] as const;
 export const GRID_CLASSIFICATIONS = ["Clean", "Repo (bank)", "Encumbered (Indiv)"] as const;
 
+/** What a column's dropdown offers; null: it is typed. */
+export const choicesOf = (c: Col): readonly string[] | null => c.key === "or_receipt" ? OR_VALUES : c.kind === "paper" ? PAPER_VALUES : c.kind === "classification" ? GRID_CLASSIFICATIONS : c.kind === "stock_state" ? STOCK_STATE_VALUES : null;
+
 export type { Role };
 /** The owner's rule: Documentation has full control of the car's documents record (who the car is, its papers, OR date, spare key, arrival); the one STATE is Admin's here (Admin and Approver also change it in Car Inventory); Sales and Approver only read (the Approver changes prices in Car Inventory). */
 export const canEditColumn = (role: Role, col: Col): boolean => col.edit === "admin" ? isAdmin(role) : col.edit === "papers" ? editsPapers(role) : false;
@@ -77,7 +80,7 @@ export const canEditColumn = (role: Role, col: Col): boolean => col.edit === "ad
 export function checkEdit(col: Col, raw: string): { ok: true; value: string | null } | { ok: false; error: string } {
   const v = raw.trim();
   switch (col.kind) {
-    case "paper": return v === "" ? { ok: true, value: null } : (PAPER_VALUES as readonly string[]).includes(v) ? { ok: true, value: v } : { ok: false, error: "Choose Yes, No, To follow or N/A." };
+    case "paper": return v === "" ? { ok: true, value: null } : (choicesOf(col) ?? []).includes(v) ? { ok: true, value: v } : { ok: false, error: `Choose ${choicesOf(col)!.join(", ")}.` };
     case "classification": return (GRID_CLASSIFICATIONS as readonly string[]).includes(v) ? { ok: true, value: v } : { ok: false, error: "Choose Clean, Repo (bank) or Encumbered (Indiv)." };
     case "stock_state": return v === "" ? { ok: false, error: "A car always has a state." } : (STOCK_STATE_VALUES as readonly string[]).includes(v) ? { ok: true, value: v } : { ok: false, error: "Choose one of the states in the list." };
     case "date": { if (v === "") return { ok: true, value: null }; const d = dateOf(v); return d.value ? { ok: true, value: d.value } : { ok: false, error: "Type a real date, like 2026-07-10." }; }

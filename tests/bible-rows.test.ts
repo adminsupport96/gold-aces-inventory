@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
-import { bodyRequests, DOCS, DOCS_COLUMNS, headerProblem, letter, MONTH, MONTH_COLUMNS, setupRequests, TAB, TABS, writeRequest, type Cell, type Column, type Names, type Write } from "@/lib/bible/layout";
-import { docsRows, linkedSales, planDocs, planMonth, serial, type MonthSale, type Purchase } from "@/lib/bible/rows";
+import { bodyRequests, DOCS, DOCS_COLUMNS, headerProblem, letter, MONTH, MONTH_COLUMNS, setupRequests, TAB, TABS, upgradeRequests, writeRequest, type Cell, type Column, type Names, type Write } from "@/lib/bible/layout";
+import { docsRows, linkedSales, picksOf, planDocs, planMonth, serial, type MonthSale, type Purchase } from "@/lib/bible/rows";
 import type { SoldRow } from "@/lib/sold/rows";
 
 const names: Names = Object.fromEntries(TABS.map((t) => [t.key, t.title]));
@@ -23,8 +23,8 @@ const officerCols = (cols: Column[]) => cols.flatMap((c, i) => (c.who === "offic
 const touchesOfficer = (writes: Write[]) => writes.some((w) => { const no = officerCols(w.tab === "docs" ? DOCS_COLUMNS : MONTH_COLUMNS); return w.values.some((_, i) => no.includes(w.col + i)); });
 
 describe("the columns stand where the plan puts them", () => {
-  it("DOCS A to AO, a month A to AJ", () => {
-    expect([d("CAR ID"), d("PLATE #"), d("COMPLETE DOCS?"), d("CR"), d("STENCIL"), d("OTHER DOCS ATTACHED"), DOCS.paper, DOCS_COLUMNS.length - 1].map(letter)).toEqual(["A", "J", "V", "W", "AG", "AH", "AI", "AO"]);
+  it("DOCS A to AO and the hidden AP, a month A to AJ", () => {
+    expect([d("CAR ID"), d("PLATE #"), d("COMPLETE DOCS?"), d("CR"), d("STENCIL"), d("OTHER DOCS ATTACHED"), DOCS.paper, DOCS.wrote - 1, DOCS.wrote, DOCS_COLUMNS.length - 1].map(letter)).toEqual(["A", "J", "V", "W", "AG", "AH", "AI", "AO", "AP", "AP"]);
     expect([m("PLATE NUMBER"), MONTH.status, m("ADDRESS"), m("DOCS DATE SUBMITTED"), MONTH.transfer, MONTH.batch, MONTH.id, MONTH.link].map(letter)).toEqual(["H", "L", "T", "U", "W", "X", "AI", "AJ"]);
     expect(MONTH_COLUMNS).toHaveLength(36);
   });
@@ -82,6 +82,26 @@ describe("DOCS 2027", () => {
     const typed: unknown[] = []; typed[d("REMARKS II")] = "typed by hand";
     const plan = planDocs([...first, first[2].map((c, i) => (i === d("COLOR") ? "PINK" : c)), typed], docsRows([...cars, car("b", "BBB1111", "2027-01-02")], [OLD], null), names);
     expect(plan.skipped).toBe(2); expect(new Set(plan.writes.map((w) => w.row))).toEqual(new Set([5])); expect(plan.rowsNeeded).toBe(6);
+  });
+});
+
+describe("a paper picked from its dropdown", () => {
+  const cars = () => [car("a", "AAA1111", "2027-01-01"), car("b", "BBB1111", "2027-01-02")];
+  const filled = () => put(DOCS_HEAD, planDocs(DOCS_HEAD, docsRows(cars(), [OLD], null), names).writes);
+  it("is known by its car, also after a sort; nothing picked, nothing found", () => {
+    const sheet = filled();
+    expect(picksOf(sheet).size).toBe(0);
+    row(sheet, "a", 0)[d("CR")] = "Yes"; row(sheet, "a", 0)[d("CLASSIFICATION")] = "Repo (bank)"; row(sheet, "b", 0)[d("OR")] = "FOR RENEWAL";
+    expect([...picksOf([...sheet.slice(0, 2), sheet[3], sheet[2]])]).toEqual([["b", { or_receipt: "FOR RENEWAL" }], ["a", { classification: "Repo (bank)", cr: "Yes" }]]);
+  });
+  it("is not a change made in the app, an emptied cell, another word, or a row from before the dropdowns", () => {
+    const sheet = filled(), changed = cars(); changed[0].values.cr = "Yes";
+    expect(picksOf(sheet).size).toBe(0);
+    expect(row(put(sheet, planDocs(sheet, docsRows(changed, [OLD], null), names).writes), "a", 0)[d("CR")]).toBe("Yes"); // the app's change goes on the sheet
+    row(sheet, "a", 0)[d("CR")] = ""; row(sheet, "b", 0)[d("DEED OF SALE")] = "FOR RENEWAL"; row(sheet, "b", 0)[d("VEHICLE STATUS")] = "SOLD";
+    expect(picksOf(sheet).size).toBe(0);
+    const old = filled(); row(old, "a", 0)[d("CR")] = "Yes"; row(old, "a", 0)[DOCS.wrote] = "";
+    expect(picksOf(old).size).toBe(0);
   });
 });
 
@@ -144,4 +164,12 @@ it("the formats never write a value, and the dropdown is only on the officer's T
   expect(body.every((r) => !r.repeatCell || r.repeatCell.fields === "userEnteredFormat(textFormat,numberFormat)")).toBe(true);
   expect(body.flatMap((r) => (r.setDataValidation ? [letter(r.setDataValidation.range.startColumnIndex)] : []))).toEqual(["W", "U", "V"]);
   expect(setupRequests([], names)).toEqual([]);
+});
+it("DOCS has the bible's dropdowns, INVENTORY none (a pick would break its formula); a tab of before gets them without a value written over", () => {
+  const lists = (t: string) => (bodyRequests(TAB[t], 2) as { setDataValidation?: { range: { startColumnIndex: number }; rule: { condition: { values: { userEnteredValue: string }[] } } } }[]).flatMap((r) => (r.setDataValidation ? [[letter(r.setDataValidation.range.startColumnIndex), r.setDataValidation.rule.condition.values.length]] : []));
+  expect(lists("docs")).toEqual([["R", 8], ["S", 3], ["W", 4], ["X", 5], ...["Y", "Z", "AA", "AB", "AC", "AD", "AE", "AF", "AG"].map((l) => [l, 4])]);
+  expect(lists("inventory")).toEqual([]);
+  const up = upgradeRequests(TABS, 41) as { appendDimension?: { length: number }; updateCells?: { range: { startRowIndex: number; startColumnIndex: number } } }[];
+  expect(up.flatMap((r) => (r.appendDimension ? [r.appendDimension.length] : []))).toEqual([1]);
+  expect(up.flatMap((r) => (r.updateCells ? [[r.updateCells.range.startRowIndex, letter(r.updateCells.range.startColumnIndex)]] : []))).toEqual([[1, "AP"]]);
 });

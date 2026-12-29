@@ -190,6 +190,10 @@ it("the formats never write a value, and the dropdown is only on the officer's T
   expect(body.flatMap((r) => (r.setDataValidation ? [letter(r.setDataValidation.range.startColumnIndex)] : []))).toEqual(["W", "U", "V"]);
   expect(setupRequests([], names)).toEqual([]);
 });
+it("a month tab grays the whole row of a finished or handed over transfer", () => {
+  const rules = (setupRequests([TAB["2027-01"]], names) as { addConditionalFormatRule?: { index: number; rule: { ranges: { endColumnIndex: number }[]; booleanRule: { condition: { values: { userEnteredValue: string }[] } } } } }[]).flatMap((r) => (r.addConditionalFormatRule ? [r.addConditionalFormatRule] : []));
+  expect(rules[0]).toMatchObject({ index: 0, rule: { ranges: [{ endColumnIndex: MONTH_COLUMNS.length }], booleanRule: { condition: { values: [{ userEnteredValue: '=OR($W2="TRANSFERRED",$W2="FINANCING",$W2="C/O BUYER")' }] } } } });
+});
 it("DOCS has the bible's dropdowns, INVENTORY none (a pick would break its formula)", () => {
   const lists = (t: string) => (bodyRequests(TAB[t], 2) as { setDataValidation?: { range: { startColumnIndex: number }; rule: { condition: { values: { userEnteredValue: string }[] } } } }[]).flatMap((r) => (r.setDataValidation ? [[letter(r.setDataValidation.range.startColumnIndex), r.setDataValidation.rule.condition.values.length]] : []));
   expect(lists("docs")).toEqual([["R", 8], ["S", 3], ["W", 4], ["X", 5], ...["Y", "Z", "AA", "AB", "AC", "AD", "AE", "AF", "AG"].map((l) => [l, 4])]);

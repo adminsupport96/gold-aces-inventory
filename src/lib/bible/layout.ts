@@ -132,6 +132,8 @@ function colorRequests(t: Tab): Request[] {
   const is = (i: number, value: string, back: string, text?: string) => rules.push({ cols: [i, i + 1], formula: `=$${letter(i)}${row}="${value}"`, back, text });
   const transfer = (i: number) => { is(i, "PENDING DOCS", "#A64D79", "#FFFFFF"); is(i, "FOR SUBMISSION", "#3D85C6", "#FFFFFF"); is(i, "LTO", "#B4A7D6"); for (const s of ["TRANSFERRED", "FINANCING"]) is(i, s, "#5A3286", "#D9D2E9"); };
   if (t.kind === "month") {
+    const done = `$${letter(MONTH.transfer)}${row}`; // finished or handed over: the whole row is gray, as in the owner's own bible
+    rules.push({ cols: [0, MONTH_COLUMNS.length], formula: `=OR(${done}="TRANSFERRED",${done}="FINANCING",${done}="C/O BUYER")`, back: "#666666" });
     transfer(MONTH.transfer);
     rules.push({ cols: [MONTH.batch, MONTH.batch + 1], formula: `=REGEXMATCH(TO_TEXT($${letter(MONTH.batch)}${row}),"(?i)LACKING|NO DOCS")`, back: "#EA9999" });
   } else if (t.kind === "docs" || t.kind === "inventory") {

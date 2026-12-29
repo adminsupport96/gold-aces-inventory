@@ -1,7 +1,7 @@
 // The 2027 masterfile ("GA Bible", 28 Dec 2026): its tabs, columns, colors and formulas, as Google Sheets requests. Pure. The rows are in rows.ts,
 // the calls in sheet.ts. The app owns the "app" columns; the "officer" columns are typed on the sheet and are never written by the app. A "pick" column
 // belongs to both (29 Dec 2026): the app fills it, and what the officer picks from its dropdown is saved in the app (picksOf in rows.ts).
-import { CLASSIFICATIONS, OR_VALUES, PAPER_VALUES } from "@/lib/docsbible/normalize";
+import { CLASSIFICATIONS, CR_VALUES, OR_VALUES, PAPER_VALUES } from "@/lib/docsbible/normalize";
 import { OR_WINDOW_DAYS } from "@/lib/docsbible/or-expiry";
 import { locate } from "@/lib/google/headings";
 
@@ -24,7 +24,7 @@ export const DOCS_COLUMNS: Column[] = [
   col("CAR ID", "id", "text", 100), app("Date Arrived", 80, "date"), app("Units", 45, "number"), app("YM", 60), app("MAKE & MODEL", 240), app("COLOR", 210), app("ODO", 65, "number"), app("TRANS", 50),
   app("CONDUCTION", 65), app("PLATE #", 90), app("ENGINE#", 150), app("CHASSIS#", 150), app("FUEL", 100), app("ORIGIN", 135), app("OWNER", 175), app("REMARKS", 235), app("w/ spare key", 65),
   { ...app("VEHICLE STATUS", 150), choices: VEHICLE_STATUSES }, pick("CLASSIFICATION", 175, CLASSIFICATIONS), app("BANK/ SOURCE", 115), app("RENEWAL", 90, "month"), app("COMPLETE DOCS?", 100),
-  ...["CR", "OR", "DEED OF SALE", "SELLER'S ID", "SEC CERT", "SEC ID'S", "BOARDS RESO", "ENCUMBERED", "CHATTEL", "PROMISSORY", "STENCIL"].map((h) => pick(h, 110, h === "OR" ? OR_VALUES : PAPER_VALUES)),
+  ...["CR", "OR", "DEED OF SALE", "SELLER'S ID", "SEC CERT", "SEC ID'S", "BOARDS RESO", "ENCUMBERED", "CHATTEL", "PROMISSORY", "STENCIL"].map((h) => pick(h, 110, h === "OR" ? OR_VALUES : h === "CR" ? CR_VALUES : PAPER_VALUES)),
   officer("OTHER DOCS ATTACHED", 290), col("PAPER STATUS", "formula", "formula", 125),
   ...["REMARKS I", "REMARKS II", "REMARKS", "REMARKS", "REMARKS", "REMARKS"].map((h) => officer(h, 320)),
   app("APP WROTE", 100), // hidden: what the app last put in the pick columns, so a pick is told apart from a change in the app

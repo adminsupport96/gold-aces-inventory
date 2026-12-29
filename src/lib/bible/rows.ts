@@ -1,8 +1,9 @@
 // The 2027 masterfile's rows (28 Dec 2026): which cars and sales belong on it, what each row says, and the difference with what is on the sheet now.
 // Pure. Rows are found by the ids the app wrote (CAR ID, SALE KEY), never by position, so the officer can sort. Officer columns stay `undefined`
-// here: nothing in this file has a value for them, so nothing can be written over them. What the officer picks in a "pick" column is read first (picksOf).
+// here: nothing in this file has a value for them, so nothing can be written over them (but for photocopyNote, once, in an empty remark box). What the officer picks in a "pick" column is read first (picksOf).
 import type { StockState } from "@/lib/cars/state";
 import { completeOf, finishMarks, PAPER_COLUMNS } from "@/lib/docsbible/marks";
+import { PHOTOCOPY } from "@/lib/docsbible/normalize";
 import { vendorNames } from "@/lib/docs/seller";
 import { unitCells } from "@/lib/pricelist/sheet-rows";
 import type { SoldRow } from "@/lib/sold/rows";
@@ -90,6 +91,18 @@ export function picksOf(have: unknown[][]): Map<string, Record<string, string>> 
   return out;
 }
 
+const REMARK_COLUMNS = DOCS_COLUMNS.flatMap((c, i) => (c.who === "officer" && c.header.startsWith("REMARKS") ? [i] : []));
+/** The dated remark for a CR or OR that has just become "only a photocopy", as the officer writes them, in the first empty box after their last remark. Said
+ *  once, when APP WROTE does not say it yet: a remark the officer deletes stays deleted. Null: nothing new, or no empty box. */
+function photocopyNote(have: unknown[], cells: Wanted, /** YYYY-MM-DD */ today: string): [number, string] | null {
+  if (cells[DOCS.wrote] === undefined) return null;
+  const said = (wrote: unknown) => { const w = text(wrote).split("|"); return (n: number) => w[n] === PHOTOCOPY; };
+  const before = said(have[DOCS.wrote]), now = said(cells[DOCS.wrote]);
+  const papers = PICKED.flatMap(([i, column], n) => ((column === "cr" || column === "or_receipt") && now(n) && !before(n) ? [DOCS_COLUMNS[i].header] : []));
+  const at = REMARK_COLUMNS[REMARK_COLUMNS.findLastIndex((i) => text(have[i])) + 1], [y, m, d] = today.split("-");
+  return papers.length && at !== undefined ? [at, `${m}/${d}/${y.slice(2)} - RECEIVED PHOTOCOPY OF ${papers.join(" & ")} ONLY; ORIGINAL TO FOLLOW`] : null;
+}
+
 // ---------------- the month tabs ----------------
 
 /** A sale as its month tab shows it. `link`: the CAR ID, on the one row whose transfer the car follows; else blank. */
@@ -148,12 +161,13 @@ function changed(tab: string, row: number, have: unknown[], want: Wanted): Write
 const withId = (columns: Column[], id: string, idCol: number, cells: Wanted): Wanted => columns.map((_, i) => (i === idCol ? id : cells[i]));
 
 /** `have`: the DOCS tab as read, from its first row. A row whose car left the app stays as it was. */
-export function planDocs(have: unknown[][], rows: ReturnType<typeof docsRows>, names: Names, /** LINK was made again: every formula that names it is broken */ allFormulas = false): Plan {
+export function planDocs(have: unknown[][], rows: ReturnType<typeof docsRows>, names: Names, today: string, /** LINK was made again: every formula that names it is broken */ allFormulas = false): Plan {
   const { byId, next, skipped } = readRows(have, DOCS.id, DOCS.firstRow), writes: Write[] = [];
   const formula = (row: number): Write => ({ tab: "docs", row, col: DOCS.paper, values: [{ formula: paperStatus(row + 1, names) }] });
   let free = next;
-  for (const { id, belongs, cells } of rows) {
-    const row = byId.get(id);
+  for (const { id, belongs, cells: app } of rows) {
+    const row = byId.get(id), note = photocopyNote(row === undefined ? [] : have[row], app, today), cells = [...app];
+    if (note) cells[note[0]] = note[1];
     if (row !== undefined) { writes.push(...changed("docs", row, have[row], withId(DOCS_COLUMNS, id, DOCS.id, cells))); if (allFormulas) writes.push(formula(row)); continue; }
     if (!belongs) continue;
     writes.push(...changed("docs", free, [], withId(DOCS_COLUMNS, id, DOCS.id, cells)), formula(free));

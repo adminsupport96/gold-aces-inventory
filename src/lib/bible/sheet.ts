@@ -1,6 +1,7 @@
 import "server-only";
 import { after } from "next/server";
 import { mobileOf } from "@/lib/buyers/model";
+import { manilaToday } from "@/lib/dates";
 import { PAPER_COLUMNS } from "@/lib/docsbible/marks";
 import { docsDb } from "@/lib/docsbible/review-server";
 import { cells, sheetsCall } from "@/lib/google/sheets";
@@ -15,7 +16,7 @@ import { docsRows, linkedSales, picksOf, planDocs, planMonth, type Plan, type Pu
 
 // The 2027 masterfile (28 Dec 2026): tabs of the clients sheet (CLIENTS_SHEET_ID, beside Buyers and Sellers, which src/lib/clients/sheet.ts writes)
 // with every car's papers and every sale's transfer. The app makes its tabs and keeps
-// its own columns filled; the docs officer types the others there, and the app never writes them (rows.ts has no value for them). Each run reads the
+// its own columns filled; the docs officer types the others there, and the app never writes them (rows.ts has no value for them, but for the one remark that a CR or OR is only a photocopy). Each run reads the
 // sheet first, saves what the officer picked from the paper dropdowns on the car (savePicks), and writes only the cells that differ, in one call that goes through whole or not at all. The database is the truth for the cars, the
 // sold units sheet (read only) for the sales.
 
@@ -142,7 +143,7 @@ async function fill(until: number): Promise<BibleResult> {
   }
 
   const failed = await savePicks(picksOf(have.docs ?? []), purchases);
-  const plans: [string, Plan][] = [["docs", planDocs(have.docs ?? [], docsRows(purchases, sold, statuses).filter((r) => !failed.has(r.id)), names, missing.some((t) => t.kind === "link"))]];
+  const plans: [string, Plan][] = [["docs", planDocs(have.docs ?? [], docsRows(purchases, sold, statuses).filter((r) => !failed.has(r.id)), names, manilaToday(), missing.some((t) => t.kind === "link"))]];
   if (sold) {
     const ours = sold.filter((s) => TAB[s.monthKey]?.kind === "month"), links = linkedSales(ours, purchases);
     for (const t of MONTH_TABS) plans.push([t.key, planMonth(t.key, have[t.key] ?? [], ours.filter((s) => s.monthKey === t.key).map((sale) => ({ sale, address: address(sale), link: links.get(sale) ?? "" })))]);

@@ -10,13 +10,14 @@ import { Input } from "@/components/ui/input";
 import { NativeSelect } from "@/components/ui/native-select";
 import { inSectionOrder, sectionOf, SECTION_TITLE } from "@/lib/cars/sections";
 import { canEditColumn, choicesOf, COLUMNS, EMPTY_GRID_FILTER, filterRows, GRID_CLASSIFICATIONS, STOCK_STATE_VALUES, VIEWS, type Col, type GridFilter, type GridRow, type ViewKey } from "@/lib/docsbible/grid";
+import { PHOTOCOPY } from "@/lib/docsbible/normalize";
 import { editsPapers, isAdmin, type Role } from "@/lib/roles";
 import type { HistoryRow } from "@/lib/docsbible/grid-server";
 import { historyAction, saveCellAction } from "./actions";
 
 const CHIP: Record<string, string> = {
   "Yes": "bg-emerald-100 text-emerald-900 dark:bg-emerald-500/20 dark:text-emerald-200", "No": "bg-red-100 text-red-900 dark:bg-red-500/20 dark:text-red-200",
-  "To follow": "bg-amber-100 text-amber-900 dark:bg-amber-500/20 dark:text-amber-200", "N/A": "bg-zinc-100 text-zinc-600 dark:bg-zinc-500/20 dark:text-zinc-300",
+  "To follow": "bg-amber-100 text-amber-900 dark:bg-amber-500/20 dark:text-amber-200", [PHOTOCOPY]: "bg-amber-100 text-amber-900 dark:bg-amber-500/20 dark:text-amber-200", "N/A": "bg-zinc-100 text-zinc-600 dark:bg-zinc-500/20 dark:text-zinc-300",
   "COMPLETE": "bg-emerald-100 text-emerald-900 dark:bg-emerald-500/20 dark:text-emerald-200", "NOT YET": "bg-amber-100 text-amber-900 dark:bg-amber-500/20 dark:text-amber-200",
 };
 

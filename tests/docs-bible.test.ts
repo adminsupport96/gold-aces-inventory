@@ -37,6 +37,17 @@ describe("what the checklist says for each column", () => {
   });
 });
 
+describe("only a photocopy of the CR or OR", () => {
+  const base = { caseType: "clean" as const, present: present(...CLEAN_PAPERS), copies: present("certificate_of_registration", "official_receipt") };
+  it("says No - Photocopy Only, and Yes once the original is in", () => {
+    expect(desiredValues({ ...base, current: { or: "No" } })).toMatchObject({ cr: "No - Photocopy Only", or: "No - Photocopy Only", sellers_id: "Yes" });
+    expect(desiredValues({ ...base, copies: present("official_receipt"), current: { cr: "No - Photocopy Only" } }).cr).toBe("Yes");
+  });
+  it("never lowers a Yes: the officer may hold the original", () => {
+    expect(desiredValues({ ...base, current: { cr: "Yes" } })).not.toHaveProperty("cr");
+  });
+});
+
 describe("the stencil column", () => {
   it("is Yes when a stencil is in the folder, and otherwise left as the staff typed it", () => {
     expect(desiredValues({ caseType: "clean", present: new Set(["stencil"]), current: {} }).stencil).toBe("Yes");

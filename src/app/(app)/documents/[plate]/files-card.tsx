@@ -1,6 +1,8 @@
 "use client";
 
+import { choicesOf, COLUMN_BY_KEY } from "@/lib/docsbible/grid";
 import { TYPE_COLUMN } from "@/lib/docsbible/marks";
+import { PHOTOCOPY } from "@/lib/docsbible/normalize";
 import { useState, useTransition } from "react";
 import { useRouter } from "next/navigation";
 import { Download, FolderCheck, Loader2, RefreshCw, ScanText, ShieldCheck } from "lucide-react";
@@ -22,8 +24,7 @@ import type { CarViewData, FileView } from "./types";
 
 
 const SLOT_COLUMN = TYPE_COLUMN;
-const REG_CHOICES = ["Yes", "No", "To follow", "N/A"] as const;
-const REG_CHIP: Record<string, string> = { "Yes": "bg-emerald-100 text-emerald-900 dark:bg-emerald-500/20 dark:text-emerald-200", "No": "bg-red-100 text-red-900 dark:bg-red-500/20 dark:text-red-200", "To follow": "bg-amber-100 text-amber-900 dark:bg-amber-500/20 dark:text-amber-200", "N/A": "bg-zinc-100 text-zinc-600 dark:bg-zinc-500/20 dark:text-zinc-300" };
+const REG_CHIP: Record<string, string> = { "Yes": "bg-emerald-100 text-emerald-900 dark:bg-emerald-500/20 dark:text-emerald-200", "No": "bg-red-100 text-red-900 dark:bg-red-500/20 dark:text-red-200", "To follow": "bg-amber-100 text-amber-900 dark:bg-amber-500/20 dark:text-amber-200", [PHOTOCOPY]: "bg-amber-100 text-amber-900 dark:bg-amber-500/20 dark:text-amber-200", "N/A": "bg-zinc-100 text-zinc-600 dark:bg-zinc-500/20 dark:text-zinc-300" };
 
 /**
  * The one part that answers "what papers does this car have?": each paper the case needs, whether it is in the folder, a small picture, and a
@@ -151,7 +152,7 @@ export function PapersCard({ approved = false, data, rules, readOnly = false, co
             <div className="space-y-2 rounded-lg bg-muted p-3 text-sm">
               <p className="font-medium">Documents says</p>
               {canEditRegister
-                ? <NativeSelect aria-label={`Car record: ${selectedItem?.label}`} value={regValue ?? ""} disabled={busy} onChange={(e) => run(async () => { const r = await saveCellAction(register.id, col, e.target.value, regValue); return { ok: r.ok, message: r.ok ? "Saved." : r.message ?? "Could not save." }; })}><option value="">(empty)</option>{REG_CHOICES.map((c) => <option key={c} value={c}>{c}</option>)}</NativeSelect>
+                ? <NativeSelect aria-label={`Car record: ${selectedItem?.label}`} value={regValue ?? ""} disabled={busy} onChange={(e) => run(async () => { const r = await saveCellAction(register.id, col, e.target.value, regValue); return { ok: r.ok, message: r.ok ? "Saved." : r.message ?? "Could not save." }; })}><option value="">(empty)</option>{choicesOf(COLUMN_BY_KEY.get(col)!)!.map((c) => <option key={c} value={c}>{c}</option>)}</NativeSelect>
                 : <span className={`rounded px-1.5 py-0.5 text-xs font-medium ${regValue ? REG_CHIP[regValue] : ""}`}>{regValue ?? "(empty)"}</span>}
               {canEditRegister && <p className="text-xs text-muted-foreground">Not coming or not needed? Choose To follow or N/A.</p>}
             </div>

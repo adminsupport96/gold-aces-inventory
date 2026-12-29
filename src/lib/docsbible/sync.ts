@@ -4,6 +4,7 @@ import { loadCar } from "@/lib/docs/service";
 import type { CaseType } from "@/lib/docs/types";
 import { loadWorkflow } from "@/lib/docs/workflow";
 import { normalizePlate } from "@/lib/rules/plate";
+import { copiesOf } from "./fill-papers";
 import { docsDb } from "./review-server";
 
 // The car's scan and checklist become the car's row in Gold Aces register (the database), at once. Nothing is written to a Google Sheet.
@@ -41,7 +42,7 @@ export function registerDiff(car: NonNullable<Awaited<ReturnType<typeof loadCar>
   const current: Partial<Record<DocsField, string>> = {};
   for (const [field, col] of Object.entries(COLUMN) as [DocsField, string][]) current[field] = values[col] ?? "";
   const present = new Set(car.analysis.files.flatMap((f) => f.types));
-  return planChanges({ caseType: car.caseType, present, current }).changes.length;
+  return planChanges({ caseType: car.caseType, present, copies: copiesOf(car), current }).changes.length;
 }
 
 export type SyncResult = { ok: true; changed: string[]; created: boolean } | { ok: false; message: string };
@@ -65,7 +66,7 @@ export async function syncRegister(plate: string, actor: string, now = new Date(
   }
   const current: Partial<Record<DocsField, string>> = {};
   for (const [field, col] of Object.entries(COLUMN) as [DocsField, string][]) current[field] = (unit[col] as string | null) ?? "";
-  const plan = planChanges({ caseType: input.car.caseType, present: input.present, current });
+  const plan = planChanges({ caseType: input.car.caseType, present: input.present, copies: copiesOf(input.car), current });
   const patch: Record<string, string | null> = {};
   for (const c of plan.changes) patch[COLUMN[c.field]] = c.after;
   const note = scanNote({ now, carName: input.name, items: input.car.checklist.items.map((i) => ({ label: i.label, present: i.present, stage: i.stage, optional: i.optional })), flags: input.flags, details: input.details });

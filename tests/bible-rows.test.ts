@@ -6,6 +6,7 @@ import type { SoldRow } from "@/lib/sold/rows";
 const names: Names = Object.fromEntries(TABS.map((t) => [t.key, t.title]));
 const car = (id: string, plate: string, arrived: string | null, values: Record<string, string | null> = {}, types: string[] = []): Purchase => ({ id, plate, arrived, createdAt: `${arrived ?? "2020-01-01"}T00:00:00Z`, types, values: { arrival_date: arrived, make: "TOYOTA", model_variant: "VIOS", year_model: "2021", color: "RED", stock_state: "Onhand", classification: "Clean", ...values } });
 const sale = (plate: string, monthKey: string, buyer: string, more: Partial<SoldRow> = {}): SoldRow => ({ month: "", monthKey, no: 1, plate, plateDisplay: plate, year: "21", make: "TOYOTA", model: "VIOS", trans: "AT", marketing: "ANA", sales: "BEN", source: "", status: "SOLD", sellingPrice: null, agreedPrice: 500000, balance: 0, reservation: null, partial: null, full: 500000, financingFirm: "", financing: null, tradeIn: "", tradeInAmount: null, reservedOn: `${monthKey}-10`, fullPaidOn: null, release: "", transfer: "", buyer, contact: "09170000001", ...more });
+const TODAY = "2026-12-29";
 const OLD = sale("OLD0001", "2026-11", "SOMEONE"); // the sold units sheet still shows 2026
 const month = (s: SoldRow, link = ""): MonthSale => ({ sale: s, address: "CEBU", link });
 
@@ -41,7 +42,7 @@ describe("the columns stand where the plan puts them", () => {
 describe("DOCS 2027", () => {
   it("a car bought twice is two rows; the first one keeps its owner, date, SOLD and its papers", () => {
     const cars = [car("a", "ABC1234", "2027-01-05", { reg_owner_name: "PEDRO REYES" }, ["official_receipt", "certificate_of_registration", "owner_id"]), car("b", "ABC1234", "2027-06-01", { reg_owner_name: "ANA CRUZ" })];
-    const sheet = put(DOCS_HEAD, planDocs(DOCS_HEAD, docsRows(cars, [OLD, sale("ABC1234", "2027-03", "JUAN")], new Map([["ABC1234", { state: "Onhand" }]])), names).writes);
+    const sheet = put(DOCS_HEAD, planDocs(DOCS_HEAD, docsRows(cars, [OLD, sale("ABC1234", "2027-03", "JUAN")], new Map([["ABC1234", { state: "Onhand" }]])), names, TODAY).writes);
     expect(sheet).toHaveLength(4);
     const [a, b] = [row(sheet, "a", 0), row(sheet, "b", 0)];
     expect([a[d("OWNER")], a[d("Date Arrived")], a[d("VEHICLE STATUS")], a[d("CR")], a[d("COMPLETE DOCS?")]]).toEqual(["PEDRO REYES", serial("2027-01-05"), "SOLD", "Yes", "COMPLETE"]);
@@ -57,12 +58,12 @@ describe("DOCS 2027", () => {
     for (const sales of [null, [sale("X", "2027-01", "Y")]]) expect(docsRows(cars, sales, null).filter((r) => r.belongs).map((r) => r.id)).toEqual(["new"]);
   });
   it("a car that sold and left the app turns SOLD on its row, one that left with no sale REMOVED; neither is added", () => {
-    const cars = [car("a", "AAA1111", "2026-12-01"), car("b", "BBB1111", "2026-12-02")], sheet = put(DOCS_HEAD, planDocs(DOCS_HEAD, docsRows(cars, [OLD], null), names).writes);
+    const cars = [car("a", "AAA1111", "2026-12-01"), car("b", "BBB1111", "2026-12-02")], sheet = put(DOCS_HEAD, planDocs(DOCS_HEAD, docsRows(cars, [OLD], null), names, TODAY).writes);
     const left = cars.map((c) => ({ ...c, gone: true, values: {} })), sales = [OLD, sale("AAA1111", "2027-01", "JUAN")];
-    expect(planDocs(sheet, docsRows(left, sales, null), names).writes).toEqual([{ tab: "docs", row: 2, col: DOCS.status, values: ["SOLD"] }, { tab: "docs", row: 3, col: DOCS.status, values: ["REMOVED"] }]);
+    expect(planDocs(sheet, docsRows(left, sales, null), names, TODAY).writes).toEqual([{ tab: "docs", row: 2, col: DOCS.status, values: ["SOLD"] }, { tab: "docs", row: 3, col: DOCS.status, values: ["REMOVED"] }]);
     expect([...linkedSales(sales.slice(1), left).values()]).toEqual(["a"]); // PAPER STATUS still follows its transfer
-    expect(planDocs(DOCS_HEAD, docsRows(left, sales, null), names).added).toBe(0);
-    expect(planDocs(sheet, docsRows(left, null, null), names).writes).toEqual([]);
+    expect(planDocs(DOCS_HEAD, docsRows(left, sales, null), names, TODAY).added).toBe(0);
+    expect(planDocs(sheet, docsRows(left, null, null), names, TODAY).writes).toEqual([]);
   });
   it("names both owners, and only the company of a company's car; text stays text", () => {
     const [two, firm] = docsRows([car("a", "AAA1111", "2027-01-01", { reg_owner_name: "=JUAN CRUZ", co_owner_name: "MARIA SANTOS", engine_no: "1E5", mileage: "62,000", or_expiry: "2027-08-01" }), car("b", "BBB1111", "2027-01-02", { reg_owner_name: "ABC TRADING CORP.", company_rep_name: "BEN" })], [OLD], null).map((r) => r.cells);
@@ -72,26 +73,26 @@ describe("DOCS 2027", () => {
   });
   it("finds a car by its id after the officer sorted, writes only what changed, never an officer's cell", () => {
     const cars = [car("a", "AAA1111", "2027-01-01"), car("b", "BBB1111", "2027-01-02")];
-    let sheet = put(DOCS_HEAD, planDocs(DOCS_HEAD, docsRows(cars, [OLD], null), names).writes);
+    let sheet = put(DOCS_HEAD, planDocs(DOCS_HEAD, docsRows(cars, [OLD], null), names, TODAY).writes);
     row(sheet, "a", 0)[d("REMARKS I")] = "note of A";
     sheet = [...sheet.slice(0, 2), sheet[3], sheet[2]]; // sorted the other way
-    expect(planDocs(sheet, docsRows(cars, [OLD], null), names).writes).toEqual([]);
+    expect(planDocs(sheet, docsRows(cars, [OLD], null), names, TODAY).writes).toEqual([]);
     cars[0].values.color = "BLUE";
-    const { writes } = planDocs(sheet, docsRows(cars, [OLD], null), names);
+    const { writes } = planDocs(sheet, docsRows(cars, [OLD], null), names, TODAY);
     expect(writes).toEqual([{ tab: "docs", row: 3, col: d("COLOR"), values: ["BLUE"] }]);
     expect(row(put(sheet, writes), "a", 0)[d("REMARKS I")]).toBe("note of A");
   });
   it("leaves a typed row and a repeated id alone, and puts new cars under everything", () => {
-    const cars = [car("a", "AAA1111", "2027-01-01")], first = put(DOCS_HEAD, planDocs(DOCS_HEAD, docsRows(cars, [OLD], null), names).writes);
+    const cars = [car("a", "AAA1111", "2027-01-01")], first = put(DOCS_HEAD, planDocs(DOCS_HEAD, docsRows(cars, [OLD], null), names, TODAY).writes);
     const typed: unknown[] = []; typed[d("REMARKS II")] = "typed by hand";
-    const plan = planDocs([...first, first[2].map((c, i) => (i === d("COLOR") ? "PINK" : c)), typed], docsRows([...cars, car("b", "BBB1111", "2027-01-02")], [OLD], null), names);
+    const plan = planDocs([...first, first[2].map((c, i) => (i === d("COLOR") ? "PINK" : c)), typed], docsRows([...cars, car("b", "BBB1111", "2027-01-02")], [OLD], null), names, TODAY);
     expect(plan.skipped).toBe(2); expect(new Set(plan.writes.map((w) => w.row))).toEqual(new Set([5])); expect(plan.rowsNeeded).toBe(6);
   });
 });
 
 describe("a paper picked from its dropdown", () => {
   const cars = () => [car("a", "AAA1111", "2027-01-01"), car("b", "BBB1111", "2027-01-02")];
-  const filled = () => put(DOCS_HEAD, planDocs(DOCS_HEAD, docsRows(cars(), [OLD], null), names).writes);
+  const filled = () => put(DOCS_HEAD, planDocs(DOCS_HEAD, docsRows(cars(), [OLD], null), names, TODAY).writes);
   it("is known by its car, also after a sort; nothing picked, nothing found", () => {
     const sheet = filled();
     expect(picksOf(sheet).size).toBe(0);
@@ -101,7 +102,7 @@ describe("a paper picked from its dropdown", () => {
   it("is not a change made in the app, an emptied cell, another word, or a row from before the dropdowns", () => {
     const sheet = filled(), changed = cars(); changed[0].values.cr = "Yes";
     expect(picksOf(sheet).size).toBe(0);
-    expect(row(put(sheet, planDocs(sheet, docsRows(changed, [OLD], null), names).writes), "a", 0)[d("CR")]).toBe("Yes"); // the app's change goes on the sheet
+    expect(row(put(sheet, planDocs(sheet, docsRows(changed, [OLD], null), names, TODAY).writes), "a", 0)[d("CR")]).toBe("Yes"); // the app's change goes on the sheet
     row(sheet, "a", 0)[d("CR")] = ""; row(sheet, "b", 0)[d("DEED OF SALE")] = "FOR RENEWAL"; row(sheet, "b", 0)[d("VEHICLE STATUS")] = "SOLD";
     expect(picksOf(sheet).size).toBe(0);
     const old = filled(); row(old, "a", 0)[d("CR")] = "Yes"; row(old, "a", 0)[DOCS.wrote] = "";
@@ -109,15 +110,37 @@ describe("a paper picked from its dropdown", () => {
   });
 });
 
+describe("the remark that a CR or OR is only a photocopy", () => {
+  const P = "No - Photocopy Only", c = (v: Record<string, string> = {}) => [car("a", "AAA1111", "2027-01-01", v)];
+  const run = (sheet: unknown[][], v: Record<string, string>) => put(sheet, planDocs(sheet, docsRows(c(v), [OLD], null), names, TODAY).writes);
+  const both = "12/29/26 - RECEIVED PHOTOCOPY OF CR & OR ONLY; ORIGINAL TO FOLLOW";
+  it("is written with the car, in REMARKS I, as the officer writes them", () => {
+    const sheet = run(DOCS_HEAD, { cr: P, or_receipt: P });
+    expect(row(sheet, "a", 0)[d("REMARKS I")]).toBe(both); expect(row(sheet, "a", 0)[d("CR")]).toBe(P);
+  });
+  it("comes after the officer's last remark, never over it, and names only the new paper", () => {
+    const sheet = run(DOCS_HEAD, { cr: "Yes" }); row(sheet, "a", 0)[d("REMARKS I")] = "typed";
+    const after = run(sheet, { cr: P }), again = run(after, { cr: P, or_receipt: P });
+    expect(row(after, "a", 0).slice(d("REMARKS I"), d("REMARKS I") + 3)).toEqual(["typed", "12/29/26 - RECEIVED PHOTOCOPY OF CR ONLY; ORIGINAL TO FOLLOW", ""]);
+    expect(row(again, "a", 0)[d("REMARKS II") + 1]).toBe("12/29/26 - RECEIVED PHOTOCOPY OF OR ONLY; ORIGINAL TO FOLLOW");
+  });
+  it("is said once: deleted, it stays deleted; six full boxes get nothing", () => {
+    const sheet = run(DOCS_HEAD, { cr: P }); row(sheet, "a", 0)[d("REMARKS I")] = "";
+    expect(planDocs(sheet, docsRows(c({ cr: P }), [OLD], null), names, TODAY).writes).toEqual([]);
+    const full = run(DOCS_HEAD, {}); for (let i = 0; i < 6; i++) row(full, "a", 0)[d("REMARKS I") + i] = "typed";
+    expect(row(run(full, { cr: P }), "a", 0).slice(d("REMARKS I"), DOCS.wrote)).toEqual(Array(6).fill("typed"));
+  });
+});
+
 describe("DOCS as the owner arranged it", () => {
-  const cars = [car("a", "AAA1111", "2027-01-01")], first = put(DOCS_HEAD, planDocs(DOCS_HEAD, docsRows(cars, [OLD], null), names).writes);
+  const cars = [car("a", "AAA1111", "2027-01-01")], first = put(DOCS_HEAD, planDocs(DOCS_HEAD, docsRows(cars, [OLD], null), names, TODAY).writes);
   /** Units taken out, PLATE # beside the date, a column of their own added. */
   const order = [d("CAR ID"), d("Date Arrived"), d("PLATE #"), d("YM"), d("MAKE & MODEL"), -1, ...DOCS_COLUMNS.flatMap((c, i) => (["CAR ID", "Date Arrived", "Units", "PLATE #", "YM", "MAKE & MODEL"].includes(c.header) ? [] : [i]))];
   const theirs = first.map((r, n) => order.map((i) => (i < 0 ? (n === 1 ? "MY NOTES" : n === 2 ? "call them" : "") : r[i] ?? "")));
   it("reads and writes each column where it stands, and never the one they added or took out", () => {
     const f = followDocs(theirs);
-    expect(planDocs(f.rows, docsRows(cars, [OLD], null), names).writes.flatMap(f.toSheet)).toEqual([]);
-    const changed = [{ ...cars[0], values: { ...cars[0].values, make: "KIA", cr: "Yes" } }], after = put(theirs, planDocs(f.rows, docsRows(changed, [OLD], null), names).writes.flatMap(f.toSheet));
+    expect(planDocs(f.rows, docsRows(cars, [OLD], null), names, TODAY).writes.flatMap(f.toSheet)).toEqual([]);
+    const changed = [{ ...cars[0], values: { ...cars[0].values, make: "KIA", cr: "Yes" } }], after = put(theirs, planDocs(f.rows, docsRows(changed, [OLD], null), names, TODAY).writes.flatMap(f.toSheet));
     expect(after[1]).toEqual(theirs[1]); expect(after[2][4]).toContain("KIA"); expect(after[2][order.indexOf(d("CR"))]).toBe("Yes"); expect(after[2][5]).toBe("call them");
     after[2][order.indexOf(d("DEED OF SALE"))] = "Yes"; expect([...picksOf(followDocs(after).rows)]).toEqual([["a", { deed: "Yes" }]]);
   });
@@ -175,10 +198,10 @@ describe("a month tab", () => {
 });
 
 it("no write of any plan has an officer's column in it", () => {
-  const cars = [car("a", "AAA1111", "2027-01-01"), car("b", "BBB1111", "2027-01-02")], docs = put(DOCS_HEAD, planDocs(DOCS_HEAD, docsRows(cars, [OLD], null), names).writes);
+  const cars = [car("a", "AAA1111", "2027-01-01"), car("b", "BBB1111", "2027-01-02")], docs = put(DOCS_HEAD, planDocs(DOCS_HEAD, docsRows(cars, [OLD], null), names, TODAY).writes);
   const other = cars.map((c) => ({ ...c, arrived: "2027-02-02", values: Object.fromEntries(Object.keys(c.values).map((k) => [k, "9"])) }));
   const months = put(MONTH_HEAD, planMonth("2027-03", MONTH_HEAD, [month(sale("ABC1234", "2027-03", "JUAN"))]).writes);
-  const all = [planDocs(DOCS_HEAD, docsRows(cars, [OLD], null), names), planDocs(docs, docsRows(other, [OLD], null), names, true), planMonth("2027-03", MONTH_HEAD, [month(sale("ABC1234", "2027-03", "JUAN"), "x")]),
+  const all = [planDocs(DOCS_HEAD, docsRows(cars, [OLD], null), names, TODAY), planDocs(docs, docsRows(other, [OLD], null), names, TODAY, true), planMonth("2027-03", MONTH_HEAD, [month(sale("ABC1234", "2027-03", "JUAN"), "x")]),
     planMonth("2027-03", months, [month(sale("ABC1234", "2027-03", "ANA", { no: 9, make: "KIA", model: "RIO", status: "CANCELLED", agreedPrice: 1, release: "R" }), "y")]), planMonth("2027-03", months, [month(sale("ZZZ1234", "2027-03", "LEA"))])].flatMap((p) => p.writes);
   expect(all.length).toBeGreaterThan(20);
   expect(touchesOfficer(all)).toBe(false);
@@ -196,6 +219,6 @@ it("a month tab grays the whole row of a finished or handed over transfer", () =
 });
 it("DOCS has the bible's dropdowns, INVENTORY none (a pick would break its formula)", () => {
   const lists = (t: string) => (bodyRequests(TAB[t], 2) as { setDataValidation?: { range: { startColumnIndex: number }; rule: { condition: { values: { userEnteredValue: string }[] } } } }[]).flatMap((r) => (r.setDataValidation ? [[letter(r.setDataValidation.range.startColumnIndex), r.setDataValidation.rule.condition.values.length]] : []));
-  expect(lists("docs")).toEqual([["R", 8], ["S", 3], ["W", 4], ["X", 5], ...["Y", "Z", "AA", "AB", "AC", "AD", "AE", "AF", "AG"].map((l) => [l, 4])]);
+  expect(lists("docs")).toEqual([["R", 8], ["S", 3], ["W", 5], ["X", 6], ...["Y", "Z", "AA", "AB", "AC", "AD", "AE", "AF", "AG"].map((l) => [l, 4])]);
   expect(lists("inventory")).toEqual([]);
 });

@@ -1,3 +1,4 @@
+import { CR_VALUES, OR_VALUES, PHOTOCOPY } from "@/lib/docsbible/normalize";
 import { ownerLabel, type UnitDetails } from "./details";
 import { isEncumbered, type CaseType } from "./types";
 
@@ -7,8 +8,8 @@ import { isEncumbered, type CaseType } from "./types";
 /** The typed columns the app may fill in DOCS 2026, by the header the sheet shows. Everything else (the imported B:U, column A, the COMPLETE DOCS? formula) is never written. */
 export const DOCS_FIELDS = {
   classification: { header: "CLASSIFICATION", list: ["Clean", "Repo (bank)", "Encumbered (Indiv)"] },
-  cr: { header: "CR", list: ["Yes", "No", "To follow", "N/A"] },
-  or: { header: "OR", list: ["Yes", "No", "To follow", "N/A", "FOR RENEWAL"] },
+  cr: { header: "CR", list: CR_VALUES },
+  or: { header: "OR", list: OR_VALUES },
   deed: { header: "DEED OF SALE", list: ["Yes", "No", "To follow", "N/A"] },
   sellers_id: { header: "SELLER'S ID", list: ["Yes", "No", "To follow", "N/A"] },
   sec_cert: { header: "SEC CERT", list: ["Yes", "No", "To follow", "N/A"] },
@@ -33,6 +34,8 @@ export interface BibleInput {
   appWrote?: Partial<Record<string, string>>;
   /** which checklist items have a file in the car's folder: the app's DocType keys */
   present: ReadonlySet<string>;
+  /** the papers of which only a photocopy is in the folder (the checklist's "original to follow") */
+  copies?: ReadonlySet<string>;
   /** what the sheet shows now for this unit, by field (blank when empty) */
   current: Partial<Record<DocsField, string>>;
   /** the car has two registered owners */
@@ -45,10 +48,12 @@ const has = (i: BibleInput, ...types: string[]) => types.some((t) => i.present.h
 export function desiredValues(i: BibleInput): Partial<Record<Exclude<DocsField, "remarks_1">, string>> {
   const c = i.caseType, secretary = c === "company" || c === "repo_bank";
   const want = (present: boolean, required: boolean): string | null => (present ? "Yes" : required ? null : "N/A");
+  // a photocopy never lowers a Yes: the officer may hold the original with no photo of it
+  const orcr = (type: string, now: string | undefined) => (i.copies?.has(type) ? (now === "Yes" ? null : PHOTOCOPY) : want(has(i, type), true));
   const out: Partial<Record<Exclude<DocsField, "remarks_1">, string | null>> = {
     classification: SHEET_CLASS[c],
-    cr: want(has(i, "certificate_of_registration"), true),
-    or: want(has(i, "official_receipt"), true),
+    cr: orcr("certificate_of_registration", i.current.cr),
+    or: orcr("official_receipt", i.current.or),
     deed: want(has(i, "deed_owner_to_dealer", "deed_company"), true), // never N/A by itself: that would overwrite a Yes the staff typed
     sellers_id: want(has(i, "owner_id", "representative_id") && (!i.coOwner || has(i, "co_owner_id")), true), // two owners: both IDs
     sec_cert: want(has(i, "secretary_certificate"), secretary),

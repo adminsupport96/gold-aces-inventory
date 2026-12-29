@@ -4,8 +4,11 @@
 import { normalizePlate } from "@/lib/rules/plate";
 
 export const PAPER_VALUES = ["Yes", "No", "To follow", "N/A"] as const;
+/** Only a photocopy of the CR or OR is in: the original is to follow (the owner, 29 Dec 2026; migration 20261229000200). Not a Yes, so the car is NOT YET. */
+export const PHOTOCOPY = "No - Photocopy Only";
+export const CR_VALUES = [...PAPER_VALUES, PHOTOCOPY] as const;
 /** The OR can also be waiting for its renewal (the owner's bible, 29 Dec 2026; migration 20261229000100). */
-export const OR_VALUES = [...PAPER_VALUES, "FOR RENEWAL"] as const;
+export const OR_VALUES = [...PAPER_VALUES, "FOR RENEWAL", PHOTOCOPY] as const;
 export type Paper = (typeof PAPER_VALUES)[number];
 export const CLASSIFICATIONS = ["Clean", "Repo (bank)", "Encumbered (Indiv)"] as const;
 export const LEGACY_CLASS = "Not classified (legacy)";

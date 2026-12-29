@@ -2,7 +2,7 @@
 import { FIELD_NAME } from "@/lib/cars/sections";
 import { FIELD_BY_KEY, type FieldKey } from "@/lib/cars/standards";
 import { editsPapers, isAdmin, type Role } from "@/lib/roles";
-import { dateOf, OR_VALUES, PAPER_VALUES, plateKey, text } from "./normalize";
+import { CR_VALUES, dateOf, OR_VALUES, PAPER_VALUES, plateKey, text } from "./normalize";
 
 export type ColKind = "plate" | "text" | "paper" | "classification" | "date" | "stock_state" | "complete" | "remarks";
 export interface Col {
@@ -70,7 +70,7 @@ export const STOCK_STATE_VALUES = ["Onhand", "Reserved", "Sold", "Not for sale",
 export const GRID_CLASSIFICATIONS = ["Clean", "Repo (bank)", "Encumbered (Indiv)"] as const;
 
 /** What a column's dropdown offers; null: it is typed. */
-export const choicesOf = (c: Col): readonly string[] | null => c.key === "or_receipt" ? OR_VALUES : c.kind === "paper" ? PAPER_VALUES : c.kind === "classification" ? GRID_CLASSIFICATIONS : c.kind === "stock_state" ? STOCK_STATE_VALUES : null;
+export const choicesOf = (c: Col): readonly string[] | null => c.key === "or_receipt" ? OR_VALUES : c.key === "cr" ? CR_VALUES : c.kind === "paper" ? PAPER_VALUES : c.kind === "classification" ? GRID_CLASSIFICATIONS : c.kind === "stock_state" ? STOCK_STATE_VALUES : null;
 
 export type { Role };
 /** The owner's rule: Documentation has full control of the car's documents record (who the car is, its papers, OR date, spare key, arrival); the one STATE is Admin's here (Admin and Approver also change it in Car Inventory); Sales and Approver only read (the Approver changes prices in Car Inventory). */

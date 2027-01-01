@@ -1,5 +1,5 @@
 import "server-only";
-import { refreshClientsSheet } from "@/lib/clients/sheet";
+import { refreshBibleSheet } from "@/lib/bible/sheet";
 import type { Car } from "./car";
 import { checkAnswers, checkCo, cleanAbout, cleanWho, CO_KEYS, needsName, needsPayee, ownersOnCr, SELLER_KEYS, type AboutAnswers, type CoAnswers, type CoKey, type SellerKey, type WhoAnswers } from "./seller";
 import { loadAbout, loadSeller, saveSeller, saveSellerAnswers } from "./seller-server";
@@ -38,7 +38,7 @@ export async function takeSellerAnswers(plate: string, input: unknown, actor: st
   if (!kept) return null;
   // kept above: when this fails, the Seller card saves them the next time it is opened
   const r = await saveSeller(plate, {}, actor).catch((e) => ({ ok: false as const, message: e instanceof Error ? e.message : "unknown" }));
-  if (r.ok) { refreshClientsSheet(); return { ok: true }; }
+  if (r.ok) { refreshBibleSheet(); return { ok: true }; }
   console.error(`[seller form] not saved: ${r.message}`);
   return actor ? { ok: false, message: `Not saved: ${r.message}` } : { ok: true };
 }

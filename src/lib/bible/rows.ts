@@ -1,11 +1,13 @@
 // The 2027 masterfile's rows (28 Dec 2026): which cars and sales belong on it, what each row says, and the difference with what is on the sheet now.
 // Pure. Rows are found by the ids the app wrote (CAR ID, SALE KEY), never by position, so the officer can sort. Officer columns stay `undefined`
 // here: nothing in this file has a value for them, so nothing can be written over them (but for photocopyNote, once, in an empty remark box). What the officer picks in a "pick" column is read first (picksOf).
+import { mobileOf } from "@/lib/buyers/model";
 import type { StockState } from "@/lib/cars/state";
 import { completeOf, finishMarks, PAPER_COLUMNS } from "@/lib/docsbible/marks";
 import { PHOTOCOPY } from "@/lib/docsbible/normalize";
 import { vendorNames } from "@/lib/docs/seller";
-import { unitCells } from "@/lib/pricelist/sheet-rows";
+import { sheetUnits, unitCells, type SheetUnit } from "@/lib/pricelist/sheet-rows";
+import { normalizePlate } from "@/lib/rules/plate";
 import type { SoldRow } from "@/lib/sold/rows";
 import { saleOf } from "@/lib/sold/to-move";
 import { BIBLE_YEAR, DOCS, DOCS_COLUMNS, MONTH, MONTH_COLUMNS, paperStatus, type Cell, type Column, type Names, type Write } from "./layout";
@@ -39,7 +41,49 @@ export function purchaseOf(sale: SoldRow, plates: Map<string, Purchase[]>): Purc
 const STATUS: Partial<Record<StockState, string>> = { Onhand: "AVAILABLE", "Shipped to Cebu": "SHIPPED" };
 const statusWord = (s: string | null | undefined) => STATUS[s as StockState] ?? text(s).toUpperCase();
 
-/** The DOCS tab: a row for every purchase, and whether it belongs on the tab when it is not there yet (a car on it is never taken off).
+// ---------------- whose row is whose (31 Dec 2026) ----------------
+// Another app of the owner adds the cars to DOCS, with its own CAR IDs: this app adds none. A row is a purchase's by its CAR ID, else by plate and arrival date.
+
+const DOC = (header: string) => DOCS_COLUMNS.findIndex((c) => c.header === header);
+const CONDUCTION = DOC("CONDUCTION"), ARRIVED = DOC("Date Arrived");
+const plateOf = (r: unknown[]) => normalizePlate(text(r[DOCS.plate])) || normalizePlate(text(r[CONDUCTION]));
+
+export interface Adopted { /** the tab with this app's id on each row that is a purchase's, in memory only */ rows: unknown[][]; /** a purchase's CAR ID as the tab has it */ sheetId: Map<string, string>; /** the purchases whose row the other app made */ theirs: Set<string>;
+  /** a car on the tab more than once: same plate, same arrival date */ repeated: { plate: string; rows: number[] }[]; /** unsold cars of the tab this app has no record of */ unknown: { unit: SheetUnit; extra: Record<string, string> }[] }
+export function adoptRows(have: unknown[][], purchases: Purchase[]): Adopted {
+  const byId = new Map(purchases.map((p) => [p.id, p])), known = new Set(purchases.map((p) => p.plate)), out: Adopted = { rows: have.map((r) => [...r]), sheetId: new Map(), theirs: new Set(), repeated: [], unknown: [] };
+  const same = new Map<string, number[]>(), free: number[] = [];
+  for (let r = DOCS.firstRow; r < have.length; r++) {
+    const id = text(have[r][DOCS.id]), plate = plateOf(have[r]);
+    if (byId.has(id)) { if (!out.sheetId.has(id)) out.sheetId.set(id, id); } else if (plate) free.push(r);
+    if (plate && text(have[r][DOCS.status]) !== REMOVED) same.set(`${plate}|${have[r][ARRIVED] ?? ""}`, [...(same.get(`${plate}|${have[r][ARRIVED] ?? ""}`) ?? []), r + 1]);
+  }
+  for (const r of free) {
+    const plate = plateOf(have[r]), p = purchases.find((x) => x.plate === plate && !x.gone && !out.sheetId.has(x.id) && !!x.arrived && serial(x.arrived) === have[r][ARRIVED]);
+    if (p) { out.sheetId.set(p.id, text(have[r][DOCS.id]) || p.id); out.theirs.add(p.id); out.rows[r][DOCS.id] = p.id; continue; }
+    if (known.has(plate) || ["SOLD", REMOVED].includes(text(have[r][DOCS.status]))) continue;
+    const c = (h: string) => text(have[r][DOC(h)]), iso = (h: string) => { const v = have[r][DOC(h)]; return typeof v === "number" ? new Date((v - 25_569) * 86_400_000).toISOString().slice(0, 10) : ""; }, [y, m, d] = iso("Date Arrived").split("-");
+    const [unit] = sheetUnits([[d ? `${m}/${d}/${y}` : "", "1", c("YM"), c("MAKE & MODEL"), c("COLOR"), c("ODO"), c("TRANS"), c("CONDUCTION"), plate, c("FUEL"), c("ORIGIN"), c("OWNER"), c("REMARKS"), c("w/ spare key")]]);
+    if (!unit?.arrived) continue; // no date or no whole plate: not a car yet
+    known.add(plate);
+    out.unknown.push({ unit, extra: Object.fromEntries(Object.entries({ engine_no: c("ENGINE#"), chassis_no: c("CHASSIS#"), encumbrance: c("REMARKS"), bank_source: c("BANK/ SOURCE"), or_expiry: iso("RENEWAL") }).filter(([, v]) => v)) });
+  }
+  for (const [key, rows] of same) if (rows.length > 1) out.repeated.push({ plate: key.split("|")[0], rows });
+  return out;
+}
+
+/** The car's columns a deed of sale prints, and the record's name of each. DOCS is the truth for them (31 Dec 2026): filled, this app never writes over them. */
+const DEED: [number, string][] = [[DOC("YM"), "year_model"], [DOC("MAKE & MODEL"), "make"], [DOC("COLOR"), "color"], [DOC("ENGINE#"), "engine_no"], [DOC("CHASSIS#"), "chassis_no"]];
+/** What DOCS says of one car for its deed, by the record's names, the filled ones only (`make` holds the model too, `reg_owner_name` both owners: "A / B"). Its row: by CAR ID, else plate and arrival date, the last one. Null: not there. */
+export function deedCarOf(have: unknown[][], car: { id?: string; plate: string; arrived?: string | null }): Record<string, string | null> | null {
+  const rows = have.slice(DOCS.firstRow).filter((r) => text(r[DOCS.status]) !== REMOVED);
+  const row = rows.find((r) => car.id && text(r[DOCS.id]) === car.id) ?? rows.findLast((r) => plateOf(r) === car.plate && (!car.arrived || serial(car.arrived) === r[ARRIVED]));
+  if (!row) return null;
+  const said = Object.fromEntries([...DEED, [DOC("OWNER"), "reg_owner_name"] as [number, string], [DOC("BODY TYPE"), "body_type"] as [number, string]].flatMap(([i, k]) => (text(row[i]) ? [[k, text(row[i])]] : [])));
+  return said.make ? { ...said, model_variant: null } : said;
+}
+
+/** The DOCS tab: a row for every purchase, and whether it belongs on the tab when it is not there yet (a car on it is never taken off; one missing is only told).
  *  `sales`: null when the sold units sheet is off. `statuses`: the status the sheets say now, null when they are off. */
 export function docsRows(purchases: Purchase[], sales: SoldRow[] | null, statuses: Map<string, { state: string }> | null): { id: string; belongs: boolean; cells: Wanted }[] {
   const plates = byPlate(purchases), sold = new Map<string, SoldRow[]>();
@@ -78,14 +122,15 @@ function docsCells(p: Purchase, status: string): Wanted {
 /** The pick columns of DOCS (0-based) and the car's column each is saved in. */
 const PICKED: [number, string][] = DOCS_COLUMNS.flatMap((c, i) => (c.who === "pick" ? [i] : [])).map((i, n) => [i, ["classification", ...PAPER_COLUMNS][n]]);
 
-/** What the officer picked on the DOCS tab since the app last wrote (APP WROTE), by CAR ID. The pick wins over the app; an emptied cell or a word that is
+/** What the officer picked on the DOCS tab since the app last wrote (APP WROTE), by CAR ID. On a row the other app made and this one has not filled yet (`theirs`), what stands there, but for
+ *  No and N/A: this app says those by itself, and saved as a person's choice they would stay after the paper is in. The pick wins over the app; an emptied cell or a word that is
  *  not in the dropdown is no pick: the app fills it again. */
-export function picksOf(have: unknown[][]): Map<string, Record<string, string>> {
+export function picksOf(have: unknown[][], theirs: ReadonlySet<string> = new Set()): Map<string, Record<string, string>> {
   const out = new Map<string, Record<string, string>>();
   for (const [id, r] of readRows(have, DOCS.id, DOCS.firstRow).byId) {
-    const wrote = text(have[r][DOCS.wrote]).split("|");
-    if (wrote.length !== PICKED.length) continue; // a row the app has not filled since the dropdowns came
-    const mine = PICKED.flatMap(([i, column], n) => { const now = text(have[r][i]); return now !== wrote[n] && DOCS_COLUMNS[i].choices!.includes(now) ? [[column, now]] : []; });
+    const first = theirs.has(id) && !text(have[r][DOCS.wrote]), wrote = first ? [] : text(have[r][DOCS.wrote]).split("|");
+    if (!first && wrote.length !== PICKED.length) continue; // a row the app has not filled since the dropdowns came
+    const mine = PICKED.flatMap(([i, column], n) => { const now = text(have[r][i]); return now !== wrote[n] && !(first && ["No", "N/A"].includes(now)) && DOCS_COLUMNS[i].choices!.includes(now) ? [[column, now]] : []; });
     if (mine.length) out.set(id, Object.fromEntries(mine));
   }
   return out;
@@ -126,7 +171,9 @@ function monthCells({ sale: s, address, link }: MonthSale): Wanted {
   const out: Wanted = Array.from({ length: MONTH_COLUMNS.length });
   const money = (n: number | null): Cell => n ?? "";
   [s.no, s.marketing, s.sales, s.year, s.make, s.model, s.trans, s.plateDisplay, s.release, s.financingFirm].forEach((c, i) => { out[i] = typeof c === "string" ? text(c) : c; });
-  [s.status, money(s.agreedPrice), money(s.reservation), money(s.partial), money(s.full), money(s.balance), text(s.buyer), text(s.contact), text(address)].forEach((c, i) => { out[MONTH.status + i] = c; });
+  // the sold units sheet mostly has no buyer, or a note in its box ("TRUE", "CHANGE UNIT"): one counts with a mobile number only, else what the officer typed stays
+  const buyer = mobileOf(s.contact) ? text(s.buyer) : "";
+  [s.status, money(s.agreedPrice), money(s.reservation), money(s.partial), money(s.full), money(s.balance), buyer || undefined, buyer ? text(s.contact) : undefined, text(address) || undefined].forEach((c, i) => { out[MONTH.status + i] = c; });
   out[MONTH.link] = link;
   return out;
 }
@@ -160,20 +207,21 @@ function changed(tab: string, row: number, have: unknown[], want: Wanted): Write
 }
 const withId = (columns: Column[], id: string, idCol: number, cells: Wanted): Wanted => columns.map((_, i) => (i === idCol ? id : cells[i]));
 
-/** `have`: the DOCS tab as read, from its first row. A row whose car left the app stays as it was. */
-export function planDocs(have: unknown[][], rows: ReturnType<typeof docsRows>, names: Names, today: string, /** LINK was made again: every formula that names it is broken */ allFormulas = false): Plan {
+const SHARED = new Set<number>([DOCS.id, DOCS.status, DOCS.wrote, ...PICKED.map(([i]) => i)]);
+/** `have`: the DOCS tab as adoptRows gives it. Only fills rows that are there: a car is added to this tab by the owner's other app, never here. On a row
+ *  that app made (`theirs`) a detail is only filled while it is blank; so are the deed's (DEED) on every row. A row whose car left the app stays as it was. */
+export function planDocs(have: unknown[][], rows: ReturnType<typeof docsRows>, names: Names, today: string, /** LINK was made again: every formula that names it is broken */ allFormulas = false, theirs: ReadonlySet<string> = new Set()): Plan {
   const { byId, next, skipped } = readRows(have, DOCS.id, DOCS.firstRow), writes: Write[] = [];
   const formula = (row: number): Write => ({ tab: "docs", row, col: DOCS.paper, values: [{ formula: paperStatus(row + 1, names) }] });
-  let free = next;
-  for (const { id, belongs, cells: app } of rows) {
-    const row = byId.get(id), note = photocopyNote(row === undefined ? [] : have[row], app, today), cells = [...app];
+  for (const { id, cells: app } of rows) {
+    const row = byId.get(id);
+    if (row === undefined) continue;
+    const note = photocopyNote(have[row], app, today), keep = (i: number) => !SHARED.has(i) && (theirs.has(id) || DEED.some(([c]) => c === i)) && !!text(have[row][i]), cells = app.map((v, i) => (keep(i) ? undefined : v));
     if (note) cells[note[0]] = note[1];
-    if (row !== undefined) { writes.push(...changed("docs", row, have[row], withId(DOCS_COLUMNS, id, DOCS.id, cells))); if (allFormulas) writes.push(formula(row)); continue; }
-    if (!belongs) continue;
-    writes.push(...changed("docs", free, [], withId(DOCS_COLUMNS, id, DOCS.id, cells)), formula(free));
-    free++;
+    writes.push(...changed("docs", row, have[row], withId(DOCS_COLUMNS, id, DOCS.id, cells)));
+    if (allFormulas) writes.push(formula(row));
   }
-  return { writes, rowsNeeded: free, added: free - next, skipped };
+  return { writes, rowsNeeded: next, added: 0, skipped };
 }
 
 /**

@@ -1,7 +1,6 @@
 "use server";
 
 import { refreshBibleSheet } from "@/lib/bible/sheet";
-import { refreshClientsSheet } from "@/lib/clients/sheet";
 import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
 import { after } from "next/server";
@@ -302,7 +301,7 @@ export async function saveSellerAction(plate: string, input: unknown, /** who is
     const r = await saveSeller(key, body.data, user.id, undefined, who === undefined ? undefined : cleanWho(who), second.data, signs.data);
     if (!r.ok) return { ok: false as const, message: r.message, errors: r.errors };
     revalidatePath(`/documents/${key}`);
-    refreshClientsSheet();
+    refreshBibleSheet(); // the Sellers tab
     return { ok: true as const, message: "Saved." };
   }, (message) => ({ ok: false as const, message }));
 }
@@ -552,8 +551,7 @@ export async function addUnitAction(plate: string, details: unknown, repairs?: u
   const listNote = await putOnPriceList(added.plate, user.id);
   const r = { ...added, sheetNote: [sheetNote, listNote, caseNote].filter(Boolean).join(" ") || undefined, boughtBackNote };
   revalidatePath("/documents", "layout");
-  refreshClientsSheet(); // the car's seller (CR owner, ID) on the Sellers tab
-  refreshBibleSheet(); // the new car on the 2027 masterfile
+  refreshBibleSheet(); // the new car on the 2027 masterfile, its seller on the Sellers tab
   after(() => carAdded(r.plate, [d.data.year_model, d.data.make, d.data.model_variant].filter(Boolean).join(" "), user.id));
   // came back with its OR and CR already checked: nothing else would start its new row on the new units tab
   if (cameBack) after(() => sendWhenReady(r.plate).then(() => undefined, (e) => console.error("new units row:", e instanceof Error ? e.message : e)));

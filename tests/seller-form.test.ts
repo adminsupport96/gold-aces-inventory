@@ -4,7 +4,7 @@ import { fakeDb, type FakeDb } from "./fake-db";
 // The seller's form filled in by Buying on Add a car (28 Dec 2026): kept the same way as the seller's own, but in the name of who typed it.
 const h = vi.hoisted(() => ({ db: null as unknown }));
 vi.mock("@/lib/supabase/admin", () => ({ createAdminClient: () => (h.db as { admin: never }).admin }));
-vi.mock("@/lib/clients/sheet", () => ({ refreshClientsSheet: vi.fn() }));
+vi.mock("@/lib/bible/sheet", () => ({ refreshBibleSheet: vi.fn() }));
 import { takeSellerAnswers } from "@/lib/docs/seller-form-server";
 
 describe("the seller's form, filled in on Add a car", () => {

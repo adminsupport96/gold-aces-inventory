@@ -19,8 +19,8 @@ const fitKey: Partial<Record<keyof DeedInput, string>> = { vendor_cei: "ack_cei_
 /** The deed of absolute sale from Gold Aces to the buyer, on the pre-printed long bond form: filled from the sale, checked by a person, printed as a PDF. */
 const NONE: (keyof DeedInput)[] = [];
 
-export function DeedForm({ plate, initial, open = NONE, vendorLegend = "Seller (vendor)" }: {
-  plate: string; initial: DeedInput; /** blanks left empty on purpose (the place of signing) */ open?: (keyof DeedInput)[]; vendorLegend?: string;
+export function DeedForm({ plate, initial, open = NONE, vendorLegend = "Seller (vendor)", carLegend = "The car, from the CR" }: {
+  plate: string; initial: DeedInput; /** blanks left empty on purpose (the place of signing) */ open?: (keyof DeedInput)[]; vendorLegend?: string; carLegend?: string;
 }) {
   const shown = (k: keyof DeedInput) => !open.includes(k) && initial[k] !== undefined; // a car with one owner has no co-owner boxes
   const [d, setD] = useState(initial);
@@ -100,7 +100,7 @@ export function DeedForm({ plate, initial, open = NONE, vendorLegend = "Seller (
           {shown("vendor2_name") && box("vendor2_name")}{shown("vendor2_cei") && <>{box("vendor2_cei", "ID type, number, expiry")}<p className="text-muted-foreground">Both owners sign above VENDOR.</p></>}</fieldset>
         {shown("vendee_name") && <fieldset className="space-y-3"><legend className="mb-2 text-xs font-medium tracking-wide text-muted-foreground uppercase">Buyer (vendee)</legend>{box("vendee_name", "two or more buyers: join with \"and\"")}{box("vendee_address")}{box("vendee_cei", "ID type, number, expiry")}</fieldset>}
         {shown("price") && <fieldset className="space-y-2"><legend className="mb-2 text-xs font-medium tracking-wide text-muted-foreground uppercase">Price</legend>{box("price")}<p className="text-muted-foreground">{price ? <>Prints as <b className="text-foreground">{inWords(price).replace(/ PESOS/, "")} ({inFigures(price)})</b></> : "Enter the price to see it in words."}</p></fieldset>}
-        <fieldset className="space-y-3"><legend className="mb-2 text-xs font-medium tracking-wide text-muted-foreground uppercase">The car, from the CR</legend>
+        <fieldset className="space-y-3"><legend className="mb-2 text-xs font-medium tracking-wide text-muted-foreground uppercase">{carLegend}</legend>
           {box("make_type", "make, series, body type")}
           <div className="grid gap-3 sm:grid-cols-2">{box("motor_no", "engine no. on the CR", true)}{box("serial_no", "chassis no. on the CR", true)}{box("color")}{box("plate_no", undefined, true)}</div>
         </fieldset>

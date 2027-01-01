@@ -25,6 +25,7 @@ export default defineConfig({
       reuseExistingServer: false,
       env: {
         NEXT_DIST_DIR: ".next-e2e",
+        NEXT_PUBLIC_ADD_CARS: "on", // Add a car is off on the live app (addingCars in roles.ts); its tests stay
         BRIDGE_URL: "",
         BRIDGE_SECRET: "",
         APPS_SCRIPT_URL: "",

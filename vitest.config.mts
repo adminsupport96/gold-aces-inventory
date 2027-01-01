@@ -11,6 +11,7 @@ export default defineConfig({
     },
   },
   test: {
+    env: { NEXT_PUBLIC_ADD_CARS: "on" }, // adding cars is off for now (addingCars in roles.ts); its code stays tested
     include: ["tests/**/*.test.ts"],
     exclude: ["tests/hosted/**", "tests/live/**", "node_modules/**"], // these need the real project or the real Groq API: npm run test:hosted / test:live
   },

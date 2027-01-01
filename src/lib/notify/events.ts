@@ -2,6 +2,7 @@ import "server-only";
 import { pesos } from "@/lib/deals";
 import { dealStatusKey } from "@/lib/deal/status";
 import { manilaToday } from "@/lib/dates";
+import { addingCars } from "@/lib/roles";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { appUrl, nameOf, tell } from "./index";
 import { moneyMessageTo } from "./salesperson";
@@ -91,7 +92,7 @@ export async function backOnSale(actorId: string, what: { dealId: string; plates
 /** The buyer of a new deal hands in a car: Buying hears it, with a link that starts Add a car from what the receipt says. */
 export async function tradeInComing(actorId: string, dealId: string, dealNo: string, s: { receivedFrom: string; ti: { year: string; unit: string; plate: string; value: string } }): Promise<void> {
   const car = [s.ti.year, s.ti.unit].filter(Boolean).join(" "), plate = s.ti.plate.trim();
-  await tell({ category: "trade_in", dedupe: `trade-in:${dealId}`, text: `🔄 Trade-in coming: ${car}${plate ? ` (${plate})` : ""}\nFrom ${s.receivedFrom}, deal ${dealNo}, valued at ₱${s.ti.value}.\nBy ${await nameOf(actorId)}. Add the car when it arrives:\n${appUrl(`/documents/add?tradein=${dealId}`)}` });
+  await tell({ category: "trade_in", dedupe: `trade-in:${dealId}`, text: `🔄 Trade-in coming: ${car}${plate ? ` (${plate})` : ""}\nFrom ${s.receivedFrom}, deal ${dealNo}, valued at ₱${s.ti.value}.\nBy ${await nameOf(actorId)}. Add the car when it arrives${addingCars() ? `:\n${appUrl(`/documents/add?tradein=${dealId}`)}` : ", in the other app."}` });
 }
 
 export const userChanged = (actorId: string, text: string) => nameOf(actorId).then((who) => tell({ category: "user_change", except: actorId, text: `👤 ${text}\nBy ${who}.` }));

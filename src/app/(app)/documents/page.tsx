@@ -12,6 +12,7 @@ import { docsDb } from "@/lib/docsbible/review-server";
 import { listSavedCopies } from "@/lib/docsbible/export-server";
 import { FoldCard } from "./[plate]/fold-card";
 import { DocumentsBoard } from "./documents-board";
+import { DocsSheetProblems } from "./docs-sheet-problems";
 import { SheetOnlyCars } from "./sheet-only-cars";
 
 export default function DocumentsPage() {
@@ -34,6 +35,7 @@ async function Content() {
   return (
     <div className="space-y-4">
       {canAct && TRANSFER_STEPS_SHOWN && <Button variant="outline" nativeButton={false} render={<Link href="/documents/handoff" />}>Documents on handoff</Button>}
+      <Suspense fallback={null}><DocsSheetProblems /></Suspense>
       <Suspense fallback={null}><SheetOnlyCars canAct={canAct && addsCars(role)} /></Suspense>
       <DocumentsBoard rows={rows} role={role} canAct={canAct} openDecisions={open.count ?? 0} />
       <Button size="sm" variant="outline" nativeButton={false} render={<a href="/api/docs-bible/export" download />}><Download /> Download as CSV (sheet layout)</Button>

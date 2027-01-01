@@ -4,6 +4,7 @@ import { Pill } from "@/components/shared/status-badge";
 import { CardContent } from "@/components/ui/card";
 import type { Car } from "@/lib/docs/car";
 import { sendWhenReady, sheetState } from "@/lib/pricelist/send";
+import { addingCars } from "@/lib/roles";
 import { SheetProblems } from "../sheet-problems";
 import { FoldCard } from "./fold-card";
 
@@ -30,7 +31,7 @@ export async function SheetCard({ car }: { car: Car; canAct?: boolean }) {
               </div>}
             </>
           : <>
-              <p className="text-muted-foreground">{s.blocker ? `Not on ${s.tab} yet. It goes there once its OR and CR are checked.` : `Being added to ${s.tab}. Reload in a moment.`}</p>
+              <p className="text-muted-foreground">{s.blocker ? `Not on ${s.tab} yet.${addingCars() ? " It goes there once its OR and CR are checked." : ""}` : `Being added to ${s.tab}. Reload in a moment.`}</p>
               {s.blocker && <p className="rounded-lg bg-amber-50 p-3 text-amber-900 dark:bg-amber-500/10 dark:text-amber-200">{s.blocker}</p>}
             </>}
       </CardContent>

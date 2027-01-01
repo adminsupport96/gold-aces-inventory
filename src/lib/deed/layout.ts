@@ -46,8 +46,9 @@ export function fullYear(yy: string | null | undefined, now = new Date()): strin
 }
 /** The car's blanks, from its record (filled from its checked CR and OR); the engine and chassis typed on the sale when the record has none. */
 export function deedCarLines(unit: Record<string, string | null | undefined>, plate: string, sale: { engineNo?: string | null; chassisNo?: string | null } = {}): Pick<DeedInput, "make_type" | "motor_no" | "serial_no" | "color" | "plate_no"> {
+  const plain = (x: string) => x.replace(/[^A-Z0-9]/gi, "").toUpperCase(), name = words(unit.make, unit.model_variant), body = unit.body_type ?? "";
   return {
-    make_type: words(fullYear(unit.year_model), unit.make, unit.model_variant, unit.body_type),
+    make_type: words(fullYear(unit.year_model), name, name.split(/\s+/).some((w) => plain(w) === plain(body)) ? "" : body), // "MAZDA 3 SEDAN" already says it
     motor_no: unit.engine_no || sale.engineNo || "", serial_no: unit.chassis_no || sale.chassisNo || "", color: unit.color ?? "", plate_no: plate,
   };
 }

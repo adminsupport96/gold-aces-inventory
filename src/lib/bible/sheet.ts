@@ -1,22 +1,27 @@
 import "server-only";
 import { after } from "next/server";
 import { mobileOf } from "@/lib/buyers/model";
+import { listBuyers } from "@/lib/buyers/server";
+import { buyerRows, planPeople, sellerRows, soldBuyers } from "@/lib/clients/people-tabs";
 import { manilaToday } from "@/lib/dates";
 import { PAPER_COLUMNS } from "@/lib/docsbible/marks";
 import { docsDb } from "@/lib/docsbible/review-server";
-import { cells, sheetsCall } from "@/lib/google/sheets";
+import { listSellers } from "@/lib/docs/sellers";
+import { cells, sharedFor, sheetsCall } from "@/lib/google/sheets";
+import { makeCar } from "@/lib/pricelist/mirror";
+import { MAX_NEW_CARS } from "@/lib/pricelist/sheet-rows";
 import { sheetStatuses } from "@/lib/pricelist/status";
 import { readPriceListValues } from "@/lib/pricelist/sheet";
 import { normalizePlate } from "@/lib/rules/plate";
 import type { SoldRow } from "@/lib/sold/rows";
 import { loadSoldRows, soldSheetOn } from "@/lib/sold/sheet";
 import { allRows } from "@/lib/supabase/select-all";
-import { DOCS_COLUMNS, followDocs, growRequests, headerProblem, letter, MONTH_COLUMNS, MONTH_TABS, setupRequests, TAB, TABS, writeRequest, type Names, type Request, type Write } from "./layout";
-import { docsRows, linkedSales, picksOf, planDocs, planMonth, type Plan, type Purchase } from "./rows";
+import { DOCS_COLUMNS, followDocs, growRequests, headerProblem, letter, MONTH_COLUMNS, MONTH_TABS, PAST_MONTHS, setupRequests, TAB, TABS, writeRequest, type Names, type Request, type Write } from "./layout";
+import { adoptRows, deedCarOf, docsRows, linkedSales, picksOf, planDocs, planMonth, type Adopted, type Plan, type Purchase } from "./rows";
 
-// The 2027 masterfile (28 Dec 2026): tabs of the clients sheet (CLIENTS_SHEET_ID, beside Buyers and Sellers, which src/lib/clients/sheet.ts writes)
+// The 2027 masterfile (28 Dec 2026): tabs of the clients sheet (CLIENTS_SHEET_ID, beside Buyers and Sellers, which get their missing people here too: src/lib/clients/people-tabs.ts)
 // with every car's papers and every sale's transfer. The app makes its tabs and keeps
-// its own columns filled; the docs officer types the others there, and the app never writes them (rows.ts has no value for them, but for the one remark that a CR or OR is only a photocopy). Each run reads the
+// its own columns filled on the rows that are there: the cars are put on DOCS by another app of the owner (31 Dec 2026), found by plate and arrival date (adoptRows); the docs officer types the others there, and the app never writes them (rows.ts has no value for them, but for the one remark that a CR or OR is only a photocopy). Each run reads the
 // sheet first, saves what the officer picked from the paper dropdowns on the car (savePicks), and writes only the cells that differ, in one call that goes through whole or not at all. The database is the truth for the cars, the
 // sold units sheet (read only) for the sales.
 
@@ -81,12 +86,12 @@ async function addressFinder(): Promise<(s: SoldRow) => string> {
 
 /** Saves the officer's picks on their cars and in `purchases`, so this run already follows them. Returns the cars whose pick could not be saved: their
  *  rows are left as they are, for the next run. */
-async function savePicks(picks: Map<string, Record<string, string>>, purchases: Purchase[]): Promise<Set<string>> {
+async function savePicks(picks: Map<string, Record<string, string>>, purchases: Purchase[], theirs: ReadonlySet<string>): Promise<Set<string>> {
   const failed = new Set<string>();
   await Promise.all(purchases.map(async (p) => {
     const mine = picks.get(p.id);
     if (!mine || p.gone) return;
-    const patch = Object.fromEntries(Object.entries(mine).filter(([k, v]) => p.values[k] !== v));
+    const patch = Object.fromEntries(Object.entries(mine).filter(([k, v]) => p.values[k] !== v && !(theirs.has(p.id) && p.values[k]))); // theirs: what the app already has on the car stays
     if (Object.keys(patch).length) {
       const { error } = await docsDb().from("docs_units").update({ ...patch, updated_by: null, last_change_source: "bible sheet" }).eq("id", p.id);
       if (error) { failed.add(p.id); console.error(`[bible sheet] a pick was not saved: ${error.message}`); return; }
@@ -94,6 +99,15 @@ async function savePicks(picks: Map<string, Record<string, string>>, purchases: 
     Object.assign(p.values, patch);
   }));
   return failed;
+}
+
+/** A car the other app put on DOCS gets its record here, for its papers, seller and sale. Not one whose plate is known: a car bought back is for a person. */
+async function takeCars(cars: Adopted["unknown"]): Promise<void> {
+  if (cars.length > MAX_NEW_CARS) return console.error(`[bible sheet] ${cars.length} cars would be made at once (more than allowed): none made`);
+  for (const { unit, extra } of cars) {
+    const { error } = await makeCar(unit.plate, unit.details, "docs sheet", extra);
+    if (error && error.code !== "23505") console.error(`[bible sheet] ${unit.plate} was not taken in: ${error.message}`); // 23505: made at the same moment
+  }
 }
 
 // ---------------- one run ----------------
@@ -123,12 +137,13 @@ async function fill(until: number): Promise<BibleResult> {
   // the tabs: the missing ones are made; one the officer renamed is known by its id
   const meta = ((await sheetsCall(id(), "?fields=sheets.properties(sheetId,title,gridProperties(rowCount,columnCount))")).sheets ?? []).map((s) => s.properties);
   const there = new Map(meta.map((p) => [p.sheetId, p])), missing = TABS.filter((t) => !there.has(t.sheetId));
-  const names: Names = Object.fromEntries(TABS.map((t) => [t.key, there.get(t.sheetId)?.title ?? t.title]));
-  const rowCounts = Object.fromEntries(TABS.map((t) => [t.key, there.get(t.sheetId)?.gridProperties?.rowCount ?? t.rows]));
+  const months = [...PAST_MONTHS.filter((t) => there.has(t.sheetId)), ...MONTH_TABS], tabs = [...new Set([...TABS, ...months])];
+  const names: Names = Object.fromEntries(tabs.map((t) => [t.key, there.get(t.sheetId)?.title ?? t.title]));
+  const rowCounts = Object.fromEntries(tabs.map((t) => [t.key, there.get(t.sheetId)?.gridProperties?.rowCount ?? t.rows]));
   const requests: Request[] = setupRequests(missing, names);
 
   // what is on them now, formulas as their answers, dates as numbers
-  const filled = [TAB.docs, ...MONTH_TABS], old = filled.filter((t) => there.has(t.sheetId)), have: Record<string, unknown[][]> = {};
+  const filled = [TAB.docs, ...months], old = filled.filter((t) => there.has(t.sheetId)), have: Record<string, unknown[][]> = {};
   let toSheet = (w: Write): Write[] => [w]; // DOCS stands as the owner arranged it
   if (old.length) {
     const last = (kind: string) => letter((kind === "docs" ? there.get(TAB.docs.sheetId)?.gridProperties?.columnCount ?? DOCS_COLUMNS.length : MONTH_COLUMNS.length) - 1);
@@ -142,11 +157,28 @@ async function fill(until: number): Promise<BibleResult> {
     });
   }
 
-  const failed = await savePicks(picksOf(have.docs ?? []), purchases);
-  const plans: [string, Plan][] = [["docs", planDocs(have.docs ?? [], docsRows(purchases, sold, statuses).filter((r) => !failed.has(r.id)), names, manilaToday(), missing.some((t) => t.kind === "link"))]];
+  const own = adoptRows(have.docs ?? [], purchases);
+  await takeCars(own.unknown);
+  const failed = await savePicks(picksOf(own.rows, own.theirs), purchases, own.theirs), cars = docsRows(purchases, sold, statuses);
+  const plans: [string, Plan][] = [["docs", planDocs(own.rows, cars.filter((r) => !failed.has(r.id)), names, manilaToday(), missing.some((t) => t.kind === "link"), own.theirs)]];
+
+  // Buyers and Sellers, when they are there: the cars on DOCS and whoever buys one from this year on, not the sales of before. A problem with one never stops the masterfile
+  const onDocs = new Set([...[...own.sheetId].flat(), ...cars.filter((r) => r.belongs).map((r) => r.id)]);
+  const people = { added: 0, filled: 0 }, lists: [string, () => Promise<string[][]>][] = [
+    ["buyers", async () => buyerRows(await listBuyers(), months.flatMap((t) => soldBuyers(t.key, have[t.key] ?? []).filter((s) => !PAST_MONTHS.includes(t) || onDocs.has(s.carId))))],
+    ["sellers", async () => { const plates = new Set(purchases.filter((p) => onDocs.has(p.id)).map((p) => p.plate)); return sellerRows((await listSellers()).filter((s) => plates.has(normalizePlate(s.plate)))); }],
+  ];
+  for (const [i, [title, want]] of lists.entries()) {
+    const tab = meta.find((p) => p.title.trim().toLowerCase() === title);
+    if (tab) try {
+      const [got, rows] = await Promise.all([sheetsCall(id(), `/values/${cells(tab.title, "A1:AZ")}?valueRenderOption=UNFORMATTED_VALUE&dateTimeRenderOption=SERIAL_NUMBER`), want()]);
+      const plan = planPeople(tab.sheetId, got.values ?? [], rows);
+      requests.push(...plan.requests); people.added += plan.added; people.filled += plan.filled;
+    } catch (e) { console.error(`[bible sheet] list ${i + 1}: ${e instanceof Error ? e.message : "unknown"}`); }
+  }
   if (sold) {
-    const ours = sold.filter((s) => TAB[s.monthKey]?.kind === "month"), links = linkedSales(ours, purchases);
-    for (const t of MONTH_TABS) plans.push([t.key, planMonth(t.key, have[t.key] ?? [], ours.filter((s) => s.monthKey === t.key).map((sale) => ({ sale, address: address(sale), link: links.get(sale) ?? "" })))]);
+    const ours = sold.filter((s) => months.some((t) => t.key === s.monthKey)), links = linkedSales(ours, purchases);
+    for (const t of months) plans.push([t.key, planMonth(t.key, have[t.key] ?? [], ours.filter((s) => s.monthKey === t.key).map((sale) => ({ sale, address: address(sale), link: own.sheetId.get(links.get(sale) ?? "") ?? links.get(sale) ?? "" })))]);
   }
   for (const [key, plan] of plans) requests.push(...growRequests(key, rowCounts, plan.rowsNeeded));
   const writes = plans.flatMap(([key, p]) => (key === "docs" ? p.writes.flatMap(toSheet) : p.writes)), skipped = plans.reduce((n, [, p]) => n + p.skipped, 0);
@@ -155,9 +187,31 @@ async function fill(until: number): Promise<BibleResult> {
   if (requests.length) {
     if (Date.now() > until) throw new Error("the run took too long: nothing written");
     await sheetsCall(id(), ":batchUpdate", { method: "POST", body: JSON.stringify({ requests }) });
+    readDocs.clear();
   }
   if (failed.size) throw new Error(`${failed.size} cars' picks were not saved: tried again next time`);
-  return { added: plans.reduce((n, [, p]) => n + p.added, 0), changed: writes.length };
+  return { added: plans.reduce((n, [, p]) => n + p.added, people.added), changed: writes.length + people.filled };
+}
+
+/** DOCS as it stands now, its columns in the app's order. Null: no such tab. Read only; shared for 10 seconds. */
+const readDocs = sharedFor(10_000, async (): Promise<{ title: string; rows: unknown[][] } | null> => {
+  const tab = ((await sheetsCall(id(), "?fields=sheets.properties(sheetId,title)")).sheets ?? []).map((s) => s.properties).find((p) => p.sheetId === TAB.docs.sheetId);
+  return tab ? { title: tab.title, rows: followDocs((await sheetsCall(id(), `/values/${cells(tab.title, "A1:AZ")}?valueRenderOption=UNFORMATTED_VALUE&dateTimeRenderOption=SERIAL_NUMBER`)).values ?? []).rows } : null;
+});
+/** One car's details for its deed of sale, from DOCS, and the tab's name. Null: the sheet is off, or the car is not on it. */
+export async function deedCar(car: Parameters<typeof deedCarOf>[1]): Promise<{ tab: string; values: Record<string, string | null> } | null> {
+  const docs = bibleSheetOn() ? await readDocs() : null, values = docs && deedCarOf(docs.rows, car);
+  return docs && values ? { tab: docs.title, values } : null;
+}
+
+const DAY_MS = 86_400_000;
+/** For the Car documents page: the cars on DOCS more than once, and the ones still not on it a day after they came into the app. Null: off, or no such tab. Read only. */
+export async function docsProblems(): Promise<{ tab: string; repeated: Adopted["repeated"]; missing: string[] } | null> {
+  if (!bibleSheetOn()) return null;
+  const [tab, purchases, sold, statuses] = await Promise.all([readDocs(), loadPurchases(), soldSheetOn() ? loadSoldRows() : null, sheetStatuses()]);
+  if (!tab) return null;
+  const own = adoptRows(tab.rows, purchases), belongs = new Set(docsRows(purchases, sold, statuses).filter((r) => r.belongs).map((r) => r.id));
+  return { tab: tab.title, repeated: own.repeated, missing: purchases.filter((p) => belongs.has(p.id) && !own.sheetId.has(p.id) && Date.now() - Date.parse(p.createdAt) > DAY_MS).map((p) => p.plate).sort() };
 }
 
 /** After the answer is sent: a car just saved, or its photos, goes on the masterfile at once. A run already going may have read the cars before it, so

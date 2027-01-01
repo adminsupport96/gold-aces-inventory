@@ -4,6 +4,7 @@ import { manilaToday } from "@/lib/dates";
 import { plateKey } from "./normalize";
 import { checkNewUnit, REQUIRED_DETAILS, type UnitDetailsInput } from "./add-unit";
 import { docsDb } from "./review-server";
+import { addingCars } from "@/lib/roles";
 import { allRows } from "@/lib/supabase/select-all";
 
 export type UnitStatus = { exists: false } | { exists: true; id: string; name: string; arrival: string | null; /** Add a car: the car was sold, so this is Gold Aces buying it back */ soldBefore?: { on: string | null; buyer: string | null } | null };
@@ -34,6 +35,7 @@ export type AddUnitResult = { ok: true; id: string; plate: string; /** the check
  * car sold and Gold Aces is buying it back (secondArrival: a new row, the earlier one kept). The row starts "not classified": the case is chosen on the car's page.
  */
 export async function addUnit(plateTyped: string, details: UnitDetailsInput, actor: string, secondArrival: boolean, required: readonly { key: keyof UnitDetailsInput; label: string }[] = REQUIRED_DETAILS): Promise<AddUnitResult> {
+  if (!addingCars()) return { ok: false, message: "New cars are added in the other app." };
   const key = plateKey(plateTyped);
   if (key.length < 5) return { ok: false, message: "Type the whole plate number, like NKF4771." };
   const checked = checkNewUnit(details, manilaToday(), required);

@@ -5,6 +5,7 @@ import { keptArrivals } from "@/lib/docs/rebuy";
 import { loadCar } from "@/lib/docs/service";
 import { docsDb } from "@/lib/docsbible/review-server";
 import { offDisplayRepairs } from "@/lib/repairs/server";
+import { addingCars } from "@/lib/roles";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { normalizePlate } from "@/lib/rules/plate";
 import { appendNewUnit, insertPriceListRow, newUnitsTab, priceListSheetOn, readNewUnits, readOlderPlates, readPriceListValues } from "./sheet";
@@ -34,7 +35,7 @@ export async function sheetState(car: Car): Promise<SheetState | null> {
   // the newest tab's last row: the one the mirror follows; a row from the car's earlier time round (bought back, or came back) is not its row now
   const unit = units.filter((u) => u.plate === key && !earlierRound(u, sales, arrival, kept.get(key))).at(-1);
   if (unit) return { tab: unit.tab, row: unit.row, differences: data ? sheetDifferences(data as unknown as Record<string, unknown>, unit.details) : [], problems: unit.problems };
-  const blocker = sheetBlocker(car.files.filter((f) => kindOfFile(f)).map((f) => ({
+  const blocker = !addingCars() ? "New cars are added in the other app." : sheetBlocker(car.files.filter((f) => kindOfFile(f)).map((f) => ({
     checked: f.read_by === "person", waiting: ["pending", "reading", "to_check"].includes(f.read_status),
   })));
   const preview = data ? newUnitRow(plate, data as unknown as Record<string, string | number | null>) : null;
@@ -49,7 +50,7 @@ export async function sheetState(car: Car): Promise<SheetState | null> {
 /** Add a car's new car onto PRICELIST (22 Dec 2026), in its body type's section by year model, gray until its papers are VALIDATED: the note
  *  for the person; null when the sheet is off. */
 export async function sendToPriceList(plate: string): Promise<string | null> {
-  if (!priceListSheetOn()) return null;
+  if (!priceListSheetOn() || !addingCars()) return null;
   const key = normalizePlate(plate);
   const { data } = await docsDb().from("docs_units_current").select(`${COLUMNS}, body_type`).eq("plate_no", key).maybeSingle();
   if (!data) return null;

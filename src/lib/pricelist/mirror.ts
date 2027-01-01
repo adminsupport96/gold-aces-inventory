@@ -60,13 +60,13 @@ export async function readSheetPicture() {
   return { tabs, units, sold, sales, kept, rows, plan };
 }
 
-/** One car record from what its row on the sheet says, last on the sale list. */
-async function makeCar(plate: string, details: Record<string, string>) {
+/** One car record from what its row on the sheet says, last on the sale list. `source`: which sheet; only a car of the NEW UNITS tabs ("sheet") leaves again with its row. */
+export async function makeCar(plate: string, details: Record<string, string>, source: "sheet" | "docs sheet" = "sheet", extra: Record<string, string> = {}) {
   const db = docsDb();
   const { data: last } = await db.from("docs_units").select("stock_order").order("stock_order", { ascending: false }).limit(1);
   return db.from("docs_units").insert({
-    plate_no: plate, plate_display: formatPlate(plate), ...mirrorPatch({}, details), arrival_raw: details.arrival_date || null,
-    source: "app", last_change_source: "sheet", created_by: null, updated_by: null, stock_state: "Onhand", in_stock: true, stock_order: Number(last?.[0]?.stock_order ?? 0) + 1,
+    plate_no: plate, plate_display: formatPlate(plate), ...mirrorPatch({}, details), ...extra, arrival_raw: details.arrival_date || null,
+    source: "app", last_change_source: source, created_by: null, updated_by: null, stock_state: "Onhand", in_stock: true, stock_order: Number(last?.[0]?.stock_order ?? 0) + 1,
   });
 }
 

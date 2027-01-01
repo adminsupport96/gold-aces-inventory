@@ -17,34 +17,45 @@ vi.mock("@/lib/docsbible/review-server", () => ({ docsDb: () => ({ from: (table:
   q.eq = (_k: string, v: unknown) => { if (patch && table === "docs_units") h.saved.push([v, patch]); return q; }; q.lt = () => { release = false; return q; };
   return q;
 } }) }));
+vi.mock("@/lib/buyers/server", () => ({ listBuyers: async () => [] }));
+vi.mock("@/lib/docs/sellers", () => ({ listSellers: async () => ["ABC1234", "OLD1111"].map((plate) => ({ plate, car: "", year: "", model: "", name: `SELLER OF ${plate}`, owner: "", arrived: "2026-12-20" })) }));
+const told = vi.hoisted(() => ({ made: [] as unknown[][] }));
+vi.mock("@/lib/pricelist/mirror", () => ({ makeCar: async (...a: unknown[]) => { told.made.push(a); return { error: null }; } }));
 vi.mock("@/lib/pricelist/status", () => ({ sheetStatuses: async () => null }));
 vi.mock("@/lib/pricelist/sheet", () => ({ readPriceListValues: { clear: () => undefined } }));
 vi.mock("@/lib/sold/sheet", () => ({ soldSheetOn: () => true, loadSoldRows: Object.assign(async () => { if (h.sold instanceof Error) throw h.sold; return h.sold; }, { clear: () => undefined }) }));
-vi.mock("@/lib/google/sheets", () => ({ cells: (t: string, r: string) => `${t}!${r}`, sheetsCall: async (_id: string, path: string, init?: RequestInit) => {
+vi.mock("@/lib/google/sheets", () => ({ sharedFor: (_ms: number, load: () => unknown) => Object.assign(load, { clear: () => {} }), cells: (t: string, r: string) => `${t}!${r}`, sheetsCall: async (_id: string, path: string, init?: RequestInit) => {
   h.calls++;
   if (path === ":batchUpdate") { h.posts.push(JSON.parse(String(init!.body))); return {}; }
+  const list = /^\/values\/(Buyers|Sellers)!/.exec(path)?.[1]; if (list) return { values: h.values[list] };
+  if (path.startsWith("/values/DOCS 2027!")) return { values: h.values["DOCS 2027"] };
   if (path.startsWith("/values:batchGet")) return { valueRanges: [...path.matchAll(/ranges=([^&]+)!/g)].map((m) => ({ range: m[1], values: h.values[m[1]] ?? [] })) };
   return { sheets: h.sheets.map((p) => ({ properties: { ...p, gridProperties: { rowCount: 400, columnCount: 42 } } })) };
 } }));
 import { DOCS_COLUMNS, MONTH_COLUMNS, TABS } from "@/lib/bible/layout";
 
 const sale = (more: Row) => ({ monthKey: "2027-01", no: 1, plate: "ABC1234", plateDisplay: "ABC 1234", year: "21", make: "TOYOTA", model: "VIOS", trans: "AT", marketing: "", sales: "", status: "SOLD", agreedPrice: 1, balance: null, reservation: null, partial: null, full: null, financingFirm: "", reservedOn: "2027-01-04", fullPaidOn: null, release: "", buyer: "JUAN CRUZ", contact: "0917 000 0001", ...more });
+/** The DOCS tab with these rows, each by its headings. */
+const docsTab = (...rows: Row[]) => [[], DOCS_COLUMNS.map((c) => c.header), ...rows.map((v) => DOCS_COLUMNS.map((c) => v[c.header] ?? ""))];
+const onDocs = (...rows: Row[]) => { h.sheets = [{ sheetId: TABS[0].sheetId, title: "DOCS 2027" }]; h.values["DOCS 2027"] = docsTab(...rows); };
 const fresh = async () => { vi.resetModules(); return import("@/lib/bible/sheet"); };
 const written = () => h.posts.flatMap((p) => p.requests).filter((r) => r.updateCells);
 beforeEach(() => {
   process.env.CLIENTS_SHEET_ID = "clients"; process.env.SOLD_SHEET_ID = "sold"; process.env.PRICELIST_SHEET_ID = "prices";
   Object.assign(h, { broken: "", held: false, freed: 0, saved: [], posts: [], sheets: [], values: {}, calls: 0, sold: [sale({}), sale({ monthKey: "2026-12", plate: "OLD1111" })],
     tables: { docs_units: [{ id: "u1", plate_no: "ABC1234", arrival_date: "2026-12-20", created_at: "2026-12-20", stock_state: "Reserved" }], docs_units_current: [{ id: "u1" }], folder_files: [], car_earlier_arrivals: [], car_sales: [], buyers: [{ full_name: "JUAN CRUZ", mobile: "09170000001", address: "MANDAUE CITY" }] } });
+  told.made = [];
   vi.spyOn(console, "error").mockImplementation(() => undefined); vi.spyOn(console, "info").mockImplementation(() => undefined);
 });
 
 describe("one run", () => {
-  it("makes every tab, the car and its sale in one call, with the registered buyer's address, and lets go of the lock", async () => {
+  it("makes every tab and the sale in one call, but adds no car to DOCS, with the registered buyer's address, and lets go of the lock", async () => {
     const { writeBibleSheet } = await fresh();
-    expect(await writeBibleSheet()).toMatchObject({ added: 2 });
+    expect(await writeBibleSheet()).toMatchObject({ added: 1 });
     expect(h.posts).toHaveLength(1); expect(h.freed).toBe(1);
     expect(h.posts[0].requests.filter((r) => r.addSheet)).toHaveLength(TABS.length);
     const text = JSON.stringify(h.posts[0]);
+    expect((written() as { updateCells: { range: { sheetId: number; startRowIndex: number } } }[]).some((r) => r.updateCells.range.sheetId === TABS[0].sheetId && r.updateCells.range.startRowIndex > 1)).toBe(false);
     expect(text).toContain('"stringValue":"MANDAUE CITY"'); expect(text).toContain('"stringValue":"2027-01|ABC1234|JUAN CRUZ"');
   });
   it("writes nothing when nothing changed, and follows a tab the officer renamed", async () => {
@@ -59,6 +70,44 @@ describe("one run", () => {
     }
     h.posts = []; ({ writeBibleSheet } = await fresh());
     expect(await writeBibleSheet()).toEqual({ added: 0, changed: 0 }); expect(h.posts).toEqual([]);
+  });
+  it("follows a 2026 month tab only while it is on the sheet, and never makes one", async () => {
+    const dec = { sheetId: 2026012, title: "DEC 2026" }, on = () => (written() as { updateCells: { range: { sheetId: number } } }[]).some((r) => r.updateCells.range.sheetId === dec.sheetId);
+    await (await fresh()).writeBibleSheet(); expect(on()).toBe(false); expect(JSON.stringify(h.posts)).not.toContain("DEC 2026");
+    h.posts = []; h.sheets = [dec]; h.values = { "DEC 2026": [MONTH_COLUMNS.map((c) => c.header)] };
+    await (await fresh()).writeBibleSheet(); expect(on()).toBe(true); expect(JSON.stringify(h.posts)).toContain("'DEC 2026'!$AJ2:$AJ".replaceAll("$", ""));
+  });
+  it("adds a sold buyer typed on a month tab to Buyers, and a broken Buyers tab never stops the masterfile", async () => {
+    const row = MONTH_COLUMNS.map((c) => ({ STATUS: "SOLD", "PLATE NUMBER": "OLD1111", "SOLD TO": "ANA CRUZ", "SALE KEY": "2026-12|OLD1111|", "LINK ID": "u1" })[c.header] ?? "");
+    h.sheets = [{ sheetId: 0, title: "Buyers" }, { sheetId: 2026012, title: "DEC 2026" }]; h.values = { Buyers: [["PLATE", "FULL NAME"], ["XYZ1234", "TYPED BY HAND"]], "DEC 2026": [MONTH_COLUMNS.map((c) => c.header), row] };
+    const buyers = () => h.posts.flatMap((p) => p.requests).filter((r) => (r.insertDimension as { range: Row } | undefined)?.range.sheetId === 0 || (r.updateCells as { range: Row } | undefined)?.range.sheetId === 0);
+    await (await fresh()).writeBibleSheet(); expect(buyers()).toHaveLength(2); expect(JSON.stringify(buyers())).toContain("ANA CRUZ"); expect(JSON.stringify(h.posts)).not.toContain("TYPED BY HAND");
+    h.posts = []; h.values.Buyers = [["#REF!"]];
+    expect(await (await fresh()).writeBibleSheet()).not.toBeNull(); expect(buyers()).toEqual([]); expect(h.posts).toHaveLength(1);
+  });
+  it("puts on Buyers and Sellers the cars on DOCS and the sales of this year on, not the 2026 sales of cars that are not there", async () => {
+    const row = (plate: string, buyer: string, link = "") => MONTH_COLUMNS.map((c) => ({ STATUS: "SOLD", "PLATE NUMBER": plate, "SOLD TO": buyer, "SALE KEY": `k|${plate}|`, "LINK ID": link })[c.header] ?? ""), head = MONTH_COLUMNS.map((c) => c.header);
+    h.sheets = [{ sheetId: 0, title: "Buyers" }, { sheetId: 5, title: "Sellers" }, { sheetId: 2026012, title: "DEC 2026" }, { sheetId: 2027002, title: "JAN 2027" }];
+    h.values = { Buyers: [["PLATE", "FULL NAME"]], Sellers: [["PLATE", "SELLER"], ["GON9999", "TYPED SELLER"]], "DEC 2026": [head, row("OLD1111", "OLD BUYER"), row("ABC1234", "STOCK BUYER", "u1")], "JAN 2027": [head, row("NEW2222", "NEW BUYER")] };
+    await (await fresh()).writeBibleSheet();
+    const on = (sheetId: number) => JSON.stringify(h.posts.flatMap((p) => p.requests).filter((r) => (r.updateCells as { range: Row } | undefined)?.range.sheetId === sheetId));
+    expect(on(0)).toContain("STOCK BUYER"); expect(on(0)).toContain("NEW BUYER"); expect(on(0)).not.toContain("OLD BUYER");
+    expect(on(5)).toContain("SELLER OF ABC1234"); expect(on(5)).not.toContain("SELLER OF OLD1111"); expect(on(5)).not.toContain("TYPED SELLER");
+  });
+  it("fills the row the other app made and leaves its CAR ID, which the sale's month row then carries; takes in a car only that app has", async () => {
+    const day = (iso: string) => Date.parse(iso) / 86_400_000 + 25_569;
+    onDocs({ "CAR ID": "x9", "Date Arrived": day("2026-12-20"), "PLATE #": "ABC1234", "MAKE & MODEL": "TOYOTA VIOS" }, { "CAR ID": "x8", "Date Arrived": day("2026-12-29"), "PLATE #": "NEW2222", YM: 23, "MAKE & MODEL": "KIA RIO", "VEHICLE STATUS": "AVAILABLE" });
+    await (await fresh()).writeBibleSheet();
+    const text = JSON.stringify(written()); expect(text).toContain('"stringValue":"x9"'); expect(text).not.toContain('"stringValue":"u1"');
+    expect(told.made).toEqual([["NEW2222", expect.objectContaining({ arrival_date: "2026-12-29", year_model: "23", make: "KIA" }), "docs sheet", {}]]);
+  });
+  it("shows a car on DOCS twice, and one not on it a day after it came in; writes nothing", async () => {
+    const row = { "Date Arrived": 46_376, "PLATE #": "ABC1234" }, look = async () => (await fresh()).docsProblems();
+    onDocs({ "CAR ID": "u1", ...row }, { "CAR ID": "x9", ...row });
+    expect(await look()).toEqual({ tab: "DOCS 2027", repeated: [{ plate: "ABC1234", rows: [3, 4] }], missing: [] });
+    onDocs(); h.tables.docs_units.push({ id: "u2", plate_no: "NOW3333", arrival_date: "2026-12-30", created_at: new Date().toISOString(), stock_state: "Onhand" });
+    expect(await look()).toMatchObject({ repeated: [], missing: ["ABC1234"] });
+    h.sheets = []; expect(await look()).toBeNull(); expect(h.posts).toEqual([]);
   });
   it("saves a picked paper on the car and keeps it; a pick that cannot be saved stays on the sheet for the next run", async () => {
     const col = (x: string) => DOCS_COLUMNS.findIndex((c) => c.header === x), wrote = col("APP WROTE");
@@ -95,9 +144,9 @@ it("a car saved while a run is going is written right after it, not left for lat
   const first = writeBibleSheet(); // reads the cars as they are now
   await Promise.resolve(); refreshBibleSheet();
   const job = later.jobs.pop()!();
-  await first; h.tables.docs_units.push({ id: "u2", plate_no: "NEW2222", arrival_date: "2027-01-05", created_at: "2027-01-05", stock_state: "Onhand" });
+  await first; (h.sold as Row[]).push(sale({ no: 2, plate: "NEW2222", buyer: "ANA CRUZ", reservedOn: "2027-01-06" })); h.tables.docs_units.push({ id: "u2", plate_no: "NEW2222", arrival_date: "2027-01-05", created_at: "2027-01-05", stock_state: "Onhand" });
   await job;
-  expect(h.posts).toHaveLength(2); expect(JSON.stringify(h.posts[1])).toContain('"stringValue":"NEW2222"');
+  expect(h.posts).toHaveLength(2); expect(JSON.stringify(h.posts[1])).toContain('"stringValue":"u2"'); // its sale's row names the new car
   process.env.CLIENTS_SHEET_ID = ""; refreshBibleSheet(); expect(later.jobs).toEqual([]);
 });
 

@@ -28,6 +28,7 @@ export const DOCS_COLUMNS: Column[] = [
   officer("OTHER DOCS ATTACHED", 290), col("PAPER STATUS", "formula", "formula", 125),
   ...["REMARKS I", "REMARKS II", "REMARKS", "REMARKS", "REMARKS", "REMARKS"].map((h) => officer(h, 320)),
   app("APP WROTE", 100), // hidden: what the app last put in the pick columns, so a pick is told apart from a change in the app
+  officer("BODY TYPE", 100), // read only, for the deed: the owner's other app fills it (2 Jan 2027). Last, so INVENTORY's formula keeps its columns
 ];
 export const MONTH_COLUMNS: Column[] = [
   app("#", 40, "number"), app("MARKETING", 95), app("SALES", 95), app("YM", 45), app("MAKE", 100), app("MODEL", 150), app("TR", 40), app("PLATE NUMBER", 95), app("RELEASE DATE w/ NOTES", 150), app("FIRM", 100),
@@ -53,7 +54,9 @@ export const TABS: Tab[] = [
   ...MONTHS.map((m, i) => tab(2 + i, `${BIBLE_YEAR}-${String(i + 1).padStart(2, "0")}`, `${m} ${BIBLE_YEAR}`, "month", 400)),
   tab(14, "done", "DONE TRANSFER", "done", 5000), tab(15, "summary", "SUMMARY", "summary", 30), tab(16, "link", "LINK", "link", 5000),
 ];
-export const TAB = Object.fromEntries(TABS.map((t) => [t.key, t])) as Record<string, Tab>;
+/** JAN to DEC of the year before (30 Dec 2026), copied once from the owner's own bible: followed like the others while they are on the sheet, never made. */
+export const PAST_MONTHS: Tab[] = MONTHS.map((m, i) => ({ key: `${BIBLE_YEAR - 1}-${String(i + 1).padStart(2, "0")}`, sheetId: (BIBLE_YEAR - 1) * 1000 + 1 + i, title: `${m} ${BIBLE_YEAR - 1}`, kind: "month", rows: 400 }));
+export const TAB = Object.fromEntries([...TABS, ...PAST_MONTHS].map((t) => [t.key, t])) as Record<string, Tab>;
 export const MONTH_TABS = TABS.filter((t) => t.kind === "month");
 const DONE_HEADERS = ["#", "DATE", "SALES", "YM", "MAKE", "MODEL", "PLATE", "BUYER'S NAME", "FIRM"], DONE_FROM = ["#", "TOW DATE RECEIVED", "SALES", "YM", "MAKE", "MODEL", "PLATE NUMBER", "SOLD TO", "FIRM"];
 
@@ -66,8 +69,8 @@ const q = (name: string) => `'${name.replace(/'/g, "''")}'!`;
 
 /** PAPER STATUS of one car row (1-based): the transfer status picked on its sale's month tab. Relative, so the tab can be sorted. */
 export const paperStatus = (row: number, names: Names) => `=IF($A${row}="","",IFERROR(VLOOKUP($A${row},${q(names.link)}$A:$B,2,FALSE),""))`;
-/** One block under the other, a block per month: {'JAN 2027'!AJ2:AJ,'JAN 2027'!W2:W;…}. */
-const stacked = (names: Names, cols: number[]) => `{${MONTH_TABS.map((m) => cols.map((c) => `${q(names[m.key])}${letter(c)}2:${letter(c)}`).join(",")).join(";")}}`;
+/** One block under the other, a block per month (the past ones that are there too): {'JAN 2027'!AJ2:AJ,'JAN 2027'!W2:W;…}. */
+const stacked = (names: Names, cols: number[]) => `{${[...PAST_MONTHS.filter((m) => names[m.key]), ...MONTH_TABS].map((m) => cols.map((c) => `${q(names[m.key])}${letter(c)}2:${letter(c)}`).join(",")).join(";")}}`;
 function viewFormula(kind: Tab["kind"], names: Names): string {
   if (kind === "link") return `=IFERROR(FILTER(${stacked(names, [MONTH.link, MONTH.transfer])},${stacked(names, [MONTH.link])}<>""),"")`;
   if (kind === "done") return `=IFERROR(FILTER(${stacked(names, DONE_FROM.map((h) => at(MONTH_COLUMNS, h)))},${stacked(names, [MONTH.transfer])}="TRANSFERRED"),"")`;

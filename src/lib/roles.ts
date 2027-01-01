@@ -25,7 +25,9 @@ export const isSuper = (r: Role): boolean => r === "super_admin";
 /** Oversees everything in the modules: prices, decisions, deleting a transaction or a car, the activity log. */
 export const isAdmin = (r: Role): boolean => r === "super_admin" || r === "admin";
 /** Add a car: the Buying team and the Admins (owner, 17 and 19 Dec 2026); not Documentation, and no grant gives it. */
-export const addsCars = (r: Role): boolean => r === "buying" || isAdmin(r);
+/** New cars are added in the owner's other app (31 Dec 2026): Add a car, the DocsBot and the rows of NEW UNITS and PRICELIST are off here. NEXT_PUBLIC_ADD_CARS=on brings them back. */
+export const addingCars = (): boolean => process.env.NEXT_PUBLIC_ADD_CARS === "on";
+export const addsCars = (r: Role): boolean => addingCars() && (r === "buying" || isAdmin(r));
 /** Tells the Sales Manager that a car is sold, so it leaves PRICELIST for the sold units sheet (17 Dec 2026). */
 export const reportsSold = (r: Role): boolean => isSalesRole(r) || isMarketingRole(r) || isAdmin(r);
 /** Cancels a deal on its page, directly (23 Dec 2026): the Sales team and the Admins. */

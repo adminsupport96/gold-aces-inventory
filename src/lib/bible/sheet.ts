@@ -1,4 +1,5 @@
 import "server-only";
+import { LEGACY_CLASS } from "@/lib/docsbible/normalize";
 import { after } from "next/server";
 import { mobileOf } from "@/lib/buyers/model";
 import { listBuyers } from "@/lib/buyers/server";
@@ -91,7 +92,7 @@ async function savePicks(picks: Map<string, Record<string, string>>, purchases: 
   await Promise.all(purchases.map(async (p) => {
     const mine = picks.get(p.id);
     if (!mine || p.gone) return;
-    const patch = Object.fromEntries(Object.entries(mine).filter(([k, v]) => p.values[k] !== v && !(theirs.has(p.id) && p.values[k]))); // theirs: what the app already has on the car stays
+    const patch = Object.fromEntries(Object.entries(mine).filter(([k, v]) => p.values[k] !== v && !(theirs.has(p.id) && p.values[k] && p.values[k] !== LEGACY_CLASS))); // theirs: what the app already has on the car stays ("Not classified" is nothing yet)
     if (Object.keys(patch).length) {
       const { error } = await docsDb().from("docs_units").update({ ...patch, updated_by: null, last_change_source: "bible sheet" }).eq("id", p.id);
       if (error) { failed.add(p.id); console.error(`[bible sheet] a pick was not saved: ${error.message}`); return; }

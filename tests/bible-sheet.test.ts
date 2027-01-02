@@ -101,6 +101,13 @@ describe("one run", () => {
     const text = JSON.stringify(written()); expect(text).toContain('"stringValue":"x9"'); expect(text).not.toContain('"stringValue":"u1"');
     expect(told.made).toEqual([["NEW2222", expect.objectContaining({ arrival_date: "2026-12-29", year_model: "23", make: "KIA" }), "docs sheet", {}]]);
   });
+  it("keeps the classification typed in the other app on the car while this one has none; one a person chose here stays", async () => {
+    const day = 46_376, run = async (classification: string) => { h.saved = []; h.posts = []; h.tables.docs_units[0].classification = classification; onDocs({ "CAR ID": "x9", "Date Arrived": day, "PLATE #": "ABC1234", CLASSIFICATION: "Repo (bank)" }); await (await fresh()).writeBibleSheet(); };
+    await run("Not classified (legacy)");
+    expect(h.saved).toEqual([["u1", expect.objectContaining({ classification: "Repo (bank)" })]]); expect(JSON.stringify(h.posts)).toContain("Repo (bank)|");
+    await run("Clean");
+    expect(h.saved).toEqual([]); expect(JSON.stringify(h.posts)).toContain("Clean|");
+  });
   it("shows a car on DOCS twice, and one not on it a day after it came in; writes nothing", async () => {
     const row = { "Date Arrived": 46_376, "PLATE #": "ABC1234" }, look = async () => (await fresh()).docsProblems();
     onDocs({ "CAR ID": "u1", ...row }, { "CAR ID": "x9", ...row });
